@@ -151,7 +151,7 @@ WHERE subscription_performer_state.next_check_at IS NOT excluded.next_check_at O
 		retained := map[int64]bool{}
 
 		writeRelease := func(status string, release RecordedRelease) error {
-			releaseID, err := upsertReleaseEntity(ctx, tx, status, release, now)
+			releaseID, err := upsertReleaseEntity(ctx, tx, status, release, now, false)
 			if err != nil {
 				return err
 			}
@@ -340,7 +340,7 @@ func (r sqliteReleaseRow) toRecordedRelease() (string, RecordedRelease, error) {
 	return r.Status, item, nil
 }
 
-func upsertReleaseEntity(ctx context.Context, tx *sqlx.Tx, status string, release RecordedRelease, now time.Time) (int64, error) {
+func upsertReleaseEntity(ctx context.Context, tx *sqlx.Tx, status string, release RecordedRelease, now time.Time, fromHistory bool) (int64, error) {
 	seenAt := release.SeenAt
 	if seenAt.IsZero() {
 		seenAt = now
@@ -351,6 +351,7 @@ func upsertReleaseEntity(ctx context.Context, tx *sqlx.Tx, status string, releas
 	}
 
 	params := map[string]any{
+		"from_history":    fromHistory,
 		"release_key":     release.Key,
 		"status":          status,
 		"source":          release.Source,
@@ -390,7 +391,7 @@ ON CONFLICT(release_key) DO UPDATE SET
   decision_reason = excluded.decision_reason,
   seen_at = excluded.seen_at,
   updated_at = excluded.updated_at
-WHERE subscription_release_entities.status IS NOT excluded.status OR subscription_release_entities.source IS NOT excluded.source OR subscription_release_entities.title IS NOT excluded.title OR subscription_release_entities.code IS NOT excluded.code OR subscription_release_entities.release_date IS NOT excluded.release_date OR subscription_release_entities.url IS NOT excluded.url OR subscription_release_entities.performer_count IS NOT excluded.performer_count OR subscription_release_entities.performer_names IS NOT excluded.performer_names OR subscription_release_entities.classification IS NOT excluded.classification OR subscription_release_entities.decision IS NOT excluded.decision OR subscription_release_entities.decision_reason IS NOT excluded.decision_reason OR subscription_release_entities.seen_at IS NOT excluded.seen_at OR (excluded.task_id IS NOT NULL AND subscription_release_entities.task_id IS NOT excluded.task_id)
+WHERE (:from_history OR subscription_release_entities.processing_json='{}') AND (subscription_release_entities.status IS NOT excluded.status OR subscription_release_entities.source IS NOT excluded.source OR subscription_release_entities.title IS NOT excluded.title OR subscription_release_entities.code IS NOT excluded.code OR subscription_release_entities.release_date IS NOT excluded.release_date OR subscription_release_entities.url IS NOT excluded.url OR subscription_release_entities.performer_count IS NOT excluded.performer_count OR subscription_release_entities.performer_names IS NOT excluded.performer_names OR subscription_release_entities.classification IS NOT excluded.classification OR subscription_release_entities.decision IS NOT excluded.decision OR subscription_release_entities.decision_reason IS NOT excluded.decision_reason OR subscription_release_entities.seen_at IS NOT excluded.seen_at OR (excluded.task_id IS NOT NULL AND subscription_release_entities.task_id IS NOT excluded.task_id))
 RETURNING id`, params)
 	if err != nil {
 		return 0, fmt.Errorf("subscription: upsert release entity %q: %w", release.Key, err)

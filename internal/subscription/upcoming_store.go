@@ -42,7 +42,7 @@ type UpcomingStore interface {
 	UpcomingReleaseStates(context.Context, []string) (map[string]string, error)
 	GetUpcoming(context.Context, string) (*UpcomingRelease, error)
 	PutUpcoming(context.Context, *UpcomingRelease) error
-	PutUpcomingReview(context.Context, *UpcomingRelease, ReleaseReview) error
+	PutUpcomingHistory(context.Context, *UpcomingRelease, releaseHistory) error
 	QueryUpcoming(context.Context, UpcomingQuery, []string) (UpcomingPage, error)
 	DueUpcoming(context.Context, time.Time, int) ([]UpcomingRelease, error)
 }
@@ -304,8 +304,8 @@ func (s *SQLiteStore) DueUpcoming(ctx context.Context, now time.Time, limit int)
 	return out, nil
 }
 
-// PutUpcomingReview commits release decisions and handoff progress in one core transaction.
-func (s *SQLiteStore) PutUpcomingReview(ctx context.Context, r *UpcomingRelease, review ReleaseReview) error {
+// PutUpcomingHistory commits release decisions and handoff progress in one core transaction.
+func (s *SQLiteStore) PutUpcomingHistory(ctx context.Context, r *UpcomingRelease, review releaseHistory) error {
 	next := cloneUpcoming(*r)
 	next.Revision++
 	raw, err := json.Marshal(next)
@@ -313,7 +313,20 @@ func (s *SQLiteStore) PutUpcomingReview(ctx context.Context, r *UpcomingRelease,
 		return err
 	}
 	err = s.withWrite(ctx, func(tx *sqlx.Tx) error {
-		if err := s.putTypedReviewsTx(ctx, tx, []ReleaseReview{review}); err != nil {
+		if review.Decision == ReleaseDecisionQueued {
+			var count int
+			if err := tx.GetContext(ctx, &count, "SELECT count(*) FROM subscription_release_reviews WHERE release_key=?", review.Key); err != nil {
+				return err
+			}
+			exists := count > 0
+			if !exists {
+				r := ReleaseReview{RecordedRelease: review.RecordedRelease, SceneID: review.SceneID, ImageURL: review.ImageURL, Status: ReviewPending, Performers: review.Performers, UpdatedAt: time.Now().UTC()}
+				if err = s.putReviewsTx(ctx, tx, []ReleaseReview{r}); err != nil {
+					return err
+				}
+			}
+		}
+		if err := s.putHistoryTx(ctx, tx, []releaseHistory{review}); err != nil {
 			return err
 		}
 		result, err := tx.ExecContext(ctx, `UPDATE subscription_upcoming_releases SET state=?,next_check_at=?,revision=?,record_json=? WHERE release_key=? AND revision=?`, next.State, formatTimestamp(next.NextCheckAt), next.Revision, string(raw), next.Release.Key, r.Revision)
@@ -334,7 +347,7 @@ func (s *SQLiteStore) PutUpcomingReview(ctx context.Context, r *UpcomingRelease,
 	}
 	return err
 }
-func (s *MemoryStore) PutUpcomingReview(_ context.Context, r *UpcomingRelease, review ReleaseReview) error {
+func (s *MemoryStore) PutUpcomingHistory(_ context.Context, r *UpcomingRelease, review releaseHistory) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.upcoming[r.Release.Key].Revision != r.Revision {
@@ -342,10 +355,18 @@ func (s *MemoryStore) PutUpcomingReview(_ context.Context, r *UpcomingRelease, r
 	}
 	r.Revision++
 	s.upcoming[r.Release.Key] = cloneUpcoming(*r)
-	if s.reviews == nil {
-		s.reviews = map[string]ReleaseReview{}
+	if s.releaseHistory == nil {
+		s.releaseHistory = map[string]releaseHistory{}
 	}
-	s.reviews[review.Key] = cloneReleaseReview(review)
+	s.releaseHistory[review.Key] = cloneHistory(review)
+	if review.Decision == ReleaseDecisionQueued {
+		if s.reviews == nil {
+			s.reviews = map[string]ReleaseReview{}
+		}
+		if _, exists := s.reviews[review.Key]; !exists {
+			s.reviews[review.Key] = cloneReleaseReview(ReleaseReview{RecordedRelease: review.RecordedRelease, SceneID: review.SceneID, ImageURL: review.ImageURL, Status: ReviewPending, Performers: review.Performers, UpdatedAt: time.Now().UTC()})
+		}
+	}
 	return nil
 }
 

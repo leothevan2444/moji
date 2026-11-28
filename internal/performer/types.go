@@ -54,6 +54,7 @@ const (
 type Scene struct {
 	Film                                         *film.Snapshot `json:"-"`
 	UpcomingState                                string
+	ReviewStatus                                 string
 	Key                                          string
 	PrimarySource                                SceneSource
 	SourceSceneID, Title, Code, Date, StudioName string

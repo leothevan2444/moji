@@ -319,23 +319,23 @@ func (s *Service) refreshUpcomingLocked(ctx context.Context, key string, active 
 	// Persist the handoff before invoking taskflow; retries reconcile an already-created task.
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
-	reviews, err := s.reviewRecordsLocked(ctx)
+	reviews, err := s.historyRecordsLocked(ctx)
 	if err != nil {
 		return nil, err
 	}
 	review, exists := reviews[key]
 	if !exists {
 		r := record.Release
-		review = ReleaseReview{RecordedRelease: RecordedRelease{Film: r.Film, Key: r.Key, Source: r.Source, Title: r.Title, Code: r.Code, Date: r.Date, URL: r.URL, SeenAt: record.FirstSeenAt, PerformerCount: r.PerformerCount, PerformerNames: r.PerformerNames, Classification: r.Classification, Decision: r.Decision, DecisionReason: r.DecisionReason}, SceneID: r.SceneID, ImageURL: r.ImageURL, Performers: record.Performers}
-		review.Status = reviewStatus(review.RecordedRelease, false)
+		review = releaseHistory{RecordedRelease: RecordedRelease{Film: r.Film, Key: r.Key, Source: r.Source, Title: r.Title, Code: r.Code, Date: r.Date, URL: r.URL, SeenAt: record.FirstSeenAt, PerformerCount: r.PerformerCount, PerformerNames: r.PerformerNames, Classification: r.Classification, Decision: r.Decision, DecisionReason: r.DecisionReason}, SceneID: r.SceneID, ImageURL: r.ImageURL, Performers: record.Performers}
+		review.Status = historyRecordStatus(review.RecordedRelease, false)
 		inLibrary, err := s.stashSceneExistsForRelease(ctx, r)
 		if err != nil {
 			return saveFailure("LIBRARY_UNAVAILABLE")
 		}
 		if inLibrary {
-			review.Status = ReviewInLibrary
+			review.Status = historyInLibrary
 		}
-		if err = store.PutUpcomingReview(ctx, record, review); err != nil {
+		if err = store.PutUpcomingHistory(ctx, record, review); err != nil {
 			return nil, err
 		}
 	}
@@ -344,10 +344,10 @@ func (s *Service) refreshUpcomingLocked(ctx context.Context, key string, active 
 		review.Film = record.Release.Film
 		review.Title = record.Release.Title
 		review.ImageURL = record.Release.ImageURL
-		if review.Status == ReviewFailed && review.ReviewedAt == nil {
+		if review.Status == historyFailed {
 			review.Decision = record.Release.Decision
 			review.DecisionReason = record.Release.DecisionReason
-			review.Status = reviewStatus(review.RecordedRelease, false)
+			review.Status = historyRecordStatus(review.RecordedRelease, false)
 		}
 	}
 	// Recheck after waiting on review reconciliation and library lookups. A
@@ -368,21 +368,21 @@ func (s *Service) refreshUpcomingLocked(ctx context.Context, key string, active 
 		return record, store.PutUpcoming(ctx, record)
 	}
 	// A saved rejection, review requirement, policy skip or linked task remains authoritative.
-	if review.Decision == ReleaseDecisionDownloaded && review.Status == ReviewFailed {
-		if err = s.downloadReviewLocked(ctx, &review); err != nil {
+	if review.Decision == ReleaseDecisionDownloaded && review.Status == historyFailed {
+		if err = s.downloadHistoryLocked(ctx, &review); err != nil {
 			review.Error = err.Error()
-			if saveErr := store.PutUpcomingReview(ctx, record, review); saveErr != nil {
+			if saveErr := store.PutUpcomingHistory(ctx, record, review); saveErr != nil {
 				return nil, saveErr
 			}
 			return saveFailure("TASK_CREATION_FAILED")
 		}
-		if err = store.PutUpcomingReview(ctx, record, review); err != nil {
+		if err = store.PutUpcomingHistory(ctx, record, review); err != nil {
 			return nil, err
 		}
 	}
 	record.State = "HANDED_OFF"
 	record.LastErrorCode = ""
-	return record, store.PutUpcomingReview(ctx, record, review)
+	return record, store.PutUpcomingHistory(ctx, record, review)
 }
 
 // UpcomingReleaseStates projects persisted lifecycle state without fetching metadata

@@ -28,7 +28,9 @@ Subscription release policy classifies a release as solo, group, compilation-lik
 
 Open Release review from the Performers page, or use a performer’s review count to filter by that performer. Filter by performer, code or title, VR and status. Selection persists across pages, up to 100 releases.
 
-Only Download release creates a task. Do not download saves a persistent decision; Reconsider explicitly returns rejected or policy-skipped releases to review. Batch results are reported individually and failed or unchanged selections are retained. Task creation failures have their own view and retry action. Existing tasks and library items are not duplicated.
+Download release saves approval before creating or reusing a task. A failure retains approval and the error for an explicit retry; approved reviews do not run automatically in the background. Do not download saves rejection; Reconsider returns a record to pending review. Batch results are reported individually and failed or unchanged selections are retained. Existing tasks and library items are not duplicated.
+
+Reviews have four states: Awaiting review, Approved, Rejected and Resolved. Automatic downloads and policy skips stay outside manual reviews. A task created elsewhere resolves a pending review without overwriting approval or rejection. Deleting a task does not change the decision. Film cards prioritize actual library or task state, followed by upcoming and manual review entries.
 
 Performer details load basic information directly from Stash, independently of scene statistics and the scene list. Existing StashBox data appears immediately while expired snapshots are refreshed in the background.
 

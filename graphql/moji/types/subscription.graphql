@@ -230,6 +230,7 @@ type StashPerformerScene {
   stashIds: [StashSceneID!]!
   mojiTask: PerformerSceneTask
   upcomingState: String
+  reviewStatus: ReleaseReviewStatus
 }
 
 type PerformerScenePerson {

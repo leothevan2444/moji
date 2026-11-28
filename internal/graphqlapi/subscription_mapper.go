@@ -196,6 +196,7 @@ func performerSceneToModel(item performerdomain.Scene) *model.StashPerformerScen
 		StashIds:            stashIDs,
 		MojiTask:            mojiTask,
 		UpcomingState:       nilIfEmpty(item.UpcomingState),
+		ReviewStatus:        reviewStatusPointer(item.ReviewStatus),
 	}
 }
 
@@ -296,4 +297,12 @@ func formatTimePointer(value *time.Time) *string {
 
 func activityToModel(activity subscription.ActivityState, id string) *model.PerformerActivity {
 	return &model.PerformerActivity{EvaluationStatus: model.ActivityEvaluationStatus(activity.EvaluationStatus()), ID: id, Value: activity.Value, Rank: activity.Rank, LowerBound: activity.LowerBound, ObservedAt: formatTimePointer(activity.ObservedAt), LastSuccessAt: formatTimePointer(activity.LastSuccessAt), NextCheckAt: formatTimePointer(activity.NextCheckAt)}
+}
+
+func reviewStatusPointer(status string) *model.ReleaseReviewStatus {
+	if status == "" {
+		return nil
+	}
+	v := model.ReleaseReviewStatus(status)
+	return &v
 }

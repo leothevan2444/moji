@@ -18,7 +18,7 @@ Compilation classification takes priority over performer count. Other releases u
 
 The automatic download date range applies only to single- and multiple-performer releases that would otherwise download. Older releases or unknown dates are recorded for review. Compilations are exempt from this date range. Uncertain classifications are also recorded for review.
 
-Saving settings affects newly discovered releases without reprocessing existing records. Records without tasks currently include releases awaiting review, policy skips and failed task creation; this total is not a review count. Durable review records are independent of performer snapshot limits and survive unsubscribing.
+Saving settings affects newly discovered releases without reprocessing existing manual decisions. Release review manages human decisions; automatic downloads, policy skips and automatic creation failures remain in release processing history. Durable review records are independent of performer snapshot limits and survive unsubscribing.
 
 ## Sources and torrent rules
 

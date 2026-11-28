@@ -951,17 +951,16 @@ type ComplexityRoot struct {
 		FailureCode    func(childComplexity int) int
 		ImageURL       func(childComplexity int) int
 		Key            func(childComplexity int) int
-		NextRetryAt    func(childComplexity int) int
 		PerformerNames func(childComplexity int) int
 		Performers     func(childComplexity int) int
 		ReasonCode     func(childComplexity int) int
-		ReviewedAt     func(childComplexity int) int
 		SeenAt         func(childComplexity int) int
 		Source         func(childComplexity int) int
 		Status         func(childComplexity int) int
 		TaskID         func(childComplexity int) int
 		Title          func(childComplexity int) int
 		URL            func(childComplexity int) int
+		UpdatedAt      func(childComplexity int) int
 		Vr             func(childComplexity int) int
 	}
 
@@ -1210,6 +1209,7 @@ type ComplexityRoot struct {
 		PerformerCount      func(childComplexity int) int
 		Performers          func(childComplexity int) int
 		PrimarySource       func(childComplexity int) int
+		ReviewStatus        func(childComplexity int) int
 		SourceLabels        func(childComplexity int) int
 		SourceSceneID       func(childComplexity int) int
 		StashBoxEndpoint    func(childComplexity int) int
@@ -6885,13 +6885,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ReleaseReview.Key(childComplexity), true
 
-	case "ReleaseReview.nextRetryAt":
-		if e.complexity.ReleaseReview.NextRetryAt == nil {
-			break
-		}
-
-		return e.complexity.ReleaseReview.NextRetryAt(childComplexity), true
-
 	case "ReleaseReview.performerNames":
 		if e.complexity.ReleaseReview.PerformerNames == nil {
 			break
@@ -6912,13 +6905,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ReleaseReview.ReasonCode(childComplexity), true
-
-	case "ReleaseReview.reviewedAt":
-		if e.complexity.ReleaseReview.ReviewedAt == nil {
-			break
-		}
-
-		return e.complexity.ReleaseReview.ReviewedAt(childComplexity), true
 
 	case "ReleaseReview.seenAt":
 		if e.complexity.ReleaseReview.SeenAt == nil {
@@ -6961,6 +6947,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ReleaseReview.URL(childComplexity), true
+
+	case "ReleaseReview.updatedAt":
+		if e.complexity.ReleaseReview.UpdatedAt == nil {
+			break
+		}
+
+		return e.complexity.ReleaseReview.UpdatedAt(childComplexity), true
 
 	case "ReleaseReview.vr":
 		if e.complexity.ReleaseReview.Vr == nil {
@@ -8109,6 +8102,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.StashPerformerScene.PrimarySource(childComplexity), true
+
+	case "StashPerformerScene.reviewStatus":
+		if e.complexity.StashPerformerScene.ReviewStatus == nil {
+			break
+		}
+
+		return e.complexity.StashPerformerScene.ReviewStatus(childComplexity), true
 
 	case "StashPerformerScene.sourceLabels":
 		if e.complexity.StashPerformerScene.SourceLabels == nil {
@@ -11645,7 +11645,7 @@ extend type Mutation {
   processReleaseReviews(input: ProcessReleaseReviewsInput!): ReleaseReviewPayload!
 }
 
-enum ReleaseReviewStatus { ALL PENDING DOWNLOADED REJECTED SKIPPED FAILED IN_LIBRARY }
+enum ReleaseReviewStatus { ALL PENDING APPROVED REJECTED RESOLVED }
 enum ReleaseReviewAction { DOWNLOAD REJECT RECONSIDER }
 
 input ReleaseReviewQueryInput {
@@ -11666,7 +11666,6 @@ type ReleaseReviewPerformer { id: ID! name: String! pendingCount: Int! }
 
 type ReleaseReview {
  failureCode: String
- nextRetryAt: String
   key: ID!
   code: String!
   title: String!
@@ -11680,7 +11679,7 @@ type ReleaseReview {
   error: String
   taskId: ID
   seenAt: String!
-  reviewedAt: String
+  updatedAt: String!
   performers: [ReleaseReviewPerformer!]!
   performerNames: [String!]!
 }
@@ -12617,6 +12616,7 @@ type StashPerformerScene {
   stashIds: [StashSceneID!]!
   mojiTask: PerformerSceneTask
   upcomingState: String
+  reviewStatus: ReleaseReviewStatus
 }
 
 type PerformerScenePerson {
@@ -50938,47 +50938,6 @@ func (ec *executionContext) fieldContext_ReleaseReview_failureCode(_ context.Con
 	return fc, nil
 }
 
-func (ec *executionContext) _ReleaseReview_nextRetryAt(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReview) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ReleaseReview_nextRetryAt(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.NextRetryAt, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_ReleaseReview_nextRetryAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "ReleaseReview",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _ReleaseReview_key(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReview) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ReleaseReview_key(ctx, field)
 	if err != nil {
@@ -51536,8 +51495,8 @@ func (ec *executionContext) fieldContext_ReleaseReview_seenAt(_ context.Context,
 	return fc, nil
 }
 
-func (ec *executionContext) _ReleaseReview_reviewedAt(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReview) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ReleaseReview_reviewedAt(ctx, field)
+func (ec *executionContext) _ReleaseReview_updatedAt(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReview) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ReleaseReview_updatedAt(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -51550,21 +51509,24 @@ func (ec *executionContext) _ReleaseReview_reviewedAt(ctx context.Context, field
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.ReviewedAt, nil
+		return obj.UpdatedAt, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
 		return graphql.Null
 	}
 	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
 		return graphql.Null
 	}
-	res := resTmp.(*string)
+	res := resTmp.(string)
 	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_ReleaseReview_reviewedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ReleaseReview_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ReleaseReview",
 		Field:      field,
@@ -51714,8 +51676,6 @@ func (ec *executionContext) fieldContext_ReleaseReviewConnection_items(_ context
 			switch field.Name {
 			case "failureCode":
 				return ec.fieldContext_ReleaseReview_failureCode(ctx, field)
-			case "nextRetryAt":
-				return ec.fieldContext_ReleaseReview_nextRetryAt(ctx, field)
 			case "key":
 				return ec.fieldContext_ReleaseReview_key(ctx, field)
 			case "code":
@@ -51742,8 +51702,8 @@ func (ec *executionContext) fieldContext_ReleaseReviewConnection_items(_ context
 				return ec.fieldContext_ReleaseReview_taskId(ctx, field)
 			case "seenAt":
 				return ec.fieldContext_ReleaseReview_seenAt(ctx, field)
-			case "reviewedAt":
-				return ec.fieldContext_ReleaseReview_reviewedAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_ReleaseReview_updatedAt(ctx, field)
 			case "performers":
 				return ec.fieldContext_ReleaseReview_performers(ctx, field)
 			case "performerNames":
@@ -52559,8 +52519,6 @@ func (ec *executionContext) fieldContext_ReleaseReviewResult_release(_ context.C
 			switch field.Name {
 			case "failureCode":
 				return ec.fieldContext_ReleaseReview_failureCode(ctx, field)
-			case "nextRetryAt":
-				return ec.fieldContext_ReleaseReview_nextRetryAt(ctx, field)
 			case "key":
 				return ec.fieldContext_ReleaseReview_key(ctx, field)
 			case "code":
@@ -52587,8 +52545,8 @@ func (ec *executionContext) fieldContext_ReleaseReviewResult_release(_ context.C
 				return ec.fieldContext_ReleaseReview_taskId(ctx, field)
 			case "seenAt":
 				return ec.fieldContext_ReleaseReview_seenAt(ctx, field)
-			case "reviewedAt":
-				return ec.fieldContext_ReleaseReview_reviewedAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_ReleaseReview_updatedAt(ctx, field)
 			case "performers":
 				return ec.fieldContext_ReleaseReview_performers(ctx, field)
 			case "performerNames":
@@ -59647,6 +59605,47 @@ func (ec *executionContext) fieldContext_StashPerformerScene_upcomingState(_ con
 	return fc, nil
 }
 
+func (ec *executionContext) _StashPerformerScene_reviewStatus(ctx context.Context, field graphql.CollectedField, obj *model.StashPerformerScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_StashPerformerScene_reviewStatus(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewStatus, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.ReleaseReviewStatus)
+	fc.Result = res
+	return ec.marshalOReleaseReviewStatus2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewStatus(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_StashPerformerScene_reviewStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "StashPerformerScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ReleaseReviewStatus does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _StashPerformerSceneConnection_items(ctx context.Context, field graphql.CollectedField, obj *model.StashPerformerSceneConnection) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_StashPerformerSceneConnection_items(ctx, field)
 	if err != nil {
@@ -59732,6 +59731,8 @@ func (ec *executionContext) fieldContext_StashPerformerSceneConnection_items(_ c
 				return ec.fieldContext_StashPerformerScene_mojiTask(ctx, field)
 			case "upcomingState":
 				return ec.fieldContext_StashPerformerScene_upcomingState(ctx, field)
+			case "reviewStatus":
+				return ec.fieldContext_StashPerformerScene_reviewStatus(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type StashPerformerScene", field.Name)
 		},
@@ -88816,8 +88817,6 @@ func (ec *executionContext) _ReleaseReview(ctx context.Context, sel ast.Selectio
 			out.Values[i] = graphql.MarshalString("ReleaseReview")
 		case "failureCode":
 			out.Values[i] = ec._ReleaseReview_failureCode(ctx, field, obj)
-		case "nextRetryAt":
-			out.Values[i] = ec._ReleaseReview_nextRetryAt(ctx, field, obj)
 		case "key":
 			out.Values[i] = ec._ReleaseReview_key(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -88868,8 +88867,11 @@ func (ec *executionContext) _ReleaseReview(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "reviewedAt":
-			out.Values[i] = ec._ReleaseReview_reviewedAt(ctx, field, obj)
+		case "updatedAt":
+			out.Values[i] = ec._ReleaseReview_updatedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "performers":
 			out.Values[i] = ec._ReleaseReview_performers(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -90576,6 +90578,8 @@ func (ec *executionContext) _StashPerformerScene(ctx context.Context, sel ast.Se
 			out.Values[i] = ec._StashPerformerScene_mojiTask(ctx, field, obj)
 		case "upcomingState":
 			out.Values[i] = ec._StashPerformerScene_upcomingState(ctx, field, obj)
+		case "reviewStatus":
+			out.Values[i] = ec._StashPerformerScene_reviewStatus(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}

@@ -3,173 +3,92 @@ package subscription
 import (
 	"context"
 	"errors"
+	"github.com/leothevan2444/moji/internal/film"
 	"sort"
 	"strings"
-
-	"github.com/leothevan2444/moji/internal/film"
-	"github.com/leothevan2444/moji/internal/metadata"
-	"github.com/leothevan2444/moji/internal/releasedate"
-	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
-type ReviewTaskLister interface {
-	ListTasks(context.Context) ([]*taskruntime.Task, error)
+func reviewFilm(r ReleaseReview) film.Snapshot {
+	return film.Snapshot{Endpoint: film.Endpoint(strings.TrimPrefix(r.Source, "stash-box:")), SceneID: r.SceneID, Code: r.Code, Title: r.Title, Date: r.Date}
 }
-
-func reviewCode(code string) string {
-	if value := film.Code(code); value != "" {
-		return value
-	}
-	return strings.ToUpper(strings.TrimSpace(code))
-}
-
-func reviewTaskMatches(record ReleaseReview, task *taskruntime.Task) bool {
-	return task != nil && task.Film != nil && task.Film.Key() == reviewFilm(record).Key()
-}
-
-func reviewFilm(record ReleaseReview) film.Snapshot {
-	endpoint := film.Endpoint(strings.TrimPrefix(record.Source, "stash-box:"))
-	id := record.SceneID
-	if id == "" {
-		id = strings.TrimPrefix(record.Key, "stashbox:"+endpointKey(endpoint)+":")
-		if id == record.Key {
-			id = ""
-		}
-	}
-	return film.Snapshot{Endpoint: endpoint, SceneID: id, Code: record.Code, Title: record.Title, Date: record.Date}
-}
-
-func reviewStatus(record RecordedRelease, processed bool) ReviewStatus {
-	if record.TaskID != "" || processed {
-		return ReviewDownloaded
-	}
-	switch record.Decision {
-	case ReleaseDecisionBlocked:
-		return ReviewSkipped
-	case ReleaseDecisionDownloaded:
-		return ReviewFailed
-	default:
-		return ReviewPending
-	}
-}
-
-func addReviewPerformer(record *ReleaseReview, id, name string) bool {
-	for i, actor := range record.Performers {
-		if actor.ID == id {
-			if name != "" && name != actor.Name {
-				record.Performers[i].Name = name
-				return true
-			}
-			return false
-		}
-	}
-	record.Performers = append(record.Performers, ReviewPerformer{ID: id, Name: name})
-	return true
-}
-
-// Called under reviewMu. Import only records that still exist; never reconstruct
-// truncated history or create tasks as a side effect of migration.
 func (s *Service) reviewRecordsLocked(ctx context.Context) (map[string]ReleaseReview, error) {
 	rows, err := s.reviews.ListReleaseReviews(ctx)
 	if err != nil {
 		return nil, err
 	}
-	records := make(map[string]ReleaseReview, len(rows))
-	persisted := make(map[string]bool, len(rows))
-	for _, record := range rows {
-		records[record.Key] = record
-		persisted[record.Key] = true
+	out := map[string]ReleaseReview{}
+	for _, r := range rows {
+		out[r.Key] = r
 	}
-	states, err := s.store.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	changed := make(map[string]ReleaseReview)
-	for _, state := range states {
-		if state == nil {
-			continue
-		}
-		for _, group := range []struct {
-			records   []RecordedRelease
-			processed bool
-		}{{state.ProcessedReleases, true}, {state.PendingReleases, false}} {
-			for _, old := range group.records {
-				record, exists := records[old.Key]
-				promote := exists && !persisted[old.Key] && record.TaskID == "" && (old.TaskID != "" || (group.processed && record.Status != ReviewDownloaded))
-				if promote {
-					record.RecordedRelease = old
-					record.Status = reviewStatus(old, group.processed)
-					record.Error = ""
-				}
-				if !exists {
-					record = ReleaseReview{RecordedRelease: old, Status: reviewStatus(old, group.processed)}
-					if record.Status == ReviewFailed {
-						record.Error = state.LastError
-					}
-				}
-				if addReviewPerformer(&record, state.PerformerID, "") || !exists || promote {
-					records[old.Key] = record
-					changed[old.Key] = record
-				}
-			}
-		}
-	}
-	updates := make([]ReleaseReview, 0, len(changed))
-	for _, record := range changed {
-		updates = append(updates, record)
-	}
-	if err := s.reviews.PutReleaseReviews(ctx, updates); err != nil {
-		return nil, err
-	}
-	return records, nil
+	return out, nil
 }
-
-func (s *Service) reviewTaskMap(ctx context.Context) (map[string]*taskruntime.Task, error) {
-	out := make(map[string]*taskruntime.Task)
+func (s *Service) reviewTaskIDs(ctx context.Context, rows []ReleaseReview) (map[string]string, error) {
+	targets := make([]film.Snapshot, 0, len(rows))
+	for _, r := range rows {
+		targets = append(targets, reviewFilm(r))
+	}
+	if provider, ok := s.reviewTasks.(interface {
+		FilmTaskIDs(context.Context, []film.Snapshot) (map[string]string, error)
+	}); ok {
+		return provider.FilmTaskIDs(ctx, targets)
+	}
+	out := map[string]string{}
 	if s.reviewTasks == nil {
 		return out, nil
 	}
-	list := s.reviewTasks.ListTasks
-	if provider, ok := s.reviewTasks.(interface {
-		ListReviewTasks(context.Context) ([]*taskruntime.Task, error)
-	}); ok {
-		list = provider.ListReviewTasks
-	}
-	tasks, err := list(ctx)
+	tasks, err := s.reviewTasks.ListTasks(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, task := range tasks {
-		if task != nil && task.ID != "" && task.Code != "" {
-			out[reviewCode(task.Code)] = task
+		if task != nil && task.Film != nil {
+			out[task.Film.Key()] = task.ID
 		}
 	}
 	return out, nil
 }
-
-func (s *Service) reconcileReviewTasksLocked(ctx context.Context, records map[string]ReleaseReview) error {
-	tasks, err := s.reviewTaskMap(ctx)
+func (s *Service) attachReviewTasks(ctx context.Context, rows []ReleaseReview) error {
+	ids, err := s.reviewTaskIDs(ctx, rows)
 	if err != nil {
 		return err
 	}
-	return s.reconcileReviewTasks(ctx, records, tasks)
+	for i := range rows {
+		rows[i].TaskID = ids[reviewFilm(rows[i]).Key()]
+	}
+	return nil
 }
-
-func (s *Service) reconcileReviewTasks(ctx context.Context, records map[string]ReleaseReview, tasks map[string]*taskruntime.Task) error {
-	changed := make([]ReleaseReview, 0)
-	for key, record := range records {
-		if task := tasks[reviewCode(record.Code)]; reviewTaskMatches(record, task) && (record.TaskID != task.ID || record.Status != ReviewDownloaded) {
-			record.TaskID, record.Status = task.ID, ReviewDownloaded
-			clearReleaseFailure(&record)
-			record.Decision = ReleaseDecisionDownloaded
-			records[key] = record
-			changed = append(changed, record)
+func (s *Service) resolvePendingReviews(ctx context.Context, records map[string]ReleaseReview) error {
+	pending := []ReleaseReview{}
+	for _, r := range records {
+		if r.Status == ReviewPending || (r.Status == ReviewApproved && r.Error != "") {
+			pending = append(pending, r)
 		}
 	}
-	return s.reviews.PutReleaseReviews(ctx, changed)
+	for start := 0; start < len(pending); start += 100 {
+		batch := pending[start:min(start+100, len(pending))]
+		if err := s.attachReviewTasks(ctx, batch); err != nil {
+			return err
+		}
+		changed := []ReleaseReview{}
+		for _, r := range batch {
+			if r.TaskID != "" {
+				if r.Status == ReviewPending {
+					r.Status = ReviewResolved
+				}
+				r.UpdatedAt = s.now().UTC()
+				r.Error, r.FailureCode = "", ""
+				records[r.Key] = r
+				changed = append(changed, r)
+			}
+		}
+		if len(changed) > 0 {
+			if err := s.reviews.PutReleaseReviews(ctx, changed); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
-
-// SynchronizeReleaseReviewTasks also covers downloads initiated from other pages.
 func (s *Service) SynchronizeReleaseReviewTasks(ctx context.Context) error {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
@@ -177,18 +96,12 @@ func (s *Service) SynchronizeReleaseReviewTasks(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := s.reconcileReviewTasksLocked(ctx, records); err != nil {
+	if err = s.resolvePendingReviews(ctx, records); err != nil {
 		return err
 	}
-	for _, state := range s.reviewPerformerSnapshots(ctx, records) {
-		copy := state
-		s.publishEvent(PerformerSubscriptionEventUpdated, state.Performer.ID, &copy)
-	}
+	s.publishReviewChanges(records)
 	return nil
 }
-
-// PendingReviewPerformerCounts summarizes local review state without fetching
-// actor names or a second Stash snapshot. Unsubscribed actors remain included.
 func (s *Service) PendingReviewPerformerCounts(ctx context.Context) (map[string]int, error) {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
@@ -196,25 +109,83 @@ func (s *Service) PendingReviewPerformerCounts(ctx context.Context) (map[string]
 	if err != nil {
 		return nil, err
 	}
-	if err := s.reconcileReviewTasksLocked(ctx, records); err != nil {
+	if err = s.resolvePendingReviews(ctx, records); err != nil {
 		return nil, err
 	}
-	counts := map[string]int{}
-	for _, record := range records {
-		if record.Status != ReviewPending {
-			continue
-		}
-		seen := map[string]bool{}
-		for _, actor := range record.Performers {
-			if !seen[actor.ID] {
-				counts[actor.ID]++
-				seen[actor.ID] = true
+	out := map[string]int{}
+	for _, r := range records {
+		if r.Status == ReviewPending {
+			for _, a := range r.Performers {
+				out[a.ID]++
 			}
 		}
 	}
-	return counts, nil
+	return out, nil
+}
+func (s *Service) publishReviewChanges(records map[string]ReleaseReview) {
+	seen := map[string]bool{}
+	for _, r := range records {
+		for _, a := range r.Performers {
+			if !seen[a.ID] {
+				s.publishEvent(PerformerSubscriptionEventUpdated, a.ID, nil)
+				seen[a.ID] = true
+			}
+		}
+	}
+}
+func (s *Service) applyStoredReviewSummary(ctx context.Context, item *SubscribedPerformer) {
+	rows, err := s.reviews.ListReleaseReviews(ctx)
+	if err != nil {
+		return
+	}
+	item.ReviewReleaseCount = 0
+	for _, r := range rows {
+		if r.Status == ReviewPending {
+			for _, a := range r.Performers {
+				if a.ID == item.Performer.ID {
+					item.ReviewReleaseCount++
+					item.PendingReleaseCount++
+					break
+				}
+			}
+		}
+	}
 }
 
+// Only policy REVIEW creates a manual decision; existing decisions remain authoritative.
+func (s *Service) ensureManualReview(ctx context.Context, h releaseHistory) error {
+	existing, err := s.reviews.GetReleaseReview(ctx, h.Key)
+	if err != nil {
+		return err
+	}
+	if existing == nil && h.Decision != ReleaseDecisionQueued {
+		return nil
+	}
+	var r ReleaseReview
+	exists := existing != nil
+	if exists {
+		r = *existing
+	}
+	if !exists {
+		r = ReleaseReview{RecordedRelease: h.RecordedRelease, SceneID: h.SceneID, ImageURL: h.ImageURL, Status: ReviewPending, UpdatedAt: s.now().UTC()}
+		r.TaskID = ""
+		r.Decision = ""
+	}
+	for _, a := range h.Performers {
+		found := false
+		for i, old := range r.Performers {
+			if old.ID == a.ID {
+				r.Performers[i].Name = a.Name
+				found = true
+				break
+			}
+		}
+		if !found {
+			r.Performers = append(r.Performers, a)
+		}
+	}
+	return s.reviews.PutReleaseReviews(ctx, []ReleaseReview{r})
+}
 func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQuery) (ReleaseReviewPage, error) {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
@@ -222,18 +193,8 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 	if err != nil {
 		return ReleaseReviewPage{}, err
 	}
-	if err := s.reconcileReviewTasksLocked(ctx, records); err != nil {
+	if err := s.resolvePendingReviews(ctx, records); err != nil {
 		return ReleaseReviewPage{}, err
-	}
-	actors, err := s.stash.AllPerformers(ctx)
-	if err != nil {
-		return ReleaseReviewPage{}, err
-	}
-	names := make(map[string]string)
-	for _, actor := range actors {
-		if actor != nil {
-			names[actor.ID] = actor.Name
-		}
 	}
 	page := ReleaseReviewPage{Page: query.Page, PageSize: query.PageSize, Items: []ReleaseReview{}, Performers: []ReviewPerformer{}}
 	if page.Page < 1 {
@@ -254,9 +215,6 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 			if record.Status == ReviewPending {
 				actorCounts[actor.ID]++
 			}
-			if name := names[actor.ID]; name != "" {
-				actor.Name = name
-			}
 			if actor.Name == "" {
 				actor.Name = actor.ID
 			}
@@ -272,19 +230,19 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 		if !matchesActor {
 			continue
 		}
-		if record.Status == ReviewPending {
-			page.PendingCount++
-		}
-		if record.Status == ReviewFailed {
-			page.FailedCount++
-		}
-		if query.Status != "ALL" && record.Status != query.Status && !(query.Status == "" && record.Status == ReviewPending) {
-			continue
-		}
 		if query.VR != nil && strings.Contains(strings.ToUpper(record.Code), "VR") != *query.VR {
 			continue
 		}
 		if search := strings.ToLower(strings.TrimSpace(query.Search)); search != "" && !strings.Contains(strings.ToLower(record.Code+" "+record.Title+" "+strings.Join(record.PerformerNames, " ")), search) {
+			continue
+		}
+		if record.Status == ReviewPending {
+			page.PendingCount++
+		}
+		if record.Status == ReviewApproved && record.Error != "" {
+			page.FailedCount++
+		}
+		if query.Status != "ALL" && record.Status != query.Status && !(query.Status == "" && record.Status == ReviewPending) {
 			continue
 		}
 		items = append(items, record)
@@ -307,124 +265,10 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 	start := min((page.Page-1)*page.PageSize, len(items))
 	end := min(start+page.PageSize, len(items))
 	page.Items = items[start:end]
+	if err := s.attachReviewTasks(ctx, page.Items); err != nil {
+		return ReleaseReviewPage{}, err
+	}
 	return page, nil
-}
-
-func (s *Service) downloadReviewLocked(ctx context.Context, record *ReleaseReview, applyPolicy ...bool) error {
-	tasks, err := s.reviewTaskMap(ctx)
-	if err != nil {
-		return err
-	}
-	if tasks[reviewCode(record.Code)] != nil {
-		return s.queueReviewTaskLocked(ctx, record, tasks)
-	}
-	sceneID := record.SceneID
-	if sceneID == "" {
-		prefix := "stashbox:" + endpointKey(strings.TrimPrefix(record.Source, "stash-box:")) + ":"
-		sceneID = strings.TrimPrefix(record.Key, prefix)
-		if sceneID == record.Key {
-			sceneID = ""
-		}
-	}
-	record.SceneID = sceneID
-	inLibrary, err := s.stashSceneExistsForRelease(ctx, Release{Key: record.Key, Source: record.Source, SceneID: sceneID})
-	if err != nil {
-		return err
-	}
-	if inLibrary {
-		record.Status = ReviewInLibrary
-		record.Error = ""
-		return nil
-	}
-	if record.Film == nil && record.SceneID != "" {
-		client, ok := s.metadata.Get(strings.TrimPrefix(record.Source, "stash-box:"))
-		if !ok {
-			return errors.New("subscription: release metadata source unavailable")
-		}
-		scene, err := client.FindSceneByID(ctx, record.SceneID)
-		if err != nil {
-			return err
-		}
-		if scene == nil {
-			return errors.New("subscription: release metadata not found")
-		}
-		record.Date = stringValue(scene.Date)
-		record.Film = metadata.FilmSnapshot(strings.TrimPrefix(record.Source, "stash-box:"), scene)
-		record.Code = stringValue(scene.Code)
-		record.Title = stringValue(scene.Title)
-		if len(applyPolicy) > 0 && applyPolicy[0] && record.ReviewedAt == nil {
-			evaluation, _ := evaluateReleasePolicy(s.currentReleasePolicy(), s.now(), nil, scene)
-			record.Classification, record.PerformerCount, record.PerformerNames = evaluation.Classification, evaluation.PerformerCount, evaluation.PerformerNames
-			record.Decision, record.DecisionReason = evaluation.Decision, evaluation.DecisionReason
-			if record.Decision != ReleaseDecisionDownloaded {
-				record.Status = reviewStatus(record.RecordedRelease, false)
-				clearReleaseFailure(record)
-				return nil
-			}
-		}
-		if err := releasedate.Check(record.Date, s.now(), s.timezone()); err == releasedate.ErrNotReleased {
-			return err
-		}
-	}
-	return s.queueReviewTaskLocked(ctx, record, tasks)
-}
-
-// Both callers have checked library membership before requesting a task.
-func (s *Service) queueReviewTaskLocked(ctx context.Context, record *ReleaseReview, tasks map[string]*taskruntime.Task) error {
-	if err := releasedate.Check(record.Date, s.now(), s.timezone()); err == releasedate.ErrNotReleased {
-		return err
-	}
-
-	if strings.TrimSpace(record.Code) == "" {
-		return errors.New("subscription: release code is missing")
-	}
-	if task := tasks[reviewCode(record.Code)]; task != nil {
-		if !reviewTaskMatches(*record, task) {
-			return taskruntime.ErrDuplicateCodeTask
-		}
-		record.TaskID = task.ID
-		record.Status = ReviewDownloaded
-		record.Error = ""
-		return nil
-	}
-	if s.taskCreator == nil {
-		return errors.New("subscription: task creation is not configured")
-	}
-	target := reviewFilm(*record)
-	if record.Film != nil {
-		target = record.Film.Clone()
-	}
-	task, err := s.taskCreator.QueueSubscriptionRelease(ctx, target)
-	if task != nil {
-		tasks[reviewCode(record.Code)] = task
-		record.TaskID = task.ID
-		record.Status = ReviewDownloaded
-		record.Decision = ReleaseDecisionDownloaded
-		record.Error = ""
-		return nil
-	}
-	if errors.Is(err, taskruntime.ErrDuplicateLibraryCode) {
-		record.Status = ReviewInLibrary
-		record.Error = ""
-		return nil
-	}
-	if errors.Is(err, taskruntime.ErrDuplicateCodeTask) {
-		currentTasks, listErr := s.reviewTaskMap(ctx)
-		if listErr != nil {
-			return listErr
-		}
-		if existing := currentTasks[reviewCode(record.Code)]; reviewTaskMatches(*record, existing) {
-			tasks[reviewCode(record.Code)] = existing
-			record.TaskID = existing.ID
-			record.Status = ReviewDownloaded
-			record.Error = ""
-			return nil
-		}
-	}
-	if err == nil {
-		err = errors.New("subscription: task creation returned no task")
-	}
-	return err
 }
 
 func (s *Service) ProcessReleaseReviews(ctx context.Context, keys []string, action ReviewAction) (ReleaseReviewPayload, error) {
@@ -440,75 +284,71 @@ func (s *Service) ProcessReleaseReviews(ctx context.Context, keys []string, acti
 	if err != nil {
 		return ReleaseReviewPayload{}, err
 	}
-	if err := s.reconcileReviewTasksLocked(ctx, records); err != nil {
+	if err = s.resolvePendingReviews(ctx, records); err != nil {
 		return ReleaseReviewPayload{}, err
 	}
 	payload := ReleaseReviewPayload{Results: []ReleaseReviewResult{}}
-	seen := make(map[string]bool)
+	seen := map[string]bool{}
 	for _, key := range keys {
 		if seen[key] {
 			continue
 		}
 		seen[key] = true
 		result := ReleaseReviewResult{Key: key, Outcome: "SKIPPED", ReasonCode: "ALREADY_HANDLED"}
-		record, exists := records[key]
+		r, exists := records[key]
 		if !exists {
-			result.Outcome = "FAILED"
-			result.ReasonCode = "NOT_FOUND"
+			result.Outcome, result.ReasonCode = "FAILED", "NOT_FOUND"
 		} else if ctx.Err() != nil {
-			result.Outcome = "FAILED"
-			result.ReasonCode = "CANCELLED"
+			result.Outcome, result.ReasonCode = "FAILED", "CANCELLED"
 		} else {
-			allowed := record.Status == ReviewPending || record.Status == ReviewFailed
-			if action == ReviewReconsider {
-				allowed = record.Status == ReviewRejected || record.Status == ReviewSkipped
-			}
+			allowed := action == ReviewReconsider && r.Status != ReviewPending || action == ReviewReject && (r.Status == ReviewPending || r.Status == ReviewApproved) || action == ReviewDownload && (r.Status == ReviewPending || r.Status == ReviewApproved)
 			if allowed {
-				now := s.now().UTC()
-				record.ReviewedAt = &now
-				record.Error = ""
+				r.Error, r.FailureCode = "", ""
+				r.UpdatedAt = s.now().UTC()
 				switch action {
-				case ReviewReconsider:
-					clearReleaseFailure(&record)
-					record.Status = ReviewPending
-					record.Decision = ReleaseDecisionQueued
-					record.DecisionReason = "user_reconsidered"
-				case ReviewReject:
-					clearReleaseFailure(&record)
-					record.Status = ReviewRejected
-					record.DecisionReason = "user_rejected"
 				case ReviewDownload:
-					if err := s.downloadReviewLocked(ctx, &record); err != nil {
-						s.failReleaseReview(&record, err)
-					} else {
-						clearReleaseFailure(&record)
+					r.Status = ReviewApproved
+				case ReviewReject:
+					r.Status = ReviewRejected
+				case ReviewReconsider:
+					r.Status = ReviewPending
+				}
+				// Save the decision before task creation. A failed save must never admit a task.
+				if err = s.reviews.PutReleaseReviews(ctx, []ReleaseReview{r}); err != nil {
+					result.Outcome, result.ReasonCode = "FAILED", "SAVE_FAILED"
+				} else {
+					result.Outcome, result.ReasonCode = "SUCCEEDED", "UPDATED"
+					records[key] = r
+					switch action {
+					case ReviewReject:
+						result.ReasonCode = "REJECTED"
+					case ReviewReconsider:
+						result.ReasonCode = "RECONSIDERED"
+					case ReviewDownload:
+						attempt := releaseHistory{RecordedRelease: r.RecordedRelease, SceneID: r.SceneID, ImageURL: r.ImageURL, Performers: r.Performers}
+						attempt.Film = nil
+						if err = s.downloadHistoryLocked(ctx, &attempt); err != nil {
+							s.failReleaseHistory(&attempt, err)
+							r.Error, r.FailureCode = attempt.Error, attempt.FailureCode
+							result.Outcome, result.ReasonCode = "FAILED", "TASK_CREATION_FAILED"
+						} else {
+							r.TaskID = attempt.TaskID
+							r.InLibrary = attempt.Status == historyInLibrary
+							result.ReasonCode = "DOWNLOAD_READY"
+							if r.InLibrary {
+								result.ReasonCode = "ALREADY_IN_LIBRARY"
+							}
+						}
+						r.UpdatedAt = s.now().UTC()
+						if err = s.reviews.PutReleaseReviews(ctx, []ReleaseReview{r}); err != nil {
+							result.Outcome, result.ReasonCode = "FAILED", "SAVE_FAILED"
+						} else {
+							records[key] = r
+						}
 					}
 				}
-				result.Outcome = "SUCCEEDED"
-				result.ReasonCode = "UPDATED"
-				switch record.Status {
-				case ReviewDownloaded:
-					result.ReasonCode = "DOWNLOAD_READY"
-				case ReviewInLibrary:
-					result.ReasonCode = "ALREADY_IN_LIBRARY"
-				case ReviewRejected:
-					result.ReasonCode = "REJECTED"
-				case ReviewPending:
-					result.ReasonCode = "RECONSIDERED"
-				}
-				if record.Status == ReviewFailed {
-					result.Outcome = "FAILED"
-					result.ReasonCode = "TASK_CREATION_FAILED"
-				}
-				if err := s.reviews.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
-					result.Outcome = "FAILED"
-					result.ReasonCode = "SAVE_FAILED"
-					record.Error = err.Error()
-				} else {
-					records[key] = record
-				}
 			}
-			result.Release = &record
+			result.Release = &r
 		}
 		switch result.Outcome {
 		case "SUCCEEDED":
@@ -520,77 +360,6 @@ func (s *Service) ProcessReleaseReviews(ctx context.Context, keys []string, acti
 		}
 		payload.Results = append(payload.Results, result)
 	}
-	// Publish after decisions are durable. Actor pages re-read their exact counts.
-	for _, state := range s.reviewPerformerSnapshots(ctx, records) {
-		copy := state
-		s.publishEvent(PerformerSubscriptionEventUpdated, state.Performer.ID, &copy)
-	}
+	s.publishReviewChanges(records)
 	return payload, nil
-}
-
-func applyReviewSummary(item *SubscribedPerformer, records map[string]ReleaseReview) {
-	item.ReviewReleaseCount = 0
-	item.PendingReleaseCount = 0
-	item.ProcessedReleaseCount = 0
-	recent := make([]RecordedRelease, 0)
-	for _, record := range records {
-		for _, actor := range record.Performers {
-			if actor.ID == item.Performer.ID {
-				if record.Status == ReviewPending {
-					item.ReviewReleaseCount++
-				}
-				if record.Status == ReviewDownloaded || record.Status == ReviewInLibrary {
-					item.ProcessedReleaseCount++
-				} else {
-					item.PendingReleaseCount++
-				}
-				recent = append(recent, record.RecordedRelease)
-				break
-			}
-		}
-	}
-	sort.Slice(recent, func(i, j int) bool {
-		if recent[i].SeenAt.Equal(recent[j].SeenAt) {
-			return recent[i].Key < recent[j].Key
-		}
-		return recent[i].SeenAt.After(recent[j].SeenAt)
-	})
-	item.RecentReleases = trimRecordedReleases(recent, 10)
-}
-
-func (s *Service) applyStoredReviewSummary(ctx context.Context, item *SubscribedPerformer) {
-	rows, err := s.reviews.ListReleaseReviews(ctx)
-	if err != nil {
-		return
-	}
-	records := make(map[string]ReleaseReview, len(rows))
-	for _, row := range rows {
-		records[row.Key] = row
-	}
-	if len(records) > 0 {
-		applyReviewSummary(item, records)
-	}
-}
-
-func (s *Service) reviewPerformerSnapshots(ctx context.Context, records map[string]ReleaseReview) []SubscribedPerformer {
-	actors, err := s.stash.AllPerformers(ctx)
-	if err != nil {
-		return nil
-	}
-	out := make([]SubscribedPerformer, 0)
-	for _, actor := range actors {
-		item := performerFromStash(actor, s.customFieldKey)
-		item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
-		if !item.Subscribed {
-			continue
-		}
-		state, err := s.store.Get(ctx, item.ID)
-		if err != nil {
-			continue
-		}
-		snapshot := buildSubscribedPerformer(item, state)
-		applyReviewSummary(&snapshot, records)
-		out = append(out, snapshot)
-	}
-	return out
 }

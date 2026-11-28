@@ -51,7 +51,7 @@ func TestUpcomingFuturePostponementOutageAndRelease(t *testing.T) {
 	if err != nil || page.TotalCount != 1 || tasks.calls != 0 {
 		t.Fatalf("future page=%+v tasks=%d err=%v", page, tasks.calls, err)
 	}
-	reviews, _ := store.ListReleaseReviews(ctx)
+	reviews, _ := store.ListReleaseHistory(ctx)
 	if len(reviews) != 0 {
 		t.Fatal("future release created review")
 	}
@@ -127,10 +127,10 @@ func TestUpcomingUsesLatestPolicyAndSubscription(t *testing.T) {
 			if _, err := s.RefreshUpcomingRelease(ctx, due[0].Release.Key); err != nil {
 				t.Fatal(err)
 			}
-			reviews, _ := store.ListReleaseReviews(ctx)
-			want := ReviewPending
+			reviews, _ := store.ListReleaseHistory(ctx)
+			want := historyPending
 			if behavior == config.SubscriptionReleaseBehaviorBlock {
-				want = ReviewSkipped
+				want = historySkipped
 			}
 			if len(reviews) != 1 || reviews[0].Status != want || tasks.calls != 0 {
 				t.Fatalf("reviews=%+v calls=%d", reviews, tasks.calls)
@@ -158,7 +158,7 @@ func TestUpcomingRestartReconcilesTaskAndUnknownDateReviews(t *testing.T) {
 			if _, err := s.RefreshUpcomingRelease(ctx, key); err != nil {
 				t.Fatal(err)
 			}
-			reviews, _ := store.ListReleaseReviews(ctx)
+			reviews, _ := store.ListReleaseHistory(ctx)
 			if len(reviews) != 1 || tasks.calls != 0 {
 				t.Fatalf("reviews=%+v calls=%d", reviews, tasks.calls)
 			}
@@ -322,7 +322,7 @@ func TestSubscriptionCheckUpdatesExistingUpcomingBeforeDueWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	record, err = store.GetUpcoming(ctx, first.Release.Key)
-	reviews, reviewErr := store.ListReleaseReviews(ctx)
+	reviews, reviewErr := store.ListReleaseHistory(ctx)
 	if err != nil || reviewErr != nil || tasks.calls != 0 || len(reviews) != 0 || record.NextCheckAt.After(*clock) {
 		t.Fatalf("check must defer due handoff: %+v tasks=%d reviews=%d err=%v/%v", record, tasks.calls, len(reviews), err, reviewErr)
 	}

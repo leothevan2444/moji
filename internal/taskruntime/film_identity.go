@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/leothevan2444/moji/internal/film"
 )
@@ -75,4 +76,61 @@ func (s *Service) ExistingFilmTask(ctx context.Context, target film.Snapshot) (*
 		return nil, ErrDuplicateCodeTask
 	}
 	return t, nil
+}
+
+// FilmTaskIDs returns only links for the requested visible film identities.
+func (s *RelationalTaskStore) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[string]string, error) {
+	out := map[string]string{}
+	for start := 0; start < len(films); start += 100 {
+		var clauses []string
+		var args []any
+		for _, f := range films[start:min(start+100, len(films))] {
+			clauses = append(clauses, `(?,?)`)
+			args = append(args, film.Endpoint(f.Endpoint), f.SceneID)
+		}
+		var rows []struct{ ID, Endpoint, SceneID string }
+		if err := s.core.Reader.SelectContext(ctx, &rows, `SELECT id,json_extract(film_json,'$.Endpoint') AS endpoint,json_extract(film_json,'$.SceneID') AS sceneid FROM tasks WHERE (json_extract(film_json,'$.Endpoint'),json_extract(film_json,'$.SceneID')) IN (`+strings.Join(clauses, ",")+`)`, args...); err != nil {
+			return nil, err
+		}
+		for _, r := range rows {
+			out[(film.Snapshot{Endpoint: r.Endpoint, SceneID: r.SceneID}).Key()] = r.ID
+		}
+	}
+	return out, nil
+}
+func (s *EventingTaskStore) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[string]string, error) {
+	if provider, ok := s.store.(interface {
+		FilmTaskIDs(context.Context, []film.Snapshot) (map[string]string, error)
+	}); ok {
+		return provider.FilmTaskIDs(ctx, films)
+	}
+	out := map[string]string{}
+	for _, f := range films {
+		task, err := s.FindByFilm(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		if task != nil {
+			out[f.Key()] = task.ID
+		}
+	}
+	return out, nil
+}
+func (s *Service) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[string]string, error) {
+	if provider, ok := s.store.(interface {
+		FilmTaskIDs(context.Context, []film.Snapshot) (map[string]string, error)
+	}); ok {
+		return provider.FilmTaskIDs(ctx, films)
+	}
+	out := map[string]string{}
+	for _, f := range films {
+		task, err := s.ExistingFilmTask(ctx, f)
+		if err != nil {
+			return nil, err
+		}
+		if task != nil {
+			out[f.Key()] = task.ID
+		}
+	}
+	return out, nil
 }

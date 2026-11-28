@@ -113,31 +113,6 @@ func Prepare(ctx context.Context, sourcePath, cachePath, destination string) (re
 	}
 	legacy := subscription.NewLegacyReader(source)
 	current := subscription.NewManagedStore(manager.Core)
-	reviews, err := legacy.ListReleaseReviews(ctx)
-	if err != nil {
-		return result, err
-	}
-	if err := current.PutReleaseReviews(ctx, reviews); err != nil {
-		return result, err
-	}
-	loadedReviews, err := current.ListReleaseReviews(ctx)
-	if err != nil {
-		return result, err
-	}
-	// Typed FKs clear associations to tasks already deleted in the legacy store;
-	// the untouched record_json retains the original historical identifier.
-	knownTasks := map[string]bool{}
-	for _, task := range tasks {
-		knownTasks[task.ID] = true
-	}
-	for i := range reviews {
-		if !knownTasks[reviews[i].TaskID] {
-			reviews[i].TaskID = ""
-		}
-	}
-	if err := sameJSON(reviews, loadedReviews, "release reviews"); err != nil {
-		return result, err
-	}
 	runs, err := legacy.LoadCheckRuns(ctx)
 	if err != nil {
 		return result, err

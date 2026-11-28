@@ -107,3 +107,12 @@ func (s *Service) timezone() string {
 	}
 	return apptime.DefaultTimezone
 }
+
+func (s *Service) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[string]string, error) {
+	if provider, ok := s.taskRuntime.(interface {
+		FilmTaskIDs(context.Context, []film.Snapshot) (map[string]string, error)
+	}); ok {
+		return provider.FilmTaskIDs(ctx, films)
+	}
+	return map[string]string{}, nil
+}

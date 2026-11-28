@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { CardSelectionControl } from "../common/CardSelectionControl";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { SceneArtwork } from "../common/SceneArtwork";
@@ -33,12 +34,13 @@ function performerSceneSourceLabel(scene: StashPerformerSceneEntry) {
 export function PerformerSceneCard({ scene, page }: { scene: StashPerformerSceneEntry; page: Pick<PerformersPageProps, "sceneSelectionMode" | "selectedSceneKeys" | "pendingSceneKeys" | "onToggleSceneSelection" | "onOpenTask" | "onQueueScene">; }) {
   const { t } = useTranslation();
   const { sceneSelectionMode, selectedSceneKeys, pendingSceneKeys, onToggleSceneSelection, onOpenTask, onQueueScene } = page;
-  const selected = sceneSelectionMode && !scene.upcomingState && selectedSceneKeys.includes(scene.key);
+  const hasReview = Boolean(scene.reviewStatus && scene.reviewStatus !== "RESOLVED");
+  const selected = sceneSelectionMode && !hasReview && !scene.upcomingState && selectedSceneKeys.includes(scene.key);
   const pendingSingleQueue = pendingSceneKeys.includes(scene.key);
-  const selectable = sceneSelectionMode && !scene.inLibrary && !scene.mojiTask && !scene.upcomingState && !pendingSingleQueue;
+  const selectable = sceneSelectionMode && !scene.inLibrary && !scene.mojiTask && !scene.upcomingState && !hasReview && !pendingSingleQueue;
   const upcomingLabel = t(scene.upcomingState === "UNCONFIRMED" ? "upcoming.unconfirmed" : scene.upcomingState === "HANDOFF_PENDING" ? "performerUi.releaseProcessing" : "performerUi.upcoming");
   const unavailableReason = scene.inLibrary ? t("performerUi.inLibrary") : scene.mojiTask ? performerSceneTaskLabel(scene.mojiTask)
-    : scene.upcomingState ? upcomingLabel : pendingSingleQueue ? t("performerUi.creating") : undefined;
+    : scene.upcomingState ? upcomingLabel : hasReview ? t(`releaseReview.states.${scene.reviewStatus}`) : pendingSingleQueue ? t("performerUi.creating") : undefined;
   return (
     <article
       key={scene.key}
@@ -107,6 +109,10 @@ export function PerformerSceneCard({ scene, page }: { scene: StashPerformerScene
             <span className={`status-chip performer-scene-card__business-state performer-scene-card__upcoming ${scene.upcomingState === "UNCONFIRMED" ? "tone-warn" : "tone-info"}`}>
               {upcomingLabel}
             </span>
+          ) : hasReview ? (
+            <Link className="status-chip performer-scene-card__business-state tone-warn" to={`/performers/review?status=ALL&q=${encodeURIComponent(scene.code || scene.title || "")}`} onClick={event => event.stopPropagation()}>
+              {t(`releaseReview.states.${scene.reviewStatus}`)}
+            </Link>
           ) : (
             <button
               type="button"

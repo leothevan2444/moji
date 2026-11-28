@@ -41,10 +41,10 @@ func temporaryReleaseFailure(err error) bool {
 	return false
 }
 
-// ProcessDueReviewRetries retries only explicitly scheduled transient failures.
+// ProcessDueReleaseRetries retries only explicitly scheduled transient failures.
 // Manual checks can additionally retry failures requiring user intervention.
-func (s *Service) ProcessDueReviewRetries(ctx context.Context) error {
-	store, ok := s.reviews.(releaseRetryStore)
+func (s *Service) ProcessDueReleaseRetries(ctx context.Context) error {
+	store, ok := s.history.(releaseRetryStore)
 	if !ok {
 		return nil
 	}
@@ -59,11 +59,11 @@ func (s *Service) ProcessDueReviewRetries(ctx context.Context) error {
 		s.reviewMu.Lock()
 		err := func() error {
 			defer s.reviewMu.Unlock()
-			r, err := store.GetReleaseReview(ctx, candidate.Key)
+			r, err := store.GetReleaseHistory(ctx, candidate.Key)
 			if err != nil {
 				return err
 			}
-			if r == nil || r.Status != ReviewFailed || r.NextRetryAt == nil || r.NextRetryAt.After(s.now()) {
+			if r == nil || r.Status != historyFailed || r.NextRetryAt == nil || r.NextRetryAt.After(s.now()) {
 				return nil
 			}
 			active := false
@@ -79,20 +79,23 @@ func (s *Service) ProcessDueReviewRetries(ctx context.Context) error {
 			}
 			if !active {
 				r.NextRetryAt = nil
-				return s.reviews.PutReleaseReviews(ctx, []ReleaseReview{*r})
+				return s.history.PutReleaseHistory(ctx, []releaseHistory{*r})
 			}
 			attemptCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-			err = s.downloadReviewLocked(attemptCtx, r, true)
+			err = s.downloadHistoryLocked(attemptCtx, r, true)
 			cancel()
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
 			if err != nil {
-				s.failReleaseReview(r, err)
+				s.failReleaseHistory(r, err)
 			} else {
-				clearReleaseFailure(r)
+				clearHistoryFailure(r)
 			}
-			if err := s.reviews.PutReleaseReviews(ctx, []ReleaseReview{*r}); err != nil {
+			if err := s.ensureManualReview(ctx, *r); err != nil {
+				return err
+			}
+			if err := s.history.PutReleaseHistory(ctx, []releaseHistory{*r}); err != nil {
 				return err
 			}
 			for _, p := range r.Performers {
@@ -126,14 +129,14 @@ func releaseFailureCode(err error) string {
 	}
 }
 
-func clearReleaseFailure(record *ReleaseReview) {
+func clearHistoryFailure(record *releaseHistory) {
 	record.Error, record.FailureCode = "", ""
 	record.NextRetryAt = nil
 	record.RetryAttempts = 0
 }
 
-func (s *Service) failReleaseReview(record *ReleaseReview, err error) {
-	record.Status, record.Error, record.FailureCode = ReviewFailed, err.Error(), releaseFailureCode(err)
+func (s *Service) failReleaseHistory(record *releaseHistory, err error) {
+	record.Status, record.Error, record.FailureCode = historyFailed, err.Error(), releaseFailureCode(err)
 	var response *clientv2.ErrorResponse
 	if errors.As(err, &response) && response.NetworkError != nil {
 		record.Error = fmt.Sprintf("upstream HTTP %d", response.NetworkError.Code)
@@ -150,10 +153,10 @@ func (s *Service) failReleaseReview(record *ReleaseReview, err error) {
 	}
 }
 
-func failedReviewsForPerformer(records map[string]ReleaseReview, id string) []string {
+func failedHistoryForPerformer(records map[string]releaseHistory, id string) []string {
 	keys := []string{}
 	for key, r := range records {
-		if r.Status != ReviewFailed {
+		if r.Status != historyFailed {
 			continue
 		}
 		for _, p := range r.Performers {
@@ -179,7 +182,7 @@ func (s *Service) manualCheck(ctx context.Context) bool {
 	return false
 }
 
-func (s *Service) retryCheckReleases(ctx context.Context, id string, keys []string, records, updates map[string]ReleaseReview, details *CheckDetails) error {
+func (s *Service) retryCheckReleases(ctx context.Context, id string, keys []string, records, updates map[string]releaseHistory, details *CheckDetails) error {
 	if details == nil {
 		return nil
 	}
@@ -193,11 +196,11 @@ func (s *Service) retryCheckReleases(ctx context.Context, id string, keys []stri
 			return err
 		}
 		r := records[key]
-		if r.Status != ReviewFailed {
-			if r.Status == ReviewDownloaded || r.Status == ReviewInLibrary {
+		if r.Status != historyFailed {
+			if r.Status == historyDownloaded || r.Status == historyInLibrary {
 				details.RetryAttempted++
 				details.RetrySucceeded++
-				clearReleaseFailure(&r)
+				clearHistoryFailure(&r)
 				records[key], updates[key] = r, r
 				details.add(r, "HISTORICAL_RETRY", string(r.Status))
 			}
@@ -210,21 +213,24 @@ func (s *Service) retryCheckReleases(ctx context.Context, id string, keys []stri
 		}
 		details.RetryAttempted++
 		attemptCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
-		err := s.downloadReviewLocked(attemptCtx, &r, true)
+		err := s.downloadHistoryLocked(attemptCtx, &r, true)
 		cancel()
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err != nil {
-			s.failReleaseReview(&r, err)
+			s.failReleaseHistory(&r, err)
 			details.RetryFailed++
 		} else {
-			clearReleaseFailure(&r)
+			clearHistoryFailure(&r)
 			details.RetrySucceeded++
 		}
 		// Each completed attempt is durable before the next external lookup. A
 		// restarted check reconciles a previously accepted task by film identity.
-		if err := s.reviews.PutReleaseReviews(ctx, []ReleaseReview{r}); err != nil {
+		if err := s.ensureManualReview(ctx, r); err != nil {
+			return err
+		}
+		if err := s.history.PutReleaseHistory(ctx, []releaseHistory{r}); err != nil {
 			return err
 		}
 		records[key], updates[key] = r, r

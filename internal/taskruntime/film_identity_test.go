@@ -3,6 +3,7 @@ package taskruntime
 import (
 	"context"
 	"errors"
+	"github.com/leothevan2444/moji/internal/film"
 	"testing"
 	"time"
 )
@@ -19,6 +20,17 @@ func TestFilmSnapshotRoundTripIdentityAndImmutability(t *testing.T) {
 	loaded, err := store.FindByFilm(ctx, *target)
 	if err != nil || loaded.Film == nil || loaded.Film.Code != target.Code {
 		t.Fatal("film snapshot lost", err)
+	}
+	other := *target
+	other.Endpoint = "https://other.example/graphql"
+	requested := make([]film.Snapshot, 102)
+	for i := range requested {
+		requested[i] = other
+	}
+	requested[101] = *target
+	links, err := store.FilmTaskIDs(ctx, requested)
+	if err != nil || len(links) != 1 || links[target.Key()] != task.ID {
+		t.Fatalf("bounded identity lookup mixed sources or skipped a batch: %+v %v", links, err)
 	}
 	copy := cloneTask(loaded)
 	copy.Film.SceneID = "other"

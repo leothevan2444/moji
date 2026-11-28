@@ -1027,7 +1027,6 @@ type ReleasePolicyPatchInput struct {
 
 type ReleaseReview struct {
 	FailureCode    *string                   `json:"failureCode,omitempty"`
-	NextRetryAt    *string                   `json:"nextRetryAt,omitempty"`
 	Key            string                    `json:"key"`
 	Code           string                    `json:"code"`
 	Title          string                    `json:"title"`
@@ -1041,7 +1040,7 @@ type ReleaseReview struct {
 	Error          *string                   `json:"error,omitempty"`
 	TaskID         *string                   `json:"taskId,omitempty"`
 	SeenAt         string                    `json:"seenAt"`
-	ReviewedAt     *string                   `json:"reviewedAt,omitempty"`
+	UpdatedAt      string                    `json:"updatedAt"`
 	Performers     []*ReleaseReviewPerformer `json:"performers"`
 	PerformerNames []string                  `json:"performerNames"`
 }
@@ -1430,6 +1429,7 @@ type StashPerformerScene struct {
 	StashIds            []*StashSceneID         `json:"stashIds"`
 	MojiTask            *PerformerSceneTask     `json:"mojiTask,omitempty"`
 	UpcomingState       *string                 `json:"upcomingState,omitempty"`
+	ReviewStatus        *ReleaseReviewStatus    `json:"reviewStatus,omitempty"`
 }
 
 type StashPerformerSceneConnection struct {
@@ -3456,28 +3456,24 @@ func (e ReleaseReviewAction) MarshalJSON() ([]byte, error) {
 type ReleaseReviewStatus string
 
 const (
-	ReleaseReviewStatusAll        ReleaseReviewStatus = "ALL"
-	ReleaseReviewStatusPending    ReleaseReviewStatus = "PENDING"
-	ReleaseReviewStatusDownloaded ReleaseReviewStatus = "DOWNLOADED"
-	ReleaseReviewStatusRejected   ReleaseReviewStatus = "REJECTED"
-	ReleaseReviewStatusSkipped    ReleaseReviewStatus = "SKIPPED"
-	ReleaseReviewStatusFailed     ReleaseReviewStatus = "FAILED"
-	ReleaseReviewStatusInLibrary  ReleaseReviewStatus = "IN_LIBRARY"
+	ReleaseReviewStatusAll      ReleaseReviewStatus = "ALL"
+	ReleaseReviewStatusPending  ReleaseReviewStatus = "PENDING"
+	ReleaseReviewStatusApproved ReleaseReviewStatus = "APPROVED"
+	ReleaseReviewStatusRejected ReleaseReviewStatus = "REJECTED"
+	ReleaseReviewStatusResolved ReleaseReviewStatus = "RESOLVED"
 )
 
 var AllReleaseReviewStatus = []ReleaseReviewStatus{
 	ReleaseReviewStatusAll,
 	ReleaseReviewStatusPending,
-	ReleaseReviewStatusDownloaded,
+	ReleaseReviewStatusApproved,
 	ReleaseReviewStatusRejected,
-	ReleaseReviewStatusSkipped,
-	ReleaseReviewStatusFailed,
-	ReleaseReviewStatusInLibrary,
+	ReleaseReviewStatusResolved,
 }
 
 func (e ReleaseReviewStatus) IsValid() bool {
 	switch e {
-	case ReleaseReviewStatusAll, ReleaseReviewStatusPending, ReleaseReviewStatusDownloaded, ReleaseReviewStatusRejected, ReleaseReviewStatusSkipped, ReleaseReviewStatusFailed, ReleaseReviewStatusInLibrary:
+	case ReleaseReviewStatusAll, ReleaseReviewStatusPending, ReleaseReviewStatusApproved, ReleaseReviewStatusRejected, ReleaseReviewStatusResolved:
 		return true
 	}
 	return false

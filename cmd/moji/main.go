@@ -419,6 +419,7 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		}
 		performerService.SetTimezone(timezone)
 		performerService.SetUpcomingStateReader(subscriptionService)
+		performerService.SetReviewStateReader(subscriptionService)
 		resolver.Performer = performerService
 		resolver.Discovery = discovery.NewService(metadataService, taskFlowService, stashBoxImage)
 	}

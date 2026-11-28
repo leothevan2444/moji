@@ -27,11 +27,15 @@ type TaskLister interface {
 type UpcomingStateReader interface {
 	UpcomingReleaseStates(context.Context, []string) (map[string]string, error)
 }
+type ReviewStateReader interface {
+	ReviewReleaseStates(context.Context, []film.Snapshot) (map[string]string, error)
+}
 type StashImageProxy func(context.Context, string) string
 type StashBoxImageProxy func(context.Context, string, string) string
 
 type Service struct {
 	upcomingStates   UpcomingStateReader
+	reviewStates     ReviewStateReader
 	timezoneProvider func() string
 	reads            singleflight.Group
 	stash            StashClient
@@ -127,3 +131,5 @@ func endpointKey(v string) string {
 func (s *Service) SetTimezone(provider func() string) { s.timezoneProvider = provider }
 
 func (s *Service) SetUpcomingStateReader(reader UpcomingStateReader) { s.upcomingStates = reader }
+
+func (s *Service) SetReviewStateReader(reader ReviewStateReader) { s.reviewStates = reader }

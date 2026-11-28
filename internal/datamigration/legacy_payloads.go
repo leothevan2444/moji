@@ -14,23 +14,12 @@ import (
 // Legacy payloads have no independent version column. Refuse unknown fields
 // instead of silently dropping a newer producer's persisted business state.
 func validateLegacyPayloads(ctx context.Context, source *sqlx.DB) error {
-	var reviews []struct {
-		Key string `db:"release_key"`
-		Raw string `db:"record_json"`
-	}
-	if err := source.SelectContext(ctx, &reviews, "SELECT release_key,record_json FROM subscription_release_reviews"); err != nil {
+	var reviews int
+	if err := source.GetContext(ctx, &reviews, "SELECT count(*) FROM subscription_release_reviews"); err != nil {
 		return err
 	}
-	for _, row := range reviews {
-		var review subscription.ReleaseReview
-		decoder := json.NewDecoder(strings.NewReader(row.Raw))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&review); err != nil {
-			return fmt.Errorf("migration: unsupported legacy review payload %q: %w", row.Key, err)
-		}
-		if review.Key != row.Key {
-			return errors.New("migration: legacy review key disagrees with payload")
-		}
+	if reviews > 0 {
+		return errors.New("migration: legacy release reviews require manual conversion before preparation")
 	}
 	var runs []struct{ ID, Payload string }
 	if err := source.SelectContext(ctx, &runs, "SELECT id,payload FROM subscription_check_runs"); err != nil {

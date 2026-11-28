@@ -4,9 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
-	"strings"
-	"sync"
+
 	"testing"
 	"time"
 
@@ -36,7 +34,7 @@ func (f *reviewTestTasks) QueueSubscriptionRelease(_ context.Context, target fil
 	return task, nil
 }
 func reviewTestRecord(key string, status ReviewStatus) ReleaseReview {
-	return ReleaseReview{RecordedRelease: RecordedRelease{Key: key, Code: "ABC-123", Source: "stash-box:https://example.org/graphql", Title: "Movie", Decision: ReleaseDecisionQueued, DecisionReason: "vr_behavior_review", SeenAt: time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC)}, Status: status, Performers: []ReviewPerformer{{ID: "p1", Name: "Actor"}}}
+	return ReleaseReview{RecordedRelease: RecordedRelease{Key: key, Code: "ABC-123", Source: "stash-box:https://example.org/graphql", Title: "Movie", Decision: ReleaseDecisionQueued, DecisionReason: "vr_behavior_review", SeenAt: time.Date(2026, 10, 23, 0, 0, 0, 0, time.UTC)}, SceneID: key, Status: status, Performers: []ReviewPerformer{{ID: "p1", Name: "Actor"}}}
 }
 func reviewTestService(t *testing.T, store Store, tasks *reviewTestTasks) *Service {
 	t.Helper()
@@ -47,250 +45,122 @@ func reviewTestService(t *testing.T, store Store, tasks *reviewTestTasks) *Servi
 	return service
 }
 
-func TestReviewHistorySurvivesSnapshotLimitsUnsubscribeAndRestart(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "reviews.db")
-	store, err := NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	state := &PerformerState{PerformerID: "p1"}
-	for i := 0; i < 40; i++ {
-		record := reviewTestRecord(fmt.Sprintf("r-%02d", i), ReviewPending)
-		state.PendingReleases = append(state.PendingReleases, record.RecordedRelease)
-	}
-	if err := store.Put(ctx, state); err != nil {
-		t.Fatal(err)
-	}
-	tasks := &reviewTestTasks{}
-	service := reviewTestService(t, store, tasks)
-	page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{PageSize: 100})
-	if err != nil || page.PendingCount != 40 {
-		t.Fatalf("migration: %+v %v", page, err)
-	}
-	if _, err := service.ProcessReleaseReviews(ctx, []string{"r-00"}, ReviewReject); err != nil {
-		t.Fatal(err)
-	}
-	state.PendingReleases = state.PendingReleases[15:]
-	if err := store.Put(ctx, state); err != nil {
-		t.Fatal(err)
-	}
-	if err := service.UnsubscribePerformer(ctx, "p1"); err != nil {
-		t.Fatal(err)
-	}
-	store.db.Close()
-	reopened, err := NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.db.Close()
-	service = reviewTestService(t, reopened, tasks)
-	page, err = service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL", PageSize: 100})
-	if err != nil || page.TotalCount != 40 || page.PendingCount != 39 {
-		t.Fatalf("history lost: total=%d pending=%d err=%v", page.TotalCount, page.PendingCount, err)
-	}
-	rejected, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: ReviewRejected})
-	if err != nil || len(rejected.Items) != 1 || rejected.Items[0].ReviewedAt == nil || tasks.calls != 0 {
-		t.Fatalf("rejection lost or created task: %+v %v calls=%d", rejected, err, tasks.calls)
-	}
+func historyTestRecord(key string, status historyStatus) releaseHistory {
+	r := reviewTestRecord(key, ReviewPending)
+	return releaseHistory{RecordedRelease: r.RecordedRelease, SceneID: r.SceneID, Status: status, Performers: r.Performers}
 }
 
-func TestReviewDeduplicatesActorsAndConcurrentDownload(t *testing.T) {
+// A failed task admission must keep approval across restart without creating a
+// background retry or changing the user's decision when a task later appears.
+func TestManualApprovalDurableBeforeAdmissionAndTaskLinksAreDerived(t *testing.T) {
 	ctx := context.Background()
-	store := NewMemoryStore()
-	record := reviewTestRecord("same-scene", ReviewPending)
-	for _, id := range []string{"p1", "p2"} {
-		if err := store.Put(ctx, &PerformerState{PerformerID: id, PendingReleases: []RecordedRelease{record.RecordedRelease}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	tasks := &reviewTestTasks{}
-	service := reviewTestService(t, store, tasks)
-	page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{})
-	if err != nil || page.TotalCount != 1 || len(page.Items[0].Performers) != 2 {
-		t.Fatalf("not deduplicated: %+v %v", page, err)
-	}
-	for _, actor := range page.Performers {
-		if actor.PendingCount != 1 {
-			t.Fatalf("incorrect actor review count: %+v", actor)
-		}
-	}
-	var workers sync.WaitGroup
-	for range 8 {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			if _, err := service.ProcessReleaseReviews(ctx, []string{record.Key}, ReviewDownload); err != nil {
-				t.Error(err)
-			}
-		}()
-	}
-	workers.Wait()
-	if tasks.calls != 1 || len(tasks.tasks) != 1 || tasks.tasks[0].Source != taskruntime.TaskSourceSubscription {
-		t.Fatalf("created duplicate or incorrect task: %+v", tasks)
-	}
-	for _, id := range []string{"p1", "p2"} {
-		page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL", PerformerID: id})
-		if err != nil || page.PendingCount != 0 || page.Items[0].TaskID == "" {
-			t.Fatalf("actor state did not update: %+v %v", page, err)
-		}
-	}
-}
-
-func TestReviewPartialResultsRetryAndReconsider(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	tasks := &reviewTestTasks{failCode: "FAIL-123"}
-	service := reviewTestService(t, store, tasks)
-	ok := reviewTestRecord("ok", ReviewPending)
-	failed := reviewTestRecord("failed", ReviewPending)
-	failed.Code = "FAIL-123"
-	skipped := reviewTestRecord("skipped", ReviewSkipped)
-	skipped.Code = "SKIP-123"
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{ok, failed, skipped}); err != nil {
+	store, _ := managedSubscriptionStore(t)
+	tasks := &reviewTestTasks{failCode: "ABC-123"}
+	s := refreshTaskService(t, store, tasks, "ABC-123")
+	r := reviewTestRecord("manual-abc", ReviewPending)
+	r.SceneID = "ABC-123"
+	if err := store.PutReleaseReviews(ctx, []ReleaseReview{r}); err != nil {
 		t.Fatal(err)
 	}
-	payload, err := service.ProcessReleaseReviews(ctx, []string{"ok", "failed", "missing", "skipped"}, ReviewDownload)
-	if err != nil || payload.SucceededCount != 1 || payload.FailedCount != 2 || payload.SkippedCount != 1 {
-		t.Fatalf("unexpected partial results: %+v %v", payload, err)
+	result, err := s.ProcessReleaseReviews(ctx, []string{r.Key}, ReviewDownload)
+	if err != nil || result.FailedCount != 1 {
+		t.Fatalf("missing failure: %+v %v", result, err)
 	}
-	page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: ReviewFailed})
-	if err != nil || page.PendingCount != 0 || page.FailedCount != 1 || len(page.Items) != 1 || page.Items[0].Error == "" {
-		t.Fatalf("failures mixed into review: %+v %v", page, err)
-	}
-	if _, err := service.ProcessReleaseReviews(ctx, []string{"skipped"}, ReviewReconsider); err != nil {
-		t.Fatal(err)
-	}
-	page, err = service.ListReleaseReviews(ctx, ReleaseReviewQuery{})
-	if err != nil || page.PendingCount != 1 {
-		t.Fatalf("reconsider failed: %+v %v", page, err)
-	}
-	if _, err := service.ProcessReleaseReviews(ctx, []string{"skipped"}, ReviewReject); err != nil {
-		t.Fatal(err)
-	}
-	if tasks.calls != 2 {
-		t.Fatalf("reconsider/reject created a task: calls=%d", tasks.calls)
+	rows, _ := store.ListReleaseReviews(ctx)
+	if rows[0].Status != ReviewApproved || rows[0].Error == "" || rows[0].TaskID != "" {
+		t.Fatalf("approval lost or link persisted: %+v", rows)
 	}
 	tasks.failCode = ""
-	if _, err := service.ProcessReleaseReviews(ctx, []string{"failed"}, ReviewDownload); err != nil {
+	result, err = s.ProcessReleaseReviews(ctx, []string{r.Key}, ReviewDownload)
+	if err != nil || result.SucceededCount != 1 {
+		t.Fatalf("retry: %+v %v", result, err)
+	}
+	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL"})
+	if err != nil || page.Items[0].TaskID == "" || page.Items[0].Status != ReviewApproved {
+		t.Fatalf("live link missing: %+v %v", page, err)
+	}
+	rows, _ = store.ListReleaseReviews(ctx)
+	if rows[0].TaskID != "" || rows[0].Error != "" {
+		t.Fatalf("stored task link or stale failure: %+v", rows)
+	}
+	tasks.tasks = nil
+	page, err = s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL"})
+	if err != nil || page.Items[0].TaskID != "" || page.Items[0].Status != ReviewApproved {
+		t.Fatalf("task deletion changed decision: %+v %v", page, err)
+	}
+	if err = s.ProcessDueReleaseRetries(ctx); err != nil || tasks.calls != 2 {
+		t.Fatalf("manual approval retried automatically: %v calls=%d", err, tasks.calls)
+	}
+}
+
+type decisionSaveFailure struct{ *MemoryStore }
+
+func (s *decisionSaveFailure) PutReleaseReviews(context.Context, []ReleaseReview) error {
+	return errors.New("disk unavailable")
+}
+func TestManualDecisionSaveFailureDoesNotCreateTask(t *testing.T) {
+	ctx := context.Background()
+	base := NewMemoryStore()
+	r := reviewTestRecord("one", ReviewPending)
+	base.PutReleaseReviews(ctx, []ReleaseReview{r})
+	tasks := &reviewTestTasks{}
+	s := reviewTestService(t, &decisionSaveFailure{base}, tasks)
+	result, err := s.ProcessReleaseReviews(ctx, []string{r.Key}, ReviewDownload)
+	if err != nil || result.FailedCount != 1 || tasks.calls != 0 {
+		t.Fatalf("unsaved decision admitted task: %+v %v calls=%d", result, err, tasks.calls)
+	}
+}
+func TestManualReviewLocalCountsAndDecisionsSurviveExternalTask(t *testing.T) {
+	ctx := context.Background()
+	store := NewMemoryStore()
+	tasks := &reviewTestTasks{}
+	s := reviewTestService(t, store, tasks)
+	pending := reviewTestRecord("pending", ReviewPending)
+	pending.Code = "ONEVR-1"
+	rejected := reviewTestRecord("rejected", ReviewRejected)
+	rejected.Code = "OTHER-2"
+	approved := reviewTestRecord("approved", ReviewApproved)
+	approved.Error = "creation failed"
+	store.PutReleaseReviews(ctx, []ReleaseReview{pending, rejected, approved})
+	// Querying stored decisions does not call Stash: no live client is necessary.
+	s.stash = nil
+	yes := true
+	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL", Search: "one", VR: &yes})
+	if err != nil || page.PendingCount != 1 || page.FailedCount != 0 || page.TotalCount != 1 {
+		t.Fatalf("filter counts: %+v %v", page, err)
+	}
+	target := reviewFilm(rejected)
+	tasks.tasks = []*taskruntime.Task{{ID: "external", Code: rejected.Code, Film: &target}}
+	if err = s.SynchronizeReleaseReviewTasks(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if tasks.calls != 3 {
-		t.Fatal("failed task was not retried")
-	}
-}
-
-type reviewFailSaveStore struct {
-	*MemoryStore
-	fail bool
-}
-
-func (s *reviewFailSaveStore) PutReleaseReviews(ctx context.Context, records []ReleaseReview) error {
-	for _, record := range records {
-		if s.fail && record.Status == ReviewDownloaded {
-			s.fail = false
-			return errors.New("temporary write failure")
+	rows, _ := store.ListReleaseReviews(ctx)
+	for _, r := range rows {
+		if r.Key == rejected.Key && r.Status != ReviewRejected {
+			t.Fatal("external task overwrote rejection")
 		}
 	}
-	return s.MemoryStore.PutReleaseReviews(ctx, records)
-}
-
-func TestReviewRecoversTaskCreatedBeforeDecisionSave(t *testing.T) {
-	ctx := context.Background()
-	store := &reviewFailSaveStore{MemoryStore: NewMemoryStore()}
-	record := reviewTestRecord("r1", ReviewPending)
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
+	target = reviewFilm(pending)
+	tasks.tasks = append(tasks.tasks, &taskruntime.Task{ID: "external2", Code: pending.Code, Film: &target})
+	if err = s.SynchronizeReleaseReviewTasks(ctx); err != nil {
 		t.Fatal(err)
 	}
-	store.fail = true
+	counts, _ := s.PendingReviewPerformerCounts(ctx)
+	if counts["p1"] != 0 {
+		t.Fatalf("resolved pending decision counted: %+v", counts)
+	}
+}
+func TestReviewDoesNotImportActorHistoryOrAutomaticallySkippedReleases(t *testing.T) {
+	ctx := context.Background()
+	store := NewMemoryStore()
 	tasks := &reviewTestTasks{}
-	service := reviewTestService(t, store, tasks)
-	first, err := service.ProcessReleaseReviews(ctx, []string{record.Key}, ReviewDownload)
-	if err != nil || first.FailedCount != 1 {
-		t.Fatalf("save failure not returned: %+v %v", first, err)
-	}
-	if _, err := service.ProcessReleaseReviews(ctx, []string{record.Key}, ReviewDownload); err != nil {
-		t.Fatal(err)
-	}
-	page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: ReviewDownloaded})
-	if err != nil || tasks.calls != 1 || len(page.Items) != 1 || page.Items[0].TaskID == "" {
-		t.Fatalf("recovery created duplicate or lost task: %+v calls=%d err=%v", page, tasks.calls, err)
-	}
-}
-
-func TestReviewLinksManualDownloadsAndFiltersPersistedRecords(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	record := reviewTestRecord("r1", ReviewRejected)
-	record.Code = "ABCVR-123"
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
-		t.Fatal(err)
-	}
-	tasks := &reviewTestTasks{tasks: []*taskruntime.Task{{ID: "manual-task", Code: "ABCVR-123", Film: &film.Snapshot{Endpoint: "https://example.org/graphql", SceneID: record.SceneID, Code: record.Code}, Source: taskruntime.TaskSourceManual}}}
-	service := reviewTestService(t, store, tasks)
-	yes := true
-	page, err := service.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: ReviewDownloaded, VR: &yes, Search: "abcvr", PerformerID: "p1"})
-	if err != nil || len(page.Items) != 1 || page.Items[0].TaskID != "manual-task" || tasks.calls != 0 {
-		t.Fatalf("manual download not linked: %+v %v", page, err)
-	}
-}
-
-func TestReviewDoesNotLinkDifferentFilmWithSameCompleteCode(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	record := reviewTestRecord("same-code", ReviewPending)
-	record.SceneID = "expected-film"
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
-		t.Fatal(err)
-	}
-	tasks := &reviewTestTasks{tasks: []*taskruntime.Task{{ID: "other-task", Code: record.Code, Film: &film.Snapshot{Endpoint: strings.TrimPrefix(record.Source, "stash-box:"), SceneID: "different-film", Code: record.Code}}}}
-	s := reviewTestService(t, store, tasks)
-	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{})
-	if err != nil || len(page.Items) != 1 || page.Items[0].TaskID != "" || page.Items[0].Status != ReviewPending {
-		t.Fatalf("wrong film linked: %+v %v", page, err)
-	}
-	if err := s.queueReviewTaskLocked(ctx, &record, map[string]*taskruntime.Task{reviewCode(record.Code): tasks.tasks[0]}); !errors.Is(err, taskruntime.ErrDuplicateCodeTask) {
-		t.Fatalf("cross-film collision not rejected: %v", err)
-	}
-}
-
-func TestReviewDoesNotCreateTaskForLibraryScene(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	record := reviewTestRecord("library-scene", ReviewPending)
-	record.SceneID = "scene-1"
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
-		t.Fatal(err)
-	}
-	tasks := &reviewTestTasks{}
-	service := reviewTestService(t, store, tasks)
-	service.stash.(*fakeStashClient).scenes = []*stashgraphql.SceneFragment{{ID: "local-1", StashIds: []*stashgraphql.StashIDFragment{{Endpoint: "https://example.org/graphql", StashID: "scene-1"}}}}
-	result, err := service.ProcessReleaseReviews(ctx, []string{record.Key}, ReviewDownload)
-	if err != nil || result.SucceededCount != 1 || result.Results[0].Release.Status != ReviewInLibrary || tasks.calls != 0 {
-		t.Fatalf("download created for library item: %+v calls=%d err=%v", result, tasks.calls, err)
-	}
-}
-
-type offlineReviewCountStash struct{ fakeStashClient }
-
-func (*offlineReviewCountStash) AllPerformers(context.Context) ([]*stashgraphql.PerformerFragment, error) {
-	return nil, errors.New("Stash must not be queried for local review counts")
-}
-func TestPendingReviewPerformerCountsIncludesUnsubscribedWithoutReadingStash(t *testing.T) {
-	ctx := context.Background()
-	store := NewMemoryStore()
-	pending := reviewTestRecord("pending", ReviewPending)
-	pending.Performers = []ReviewPerformer{{ID: "p1"}, {ID: "p2"}, {ID: "p2"}}
-	another := reviewTestRecord("another", ReviewPending)
-	another.Performers = []ReviewPerformer{{ID: "p2"}}
-	rejected := reviewTestRecord("rejected", ReviewRejected)
-	if err := store.PutReleaseReviews(ctx, []ReleaseReview{pending, another, rejected}); err != nil {
-		t.Fatal(err)
-	}
-	service := reviewTestService(t, store, &reviewTestTasks{})
-	service.stash = &offlineReviewCountStash{}
-	counts, err := service.PendingReviewPerformerCounts(ctx)
-	if err != nil || len(counts) != 2 || counts["p1"] != 1 || counts["p2"] != 2 {
-		t.Fatalf("local counts: %+v %v", counts, err)
+	s := refreshTaskService(t, store, tasks, "ABC-123")
+	s.SetReleasePolicy(ReleasePolicyConfig{})
+	// A raw actor snapshot cannot create a manual decision.
+	r := historyTestRecord("old", historyPending)
+	store.Put(ctx, &PerformerState{PerformerID: "p1", PendingReleases: []RecordedRelease{r.RecordedRelease}})
+	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL"})
+	if err != nil || page.TotalCount != 0 {
+		t.Fatalf("imported old actor snapshot: %+v %v", page, err)
 	}
 }

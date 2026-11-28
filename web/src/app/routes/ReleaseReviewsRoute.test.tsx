@@ -40,8 +40,8 @@ describe("release review actions", () => {
 
   it("submits the full cross-page selection and retains failed items", async () => {
     mocks.process.mockResolvedValue({ data: { processReleaseReviews: { succeededCount: 1, skippedCount: 0, failedCount: 1, results: [
-      { key: "one", outcome: "SUCCEEDED", reasonCode: "UPDATED", release: { status: "DOWNLOADED", taskId: "task-1" } },
-      { key: "three", outcome: "FAILED", reasonCode: "TASK_CREATION_FAILED", release: { status: "FAILED", taskId: null } }
+      { key: "one", outcome: "SUCCEEDED", reasonCode: "UPDATED", release: { status: "APPROVED", taskId: "task-1" } },
+      { key: "three", outcome: "FAILED", reasonCode: "TASK_CREATION_FAILED", release: { status: "APPROVED", taskId: null } }
     ] } } });
     setup();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select one" }));

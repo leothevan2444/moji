@@ -330,3 +330,19 @@ describe("persisted upcoming scene state", () => {
   expect(page.onToggleSceneSelection).not.toHaveBeenCalled();
  });
 });
+
+describe("manual review scene states", () => {
+ beforeEach(async () => i18n.changeLanguage("en"));
+ afterEach(() => document.body.replaceChildren());
+ it.each([["PENDING", "Awaiting review"], ["APPROVED", "Approved"], ["REJECTED", "Rejected"]] as const)("opens the shared review for %s instead of creating another task", (reviewStatus, label) => {
+  const scene: StashPerformerSceneEntry = {key:"review-film",primarySource:SceneSource.Stashbox,sourceSceneId:"review-film",title:"Review film",code:"ABC-123",date:"2026-01-01",studioName:"Studio",performerCount:1,tagCount:0,performers:[],tags:[],imageUrl:null,url:null,inLibrary:false,matchedStashSceneId:null,hasStashSource:false,hasStashBoxSource:true,stashBoxSceneId:"review-film",stashBoxEndpoint:"https://example.org/graphql",sourceLabels:["StashBox"],stashIds:[],mojiTask:null,reviewStatus:reviewStatus as NonNullable<StashPerformerSceneEntry["reviewStatus"]>};
+  const page = props({sceneSelectionMode:true});
+  const view=render(<PerformerSceneCard scene={scene} page={page}/>);
+  expect(screen.getByRole("link",{name:label}).getAttribute("href")).toContain("/performers/review?");
+  expect((screen.getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+  expect(screen.queryByRole("button",{name:/Create task/})).toBeNull();
+  view.rerender(<PerformerSceneCard scene={{...scene,inLibrary:true}} page={page}/>);
+  expect(screen.getByText("In library")).toBeTruthy();
+  expect(screen.queryByRole("link",{name:label})).toBeNull();
+ });
+});

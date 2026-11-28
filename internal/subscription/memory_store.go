@@ -7,11 +7,12 @@ import (
 )
 
 type MemoryStore struct {
-	mu        sync.RWMutex
-	states    map[string]*PerformerState
-	checkRuns map[string]CheckRun
-	reviews   map[string]ReleaseReview
-	upcoming  map[string]UpcomingRelease
+	mu             sync.RWMutex
+	states         map[string]*PerformerState
+	checkRuns      map[string]CheckRun
+	reviews        map[string]ReleaseReview
+	releaseHistory map[string]releaseHistory
+	upcoming       map[string]UpcomingRelease
 }
 
 func NewMemoryStore() *MemoryStore {

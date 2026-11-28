@@ -54,6 +54,7 @@ type Service struct {
 	timezoneProvider func() string
 	reviewMu         sync.Mutex
 	reviews          ReleaseReviewStore
+	history          releaseHistoryStore
 	reviewTasks      ReviewTaskLister
 }
 
@@ -128,6 +129,7 @@ func NewService(stash StashClient, source *metadata.Service, taskCreator TaskCre
 		taskCreator:    taskCreator,
 		store:          store,
 		reviews:        reviewStore,
+		history:        store.(releaseHistoryStore),
 		reviewTasks:    taskLister,
 		customFieldKey: DefaultCustomFieldKey,
 		now:            time.Now,
@@ -180,11 +182,11 @@ func (s *Service) ListSubscribedPerformers(ctx context.Context) ([]SubscribedPer
 func (s *Service) BuildSubscribedPerformers(ctx context.Context, performers []performer.Performer) ([]SubscribedPerformer, error) {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
-	records, err := s.reviewRecordsLocked(ctx)
+	records, err := s.historyRecordsLocked(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.reconcileReviewTasksLocked(ctx, records); err != nil {
+	if err := s.reconcileHistoryTasksLocked(ctx, records); err != nil {
 		return nil, err
 	}
 	out := make([]SubscribedPerformer, 0)
@@ -202,7 +204,8 @@ func (s *Service) BuildSubscribedPerformers(ctx context.Context, performers []pe
 		}
 		states[item.ID] = state
 		snapshot := buildSubscribedPerformer(item, state)
-		applyReviewSummary(&snapshot, records)
+		applyHistorySummary(&snapshot, records)
+		s.applyStoredReviewSummary(ctx, &snapshot)
 		out = append(out, snapshot)
 	}
 
@@ -257,6 +260,7 @@ func (s *Service) subscribePerformer(ctx context.Context, performerID string) (S
 	logging.Infof("subscription: subscribed performer %s (%s)", item.ID, item.Name)
 
 	result := buildSubscribedPerformer(item, state)
+	s.applyStoredHistorySummary(ctx, &result)
 	s.applyStoredReviewSummary(ctx, &result)
 	s.publishEvent(PerformerSubscriptionEventCreated, item.ID, &result)
 	return result, nil
@@ -271,7 +275,7 @@ func (s *Service) UnsubscribePerformer(ctx context.Context, performerID string) 
 func (s *Service) unsubscribePerformer(ctx context.Context, performerID string) error {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
-	if _, err := s.reviewRecordsLocked(ctx); err != nil {
+	if _, err := s.historyRecordsLocked(ctx); err != nil {
 		return err
 	}
 	if _, err := s.stash.UpdatePerformerCustomFields(ctx, performerID, nil, []string{s.customFieldKey}); err != nil {
@@ -413,6 +417,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 		}
 		state.LastError = err.Error()
 		result := buildSubscribedPerformer(item, state)
+		s.applyStoredHistorySummary(ctx, &result)
 		s.applyStoredReviewSummary(ctx, &result)
 		logging.Errorf("subscription: refresh failed for performer %s: %v", performerID, err)
 		if errors.Is(err, errNoMatchingStashBoxMapping) {
@@ -444,16 +449,16 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	releases = filtered
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
-	reviewRecords, err := s.reviewRecordsLocked(ctx)
+	reviewRecords, err := s.historyRecordsLocked(ctx)
 	if err != nil {
 		return SubscribedPerformer{}, err
 	}
-	tasks, err := s.reviewTaskMap(ctx)
+	tasks, err := s.historyTaskMap(ctx)
 	if err != nil {
 		return SubscribedPerformer{}, err
 	}
-	historical := failedReviewsForPerformer(reviewRecords, performerID)
-	if err := s.reconcileReviewTasks(ctx, reviewRecords, tasks); err != nil {
+	historical := failedHistoryForPerformer(reviewRecords, performerID)
+	if err := s.reconcileHistoryTasks(ctx, reviewRecords, tasks); err != nil {
 		return SubscribedPerformer{}, err
 	}
 
@@ -465,7 +470,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 		processed[release.Key] = release
 	}
 
-	reviewUpdates := make(map[string]ReleaseReview)
+	reviewUpdates := make(map[string]releaseHistory)
 	existingPending := append([]RecordedRelease(nil), state.PendingReleases...)
 	pending := make([]RecordedRelease, 0)
 	skippedInLibrary := 0
@@ -474,12 +479,12 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 			if details != nil {
 				details.KnownCount++
 			}
-			if addReviewPerformer(&existing, performerID, item.Name) {
+			if addHistoryPerformer(&existing, performerID, item.Name) {
 				reviewUpdates[release.Key] = existing
 			}
 			reviewRecords[release.Key] = existing
 			if _, known := processed[release.Key]; !known {
-				if existing.Status == ReviewDownloaded || existing.Status == ReviewInLibrary {
+				if existing.Status == historyDownloaded || existing.Status == historyInLibrary {
 					state.ProcessedReleases = append(state.ProcessedReleases, existing.RecordedRelease)
 				} else {
 					existingPending = append(existingPending, existing.RecordedRelease)
@@ -533,23 +538,28 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 			}
 		}
 		pending = append(pending, record)
-		reviewRecords[record.Key] = ReleaseReview{RecordedRelease: record, SceneID: release.SceneID, ImageURL: release.ImageURL,
-			Status: reviewStatus(record, false), Performers: []ReviewPerformer{{ID: performerID, Name: item.Name}}}
+		reviewRecords[record.Key] = releaseHistory{RecordedRelease: record, SceneID: release.SceneID, ImageURL: release.ImageURL,
+			Status: historyRecordStatus(record, false), Performers: []ReviewPerformer{{ID: performerID, Name: item.Name}}}
 		reviewUpdates[record.Key] = reviewRecords[record.Key]
 	}
 	if len(pending) > 0 {
 		logging.Infof("subscription: detected %d new releases for performer %s (%s)", len(pending), performerID, performer.Name)
 	}
 
-	archive := make([]ReleaseReview, 0, len(reviewUpdates))
+	archive := make([]releaseHistory, 0, len(reviewUpdates))
 	for _, record := range reviewUpdates {
 		archive = append(archive, record)
 	}
-	if err := s.reviews.PutReleaseReviews(ctx, archive); err != nil {
+	for _, h := range archive {
+		if err := s.ensureManualReview(ctx, h); err != nil {
+			return SubscribedPerformer{}, err
+		}
+	}
+	if err := s.history.PutReleaseHistory(ctx, archive); err != nil {
 		return SubscribedPerformer{}, err
 	}
 
-	reviewUpdates = make(map[string]ReleaseReview)
+	reviewUpdates = make(map[string]releaseHistory)
 	if s.taskCreator != nil {
 		nextPending := append([]RecordedRelease(nil), existingPending...)
 		for i := range pending {
@@ -562,8 +572,8 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 				continue
 			}
 			review := reviewRecords[pending[i].Key]
-			if err := s.queueReviewTaskLocked(ctx, &review, tasks); err != nil {
-				s.failReleaseReview(&review, err)
+			if err := s.queueHistoryTaskLocked(ctx, &review, tasks); err != nil {
+				s.failReleaseHistory(&review, err)
 				if details != nil {
 					details.CreationFailedCount++
 					details.add(review, "NEW_RELEASE", "FAILED")
@@ -575,7 +585,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 				continue
 			}
 			if details != nil {
-				if review.Status == ReviewInLibrary {
+				if review.Status == historyInLibrary {
 					details.InLibraryCount++
 				} else {
 					details.QueuedCount++
@@ -604,7 +614,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	nextPending := make([]RecordedRelease, 0, len(state.PendingReleases))
 	for _, release := range state.PendingReleases {
 		review := reviewRecords[release.Key]
-		if review.Status == ReviewDownloaded || review.Status == ReviewInLibrary {
+		if review.Status == historyDownloaded || review.Status == historyInLibrary {
 			state.ProcessedReleases = append(state.ProcessedReleases, review.RecordedRelease)
 		} else {
 			if review.Key != "" {
@@ -620,7 +630,12 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	for _, record := range reviewUpdates {
 		archive = append(archive, record)
 	}
-	if err := s.reviews.PutReleaseReviews(ctx, archive); err != nil {
+	for _, h := range archive {
+		if err := s.ensureManualReview(ctx, h); err != nil {
+			return SubscribedPerformer{}, err
+		}
+	}
+	if err := s.history.PutReleaseHistory(ctx, archive); err != nil {
 		return SubscribedPerformer{}, err
 	}
 	state.ProcessedReleases = trimRecordedReleases(state.ProcessedReleases, 25)
@@ -638,8 +653,8 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 		skippedInLibrary,
 	)
 	result := buildSubscribedPerformer(item, state)
+	s.applyStoredHistorySummary(ctx, &result)
 	s.applyStoredReviewSummary(ctx, &result)
-	applyReviewSummary(&result, reviewRecords)
 	return result, nil
 }
 

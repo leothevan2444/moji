@@ -3,6 +3,7 @@ package subscription
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/leothevan2444/moji/internal/config"
@@ -656,6 +657,21 @@ func TestRefreshPerformerSkipsStashLookupForKnownRelease(t *testing.T) {
 		t.Fatalf("NewService failed: %v", err)
 	}
 
+	seed, _ := store.List(context.Background())
+	for _, state := range seed {
+		for _, base := range state.PendingReleases {
+			base.Decision = ReleaseDecisionQueued
+			base.Source = "stash-box:" + endpoint
+			h := releaseHistory{RecordedRelease: base, SceneID: strings.TrimPrefix(base.Key, "stashbox:https___javstash.example.org_graphql:"), Status: historyPending, Performers: []ReviewPerformer{{ID: state.PerformerID}}}
+			if err := store.PutReleaseHistory(context.Background(), []releaseHistory{h}); err != nil {
+				t.Fatal(err)
+			}
+			if err := service.ensureManualReview(context.Background(), h); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
 	item, err := service.RefreshSubscribedPerformer(context.Background(), "p1")
 	if err != nil {
 		t.Fatalf("RefreshSubscribedPerformer failed: %v", err)
@@ -844,6 +860,21 @@ func TestRefreshPerformerPollFindsNewReleaseOnLaterPage(t *testing.T) {
 	}, registry, nil, store)
 	if err != nil {
 		t.Fatalf("NewService failed: %v", err)
+	}
+
+	seed, _ := store.List(context.Background())
+	for _, state := range seed {
+		for _, base := range state.PendingReleases {
+			base.Decision = ReleaseDecisionQueued
+			base.Source = "stash-box:" + endpoint
+			h := releaseHistory{RecordedRelease: base, SceneID: strings.TrimPrefix(base.Key, "stashbox:https___javstash.example.org_graphql:"), Status: historyPending, Performers: []ReviewPerformer{{ID: state.PerformerID}}}
+			if err := store.PutReleaseHistory(context.Background(), []releaseHistory{h}); err != nil {
+				t.Fatal(err)
+			}
+			if err := service.ensureManualReview(context.Background(), h); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 
 	item, err := service.RefreshSubscribedPerformer(context.Background(), "p1")

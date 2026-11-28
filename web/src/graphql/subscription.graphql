@@ -156,7 +156,7 @@ query StashPerformerScenes($id: ID!, $input: StashPerformerScenesInput!) {
         endpoint
         stashId
       }
-      upcomingState
+      upcomingState reviewStatus
       mojiTask {
         id
         stage

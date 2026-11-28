@@ -30,7 +30,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 | 数据 | 所有权与关键约束 |
 | --- | --- |
 | 任务影片、文件计划、附件与检查点 | 核心关系表；task_file_plans/task_files 保存计划，task_attachments/task_ingest 等保存附件与入库数据；旧 file_plan_json 只属旧 schema/查询适配 |
-| 订阅、复核和待发行 | 核心库；发行决定与移交状态同事务，关系不随取消订阅丢失 |
+| 订阅、复核和待发行 | 核心库；复核仅存人工生命周期、不存任务关联，自动处理归发行实体；待发行移交与决定同事务，人工关系不随取消订阅丢失 |
 | 活跃度和截止时间 | subscription_performer_state；activity_json 与独立 next_check_at/check_failures，专用更新不重写影片关联，到期 keyset 每批最多 128 |
 | 规则包与选定来源 | core v4–v6；manifest、active/previous、持久 pin 和获取前私密来源，同任务接收原子提交 |
 | 清理执行 | downloader_cleanup_state 与 external_commands；core v9 已删除 download_policies，策略只在 YAML |

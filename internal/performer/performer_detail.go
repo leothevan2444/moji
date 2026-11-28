@@ -667,6 +667,9 @@ func sceneLookupKey(endpoint, stashID string) string {
 }
 
 func (s *Service) attachPerformerSceneUpcoming(ctx context.Context, scenes []Scene) error {
+	if err := s.attachPerformerSceneReviews(ctx, scenes); err != nil {
+		return err
+	}
 	if s.upcomingStates == nil {
 		return nil
 	}
@@ -685,6 +688,26 @@ func (s *Service) attachPerformerSceneUpcoming(ctx context.Context, scenes []Sce
 	}
 	for index := range scenes {
 		scenes[index].UpcomingState = states[scenes[index].Key]
+	}
+	return nil
+}
+
+func (s *Service) attachPerformerSceneReviews(ctx context.Context, scenes []Scene) error {
+	if s.reviewStates == nil {
+		return nil
+	}
+	targets := []film.Snapshot{}
+	for _, scene := range scenes {
+		if scene.HasStashBoxSource && !scene.InLibrary {
+			targets = append(targets, film.Snapshot{Endpoint: scene.StashBoxEndpoint, SceneID: scene.StashBoxSceneID})
+		}
+	}
+	states, err := s.reviewStates.ReviewReleaseStates(ctx, targets)
+	if err != nil {
+		return err
+	}
+	for i, scene := range scenes {
+		scenes[i].ReviewStatus = states[(film.Snapshot{Endpoint: scene.StashBoxEndpoint, SceneID: scene.StashBoxSceneID}).Key()]
 	}
 	return nil
 }

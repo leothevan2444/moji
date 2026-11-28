@@ -36,26 +36,29 @@ func refreshTaskService(t *testing.T, store Store, tasks TaskCreator, codes ...s
 }
 
 func TestRefreshLinksExistingTasksAndRepairsHistoricalFailure(t *testing.T) {
-	for _, snapshot := range []string{"new", "legacy-pending", "review-already-linked"} {
+	for _, snapshot := range []string{"new", "review-already-linked"} {
 		t.Run(snapshot, func(t *testing.T) {
 			ctx := context.Background()
 			store := NewMemoryStore()
 			existing := &taskruntime.Task{ID: "search-task", Code: "URE-114", Film: &film.Snapshot{Endpoint: refreshTaskEndpoint, SceneID: "URE-114", Code: "URE-114"}, Source: taskruntime.TaskSourceSearch}
-			record := reviewTestRecord("stashbox:https___example.org_graphql:URE-114", ReviewFailed)
-			record.Code, record.Decision = "URE-114", ReleaseDecisionDownloaded
+			record := historyTestRecord("stashbox:https___example.org_graphql:URE-114", historyFailed)
+			record.Code, record.Decision, record.SceneID = "URE-114", ReleaseDecisionDownloaded, "URE-114"
 			record.Error = fmt.Sprintf("%v: task already uses code URE-114", taskruntime.ErrDuplicateCodeTask)
 			if snapshot != "new" {
-				review := reviewTestRecord("manual-review", ReviewPending)
+				review := historyTestRecord("manual-review", historyPending)
 				review.Code = "ABCVR-123"
-				skipped := reviewTestRecord("policy-skipped", ReviewSkipped)
+				skipped := historyTestRecord("policy-skipped", historySkipped)
 				skipped.Code, skipped.Decision = "ABCVR-456", ReleaseDecisionBlocked
 				if err := store.Put(ctx, &PerformerState{PerformerID: "p1", LastError: record.Error,
 					PendingReleases: []RecordedRelease{record.RecordedRelease, review.RecordedRelease, skipped.RecordedRelease}}); err != nil {
 					t.Fatal(err)
 				}
+				if err := store.PutReleaseHistory(ctx, []releaseHistory{review, skipped}); err != nil {
+					t.Fatal(err)
+				}
 				if snapshot == "review-already-linked" {
-					record.TaskID, record.Status, record.Error = existing.ID, ReviewDownloaded, ""
-					if err := store.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
+					record.TaskID, record.Status, record.Error = existing.ID, historyDownloaded, ""
+					if err := store.PutReleaseHistory(ctx, []releaseHistory{record}); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -82,12 +85,12 @@ func TestRefreshLinksExistingTasksAndRepairsHistoricalFailure(t *testing.T) {
 			if tasks.calls != 0 || len(tasks.tasks) != 1 {
 				t.Fatalf("attempted duplicate creation: %+v", tasks)
 			}
-			rows, err := store.ListReleaseReviews(ctx)
+			rows, err := store.ListReleaseHistory(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
 			for _, row := range rows {
-				if row.Code == "URE-114" && (row.Status != ReviewDownloaded || row.TaskID != existing.ID || row.Error != "") {
+				if row.Code == "URE-114" && (row.Status != historyDownloaded || row.TaskID != existing.ID || row.Error != "") {
 					t.Fatalf("review not repaired: %+v", row)
 				}
 			}

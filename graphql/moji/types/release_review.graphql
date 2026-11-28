@@ -6,7 +6,7 @@ extend type Mutation {
   processReleaseReviews(input: ProcessReleaseReviewsInput!): ReleaseReviewPayload!
 }
 
-enum ReleaseReviewStatus { ALL PENDING DOWNLOADED REJECTED SKIPPED FAILED IN_LIBRARY }
+enum ReleaseReviewStatus { ALL PENDING APPROVED REJECTED RESOLVED }
 enum ReleaseReviewAction { DOWNLOAD REJECT RECONSIDER }
 
 input ReleaseReviewQueryInput {
@@ -27,7 +27,6 @@ type ReleaseReviewPerformer { id: ID! name: String! pendingCount: Int! }
 
 type ReleaseReview {
  failureCode: String
- nextRetryAt: String
   key: ID!
   code: String!
   title: String!
@@ -41,7 +40,7 @@ type ReleaseReview {
   error: String
   taskId: ID
   seenAt: String!
-  reviewedAt: String
+  updatedAt: String!
   performers: [ReleaseReviewPerformer!]!
   performerNames: [String!]!
 }

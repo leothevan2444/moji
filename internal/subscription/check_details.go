@@ -36,7 +36,7 @@ func (d *CheckDetails) Clone() *CheckDetails {
 	return &v
 }
 
-func (d *CheckDetails) add(record ReleaseReview, phase, outcome string) {
+func (d *CheckDetails) add(record releaseHistory, phase, outcome string) {
 	if len(d.Results) >= 320 {
 		d.OmittedResults++
 		return

@@ -1206,7 +1206,7 @@
     "unknownDate": "发行日期不明确",
     "reason": "原因：{{reason}}",
     "seenAt": "发现于 {{time}}",
-    "reviewedAt": "处理于 {{time}}",
+    "updatedAt": "更新于 {{time}}",
     "error": "查看失败原因",
     "page": "第 {{page}} / {{pages}} 页 · {{count}} 部",
     "prev": "上一页",
@@ -1214,11 +1214,9 @@
     "states": {
       "ALL": "全部记录",
       "PENDING": "待复核",
-      "DOWNLOADED": "已进入下载流程",
-      "IN_LIBRARY": "已入库",
-      "REJECTED": "不下载",
-      "SKIPPED": "策略跳过",
-      "FAILED": "创建任务失败"
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "RESOLVED": "已解决"
     },
     "reasons": {
       "vr_behavior_review": "VR 策略为人工确认",

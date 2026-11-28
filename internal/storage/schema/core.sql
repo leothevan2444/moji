@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS subscription_release_entities (
   decision TEXT NOT NULL DEFAULT '',
   decision_reason TEXT NOT NULL DEFAULT '',
   seen_at TEXT NOT NULL,
+  processing_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(processing_json)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
@@ -197,21 +198,25 @@ CREATE INDEX IF NOT EXISTS idx_subscription_performer_releases_release_id
 
 CREATE TABLE subscription_release_reviews (
  release_key TEXT PRIMARY KEY,
- status TEXT NOT NULL,
- code TEXT NOT NULL DEFAULT '',title TEXT NOT NULL DEFAULT '',source TEXT NOT NULL DEFAULT '',
- release_date TEXT,task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
- decision TEXT NOT NULL DEFAULT '',reviewed_at TEXT,seen_at TEXT NOT NULL,
- payload_version INTEGER NOT NULL DEFAULT 1,
- record_json TEXT NOT NULL CHECK(json_valid(record_json))
+ source_endpoint TEXT NOT NULL,
+ source_scene_id TEXT NOT NULL,
+ status TEXT NOT NULL CHECK(status IN ('PENDING','APPROVED','REJECTED','RESOLVED')),
+ reason TEXT NOT NULL,
+ snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ error_code TEXT NOT NULL DEFAULT '',
+ error_message TEXT NOT NULL DEFAULT '',
+ UNIQUE(source_endpoint,source_scene_id)
 ) STRICT;
-CREATE INDEX release_review_status_date ON subscription_release_reviews(status,release_date DESC,release_key);
-CREATE INDEX release_review_code ON subscription_release_reviews(code);
+CREATE INDEX release_review_status_created ON subscription_release_reviews(status,created_at DESC,release_key);
 CREATE TABLE subscription_review_performers (
  release_key TEXT NOT NULL REFERENCES subscription_release_reviews(release_key) ON DELETE CASCADE,
  performer_id TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL,
  PRIMARY KEY(release_key,performer_id)
 ) STRICT;
 CREATE INDEX review_performer_release ON subscription_review_performers(performer_id,release_key);
+
 CREATE TABLE subscription_check_runs (
  id TEXT PRIMARY KEY,
  trigger TEXT NOT NULL CHECK(trigger IN ('MANUAL','SCHEDULED')),

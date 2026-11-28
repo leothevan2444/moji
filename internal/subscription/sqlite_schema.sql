@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS subscription_release_entities (
   decision TEXT NOT NULL DEFAULT '',
   decision_reason TEXT NOT NULL DEFAULT '',
   seen_at TEXT NOT NULL,
+  processing_json TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(processing_json)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE SET NULL
@@ -65,9 +66,25 @@ CREATE INDEX IF NOT EXISTS idx_subscription_performer_releases_release_id
 
 -- Durable decisions outlive performer snapshots, unsubscribe and display windows.
 CREATE TABLE IF NOT EXISTS subscription_release_reviews (
-  release_key TEXT PRIMARY KEY,
-  record_json TEXT NOT NULL CHECK (json_valid(record_json))
+ release_key TEXT PRIMARY KEY,
+ source_endpoint TEXT NOT NULL,
+ source_scene_id TEXT NOT NULL,
+ status TEXT NOT NULL CHECK(status IN ('PENDING','APPROVED','REJECTED','RESOLVED')),
+ reason TEXT NOT NULL,
+ snapshot_json TEXT NOT NULL CHECK(json_valid(snapshot_json)),
+ created_at TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ error_code TEXT NOT NULL DEFAULT '',
+ error_message TEXT NOT NULL DEFAULT '',
+ UNIQUE(source_endpoint,source_scene_id)
 ) STRICT;
+CREATE INDEX IF NOT EXISTS release_review_status_created ON subscription_release_reviews(status,created_at DESC,release_key);
+CREATE TABLE IF NOT EXISTS subscription_review_performers (
+ release_key TEXT NOT NULL REFERENCES subscription_release_reviews(release_key) ON DELETE CASCADE,
+ performer_id TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL,
+ PRIMARY KEY(release_key,performer_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS review_performer_release ON subscription_review_performers(performer_id,release_key);
 
 CREATE TABLE IF NOT EXISTS subscription_check_runs (
  id TEXT PRIMARY KEY,

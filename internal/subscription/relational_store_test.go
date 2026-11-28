@@ -47,7 +47,8 @@ func TestManagedSubscriptionDeltaAndIndependentDecisions(t *testing.T) {
 	if !reflect.DeepEqual(state, loaded) {
 		t.Fatalf("roundtrip: %+v", loaded)
 	}
-	record := ReleaseReview{RecordedRelease: state.PendingReleases[0], Status: ReviewRejected, ReviewedAt: &now, Performers: []ReviewPerformer{{ID: "actor", Name: "name"}}}
+	record := ReleaseReview{RecordedRelease: state.PendingReleases[0], Status: ReviewRejected, UpdatedAt: now, SceneID: "scene", Performers: []ReviewPerformer{{ID: "actor", Name: "name"}}}
+	record.Source = "stash-box:https://example.org/graphql"
 	if err := s.PutReleaseReviews(ctx, []ReleaseReview{record}); err != nil {
 		t.Fatal(err)
 	}

@@ -22,7 +22,7 @@ func TestNormalizedSchemasKeepDecisionsDurableAndObservationsDisposable(t *testi
  INSERT INTO task_file_plans(task_id,confirmed,keep_subtitles,pause_requested,applied) VALUES('task',1,0,0,1);
  INSERT INTO task_files(task_id,file_index,position,path,size,kind,part,selected,reason) VALUES('task',7,0,'ABCD-123.mp4',100,'MAIN',0,1,'USER_SELECTED');
  INSERT INTO external_commands(id,task_id,target_hash,kind,state,payload_json,created_at,updated_at) VALUES('delete','task','exact-hash','REMOVE','PENDING','{"delete_files":false}','now','now');
- INSERT INTO subscription_release_reviews(release_key,status,code,seen_at,record_json) VALUES('release','REJECTED','ABCD-999','now','{}');`
+ INSERT INTO subscription_release_reviews(release_key,source_endpoint,source_scene_id,status,reason,created_at,updated_at,snapshot_json) VALUES('release','https://example.org/graphql','scene','REJECTED','test','now','now','{}');`
 	if err := m.Core.WithWrite(ctx, func(tx *sqlx.Tx) error { _, e := tx.Exec(core); return e }); err != nil {
 		m.Close()
 		t.Fatal(err)
