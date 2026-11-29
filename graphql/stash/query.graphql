@@ -4,6 +4,23 @@ fragment StashIdFragment on StashID {
   updated_at
 }
 
+fragment PerformerListFragment on Performer {
+  created_at
+  id
+  name
+  alias_list
+  favorite
+  image_path
+  scene_count
+  custom_fields
+}
+
+query PerformerList {
+  allPerformers {
+    ...PerformerListFragment
+  }
+}
+
 fragment PerformerFragment on Performer {
   created_at
   id

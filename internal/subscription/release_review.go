@@ -64,11 +64,14 @@ func (s *Service) resolvePendingReviews(ctx context.Context, records map[string]
 			pending = append(pending, r)
 		}
 	}
+	if len(pending) == 0 {
+		return nil
+	}
+	if err := s.attachReviewTasks(ctx, pending); err != nil {
+		return err
+	}
 	for start := 0; start < len(pending); start += 100 {
 		batch := pending[start:min(start+100, len(pending))]
-		if err := s.attachReviewTasks(ctx, batch); err != nil {
-			return err
-		}
 		changed := []ReleaseReview{}
 		for _, r := range batch {
 			if r.TaskID != "" {
@@ -133,23 +136,16 @@ func (s *Service) publishReviewChanges(records map[string]ReleaseReview) {
 		}
 	}
 }
+func applyReviewCount(item *SubscribedPerformer, counts map[string]int) {
+	item.ReviewReleaseCount = counts[item.Performer.ID]
+	item.PendingReleaseCount += item.ReviewReleaseCount
+}
 func (s *Service) applyStoredReviewSummary(ctx context.Context, item *SubscribedPerformer) {
-	rows, err := s.reviews.ListReleaseReviews(ctx)
+	counts, err := s.reviews.PendingReviewCounts(ctx)
 	if err != nil {
 		return
 	}
-	item.ReviewReleaseCount = 0
-	for _, r := range rows {
-		if r.Status == ReviewPending {
-			for _, a := range r.Performers {
-				if a.ID == item.Performer.ID {
-					item.ReviewReleaseCount++
-					item.PendingReleaseCount++
-					break
-				}
-			}
-		}
-	}
+	applyReviewCount(item, counts)
 }
 
 // Only policy REVIEW creates a manual decision; existing decisions remain authoritative.

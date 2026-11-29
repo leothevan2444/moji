@@ -14,7 +14,7 @@ import (
 )
 
 type StashClient interface {
-	AllPerformers(context.Context) ([]*stashgraphql.PerformerFragment, error)
+	PerformerList(context.Context) ([]*stashgraphql.PerformerListFragment, error)
 	FindPerformerByID(context.Context, string) (*stashgraphql.PerformerFragment, error)
 	FindScenes(context.Context, *stashgraphql.SceneFilterType, *stashgraphql.FindFilterType) ([]*stashgraphql.SceneFragment, error)
 }
@@ -58,14 +58,14 @@ func NewService(stash StashClient, source *metadata.Service, creator TaskCreator
 }
 
 func (s *Service) List(ctx context.Context, search string) ([]Performer, error) {
-	raw, err := s.stash.AllPerformers(ctx)
+	raw, err := s.stash.PerformerList(ctx)
 	if err != nil {
 		return nil, err
 	}
 	needle := normalize(search)
 	out := make([]Performer, 0, len(raw))
 	for _, item := range raw {
-		performer := performerFromStash(item, s.customFieldKey)
+		performer := performerFromList(item, s.customFieldKey)
 		performer.ImagePath = s.proxyStashImage(ctx, performer.ImagePath)
 		if needle == "" || performerMatches(performer, needle) {
 			out = append(out, performer)
@@ -93,6 +93,12 @@ func (s *Service) proxyStashBoxImage(ctx context.Context, endpoint, raw string) 
 	return s.stashBoxImage(ctx, endpoint, raw)
 }
 func performerFromStash(item *stashgraphql.PerformerFragment, key string) Performer {
+	if item == nil {
+		return Performer{}
+	}
+	return performerFromList(&stashgraphql.PerformerListFragment{CreatedAt: item.CreatedAt, ID: item.ID, Name: item.Name, AliasList: item.AliasList, Favorite: item.Favorite, ImagePath: item.ImagePath, SceneCount: item.SceneCount, CustomFields: item.CustomFields}, key)
+}
+func performerFromList(item *stashgraphql.PerformerListFragment, key string) Performer {
 	if item == nil {
 		return Performer{}
 	}

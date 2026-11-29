@@ -10,6 +10,7 @@ import (
 )
 
 type StashGraphQLClient interface {
+	PerformerList(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*PerformerList, error)
 	PerformerSubscriptionFlags(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*PerformerSubscriptionFlags, error)
 	FindPerformerByID(ctx context.Context, id string, interceptors ...clientv2.RequestInterceptor) (*FindPerformerByID, error)
 	FindPerformers(ctx context.Context, performerFilter *PerformerFilterType, filter *FindFilterType, performerIds []int, ids []string, interceptors ...clientv2.RequestInterceptor) (*FindPerformers, error)
@@ -73,6 +74,66 @@ func (t *StashIDFragment) GetUpdatedAt() *time.Time {
 		t = &StashIDFragment{}
 	}
 	return &t.UpdatedAt
+}
+
+type PerformerListFragment struct {
+	CreatedAt    time.Time      "json:\"created_at\" graphql:\"created_at\""
+	ID           string         "json:\"id\" graphql:\"id\""
+	Name         string         "json:\"name\" graphql:\"name\""
+	AliasList    []string       "json:\"alias_list\" graphql:\"alias_list\""
+	Favorite     bool           "json:\"favorite\" graphql:\"favorite\""
+	ImagePath    *string        "json:\"image_path,omitempty\" graphql:\"image_path\""
+	SceneCount   int            "json:\"scene_count\" graphql:\"scene_count\""
+	CustomFields map[string]any "json:\"custom_fields\" graphql:\"custom_fields\""
+}
+
+func (t *PerformerListFragment) GetCreatedAt() *time.Time {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return &t.CreatedAt
+}
+func (t *PerformerListFragment) GetID() string {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.ID
+}
+func (t *PerformerListFragment) GetName() string {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.Name
+}
+func (t *PerformerListFragment) GetAliasList() []string {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.AliasList
+}
+func (t *PerformerListFragment) GetFavorite() bool {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.Favorite
+}
+func (t *PerformerListFragment) GetImagePath() *string {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.ImagePath
+}
+func (t *PerformerListFragment) GetSceneCount() int {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.SceneCount
+}
+func (t *PerformerListFragment) GetCustomFields() map[string]any {
+	if t == nil {
+		t = &PerformerListFragment{}
+	}
+	return t.CustomFields
 }
 
 type PerformerFragment struct {
@@ -2542,6 +2603,17 @@ func (t *SaveIngestScene_SceneUpdate) GetID() string {
 	return t.ID
 }
 
+type PerformerList struct {
+	AllPerformers []*PerformerListFragment "json:\"allPerformers\" graphql:\"allPerformers\""
+}
+
+func (t *PerformerList) GetAllPerformers() []*PerformerListFragment {
+	if t == nil {
+		t = &PerformerList{}
+	}
+	return t.AllPerformers
+}
+
 type PerformerSubscriptionFlags struct {
 	AllPerformers []*PerformerSubscriptionFlags_AllPerformers "json:\"allPerformers\" graphql:\"allPerformers\""
 }
@@ -2870,6 +2942,38 @@ func (t *SaveIngestScene) GetSceneUpdate() *SaveIngestScene_SceneUpdate {
 		t = &SaveIngestScene{}
 	}
 	return t.SceneUpdate
+}
+
+const PerformerListDocument = `query PerformerList {
+	allPerformers {
+		... PerformerListFragment
+	}
+}
+fragment PerformerListFragment on Performer {
+	created_at
+	id
+	name
+	alias_list
+	favorite
+	image_path
+	scene_count
+	custom_fields
+}
+`
+
+func (c *Client) PerformerList(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*PerformerList, error) {
+	vars := map[string]any{}
+
+	var res PerformerList
+	if err := c.Client.Post(ctx, "PerformerList", PerformerListDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
 }
 
 const PerformerSubscriptionFlagsDocument = `query PerformerSubscriptionFlags {
@@ -4008,6 +4112,7 @@ func (c *Client) SaveIngestScene(ctx context.Context, input SceneUpdateInput, in
 }
 
 var DocumentOperationNames = map[string]string{
+	PerformerListDocument:               "PerformerList",
 	PerformerSubscriptionFlagsDocument:  "PerformerSubscriptionFlags",
 	FindPerformerByIDDocument:           "FindPerformerByID",
 	FindPerformersDocument:              "FindPerformers",

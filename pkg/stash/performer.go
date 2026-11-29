@@ -39,3 +39,12 @@ func (c *Client) AllPerformers(ctx context.Context) ([]*graphql.PerformerFragmen
 	}
 	return performers.AllPerformers, nil
 }
+
+// PerformerList reads only the fields used by the actor list and its filters.
+func (c *Client) PerformerList(ctx context.Context) ([]*graphql.PerformerListFragment, error) {
+	result, err := c.resolve().PerformerList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return result.AllPerformers, nil
+}

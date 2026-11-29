@@ -10,6 +10,7 @@ import (
 )
 
 type ReleaseReviewStore interface {
+	PendingReviewCounts(context.Context) (map[string]int, error)
 	GetReleaseReview(context.Context, string) (*ReleaseReview, error)
 	ListReleaseReviews(context.Context) ([]ReleaseReview, error)
 	PutReleaseReviews(context.Context, []ReleaseReview) error
@@ -212,4 +213,40 @@ func (s *MemoryStore) GetReleaseReview(_ context.Context, key string) (*ReleaseR
 	}
 	r = cloneReleaseReview(r)
 	return &r, nil
+}
+
+// PendingReviewCounts aggregates only the state and actor relationship needed by
+// actor summaries; it does not hydrate film snapshots.
+func (s *SQLiteStore) PendingReviewCounts(ctx context.Context) (map[string]int, error) {
+	var rows []struct {
+		ID    string `db:"performer_id"`
+		Count int    `db:"count"`
+	}
+	err := s.db.SelectContext(ctx, &rows, `SELECT p.performer_id,count(*) AS count FROM subscription_review_performers p JOIN subscription_release_reviews r USING(release_key) WHERE r.status='PENDING' GROUP BY p.performer_id`)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]int, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Count
+	}
+	return out, nil
+}
+func (s *MemoryStore) PendingReviewCounts(context.Context) (map[string]int, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]int{}
+	for _, r := range s.reviews {
+		if r.Status != ReviewPending {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, a := range r.Performers {
+			if !seen[a.ID] {
+				out[a.ID]++
+				seen[a.ID] = true
+			}
+		}
+	}
+	return out, nil
 }

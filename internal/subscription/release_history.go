@@ -290,27 +290,3 @@ func (s *Service) applyStoredHistorySummary(ctx context.Context, item *Subscribe
 		applyHistorySummary(item, records)
 	}
 }
-
-func (s *Service) historyPerformerSnapshots(ctx context.Context, records map[string]releaseHistory) []SubscribedPerformer {
-	actors, err := s.stash.AllPerformers(ctx)
-	if err != nil {
-		return nil
-	}
-	out := make([]SubscribedPerformer, 0)
-	for _, actor := range actors {
-		item := performerFromStash(actor, s.customFieldKey)
-		item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
-		if !item.Subscribed {
-			continue
-		}
-		state, err := s.store.Get(ctx, item.ID)
-		if err != nil {
-			continue
-		}
-		snapshot := buildSubscribedPerformer(item, state)
-		applyHistorySummary(&snapshot, records)
-		s.applyStoredReviewSummary(ctx, &snapshot)
-		out = append(out, snapshot)
-	}
-	return out
-}

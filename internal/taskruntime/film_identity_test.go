@@ -23,11 +23,11 @@ func TestFilmSnapshotRoundTripIdentityAndImmutability(t *testing.T) {
 	}
 	other := *target
 	other.Endpoint = "https://other.example/graphql"
-	requested := make([]film.Snapshot, 102)
+	requested := make([]film.Snapshot, 1025)
 	for i := range requested {
 		requested[i] = other
 	}
-	requested[101] = *target
+	requested[1024] = *target
 	links, err := store.FilmTaskIDs(ctx, requested)
 	if err != nil || len(links) != 1 || links[target.Key()] != task.ID {
 		t.Fatalf("bounded identity lookup mixed sources or skipped a batch: %+v %v", links, err)

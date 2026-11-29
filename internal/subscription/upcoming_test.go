@@ -281,7 +281,7 @@ func TestSubscriptionCheckUpdatesExistingUpcomingBeforeDueWorker(t *testing.T) {
 	ctx := context.Background()
 	store := NewMemoryStore()
 	service, box, tasks, clock := upcomingHarness(t, store)
-	catalog, err := performer.NewService(service.stash, service.metadata, nil, nil, nil, nil)
+	catalog, err := performer.NewService(service.stash.(performer.StashClient), service.metadata, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

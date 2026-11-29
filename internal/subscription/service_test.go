@@ -33,7 +33,7 @@ func performerServiceForTest(t *testing.T, service *Service) *performerdomain.Se
 	if candidate, ok := any(service.taskCreator).(performerdomain.TaskLister); ok {
 		lister = candidate
 	}
-	result, err := performerdomain.NewService(service.stash, service.metadata, creator, lister, nil, nil)
+	result, err := performerdomain.NewService(service.stash.(performerdomain.StashClient), service.metadata, creator, lister, nil, nil)
 	if err != nil {
 		t.Fatalf("New performer service: %v", err)
 	}
@@ -1919,4 +1919,16 @@ func TestQueuePerformerScenesReturnsMixedSummary(t *testing.T) {
 			t.Fatalf("result %d = %+v, want key %q status %s", index, result.Results[index], wantKeys[index], wantStatuses[index])
 		}
 	}
+}
+
+func (f *fakeStashClient) PerformerList(ctx context.Context) ([]*stashgraphql.PerformerListFragment, error) {
+	rows, err := f.AllPerformers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*stashgraphql.PerformerListFragment, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, &stashgraphql.PerformerListFragment{CreatedAt: r.CreatedAt, ID: r.ID, Name: r.Name, AliasList: r.AliasList, Favorite: r.Favorite, ImagePath: r.ImagePath, SceneCount: r.SceneCount, CustomFields: r.CustomFields})
+	}
+	return out, nil
 }

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/leothevan2444/moji/internal/film"
 )
@@ -78,18 +77,22 @@ func (s *Service) ExistingFilmTask(ctx context.Context, target film.Snapshot) (*
 	return t, nil
 }
 
-// FilmTaskIDs returns only links for the requested visible film identities.
+// FilmTaskIDs reads requested identities in bounded JSON batches. Each batch
+// scans task identities once instead of repeating a scan per small group.
 func (s *RelationalTaskStore) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[string]string, error) {
 	out := map[string]string{}
-	for start := 0; start < len(films); start += 100 {
-		var clauses []string
-		var args []any
-		for _, f := range films[start:min(start+100, len(films))] {
-			clauses = append(clauses, `(?,?)`)
-			args = append(args, film.Endpoint(f.Endpoint), f.SceneID)
+	const batchSize = 1024
+	for start := 0; start < len(films); start += batchSize {
+		keys := make([][2]string, 0, min(batchSize, len(films)-start))
+		for _, f := range films[start:min(start+batchSize, len(films))] {
+			keys = append(keys, [2]string{film.Endpoint(f.Endpoint), f.SceneID})
+		}
+		raw, err := json.Marshal(keys)
+		if err != nil {
+			return nil, err
 		}
 		var rows []struct{ ID, Endpoint, SceneID string }
-		if err := s.core.Reader.SelectContext(ctx, &rows, `SELECT id,json_extract(film_json,'$.Endpoint') AS endpoint,json_extract(film_json,'$.SceneID') AS sceneid FROM tasks WHERE (json_extract(film_json,'$.Endpoint'),json_extract(film_json,'$.SceneID')) IN (`+strings.Join(clauses, ",")+`)`, args...); err != nil {
+		if err = s.core.Reader.SelectContext(ctx, &rows, `SELECT id,json_extract(film_json,'$.Endpoint') AS endpoint,json_extract(film_json,'$.SceneID') AS sceneid FROM tasks WHERE (json_extract(film_json,'$.Endpoint'),json_extract(film_json,'$.SceneID')) IN (SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?))`, string(raw)); err != nil {
 			return nil, err
 		}
 		for _, r := range rows {

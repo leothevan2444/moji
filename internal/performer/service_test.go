@@ -14,8 +14,15 @@ type testStashClient struct {
 	scenes     []*stashgraphql.SceneFragment
 }
 
-func (s testStashClient) AllPerformers(context.Context) ([]*stashgraphql.PerformerFragment, error) {
-	return s.performers, nil
+func (s testStashClient) PerformerList(context.Context) ([]*stashgraphql.PerformerListFragment, error) {
+	out := make([]*stashgraphql.PerformerListFragment, 0, len(s.performers))
+	for _, p := range s.performers {
+		if p == nil {
+			continue
+		}
+		out = append(out, &stashgraphql.PerformerListFragment{CreatedAt: p.CreatedAt, ID: p.ID, Name: p.Name, AliasList: p.AliasList, Favorite: p.Favorite, ImagePath: p.ImagePath, SceneCount: p.SceneCount, CustomFields: p.CustomFields})
+	}
+	return out, nil
 }
 
 func (s testStashClient) FindPerformerByID(context.Context, string) (*stashgraphql.PerformerFragment, error) {

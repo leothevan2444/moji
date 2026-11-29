@@ -189,23 +189,38 @@ func (s *Service) BuildSubscribedPerformers(ctx context.Context, performers []pe
 	if err := s.reconcileHistoryTasksLocked(ctx, records); err != nil {
 		return nil, err
 	}
-	out := make([]SubscribedPerformer, 0)
-	states := map[string]*PerformerState{}
+	ids := make([]string, 0, len(performers))
+	for _, item := range performers {
+		if item.Subscribed {
+			ids = append(ids, item.ID)
+		}
+	}
+	checkStates, err := s.store.GetCheckStates(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	states := make(map[string]*PerformerState, len(checkStates))
+	for _, state := range checkStates {
+		states[state.PerformerID] = state
+	}
+	// Preserve the existing degraded-read behavior; the workspace's separate
+	// review-count query reports unavailable counts rather than blocking actors.
+	reviewCounts, reviewErr := s.reviews.PendingReviewCounts(ctx)
+	out := make([]SubscribedPerformer, 0, len(ids))
 	for _, item := range performers {
 		if !item.Subscribed {
 			continue
 		}
-		state, err := s.store.Get(ctx, item.ID)
-		if err != nil {
-			return nil, err
-		}
+		state := states[item.ID]
 		if state == nil {
 			state = &PerformerState{PerformerID: item.ID}
 		}
 		states[item.ID] = state
 		snapshot := buildSubscribedPerformer(item, state)
 		applyHistorySummary(&snapshot, records)
-		s.applyStoredReviewSummary(ctx, &snapshot)
+		if reviewErr == nil {
+			applyReviewCount(&snapshot, reviewCounts)
+		}
 		out = append(out, snapshot)
 	}
 
