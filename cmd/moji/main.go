@@ -879,6 +879,39 @@ func startTaskSyncWorker(ctx context.Context, service graphqlapi.TaskRuntimeServ
 		close(done)
 		return done
 	}
+	downloadDone := startTaskPhaseWorker(ctx, intervalProvider, "sync download progress", func(ctx context.Context) error {
+		if bounded, ok := service.(interface{ SyncActiveProgress(context.Context) error }); ok {
+			return bounded.SyncActiveProgress(ctx)
+		}
+		_, err := service.SyncProgress(ctx)
+		return err
+	})
+	var ingestDone <-chan struct{}
+	if stash != nil {
+		ingestDone = startTaskPhaseWorker(ctx, intervalProvider, "trigger stash scans", func(ctx context.Context) error {
+			if bounded, ok := service.(interface {
+				TriggerActiveStashScans(context.Context, taskruntime.StashScanner) error
+			}); ok {
+				return bounded.TriggerActiveStashScans(ctx, stash)
+			}
+			_, err := service.TriggerStashScans(ctx, stash)
+			return err
+		})
+	}
+	go func() {
+		defer close(done)
+		<-downloadDone
+		if ingestDone != nil {
+			<-ingestDone
+		}
+	}()
+	return done
+}
+
+// Each phase has its own schedule and timeout, so slow download synchronization
+// cannot consume the ingest phase's budget. Calls within each phase stay serial.
+func startTaskPhaseWorker(ctx context.Context, intervalProvider func() time.Duration, name string, run func(context.Context) error) <-chan struct{} {
+	done := make(chan struct{})
 	interval := func() time.Duration {
 		if intervalProvider != nil {
 			if value := intervalProvider(); value > 0 {
@@ -915,25 +948,8 @@ func startTaskSyncWorker(ctx context.Context, service graphqlapi.TaskRuntimeServ
 				}
 			case <-timer.C:
 				syncCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-				syncProgress := service.SyncProgress
-				if bounded, ok := service.(interface {
-					SyncActiveProgress(context.Context) error
-				}); ok {
-					syncProgress = func(ctx context.Context) ([]*taskruntime.Task, error) { return nil, bounded.SyncActiveProgress(ctx) }
-				}
-				if _, err := syncProgress(syncCtx); err != nil && !errors.Is(err, context.Canceled) {
-					logging.Errorf("sync download progress: %v", err)
-				}
-				if stash != nil {
-					triggerScans := func() error { _, err := service.TriggerStashScans(syncCtx, stash); return err }
-					if bounded, ok := service.(interface {
-						TriggerActiveStashScans(context.Context, taskruntime.StashScanner) error
-					}); ok {
-						triggerScans = func() error { return bounded.TriggerActiveStashScans(syncCtx, stash) }
-					}
-					if err := triggerScans(); err != nil && !errors.Is(err, context.Canceled) {
-						logging.Errorf("trigger stash scans: %v", err)
-					}
+				if err := run(syncCtx); err != nil && !errors.Is(err, context.Canceled) {
+					logging.Errorf("%s: %v", name, err)
 				}
 				cancel()
 				current = interval()
