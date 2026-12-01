@@ -144,3 +144,40 @@ for (const theme of ["light", "dark"] as const) {
     await expect(image).toHaveCSS("filter", "none");
   });
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} active button blurs only its text and reveals it on interaction`, async ({
+    page,
+    isMobile,
+  }) => {
+    await page.addInitScript((theme) => {
+      localStorage.setItem("moji:nsfw-mask", "true");
+      localStorage.setItem("moji:theme", theme);
+    }, theme);
+    await page.goto("/?__locale=en");
+    const button = page.getByRole("button", {
+      name: "NSFW image masking",
+      exact: true,
+    });
+    const label = button.locator(".nsfw-mask-toggle__label");
+    await expect(label).toHaveCSS("filter", "blur(0.8px)");
+    await expect(button).toHaveCSS("filter", "none");
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator(".masthead__tools")).toHaveScreenshot(
+      `nsfw-button-${theme}.png`,
+    );
+    if (!isMobile) {
+      await button.hover();
+      await expect(label).toHaveCSS("filter", "none");
+      await page.mouse.move(0, 0);
+      await expect(label).toHaveCSS("filter", "blur(0.8px)");
+      await page.keyboard.press("Tab");
+      await button.focus();
+      await expect(button).toBeFocused();
+      await expect(label).toHaveCSS("filter", "none");
+    }
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(label).toHaveCSS("filter", "none");
+  });
+}

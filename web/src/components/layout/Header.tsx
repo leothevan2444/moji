@@ -111,7 +111,7 @@ export function Header({ onOpenHelp, theme, developerMode = false, onOpenPerform
         <button type="button" className="utility-button utility-icon-button nsfw-mask-toggle" onClick={toggleNsfwMask}
           aria-label={t("nsfwMask.label")} aria-pressed={masked}
           title={t(masked ? "nsfwMask.disable" : "nsfwMask.enable")}>
-          NSFW
+          <span className="nsfw-mask-toggle__label">NSFW</span>
         </button>
       </div>
     </header>

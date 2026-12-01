@@ -246,6 +246,11 @@
     &[aria-pressed="true"] {
       color: var(--accent);
       background: color-mix(in srgb, var(--accent) 12%, transparent);
+      .nsfw-mask-toggle__label { filter: blur(0.8px); }
+    }
+    &:focus-visible .nsfw-mask-toggle__label { filter: none; }
+    @media (hover: hover) {
+      &:hover .nsfw-mask-toggle__label { filter: none; }
     }
   }
   :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
