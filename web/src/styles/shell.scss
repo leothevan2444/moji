@@ -705,7 +705,7 @@
 // Explicit media markers leave functional images (e.g. login challenges) readable.
 :root[data-nsfw-mask="true"] img[data-nsfw] {
   --nsfw-mask-blur: 12px;
-  filter: blur(var(--nsfw-mask-blur));
+  filter: blur(var(--nsfw-mask-blur)) saturate(0.45) contrast(0.85) brightness(var(--nsfw-mask-brightness));
   clip-path: inset(0);
 }
 

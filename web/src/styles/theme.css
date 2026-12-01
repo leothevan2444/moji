@@ -9,6 +9,7 @@
 /* 显式浅色：用户或脚本主动设置 data-theme="light" */
 [data-theme="light"] {
   color-scheme: light;
+  --nsfw-mask-brightness: 1.12;
   --bg: #f5f7fa;
   --bg-2: #eef2f6;
   --surface: rgba(255, 255, 255, 0.94);
@@ -37,6 +38,7 @@
 /* 显式深色：用户或脚本主动设置 data-theme="dark" */
 [data-theme="dark"] {
   color-scheme: dark;
+  --nsfw-mask-brightness: 0.65;
   --bg: #0b1220;
   --bg-2: #111a2e;
   --surface: rgba(22, 32, 51, 0.85);
@@ -145,6 +147,7 @@
    给一个浅色默认，使变量不会成为 undefined。 */
 :root:not([data-theme]) {
   color-scheme: light;
+  --nsfw-mask-brightness: 1.12;
   --bg: #f5f7fa;
   --bg-2: #eef2f6;
   --surface: rgba(255, 255, 255, 0.94);
@@ -175,6 +178,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
+    --nsfw-mask-brightness: 0.65;
     --bg: #0b1220;
     --bg-2: #111a2e;
     --surface: rgba(22, 32, 51, 0.85);

@@ -42,7 +42,7 @@ test("masked avatars cover the placeholder edges in list and detail", async ({ p
     const frame = page.locator(view === "list" ? ".profile-card .avatar" : ".performer-detail-hero__avatar");
     const image = frame.locator("img");
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(200);
-    await expect(image).toHaveCSS("filter", "blur(12px)");
+    await expect(image).toHaveCSS("filter", /blur\(12px\).*brightness\((1\.12|0\.65)\)/);
     const bounds = await image.boundingBox();
     const crop = await frame.boundingBox();
     expect(bounds!.x).toBeCloseTo(crop!.x - 36, 0);
