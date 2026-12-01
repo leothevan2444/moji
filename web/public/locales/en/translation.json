@@ -5,6 +5,8 @@
     "direction": "{{field}}: {{current}}; switch to {{next}}"
   },
   "filterCount": {
+    "reviewsLabel": "Film review views",
+    "reviewsCount": "{{count}} films",
     "tasksLabel": "Filter tasks by status",
     "performersLabel": "Filter performers by scope",
     "showOnly": "Show only {{label}}",
@@ -678,7 +680,7 @@
     "update": "Refresh",
     "updating": "Refreshing…",
     "updated": "Updated",
-    "review": "Release review",
+    "review": "Download review",
     "open": "View {{name}}",
     "trailer": "Trailer",
     "noTrailer": "No trailer available"
@@ -712,14 +714,14 @@
     "policyScope": "Applies to scheduled and manual performer checks, not manual scene selection or existing tasks.",
     "behaviorHelp": "Manual review records the release without starting a download.",
     "priorityHelp": "When policies overlap, Skip takes precedence, followed by Manual review.",
-    "reviewHelp": "Handle pending releases in Release review on the Performers page. Policy changes do not reprocess recorded releases.",
+    "reviewHelp": "Open Download review from Home, Discover or Performers. Policy changes do not reprocess existing decisions.",
     "policyTitle": "New-release download policy",
     "solo": "Single-performer releases",
     "group": "Multiple-performer releases",
     "compilation": "Compilations",
     "compilationInfo": "Identified by compilation terms in the title, details or tags, or by having at least 10 performers.",
     "dateRange": "Release date range for automatic downloads",
-    "dateRangeInfo": "Applies to single- and multiple-performer releases. Older releases or unknown dates go to review.",
+    "dateRangeInfo": "Applies to otherwise downloadable single- and multiple-performer releases. Unknown dates still require review.",
     "title": "Tasks & subscriptions",
     "frequency": "Task processing frequency",
     "frequencyOptions": {
@@ -732,7 +734,9 @@
       "MEDIUM": "Balances task responsiveness and background overhead for everyday use.",
       "LOW": "Reduces background checks and requests to the downloader and Stash. Completion confirmation and library handoff may take longer."
     },
-    "frequencyScope": "Does not change download speed, media-processing concurrency or automatic performer-check schedules."
+    "frequencyScope": "Does not change download speed, media-processing concurrency or automatic performer-check schedules.",
+    "reviewOutOfRange": "Review releases outside the automatic download date range",
+    "reviewOutOfRangeInfo": "When off, skip these releases. Other review reasons and existing decisions are unchanged. Has no effect with All time."
   },
   "metadataSources": {
     "title": "Metadata source priority",
@@ -1051,7 +1055,7 @@
     "nextRetry": "Next automatic retry: {{time}}",
     "openTask": "View task",
     "openFilm": "Resolve this film",
-    "omitted": "Another {{count}} results are not expanded here. See release reviews.",
+    "omitted": "Another {{count}} results are not expanded here. See download reviews.",
     "phases": {
       "CATALOG": "Reading catalog",
       "RELEASES": "Processing releases",
@@ -1172,23 +1176,14 @@
   },
   "releaseReview": {
     "select": "Select {{code}}",
-    "title": "Release review",
-    "intro": "Choose which releases to download. No task is created until you approve a download. Rejected releases are remembered and will not be requested again.",
-    "entry": "Release review · {{count}}",
+    "title": "Download review",
+    "entry": "Download review · {{count}}",
     "actorEntry": "{{count}} awaiting review",
-    "pendingCount": "{{count}} awaiting review",
-    "failedCount": "{{count}} failed task creations",
     "search": "Search",
-    "searchPlaceholder": "Search release code or title",
     "performer": "Performer",
     "allPerformers": "All performers",
-    "vr": "Release format",
-    "allFormats": "All formats",
-    "onlyVR": "VR only",
-    "nonVR": "Non-VR",
-    "status": "Review status",
     "limit": "Select at most 100 releases at a time.",
-    "selected": "{{count}} selected across pages",
+    "selected": "{{count}} selected",
     "selectPage": "Select this page",
     "clear": "Clear selection",
     "downloadSelected": "Download selected ({{count}})",
@@ -1200,25 +1195,18 @@
     "reconsider": "Reconsider",
     "openTask": "View task",
     "openSource": "View source",
-    "results": "Results",
     "resultSummary": "{{succeeded}} succeeded, {{skipped}} unchanged, {{failed}} failed.",
     "noResult": "No result was returned. Refresh and try again.",
     "empty": "No releases match these filters",
-    "emptyHelp": "New releases needing approval appear here. Change filters to see previous decisions.",
     "unknownDate": "Unknown release date",
     "reason": "Reason: {{reason}}",
-    "seenAt": "Found {{time}}",
-    "updatedAt": "Updated {{time}}",
     "error": "View failure details",
-    "page": "Page {{page}} / {{pages}} · {{count}} releases",
-    "prev": "Previous page",
-    "next": "Next page",
     "states": {
       "ALL": "All records",
       "PENDING": "Awaiting review",
-      "APPROVED": "Approved",
-      "REJECTED": "Rejected",
-      "RESOLVED": "Resolved"
+      "APPROVED": "Confirmed for download",
+      "REJECTED": "Do not download",
+      "RESOLVED": "Handled"
     },
     "reasons": {
       "vr_behavior_review": "VR releases require review",
@@ -1238,7 +1226,8 @@
       "release_date_out_of_range_review": "Outside the automatic download date range",
       "user_rejected": "You chose not to download",
       "user_reconsidered": "You chose to reconsider",
-      "unknown": "Recorded for manual review"
+      "unknown": "Recorded for manual review",
+      "release_date_out_of_range_block": "Outside the automatic download date range; skipped by policy"
     },
     "resultsByCode": {
       "DOWNLOAD_READY": "Download task linked. Open it to view progress.",
@@ -1251,6 +1240,37 @@
       "CANCELLED": "Operation interrupted. Please retry.",
       "TASK_CREATION_FAILED": "Task creation failed. Selection retained.",
       "SAVE_FAILED": "Could not save the result. Refresh and try again."
+    },
+    "views": {
+      "PENDING": "Awaiting review",
+      "RETRY": "Needs retry",
+      "HISTORY": "History"
+    },
+    "statusLabel": "Review status",
+    "reasonFilter": "Review reason",
+    "allReasons": "All reasons",
+    "sort": "Sort",
+    "sorts": {
+      "SEEN": "Discovered",
+      "DATE": "Release date",
+      "CODE": "Code"
+    },
+    "detail": "View film details",
+    "enterSelection": "Enter selection mode",
+    "exitSelection": "Exit selection mode",
+    "selectionActions": "Film review batch actions",
+    "previewEmpty": "No films awaiting review",
+    "viewAll": "View all",
+    "unknownUpcoming": "Upcoming count is unavailable",
+    "notFound": "Film record not found",
+    "clearFilters": "Clear filters",
+    "selectedPerformers": "{{count}} performers selected",
+    "detailActions": "Film review actions",
+    "metadata": {
+      "releaseDate": "Release date",
+      "performers": "Performers",
+      "unknownPerformers": "Performer information unavailable",
+      "updatedAt": "Last updated"
     }
   },
   "homeStash": {

@@ -182,6 +182,7 @@ func TestEvaluateReleasePolicyReleaseDateOutOfRangeReviews(t *testing.T) {
 		CompilationBehavior:    config.SubscriptionReleaseBehaviorDownload,
 		MaxGroupPerformerCount: 3,
 		ReleaseDateRange:       config.SubscriptionReleaseDateRangeOneYear,
+		ReviewOutOfRange:       true,
 	}, time.Date(2026, 7, 8, 0, 0, 0, 0, time.UTC), target, scene)
 	if !matched {
 		t.Fatalf("expected target performer to match")
@@ -201,11 +202,56 @@ func TestEvaluateReleasePolicyReleaseDateUnknownReviews(t *testing.T) {
 		CompilationBehavior:    config.SubscriptionReleaseBehaviorDownload,
 		MaxGroupPerformerCount: 3,
 		ReleaseDateRange:       config.SubscriptionReleaseDateRangeOneYear,
+		ReviewOutOfRange:       true,
 	}, time.Date(2026, 7, 8, 0, 0, 0, 0, time.UTC), target, scene)
 	if !matched {
 		t.Fatalf("expected target performer to match")
 	}
 	if evaluation.Decision != ReleaseDecisionQueued || evaluation.DecisionReason != "release_date_unknown_review" {
 		t.Fatalf("unexpected unknown-date evaluation: %+v", evaluation)
+	}
+}
+
+func TestOutOfRangeReviewOptionPreservesDateAndPolicyBoundaries(t *testing.T) {
+	target := &stashboxgraphql.PerformerFragment{ID: "p1", Name: "Actor"}
+	scene := releasePolicyScene("old", target, target)
+	old := "2020-01-01"
+	scene.Date = &old
+	now := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	policy := DefaultReleasePolicyConfig()
+	policy.ReleaseDateRange = config.SubscriptionReleaseDateRangeOneYear
+	for _, review := range []bool{true, false} {
+		policy.ReviewOutOfRange = review
+		got, _ := evaluateReleasePolicy(policy, now, target, scene)
+		want, reason := ReleaseDecisionBlocked, "release_date_out_of_range_block"
+		if review {
+			want, reason = ReleaseDecisionQueued, "release_date_out_of_range_review"
+		}
+		if got.Decision != want || got.DecisionReason != reason {
+			t.Fatalf("review=%t: %+v", review, got)
+		}
+		candidate, boundary := releaseDateBoundaryCandidate(policy, now, target, scene, got)
+		if !candidate || !boundary {
+			t.Fatalf("review=%t must retain catalog boundary: %t %t", review, candidate, boundary)
+		}
+	}
+	policy.ReviewOutOfRange = false
+	scene.Date = nil
+	got, _ := evaluateReleasePolicy(policy, now, target, scene)
+	if got.DecisionReason != "release_date_unknown_review" {
+		t.Fatalf("unknown date no longer reviewed: %+v", got)
+	}
+	scene.Date = &old
+	policy.SoloBehavior = config.SubscriptionReleaseBehaviorReview
+	got, _ = evaluateReleasePolicy(policy, now, target, scene)
+	if got.DecisionReason != "solo_behavior_review" {
+		t.Fatalf("other review reason changed: %+v", got)
+	}
+	title := "Best compilation"
+	scene.Title = &title
+	policy.CompilationBehavior = config.SubscriptionReleaseBehaviorDownload
+	got, _ = evaluateReleasePolicy(policy, now, target, scene)
+	if got.Decision != ReleaseDecisionDownloaded {
+		t.Fatalf("date range must not apply to compilations: %+v", got)
 	}
 }

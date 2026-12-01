@@ -124,8 +124,7 @@ func TestManualReviewLocalCountsAndDecisionsSurviveExternalTask(t *testing.T) {
 	store.PutReleaseReviews(ctx, []ReleaseReview{pending, rejected, approved})
 	// Querying stored decisions does not call Stash: no live client is necessary.
 	s.stash = nil
-	yes := true
-	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL", Search: "one", VR: &yes})
+	page, err := s.ListReleaseReviews(ctx, ReleaseReviewQuery{Status: "ALL", Search: "one"})
 	if err != nil || page.PendingCount != 1 || page.FailedCount != 0 || page.TotalCount != 1 {
 		t.Fatalf("filter counts: %+v %v", page, err)
 	}

@@ -210,6 +210,7 @@ export const graphcacheKeys: KeyingConfig = {
   DiscoveredScene: (data) => typeof data.key === "string" ? data.key : null,
   ReleaseReview: (data) => typeof data.key === "string" ? data.key : null,
   ReleaseReviewConnection: () => null,
+  ReleaseWorkSummary: singleton,
  UpcomingRelease: (data) => typeof data.key === "string" ? data.key : null,
  UpcomingReleaseConnection: () => null,
  UpcomingPerformer: (data) => typeof data.id === "string" ? data.id : null,
@@ -277,7 +278,7 @@ export const graphcacheUpdates: UpdatesConfig = {
     updateBuiltinIndexer(_result, _args, cache) { cache.invalidate("Query", "indexerInstances"); },
     processReleaseReviews(_result, _args, cache) {
       for (const field of cache.inspectFields("Query")) {
-        if (["releaseReviews", "performerWorkspace", "subscribedPerformers"].includes(field.fieldName)) cache.invalidate("Query", field.fieldName, field.arguments ?? {});
+        if (["releaseReviews", "releaseWorkSummary", "performerWorkspace", "subscribedPerformers"].includes(field.fieldName)) cache.invalidate("Query", field.fieldName, field.arguments ?? {});
       }
     },
     addTorrent(result: any, _args, cache) { linkTask(cache, result.addTorrent, true); },

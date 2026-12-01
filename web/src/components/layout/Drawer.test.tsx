@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -20,6 +20,15 @@ function Example() {
       <ConfirmDeleteDrawer hasStashScenes={false} onConfigure={() => setNested(false)} taskLabel="Example movie" deletePolicy="KEEP_ONLY" pending={false}
         onConfirm={() => setNested(false)} onCancel={() => setNested(false)} />
     </Drawer> : null}
+  </>;
+}
+
+function InitiallyNested() {
+  const [open, setOpen] = useState(false), [nested, setNested] = useState(false);
+  return <>
+    <button onClick={() => {setOpen(true); setNested(true);}}>Open film</button>
+    {open ? <Drawer visibleDrawer="discovery" closing={false} title="Review" onClose={() => setOpen(false)}><button>Review action</button></Drawer> : null}
+    {open && nested ? <Drawer visibleDrawer="discovery" closing={false} title="Film" onClose={() => setNested(false)}><button>Film action</button></Drawer> : null}
   </>;
 }
 
@@ -49,6 +58,18 @@ describe("modal keyboard navigation", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(document.activeElement).toBe(opener);
     expect(document.body.style.overflow).toBe("");
+  });
+
+  it("restores the original opener after initially nested dialogs replay their effects", async () => {
+    const user = userEvent.setup();
+    render(<StrictMode><InitiallyNested /></StrictMode>);
+    const opener = screen.getByRole("button", {name:"Open film"});
+    await user.click(opener);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", {name:"Film"})).toBeNull();
+    expect(screen.getByRole("dialog", {name:"Review"})).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(opener);
   });
 
   it("closes only the topmost dialog and restores focus inside its parent", async () => {

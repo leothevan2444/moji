@@ -46,7 +46,7 @@ func settingsSectionInput(input model.UpdateSettingsSectionInput) (SettingsSecti
 		policy := task.SubscriptionReleasePolicy
 		update.SubscriptionReleasePolicy = SubscriptionReleasePolicySnapshot{
 			SoloBehavior: string(policy.SoloBehavior), GroupBehavior: string(policy.GroupBehavior), CompilationBehavior: string(policy.CompilationBehavior),
-			MaxGroupPerformerCount: policy.MaxGroupPerformerCount, ReleaseDateRange: string(policy.ReleaseDateRange),
+			MaxGroupPerformerCount: policy.MaxGroupPerformerCount, ReleaseDateRange: string(policy.ReleaseDateRange), ReviewOutOfRange: policy.ReviewOutOfRange,
 		}
 		if policy.VrBehavior != nil {
 			update.SubscriptionReleasePolicy.VRBehavior = string(*policy.VrBehavior)

@@ -22,6 +22,7 @@ export const EMPTY_POLICY_SETTINGS_FORM = {
     compilationBehavior: SubscriptionReleaseBehavior.Block,
     vrBehavior: SubscriptionReleaseBehavior.Review,
     maxGroupPerformerCount: "3",
+    reviewOutOfRange: true,
     releaseDateRange: SubscriptionReleaseDateRange.All
   },
   torrentSelection: structuredClone(DEFAULT_RESOURCE_SELECTION)

@@ -1,3 +1,5 @@
+import { reviewHref } from "../reviews/reviewLocation";
+import { useLocation } from "react-router";
 import {sortDirectionAction} from "../common/workspace-toolbar/sortDirection";
 import { workspaceToolbarIcons } from "../common/workspace-toolbar/icons";
 import { useTranslation } from "react-i18next";
@@ -7,6 +9,7 @@ import type { PerformersPageProps } from "./types";
 
 export function PerformerListFilters({ page, selection }: { page: PerformersPageProps; selection: ToolbarContent }) {
   const { t } = useTranslation();
+ const location=useLocation();
   const checkingAll = Boolean(page.refreshingSubscriptionNow || page.checkActivity?.allRunId || page.checkStarting);
   return <WorkspaceToolbar selecting={page.performerSelectionMode} toggleDisabled={page.performerBatchPending}
     toggleLabel={t(page.performerSelectionMode ? "performerBatch.exitMultiSelect" : "performerBatch.multiSelect")}
@@ -17,7 +20,7 @@ export function PerformerListFilters({ page, selection }: { page: PerformersPage
       ], actions: [
         { id: "reload", label: t("performerUi.reloadFromStash"), icon: workspaceToolbarIcons.refresh, onClick: page.onReload, disabled: page.refreshingList, busy: page.refreshingList, spinning: page.refreshingList },
         { id: "check", label: t(checkingAll ? "performerUi.checking" : "performerUi.checkAllSubscribed"), title: t(checkingAll ? "performerUi.checking" : "performerUi.checkAllHelp"), icon: workspaceToolbarIcons.check, onClick: page.onRefreshAll, disabled: page.refreshingSubscriptionNow || !page.subscribedPerformers.length || Boolean(page.checkActivity?.activeCount || page.checkStarting || page.checksLoading || page.checksError), busy: checkingAll },
-        { id: "review", label: t("releaseReview.entry", { count: page.reviewPendingCount ?? 0 }), icon: workspaceToolbarIcons.review, href: "/performers/review", showLabel: true },
+        { id: "review", label: t("releaseReview.entry", { count: page.reviewPendingCount ?? 0 }), icon: workspaceToolbarIcons.review, href: reviewHref(location), showLabel: true },
       ]
     }} />;
 }

@@ -11,7 +11,7 @@
 | `/` | 注意任务、进度、订阅与检查、索引器、下载器和 Stash |
 | `/tasks`、`/tasks/:taskId`、`/tasks/:taskId/resolve` | 有界列表、详情、人工寻源与处理台 |
 | `/performers`、`/performers/:performerId` | 演员、订阅、检查、跨页选片 |
-| `/performers/review` | 发行决定，先于动态演员路由 |
+| 当前页面 `?review=1` | 全局下载复核弹窗，`review.*` 参数保存弹窗筛选与影片详情，不属于演员子路由 |
 | `/discover` | StashBox 影片、统一索引搜索与待发行 |
 | `/stats` | 统计 |
 | `/settings/:section` | indexers/downloader/stash/tasks/system/logs/about；默认 indexers；旧 connections/ingest/automation 重定向 |

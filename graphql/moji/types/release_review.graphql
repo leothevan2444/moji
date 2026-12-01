@@ -1,4 +1,5 @@
 extend type Query {
+  releaseWorkSummary: ReleaseWorkSummary!
   releaseReviews(input: ReleaseReviewQueryInput!): ReleaseReviewConnection!
 }
 
@@ -7,13 +8,20 @@ extend type Mutation {
 }
 
 enum ReleaseReviewStatus { ALL PENDING APPROVED REJECTED RESOLVED }
+type ReleaseWorkSummary { pendingCount: Int! upcomingCount: Int }
+enum ReleaseReviewView { PENDING RETRY HISTORY ALL }
+enum ReleaseReviewSort { SEEN DATE CODE }
 enum ReleaseReviewAction { DOWNLOAD REJECT RECONSIDER }
 
 input ReleaseReviewQueryInput {
+  key: ID
+  view: ReleaseReviewView
+  reason: String
+  sort: ReleaseReviewSort = SEEN
+  direction: SortDirection = DESC
   search: String
-  performerId: ID
+  performerIds: [ID!]
   status: ReleaseReviewStatus = PENDING
-  vr: Boolean
   page: Int = 1
   pageSize: Int = 24
 }
@@ -51,6 +59,7 @@ type ReleaseReviewConnection {
   totalCount: Int!
   pendingCount: Int!
   failedCount: Int!
+  historyCount: Int!
   page: Int!
   pageSize: Int!
   totalPages: Int!

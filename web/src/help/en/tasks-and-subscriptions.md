@@ -9,7 +9,7 @@ Task processing and subscribed-performer checks run automatically with Moji. Tas
 The new-release download policy applies to scheduled subscription checks and manual checks of one, selected or all performers, including historical releases found during the first check. Subscribing only marks a performer as subscribed. Direct downloads from performer lists or search results, manual task creation and existing task retries do not apply this policy.
 
 - **Download** allows a download task to be created; resource search follows the normal task workflow.
-- **Manual review** has the same behavior as the previous “Record for review” option: save a release record without creating a task or submitting a download. Use Release review on the Performers page to approve or reject downloads.
+- **Manual review** has the same behavior as the previous “Record for review” option: save a release record without creating a task or submitting a download. Use Download review on the Performers page to approve or reject downloads.
 - **Skip** records the skipped decision without creating a task or submitting a download.
 
 Compilation classification takes priority over performer count. Other releases use the single-performer or multiple-performer setting. All non-compilation releases with two or more performers share one setting; the previous performer-count threshold did not affect download decisions and has been removed from the form.
@@ -18,7 +18,7 @@ Compilation classification takes priority over performer count. Other releases u
 
 The automatic download date range applies only to single- and multiple-performer releases that would otherwise download. Older releases or unknown dates are recorded for review. Compilations are exempt from this date range. Uncertain classifications are also recorded for review.
 
-Saving settings affects newly discovered releases without reprocessing existing manual decisions. Release review manages human decisions; automatic downloads, policy skips and automatic creation failures remain in release processing history. Durable review records are independent of performer snapshot limits and survive unsubscribing.
+Saving settings affects newly discovered releases without reprocessing existing manual decisions. Download review manages human decisions; automatic downloads, policy skips and automatic creation failures remain in release processing history. Durable review records are independent of performer snapshot limits and survive unsubscribing.
 
 ## Sources and torrent rules
 

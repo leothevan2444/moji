@@ -1,5 +1,6 @@
+import { reviewHref } from "../reviews/reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { SubscriptionCheckFieldsFragment } from "../../graphql/generated/graphql";
 import { formatDateTime } from "../../utils";
@@ -10,7 +11,7 @@ export function SubscriptionCheckItemDetails({ item }: { item: Item }) {
   useAppTimezone();
   const { t } = useTranslation();
   const d = item.details;
-  const reviews = `/performers/review?performer=${encodeURIComponent(item.performerId)}&status=FAILED`;
+  const location = useLocation();
   const duration = item.startedAt && item.finishedAt
     ? Math.max(0, Math.round((Date.parse(item.finishedAt) - Date.parse(item.startedAt)) / 1000)) : null;
   if (!d) return item.status === "PENDING" || item.status === "RUNNING" ? null : <p className="home-muted">{t("checkDetails.notRecorded")}</p>;
@@ -34,7 +35,6 @@ export function SubscriptionCheckItemDetails({ item }: { item: Item }) {
       <h4>{t("checkDetails.retries")}</h4>
       {retriesStarted ? <p>{t("checkDetails.retryCounts", { total: d.retryTotal, attempted: d.retryAttempted, succeeded: d.retrySucceeded, failed: d.retryFailed, deferred: d.retryDeferred })}</p> : <p>{t("checkDetails.notStarted")}</p>}
       {d.retryDeferred ? <p className="home-muted">{t("checkDetails.deferred")}</p> : null}
-      {d.retryFailed || d.creationFailedCount ? <Link to={reviews}>{t("checkDetails.openFailures")}</Link> : null}
     </section>
     {d.results.length ? <details open={d.retryFailed > 0 || d.creationFailedCount > 0}>
       <summary>{t("checkDetails.films", { count: d.results.length })}</summary>
@@ -46,7 +46,7 @@ export function SubscriptionCheckItemDetails({ item }: { item: Item }) {
         {result.errorCode ? <p>{t(`checkDetails.errors.${result.errorCode}`, { defaultValue: result.errorCode })}</p> : null}
         {result.error ? <details><summary>{t("checkDetails.technicalError")}</summary><p className="check-item-details__error">{result.error}</p><code>{result.errorCode}</code></details> : null}
         {result.nextRetryAt ? <p>{t("checkDetails.nextRetry", { time: formatDateTime(result.nextRetryAt) })}</p> : null}
-        {result.taskId ? <Link to={`/tasks/${encodeURIComponent(result.taskId)}`}>{t("checkDetails.openTask")}</Link> : result.outcome === "FAILED" || result.outcome === "DEFERRED" ? <Link to={`/performers/review?performer=${encodeURIComponent(item.performerId)}&status=ALL&q=${encodeURIComponent(result.code)}`}>{t("checkDetails.openFilm")}</Link> : null}
+        {result.taskId ? <Link to={`/tasks/${encodeURIComponent(result.taskId)}`}>{t("checkDetails.openTask")}</Link> : result.reasonCode.endsWith("_review") ? <Link to={reviewHref(location, {film:result.key})}>{t("checkDetails.openFilm")}</Link> : null}
       </li>)}</ul>
       {d.omittedResults ? <p>{t("checkDetails.omitted", { count: d.omittedResults })}</p> : null}
     </details> : null}

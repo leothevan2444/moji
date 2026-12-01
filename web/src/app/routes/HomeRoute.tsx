@@ -1,3 +1,4 @@
+import { ReleaseWorkSummaryDocument } from "../../graphql/generated/graphql";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useQuery } from "urql";
@@ -46,6 +47,7 @@ export function Component() {
   const [{ data, error, fetching }, refresh] = useQuery({ query: HomePageDocumentDocument, requestPolicy: "cache-and-network" });
   const [{ data: status, error: statusError, fetching: statusFetching }, refreshStatus] = useQuery({ query: HomeServiceStatusDocument, requestPolicy: "cache-and-network" });
   const [{ data: subscriptions, error: subscriptionError }, refreshSubscriptions] = useQuery({ query: HomeSubscriptionSummaryDocument, requestPolicy: "cache-and-network" });
+  const [releaseSummary, refreshReleaseSummary] = useQuery({ query: ReleaseWorkSummaryDocument, requestPolicy: "cache-and-network" });
   const [{ data: checkData, error: checksError }, refreshChecks] = useQuery({ query: HomeSubscriptionChecksDocument, requestPolicy: "network-only" });
   const [{ data: checkDetailData, error: checkDetailError, fetching: checkDetailFetching }, refreshCheckDetail] = useQuery({ query: SubscriptionCheckDetailDocument, variables: { id: checkId ?? "" }, pause: !checkId, requestPolicy: "network-only" });
   const loadedCheckRun = checkDetailData?.subscriptionCheck ? readFragment(SubscriptionCheckFieldsFragmentDoc, checkDetailData.subscriptionCheck) : null;
@@ -87,7 +89,7 @@ export function Component() {
   }, [recovery, data, fetching, scheduleRefresh]);
   const serviceEvents = useServiceStatusEvents({ onRefresh: () => refreshStatus({ requestPolicy: "network-only" }) });
   const subscriptionEvents = usePerformerSubscriptionEvents({ enabled: true, onRefresh: () => refreshSubscriptions({ requestPolicy: "network-only" }) });
-  useEffect(() => { if (subscriptionEvents.event) { refreshSubscriptions({ requestPolicy: "network-only" }); refreshHomeChecks(); } }, [subscriptionEvents.event, refreshSubscriptions, refreshHomeChecks]);
+  useEffect(() => { if (subscriptionEvents.event) { refreshReleaseSummary({ requestPolicy: "network-only" }); refreshSubscriptions({ requestPolicy: "network-only" }); refreshHomeChecks(); } }, [subscriptionEvents.event, refreshSubscriptions, refreshHomeChecks, refreshReleaseSummary]);
   useEffect(() => () => { if (timer.current !== null) window.clearTimeout(timer.current); }, []);
   // Keep the bounded snapshot current even when a subscription drops silently.
   useEffect(() => {
@@ -96,11 +98,12 @@ export function Component() {
       refreshRef.current();
       refreshStatus({ requestPolicy: "network-only" });
       refreshSubscriptions({ requestPolicy: "network-only" });
+      refreshReleaseSummary({ requestPolicy: "network-only" });
     }, 30000);
-    const onVisible = () => { if (document.visibilityState === "visible") { refreshRef.current(); refreshStatus({ requestPolicy: "network-only" }); refreshSubscriptions({ requestPolicy: "network-only" }); } };
+    const onVisible = () => { if (document.visibilityState === "visible") { refreshReleaseSummary({ requestPolicy: "network-only" }); refreshRef.current(); refreshStatus({ requestPolicy: "network-only" }); refreshSubscriptions({ requestPolicy: "network-only" }); } };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(interval); document.removeEventListener("visibilitychange", onVisible); };
-  }, [refreshStatus, refreshSubscriptions]);
+  }, [refreshStatus, refreshSubscriptions, refreshReleaseSummary]);
   const overview = useMemo(() => data?.homeOverview ? {
     ...data.homeOverview,
     attentionTasks: data.homeOverview.attentionTasks.map(task => taskSummaryToDashboard(readFragment(HomeTaskFragmentDoc, task))),
@@ -154,9 +157,9 @@ export function Component() {
   };
   const openCheck = (id: string) => { const next = new URLSearchParams(params); next.set("check", id); next.delete("task"); next.delete("resolve"); next.delete("files"); setParams(next, { preventScrollReset: true }); };
   const closeCheck = () => { const next = new URLSearchParams(params); next.delete("check"); setParams(next, { replace: true, preventScrollReset: true }); };
-  const refreshAll = () => { refreshRef.current(); refreshStatus({ requestPolicy: "network-only" }); refreshSubscriptions({ requestPolicy: "network-only" }); refreshHomeChecks(); };
+  const refreshAll = () => { refreshReleaseSummary({ requestPolicy: "network-only" }); refreshRef.current(); refreshStatus({ requestPolicy: "network-only" }); refreshSubscriptions({ requestPolicy: "network-only" }); refreshHomeChecks(); };
   return <>
-    <HomePage indexers={<HomeIndexers />} downloader={<HomeDownloader onOpenList={() => { setTorrentCount(null); setTorrentsOpen(true); }} />} checks={checks} checksError={checksError ? describeQueryError(checksError) : null} onRefreshChecks={refreshHomeChecks} onOpenCheck={openCheck} listUpdatePending={listUpdatePending} onApplyUpdates={() => { setDisplayed(overview); setListUpdatePending(false); }} interactionOpen={Boolean(taskId || checkId || torrentsOpen)} overview={displayed ?? overview} runtimeSettings={data?.settings ?? null} runtimeStatus={status?.settingsStatus ?? null} subscription={subscriptions?.homeSubscriptionSummary ?? null}
+    <HomePage releaseSummary={releaseSummary.data?.releaseWorkSummary??null} releaseSummaryError={releaseSummary.error?describeQueryError(releaseSummary.error):null} indexers={<HomeIndexers />} downloader={<HomeDownloader onOpenList={() => { setTorrentCount(null); setTorrentsOpen(true); }} />} checks={checks} checksError={checksError ? describeQueryError(checksError) : null} onRefreshChecks={refreshHomeChecks} onOpenCheck={openCheck} listUpdatePending={listUpdatePending} onApplyUpdates={() => { setDisplayed(overview); setListUpdatePending(false); }} interactionOpen={Boolean(taskId || checkId || torrentsOpen)} overview={displayed ?? overview} runtimeSettings={data?.settings ?? null} runtimeStatus={status?.settingsStatus ?? null} subscription={subscriptions?.homeSubscriptionSummary ?? null}
       overviewError={error ? describeQueryError(error) : null} statusError={statusError ? describeQueryError(statusError) : null} statusFetching={statusFetching} subscriptionError={subscriptionError ? describeQueryError(subscriptionError) : null}
       fetching={fetching || statusFetching} connectionStatus={taskEvents.error || serviceEvents.error || subscriptionEvents.error ? "error" : taskEvents.connectionStatus} pendingTaskRetryId={pendingRetry}
       onRefresh={refreshAll} onRefreshStatus={() => refreshStatus({ requestPolicy: "network-only" })} onRefreshSubscription={() => refreshSubscriptions({ requestPolicy: "network-only" })}

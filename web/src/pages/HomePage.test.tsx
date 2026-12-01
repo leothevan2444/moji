@@ -41,7 +41,7 @@ describe("Home workspace", () => {
     setup();
     const region = screen.getByLabelText("Task overview");
     const links = within(region).getAllByRole("link");
-    expect(links.map(link => link.getAttribute("href"))).toEqual(["/tasks?status=failed", "/tasks?status=active", "/tasks?status=waiting", "/tasks?status=completed&completedWithin=24h"]);
+    expect(links.map(link => link.getAttribute("href"))).toEqual(["/tasks?status=failed", "/tasks?status=active", "/tasks?status=waiting", "/tasks?status=completed&completedWithin=24h", "/?review=1", "/discover?section=upcoming"]);
     expect(within(screen.getByRole("region", { name: "Needs attention" })).getByText(/Nothing needs/)).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("62");
   });
@@ -80,6 +80,13 @@ describe("Home workspace", () => {
     expect(props.onOpenQueue).toHaveBeenCalledOnce();
   });
 
+  it("shows release counts without confusing unknown upcoming scope with zero", () => {
+    setup({ releaseSummary: { pendingCount: 37, upcomingCount: null } });
+    const links = within(screen.getByLabelText("Task overview")).getAllByRole("link");
+    expect(links[4].textContent).toContain("37");
+    expect(links[5].textContent).toContain("—");
+  });
+
   it("keeps other modules usable when subscription health fails", () => {
     setup({ subscriptionError: "Subscription snapshot unavailable" });
     expect(screen.getByText("Subscription snapshot unavailable")).toBeTruthy();
@@ -91,7 +98,7 @@ describe("Home workspace", () => {
     setup({ overview: null, connectionStatus: "disconnected" });
     expect(screen.queryByText(/Nothing needs your attention/)).toBeNull();
     expect(screen.getByText("Connection lost. Reconnecting automatically.")).toBeTruthy();
-    expect(within(screen.getByLabelText("Task overview")).getAllByText("—")).toHaveLength(4);
+    expect(within(screen.getByLabelText("Task overview")).getAllByText("—")).toHaveLength(6);
   });
 
   it("distinguishes a missing configuration from a configured but unavailable dependency", async () => {

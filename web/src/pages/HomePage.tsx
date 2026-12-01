@@ -1,6 +1,7 @@
+import { reviewHref } from "../components/reviews/reviewLocation";
 import { useAppTimezone } from "../hooks/useAppTimezone";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faCheck, faCircleExclamation, faMagnifyingGlass, faRotate, faArrowUpRightFromSquare, faBolt } from "@fortawesome/free-solid-svg-icons";
@@ -16,6 +17,8 @@ import { useGlobalSlashShortcut } from "../hooks/useGlobalSlashShortcut";
 const settingsForService = (service: string): SettingsTab => service === "qbittorrent" ? "downloader" : "stash";
 
 export interface HomePageProps {
+  releaseSummary?: { pendingCount: number; upcomingCount?: number | null } | null;
+  releaseSummaryError?: string | null;
  downloader?: ReactNode;
  indexers?: ReactNode;
   checks?: HomeChecksView | null;
@@ -49,6 +52,7 @@ export interface HomePageProps {
 }
 
 export function HomePage(props: HomePageProps) {
+  const location = useLocation();
   useAppTimezone();
   const { t } = useTranslation();
   const { overview, runtimeSettings: settings, runtimeStatus: status } = props;
@@ -60,7 +64,9 @@ export function HomePage(props: HomePageProps) {
     { key: "attention", count: overview?.attention, to: "/tasks?status=failed", tone: "attention" },
     { key: "active", count: overview?.active, to: "/tasks?status=active", tone: "active" },
     { key: "waiting", count: overview?.waiting, to: "/tasks?status=waiting", tone: "waiting" },
-    { key: "completed", count: overview?.completedLast24Hours, to: "/tasks?status=completed&completedWithin=24h", tone: "completed" }
+    { key: "completed", count: overview?.completedLast24Hours, to: "/tasks?status=completed&completedWithin=24h", tone: "completed" },
+    { key: "review", count: props.releaseSummary?.pendingCount, to: reviewHref(location), tone: "active" },
+    { key: "upcoming", count: props.releaseSummary?.upcomingCount, to: "/discover?section=upcoming", tone: "waiting" }
   ];
   const unconfigured = status ? (["stash", "qbittorrent"] as const).filter(service => !status[service].configured) : [];
   const needsSetup = Boolean(status && (!status.ingest?.configured || unconfigured.length));
@@ -90,8 +96,9 @@ export function HomePage(props: HomePageProps) {
         <button type="submit" disabled={!query.trim()}>{t("workbench.search")}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button>
       </form>
       <div className="home-metrics" aria-label={t("workbench.overview")}>
-        {metrics.map(metric => <Link key={metric.key} to={metric.to} className={`home-metric home-metric--${metric.tone}`}><span>{t(`workbench.metrics.${metric.key}`)}</span><strong>{metric.count ?? "—"}</strong><FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link>)}
+        {metrics.map(metric => <Link key={metric.key} to={metric.to} className={`home-metric home-metric--${metric.tone}`} title={metric.key==="review"||metric.key==="upcoming"?props.releaseSummaryError??(metric.key==="upcoming"&&metric.count==null?t("releaseReview.unknownUpcoming"):undefined):undefined}><span>{metric.key==="review"?t("releaseReview.title"):metric.key==="upcoming"?t("upcoming.title"):t(`workbench.metrics.${metric.key}`)}</span><strong>{metric.count ?? "—"}</strong><FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link>)}
       </div>
+      {error(props.releaseSummaryError ?? null, props.onRefresh, Boolean(props.releaseSummary))}
     </section>
 
     {needsSetup ? <section className="home-alert home-alert--setup" aria-label={t("workbench.setupTitle")}><FontAwesomeIcon icon={faBolt} aria-hidden="true" /><div><strong>{t("workbench.setupTitle")}</strong><p>{t("workbench.setupDetail")}</p><div className="home-setup-steps">{(["stash", "qbittorrent", "ingest"] as const).map(service => <button type="button" key={service} onClick={() => props.onOpenSettings(settingsForService(service))}><FontAwesomeIcon icon={status?.[service]?.configured ? faCheck : faCircleExclamation} aria-hidden="true" />{service === "ingest" ? t("workbench.delivery") : serviceNames[service]} · {t(status?.[service]?.configured ? "workbench.configured" : "workbench.configure")}</button>)}</div></div></section>

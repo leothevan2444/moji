@@ -18,7 +18,7 @@ vi.mock("urql", async (importOriginal) => ({
     if (name === "TaskDeletionSettings") return [{data:{settings:{system:{taskDeletePolicy:"KEEP_ONLY"}}},fetching:false,error:null},vi.fn()];
     if (name === "SettingsPolicySection") return [{ data: { settings: { policies: {
       taskProcessingFrequency: "MEDIUM", sourcingRetryIntervalHours: 6, stashBoxEndpoints: [],
-      subscriptionReleasePolicy: { soloBehavior: "DOWNLOAD", groupBehavior: "REVIEW", compilationBehavior: "BLOCK", vrBehavior: "REVIEW", maxGroupPerformerCount: 3, releaseDateRange: "ALL" },
+      subscriptionReleasePolicy: { soloBehavior: "DOWNLOAD", groupBehavior: "REVIEW", compilationBehavior: "BLOCK", vrBehavior: "REVIEW", maxGroupPerformerCount: 3, reviewOutOfRange: true, releaseDateRange: "ALL" },
       torrentSelection: {version:7,activeGroup:"",rules:[],groups:[]}
     } }, settingsStatus: { metadataSources: { stashBoxes: [], stashBoxesLoaded: true, stashBoxesLoadError: null } } }, fetching: false, error: null }, vi.fn()];
     if (name === "LibraryDeliverySettings") return [{ data: { settings: { delivery: { keepSubtitles: true, downloads: { qbRoot: "/q/downloads", mojiRoot: "/moji/downloads" }, library: { mojiRoot: "/moji/library", stashRoot: "/stash/library" }, transfer: { action: "COPY" } }, qbittorrent: { defaultSavePath: "" } }, settingsStatus: { stashLibraries: [{ path: "/stash/library" }] } }, fetching: false, error: null }, vi.fn()];
@@ -108,6 +108,20 @@ describe("settings tab visual contracts", () => {
     expect((screen.getByRole("combobox", { name: /taskSettings.vr/ }) as HTMLSelectElement).value).toBe("BLOCK");
     await flush();
     expect(updateSettings).toHaveBeenCalledWith({input:{tasks:{subscription_release_policy:{vr_behavior:"BLOCK"}}}});
+  });
+
+  it("saves an explicit false for out-of-range review without changing other policy fields", async () => {
+    render(<SettingsAutosaveProvider><TaskSubscriptionSettingsTab /></SettingsAutosaveProvider>);
+    const toggle = screen.getByRole("switch", {name:"taskSettings.reviewOutOfRange"}) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(true);
+    fireEvent.change(screen.getByRole("combobox", {name:/taskSettings.dateRange/}), {target:{value:"ONE_YEAR"}});
+    await flush();
+    expect(toggle.disabled).toBe(false);
+    updateSettings.mockClear();
+    fireEvent.click(toggle);
+    await flush();
+    expect(updateSettings).toHaveBeenCalledWith({input:{tasks:{subscription_release_policy:{review_out_of_range:false}}}});
   });
 
   it("retains a failed save as an unsaved draft across tabs", async () => {

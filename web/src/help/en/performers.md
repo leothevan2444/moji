@@ -22,15 +22,15 @@ The detail view can filter scenes by text, source, and library state. Scenes app
 
 Queue one scene or select up to 100 eligible scenes across pages for a batch; submission includes every selected scene. Items already in the library, already assigned a task, missing a usable code, or duplicated are skipped or failed individually; the batch result reports queued, skipped, and failed counts.
 
-Subscription release policy classifies a release as solo, group, compilation-like, or unknown. **Download** creates a task, **Review** records it for review, and **Block** ignores it. Unknown dates and dates outside the automatic-download range are moved to review instead of downloaded automatically.
+Subscription release policy classifies a release as solo, group, compilation-like, or unknown. **Download** creates a task, **Review** records it for review, and **Block** ignores it. Unknown dates require review. Otherwise downloadable single- and multiple-performer releases outside the date range go to review by default; disable the out-of-range review switch in Release policy to skip them. Other review reasons and existing decisions are unchanged.
 
-## Release review
+## Download review
 
-Open Release review from the Performers page, or use a performer’s review count to filter by that performer. Filter by performer, code or title, VR and status. Selection persists across pages, up to 100 releases.
+Open Download review from Home, Discover or Performers, or use a performer’s review count to filter by that performer. The review window overlays the current page; closing it returns you to the same place. Switch between Awaiting review, Needs retry and History. Select multiple performers to match any of them, and filter by code or title and review reason. Selection persists across pages, up to 100 releases.
 
-Download release saves approval before creating or reusing a task. A failure retains approval and the error for an explicit retry; approved reviews do not run automatically in the background. Do not download saves rejection; Reconsider returns a record to pending review. Batch results are reported individually and failed or unchanged selections are retained. Existing tasks and library items are not duplicated.
+Download release saves approval before creating or reusing a task. A failure retains approval and the error for an explicit retry; approved reviews do not run automatically in the background. Do not download saves rejection; Reconsider returns a record to pending review. Batch results appear in a temporary notification, with full errors in film details, and failed or unchanged selections are retained. Existing tasks and library items are not duplicated.
 
-Reviews have four states: Awaiting review, Approved, Rejected and Resolved. Automatic downloads and policy skips stay outside manual reviews. A task created elsewhere resolves a pending review without overwriting approval or rejection. Deleting a task does not change the decision. Film cards prioritize actual library or task state, followed by upcoming and manual review entries.
+Reviews have four states: Awaiting review, Confirmed for download, Do not download and Handled. Automatic downloads and policy skips stay outside manual reviews. A task created elsewhere resolves a pending review without overwriting approval or rejection. Deleting a task does not change the decision. Film cards prioritize actual library or task state, followed by upcoming and manual review entries.
 
 Performer details load basic information directly from Stash, independently of scene statistics and the scene list. Existing StashBox data appears immediately while expired snapshots are refreshed in the background.
 

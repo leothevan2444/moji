@@ -16,7 +16,7 @@ for (const locale of ["en", "zh-CN"] as const) {
         localStorage.setItem("moji:locale", locale);
         localStorage.setItem("moji:theme", theme);
       }, { locale, theme });
-      await page.goto("/performers/review");
+      await page.goto("/?review=1");
       const cards = page.locator(".release-review__item");
       await expect(cards).toHaveCount(2);
       await expect(cards.first().locator(".performer-scene-card__image-placeholder")).toBeVisible();
@@ -81,7 +81,7 @@ for (const theme of ["light", "dark"] as const) {
   test(`automatic ${theme} theme keeps shared semantic colors available`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.addInitScript(() => { localStorage.setItem("moji:theme", "auto"); localStorage.setItem("moji:locale", "en"); });
-    await page.goto("/performers/review");
+    await page.goto("/?review=1");
     await expect(page.locator(".release-review__item")).toHaveCount(2);
     await expect(page.locator(".release-review__meta").first()).toHaveCSS("color", theme === "dark" ? "rgb(147, 161, 181)" : "rgb(95, 107, 122)");
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--danger").trim())).toBe(theme === "dark" ? "#fca5a5" : "#c2412f");
@@ -91,7 +91,7 @@ for (const theme of ["light", "dark"] as const) {
 for (const locale of ["qps-ploc", "ar-XB"] as const) {
   test(`${locale} release review keeps filters and actions reachable`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
-    await page.goto(`/performers/review?__locale=${locale}`);
+    await page.goto(`/?__locale=${locale}&review=1`);
     await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar-XB" ? "rtl" : "ltr");
     await expect(page.locator(".release-review__item")).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

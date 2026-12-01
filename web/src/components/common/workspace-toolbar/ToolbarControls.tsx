@@ -1,3 +1,4 @@
+import { MultiFilterControl } from "./MultiFilterControl";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link } from "react-router";
 import type { ToolbarAction, ToolbarFilter } from "./types";
@@ -12,6 +13,7 @@ export function ActionControl({ action, measuring = false, menu = false }: { act
 }
 
 export function FilterControl({ filter, measuring = false }: { filter: ToolbarFilter; measuring?: boolean }) {
+  if (filter.multiple) return <MultiFilterControl filter={filter} measuring={measuring} />;
   const control = <select className="workspace-toolbar__filter" data-kind="filter" data-control={filter.id} aria-label={measuring ? undefined : filter.label}
     title={measuring ? undefined : filter.label} value={filter.value} disabled={measuring} onChange={measuring ? undefined : event => filter.onChange(event.target.value)}>
     {filter.options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}

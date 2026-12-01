@@ -1,4 +1,5 @@
 import {
+  faArrowRotateLeft,
   faArrowUpWideShort,
   faArrowDownWideShort,
   faObjectGroup,
@@ -30,6 +31,7 @@ export const workspaceToolbarIcons = {
   refresh: faRotate,
   queue: faClipboardList,
   retry: faRotateRight,
+  reconsider: faArrowRotateLeft,
   delete: faTrashCan,
   subscribe: faUserPlus,
   unsubscribe: faUserMinus,

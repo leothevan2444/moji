@@ -1,3 +1,4 @@
+import { reviewHref } from "../reviews/reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { ActivityLevelIcons } from "./ActivityLevelIcons";
 import { activityDisplayStatus, activityRankForDisplay } from "./performerActivityStatus";
@@ -12,7 +13,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Drawer } from "../layout/Drawer";
 
 import {
@@ -29,6 +30,7 @@ import type { PerformerSummary, PerformersPageProps, StashPerformerDetail, Subsc
 
 export function PerformerOverview({ performerDetail, performerSummary, performerSubscription, page }: { performerDetail: NonNullable<StashPerformerDetail>; performerSummary?: PerformerSummary | null; performerSubscription: SubscribedPerformerEntry | null; page: Pick<PerformersPageProps, "checkActivity" | "checksLoading" | "checksError" | "checkStarting" | "stashBaseURL" | "reviewCounts" | "pendingSubscriptionID" | "onToggle" | "onRefreshOne" | "fetchingPerformerSummary" | "performerActivity" | "performerActivityError" | "onRefreshActivity" | "onOpenActivityHelp">; }) {
   useAppTimezone();
+  const location = useLocation();
   const { t } = useTranslation();
   const checkRun = performerCheckRun(page.checkActivity, performerDetail.performer.id);
   const checkItem = checkRun;
@@ -82,7 +84,7 @@ export function PerformerOverview({ performerDetail, performerSummary, performer
                 className="profile-action-icon profile-action-icon--count"
                 title={t("releaseReview.actorEntry", { count: reviewCounts[performerDetail.performer.id] ?? performerSubscription?.reviewReleaseCount ?? 0 })}
                 aria-label={t("releaseReview.actorEntry", { count: reviewCounts[performerDetail.performer.id] ?? performerSubscription?.reviewReleaseCount ?? 0 })}
-                to={`/performers/review?performer=${encodeURIComponent(performerDetail.performer.id)}`}
+                to={reviewHref(location, {performer: performerDetail.performer.id})}
               >
                 <FontAwesomeIcon icon={faClipboardQuestion} />
                 <span aria-hidden="true">{reviewCounts[performerDetail.performer.id] ?? performerSubscription?.reviewReleaseCount ?? 0}</span>

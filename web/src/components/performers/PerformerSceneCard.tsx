@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { reviewHref } from "../reviews/reviewLocation";
+import { Link, useLocation } from "react-router";
 import { CardSelectionControl } from "../common/CardSelectionControl";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { SceneArtwork } from "../common/SceneArtwork";
@@ -33,6 +34,7 @@ function performerSceneSourceLabel(scene: StashPerformerSceneEntry) {
 
 export function PerformerSceneCard({ scene, page }: { scene: StashPerformerSceneEntry; page: Pick<PerformersPageProps, "sceneSelectionMode" | "selectedSceneKeys" | "pendingSceneKeys" | "onToggleSceneSelection" | "onOpenTask" | "onQueueScene">; }) {
   const { t } = useTranslation();
+  const reviewLocation = useLocation();
   const { sceneSelectionMode, selectedSceneKeys, pendingSceneKeys, onToggleSceneSelection, onOpenTask, onQueueScene } = page;
   const hasReview = Boolean(scene.reviewStatus && scene.reviewStatus !== "RESOLVED");
   const selected = sceneSelectionMode && !hasReview && !scene.upcomingState && selectedSceneKeys.includes(scene.key);
@@ -110,7 +112,7 @@ export function PerformerSceneCard({ scene, page }: { scene: StashPerformerScene
               {upcomingLabel}
             </span>
           ) : hasReview ? (
-            <Link className="status-chip performer-scene-card__business-state tone-warn" to={`/performers/review?status=ALL&q=${encodeURIComponent(scene.code || scene.title || "")}`} onClick={event => event.stopPropagation()}>
+            <Link className="status-chip performer-scene-card__business-state tone-warn" to={reviewHref(reviewLocation, {film: scene.key})} onClick={event => event.stopPropagation()}>
               {t(`releaseReview.states.${scene.reviewStatus}`)}
             </Link>
           ) : (

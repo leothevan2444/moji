@@ -91,8 +91,8 @@ for (const path of ["/tasks", "/performers", "/performers/toolbar-actor"]) {
     }
     if(path==="/performers") {
       await toolbar.locator(".workspace-toolbar__panel.is-active button.workspace-toolbar__more").click();
-      await page.locator(".workspace-toolbar-menu").getByRole("link",{name:/Release review/}).click();
-      await expect(page).toHaveURL(/\/performers\/review/);
+      await page.locator(".workspace-toolbar-menu").getByRole("link",{name:/Download review/}).click();
+      await expect(page).toHaveURL(/review=1/);
     }
     if(path==="/tasks") {
       await toolbar.locator(".workspace-toolbar__toggle").click();

@@ -51,5 +51,5 @@ export function ToolbarOverflow({ id, anchor, filters, actions, onClose }: {
     }}>
     {filters.map(filter => <FilterControl key={filter.id} filter={filter} />)}
     {actions.map(action => <span key={action.id} onClick={event => { if (!action.disabled && event.target instanceof Element && event.target.closest("button,a")) onClose(true); }}><ActionControl action={action} menu /></span>)}
-  </div>, document.body);
+  </div>, anchor.current?.closest(".drawer") ?? document.body);
 }

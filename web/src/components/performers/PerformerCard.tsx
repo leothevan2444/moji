@@ -1,3 +1,4 @@
+import { reviewHref } from "../reviews/reviewLocation";
 import { CardSelectionControl } from "../common/CardSelectionControl";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { ActivityLevelIcons } from "./ActivityLevelIcons";
@@ -9,7 +10,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Drawer } from "../layout/Drawer";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { formatDateTime, formatRelative, performerThumbnailURL, performerInitials, stashPerformerURL } from "../../utils";
 import { performerCheckRun } from "../../hooks/useSubscriptionChecks";
 import type { PerformersPageProps, StashPerformerEntry, SubscribedPerformerEntry } from "./types";
@@ -18,6 +19,7 @@ type CardPage = Pick<PerformersPageProps, "checkActivity" | "checksLoading" | "c
 
 export function PerformerCard({ performer, subscription, reviewCount, page, activity }: { activity?: PerformerActivityQuery["performerActivity"]; performer: StashPerformerEntry; subscription: SubscribedPerformerEntry | null; reviewCount: number; page: CardPage; }) {
   useAppTimezone();
+  const location = useLocation();
   const { t } = useTranslation();
   const [showCheckError, setShowCheckError] = useState(false);
   const { stashBaseURL, performerSelectionMode, selectedPerformerIds, performerBatchPending, pendingSubscriptionID, onTogglePerformerSelection, onOpenPerformer, onToggle, onRefreshOne } = page;
@@ -86,7 +88,7 @@ export function PerformerCard({ performer, subscription, reviewCount, page, acti
           <div className="profile-card__footer">
             <ActivityLevelIcons rank={displayedRank} label={rankLabel} title={rankDescription} crossedOut={displayedRank === 0} />
             {reviewCount > 0 || !performerSelectionMode ? <div className="profile-actions">
-              {reviewCount > 0 ? <Link className="profile-action-icon profile-action-icon--count" aria-label={t("releaseReview.actorEntry", { count: reviewCount })} title={t("releaseReview.actorEntry", { count: reviewCount })} to={`/performers/review?performer=${encodeURIComponent(performer.id)}`}><FontAwesomeIcon icon={faClipboardQuestion} /><span aria-hidden="true">{reviewCount}</span></Link> : null}
+              {reviewCount > 0 ? <Link className="profile-action-icon profile-action-icon--count" aria-label={t("releaseReview.actorEntry", { count: reviewCount })} title={t("releaseReview.actorEntry", { count: reviewCount })} to={reviewHref(location, {performer: performer.id})}><FontAwesomeIcon icon={faClipboardQuestion} /><span aria-hidden="true">{reviewCount}</span></Link> : null}
               {!performerSelectionMode ? <>
                 <button type="button" className="profile-action-icon" title={t(checkRun ? "subscriptionChecks.inRun" : page.checkActivity?.allRunId ? "subscriptionChecks.allBusy" : "performerUi.checkUpdatesHelp")} aria-busy={Boolean(checkRun || page.checkStarting)} aria-label={t("performerUi.checkName", { name: performer.name })} disabled={checkDisabled} onClick={() => onRefreshOne(performer)}><FontAwesomeIcon icon={faBinoculars} /></button>
                 {stashURL ? <a className="profile-action-icon profile-action-icon--count" href={stashURL} target="_blank" rel="noreferrer" title={t("performerWorkspace.stashLibrary", { name: performer.name, count: performer.sceneCount })} aria-label={t("performerWorkspace.stashLibrary", { name: performer.name, count: performer.sceneCount })}><FontAwesomeIcon icon={faPlayCircle} /><span aria-hidden="true">{performer.sceneCount}</span></a> : null}

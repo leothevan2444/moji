@@ -896,6 +896,7 @@ type ComplexityRoot struct {
 		PerformerWorkspace            func(childComplexity int, search *string, page *int, pageSize *int, options *model.PerformerListOptions) int
 		QbittorrentTorrents           func(childComplexity int, limit *int) int
 		ReleaseReviews                func(childComplexity int, input model.ReleaseReviewQueryInput) int
+		ReleaseWorkSummary            func(childComplexity int) int
 		Settings                      func(childComplexity int) int
 		SettingsStatus                func(childComplexity int) int
 		StashJob                      func(childComplexity int, id string) int
@@ -966,6 +967,7 @@ type ComplexityRoot struct {
 
 	ReleaseReviewConnection struct {
 		FailedCount  func(childComplexity int) int
+		HistoryCount func(childComplexity int) int
 		Items        func(childComplexity int) int
 		Page         func(childComplexity int) int
 		PageSize     func(childComplexity int) int
@@ -993,6 +995,11 @@ type ComplexityRoot struct {
 		Outcome    func(childComplexity int) int
 		ReasonCode func(childComplexity int) int
 		Release    func(childComplexity int) int
+	}
+
+	ReleaseWorkSummary struct {
+		PendingCount  func(childComplexity int) int
+		UpcomingCount func(childComplexity int) int
 	}
 
 	ResourceCondition struct {
@@ -1376,6 +1383,7 @@ type ComplexityRoot struct {
 		GroupBehavior          func(childComplexity int) int
 		MaxGroupPerformerCount func(childComplexity int) int
 		ReleaseDateRange       func(childComplexity int) int
+		ReviewOutOfRange       func(childComplexity int) int
 		SoloBehavior           func(childComplexity int) int
 		VrBehavior             func(childComplexity int) int
 	}
@@ -1796,6 +1804,7 @@ type QueryResolver interface {
 	IndexerDiagnostics(ctx context.Context, input model.IndexerDiagnosticFilterInput) (*model.IndexerDiagnosticPage, error)
 	IndexerNetworkSettings(ctx context.Context) (*model.IndexerNetworkSettings, error)
 	Logs(ctx context.Context, limit *int, minLevel *model.LogLevel) ([]*model.LogEntry, error)
+	ReleaseWorkSummary(ctx context.Context) (*model.ReleaseWorkSummary, error)
 	ReleaseReviews(ctx context.Context, input model.ReleaseReviewQueryInput) (*model.ReleaseReviewConnection, error)
 	DiscoverScenes(ctx context.Context, input model.DiscoverScenesInput) (*model.DiscoverSceneConnection, error)
 	Settings(ctx context.Context) (*model.Settings, error)
@@ -6499,6 +6508,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Query.ReleaseReviews(childComplexity, args["input"].(model.ReleaseReviewQueryInput)), true
 
+	case "Query.releaseWorkSummary":
+		if e.complexity.Query.ReleaseWorkSummary == nil {
+			break
+		}
+
+		return e.complexity.Query.ReleaseWorkSummary(childComplexity), true
+
 	case "Query.settings":
 		if e.complexity.Query.Settings == nil {
 			break
@@ -6969,6 +6985,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ReleaseReviewConnection.FailedCount(childComplexity), true
 
+	case "ReleaseReviewConnection.historyCount":
+		if e.complexity.ReleaseReviewConnection.HistoryCount == nil {
+			break
+		}
+
+		return e.complexity.ReleaseReviewConnection.HistoryCount(childComplexity), true
+
 	case "ReleaseReviewConnection.items":
 		if e.complexity.ReleaseReviewConnection.Items == nil {
 			break
@@ -7094,6 +7117,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ReleaseReviewResult.Release(childComplexity), true
+
+	case "ReleaseWorkSummary.pendingCount":
+		if e.complexity.ReleaseWorkSummary.PendingCount == nil {
+			break
+		}
+
+		return e.complexity.ReleaseWorkSummary.PendingCount(childComplexity), true
+
+	case "ReleaseWorkSummary.upcomingCount":
+		if e.complexity.ReleaseWorkSummary.UpcomingCount == nil {
+			break
+		}
+
+		return e.complexity.ReleaseWorkSummary.UpcomingCount(childComplexity), true
 
 	case "ResourceCondition.maximum":
 		if e.complexity.ResourceCondition.Maximum == nil {
@@ -9008,6 +9045,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.SubscriptionReleasePolicy.ReleaseDateRange(childComplexity), true
+
+	case "SubscriptionReleasePolicy.reviewOutOfRange":
+		if e.complexity.SubscriptionReleasePolicy.ReviewOutOfRange == nil {
+			break
+		}
+
+		return e.complexity.SubscriptionReleasePolicy.ReviewOutOfRange(childComplexity), true
 
 	case "SubscriptionReleasePolicy.soloBehavior":
 		if e.complexity.SubscriptionReleasePolicy.SoloBehavior == nil {
@@ -11638,6 +11682,7 @@ extend type Subscription {
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/release_review.graphql", Input: `extend type Query {
+  releaseWorkSummary: ReleaseWorkSummary!
   releaseReviews(input: ReleaseReviewQueryInput!): ReleaseReviewConnection!
 }
 
@@ -11646,13 +11691,20 @@ extend type Mutation {
 }
 
 enum ReleaseReviewStatus { ALL PENDING APPROVED REJECTED RESOLVED }
+type ReleaseWorkSummary { pendingCount: Int! upcomingCount: Int }
+enum ReleaseReviewView { PENDING RETRY HISTORY ALL }
+enum ReleaseReviewSort { SEEN DATE CODE }
 enum ReleaseReviewAction { DOWNLOAD REJECT RECONSIDER }
 
 input ReleaseReviewQueryInput {
+  key: ID
+  view: ReleaseReviewView
+  reason: String
+  sort: ReleaseReviewSort = SEEN
+  direction: SortDirection = DESC
   search: String
-  performerId: ID
+  performerIds: [ID!]
   status: ReleaseReviewStatus = PENDING
-  vr: Boolean
   page: Int = 1
   pageSize: Int = 24
 }
@@ -11690,6 +11742,7 @@ type ReleaseReviewConnection {
   totalCount: Int!
   pendingCount: Int!
   failedCount: Int!
+  historyCount: Int!
   page: Int!
   pageSize: Int!
   totalPages: Int!
@@ -12024,6 +12077,7 @@ type SubscriptionReleasePolicy {
   compilationBehavior: SubscriptionReleaseBehavior!
   vrBehavior: SubscriptionReleaseBehavior!
   maxGroupPerformerCount: Int!
+  reviewOutOfRange: Boolean!
   releaseDateRange: SubscriptionReleaseDateRange!
 }
 
@@ -12190,6 +12244,7 @@ input SubscriptionReleasePolicyInput {
   "Omit to preserve the current VR policy. VR is identified only by VR in the release code."
   vrBehavior: SubscriptionReleaseBehavior
   maxGroupPerformerCount: Int!
+  reviewOutOfRange: Boolean!
   releaseDateRange: SubscriptionReleaseDateRange!
 }
 
@@ -12311,6 +12366,7 @@ input ReleasePolicyPatchInput {
   compilation_behavior: SubscriptionReleaseBehavior
   vr_behavior: SubscriptionReleaseBehavior
   max_group_performer_count: Int
+  review_out_of_range: Boolean
   release_date_range: SubscriptionReleaseDateRange
 }
 
@@ -17102,6 +17158,8 @@ func (ec *executionContext) fieldContext_AutomationSettings_subscriptionReleaseP
 				return ec.fieldContext_SubscriptionReleasePolicy_vrBehavior(ctx, field)
 			case "maxGroupPerformerCount":
 				return ec.fieldContext_SubscriptionReleasePolicy_maxGroupPerformerCount(ctx, field)
+			case "reviewOutOfRange":
+				return ec.fieldContext_SubscriptionReleasePolicy_reviewOutOfRange(ctx, field)
 			case "releaseDateRange":
 				return ec.fieldContext_SubscriptionReleasePolicy_releaseDateRange(ctx, field)
 			}
@@ -47918,6 +47976,56 @@ func (ec *executionContext) fieldContext_Query_logs(ctx context.Context, field g
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_releaseWorkSummary(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Query_releaseWorkSummary(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Query().ReleaseWorkSummary(rctx)
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.ReleaseWorkSummary)
+	fc.Result = res
+	return ec.marshalNReleaseWorkSummary2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseWorkSummary(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Query_releaseWorkSummary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "pendingCount":
+				return ec.fieldContext_ReleaseWorkSummary_pendingCount(ctx, field)
+			case "upcomingCount":
+				return ec.fieldContext_ReleaseWorkSummary_upcomingCount(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ReleaseWorkSummary", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_releaseReviews(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Query_releaseReviews(ctx, field)
 	if err != nil {
@@ -47967,6 +48075,8 @@ func (ec *executionContext) fieldContext_Query_releaseReviews(ctx context.Contex
 				return ec.fieldContext_ReleaseReviewConnection_pendingCount(ctx, field)
 			case "failedCount":
 				return ec.fieldContext_ReleaseReviewConnection_failedCount(ctx, field)
+			case "historyCount":
+				return ec.fieldContext_ReleaseReviewConnection_historyCount(ctx, field)
 			case "page":
 				return ec.fieldContext_ReleaseReviewConnection_page(ctx, field)
 			case "pageSize":
@@ -51899,6 +52009,50 @@ func (ec *executionContext) fieldContext_ReleaseReviewConnection_failedCount(_ c
 	return fc, nil
 }
 
+func (ec *executionContext) _ReleaseReviewConnection_historyCount(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReviewConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ReleaseReviewConnection_historyCount(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.HistoryCount, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ReleaseReviewConnection_historyCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReleaseReviewConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ReleaseReviewConnection_page(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReviewConnection) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ReleaseReviewConnection_page(ctx, field)
 	if err != nil {
@@ -52553,6 +52707,91 @@ func (ec *executionContext) fieldContext_ReleaseReviewResult_release(_ context.C
 				return ec.fieldContext_ReleaseReview_performerNames(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ReleaseReview", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ReleaseWorkSummary_pendingCount(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseWorkSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ReleaseWorkSummary_pendingCount(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PendingCount, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ReleaseWorkSummary_pendingCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReleaseWorkSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ReleaseWorkSummary_upcomingCount(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseWorkSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ReleaseWorkSummary_upcomingCount(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UpcomingCount, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ReleaseWorkSummary_upcomingCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReleaseWorkSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -65180,6 +65419,50 @@ func (ec *executionContext) fieldContext_SubscriptionReleasePolicy_maxGroupPerfo
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SubscriptionReleasePolicy_reviewOutOfRange(ctx context.Context, field graphql.CollectedField, obj *model.SubscriptionReleasePolicy) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_SubscriptionReleasePolicy_reviewOutOfRange(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewOutOfRange, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_SubscriptionReleasePolicy_reviewOutOfRange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SubscriptionReleasePolicy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
 		},
 	}
 	return fc, nil
@@ -79968,7 +80251,7 @@ func (ec *executionContext) unmarshalInputReleasePolicyPatchInput(ctx context.Co
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"solo_behavior", "group_behavior", "compilation_behavior", "vr_behavior", "max_group_performer_count", "release_date_range"}
+	fieldsInOrder := [...]string{"solo_behavior", "group_behavior", "compilation_behavior", "vr_behavior", "max_group_performer_count", "review_out_of_range", "release_date_range"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -80010,6 +80293,13 @@ func (ec *executionContext) unmarshalInputReleasePolicyPatchInput(ctx context.Co
 				return it, err
 			}
 			it.MaxGroupPerformerCount = data
+		case "review_out_of_range":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("review_out_of_range"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReviewOutOfRange = data
 		case "release_date_range":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("release_date_range"))
 			data, err := ec.unmarshalOSubscriptionReleaseDateRange2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐSubscriptionReleaseDateRange(ctx, v)
@@ -80030,6 +80320,12 @@ func (ec *executionContext) unmarshalInputReleaseReviewQueryInput(ctx context.Co
 		asMap[k] = v
 	}
 
+	if _, present := asMap["sort"]; !present {
+		asMap["sort"] = "SEEN"
+	}
+	if _, present := asMap["direction"]; !present {
+		asMap["direction"] = "DESC"
+	}
 	if _, present := asMap["status"]; !present {
 		asMap["status"] = "PENDING"
 	}
@@ -80040,13 +80336,48 @@ func (ec *executionContext) unmarshalInputReleaseReviewQueryInput(ctx context.Co
 		asMap["pageSize"] = 24
 	}
 
-	fieldsInOrder := [...]string{"search", "performerId", "status", "vr", "page", "pageSize"}
+	fieldsInOrder := [...]string{"key", "view", "reason", "sort", "direction", "search", "performerIds", "status", "page", "pageSize"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "key":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("key"))
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Key = data
+		case "view":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("view"))
+			data, err := ec.unmarshalOReleaseReviewView2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewView(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.View = data
+		case "reason":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("reason"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Reason = data
+		case "sort":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sort"))
+			data, err := ec.unmarshalOReleaseReviewSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewSort(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sort = data
+		case "direction":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("direction"))
+			data, err := ec.unmarshalOSortDirection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐSortDirection(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Direction = data
 		case "search":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("search"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -80054,13 +80385,13 @@ func (ec *executionContext) unmarshalInputReleaseReviewQueryInput(ctx context.Co
 				return it, err
 			}
 			it.Search = data
-		case "performerId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("performerId"))
-			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
+		case "performerIds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("performerIds"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.PerformerID = data
+			it.PerformerIds = data
 		case "status":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("status"))
 			data, err := ec.unmarshalOReleaseReviewStatus2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewStatus(ctx, v)
@@ -80068,13 +80399,6 @@ func (ec *executionContext) unmarshalInputReleaseReviewQueryInput(ctx context.Co
 				return it, err
 			}
 			it.Status = data
-		case "vr":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("vr"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Vr = data
 		case "page":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("page"))
 			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
@@ -80908,7 +81232,7 @@ func (ec *executionContext) unmarshalInputSubscriptionReleasePolicyInput(ctx con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"soloBehavior", "groupBehavior", "compilationBehavior", "vrBehavior", "maxGroupPerformerCount", "releaseDateRange"}
+	fieldsInOrder := [...]string{"soloBehavior", "groupBehavior", "compilationBehavior", "vrBehavior", "maxGroupPerformerCount", "reviewOutOfRange", "releaseDateRange"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -80950,6 +81274,13 @@ func (ec *executionContext) unmarshalInputSubscriptionReleasePolicyInput(ctx con
 				return it, err
 			}
 			it.MaxGroupPerformerCount = data
+		case "reviewOutOfRange":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("reviewOutOfRange"))
+			data, err := ec.unmarshalNBoolean2bool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ReviewOutOfRange = data
 		case "releaseDateRange":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseDateRange"))
 			data, err := ec.unmarshalNSubscriptionReleaseDateRange2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐSubscriptionReleaseDateRange(ctx, v)
@@ -88032,6 +88363,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "releaseWorkSummary":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_releaseWorkSummary(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "releaseReviews":
 			field := field
 
@@ -88941,6 +89294,11 @@ func (ec *executionContext) _ReleaseReviewConnection(ctx context.Context, sel as
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "historyCount":
+			out.Values[i] = ec._ReleaseReviewConnection_historyCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "page":
 			out.Values[i] = ec._ReleaseReviewConnection_page(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -89110,6 +89468,47 @@ func (ec *executionContext) _ReleaseReviewResult(ctx context.Context, sel ast.Se
 			}
 		case "release":
 			out.Values[i] = ec._ReleaseReviewResult_release(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var releaseWorkSummaryImplementors = []string{"ReleaseWorkSummary"}
+
+func (ec *executionContext) _ReleaseWorkSummary(ctx context.Context, sel ast.SelectionSet, obj *model.ReleaseWorkSummary) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, releaseWorkSummaryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReleaseWorkSummary")
+		case "pendingCount":
+			out.Values[i] = ec._ReleaseWorkSummary_pendingCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "upcomingCount":
+			out.Values[i] = ec._ReleaseWorkSummary_upcomingCount(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -91498,6 +91897,11 @@ func (ec *executionContext) _SubscriptionReleasePolicy(ctx context.Context, sel 
 			}
 		case "maxGroupPerformerCount":
 			out.Values[i] = ec._SubscriptionReleasePolicy_maxGroupPerformerCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reviewOutOfRange":
+			out.Values[i] = ec._SubscriptionReleasePolicy_reviewOutOfRange(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -96287,6 +96691,20 @@ func (ec *executionContext) marshalNReleaseReviewStatus2githubᚗcomᚋleothevan
 	return v
 }
 
+func (ec *executionContext) marshalNReleaseWorkSummary2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseWorkSummary(ctx context.Context, sel ast.SelectionSet, v model.ReleaseWorkSummary) graphql.Marshaler {
+	return ec._ReleaseWorkSummary(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNReleaseWorkSummary2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseWorkSummary(ctx context.Context, sel ast.SelectionSet, v *model.ReleaseWorkSummary) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ReleaseWorkSummary(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNResolveBlockedSourcingTaskInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐResolveBlockedSourcingTaskInput(ctx context.Context, v any) (model.ResolveBlockedSourcingTaskInput, error) {
 	res, err := ec.unmarshalInputResolveBlockedSourcingTaskInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -99417,6 +99835,22 @@ func (ec *executionContext) marshalOReleaseReview2ᚖgithubᚗcomᚋleothevan244
 	return ec._ReleaseReview(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalOReleaseReviewSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewSort(ctx context.Context, v any) (*model.ReleaseReviewSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ReleaseReviewSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOReleaseReviewSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewSort(ctx context.Context, sel ast.SelectionSet, v *model.ReleaseReviewSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) unmarshalOReleaseReviewStatus2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewStatus(ctx context.Context, v any) (*model.ReleaseReviewStatus, error) {
 	if v == nil {
 		return nil, nil
@@ -99427,6 +99861,22 @@ func (ec *executionContext) unmarshalOReleaseReviewStatus2ᚖgithubᚗcomᚋleot
 }
 
 func (ec *executionContext) marshalOReleaseReviewStatus2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewStatus(ctx context.Context, sel ast.SelectionSet, v *model.ReleaseReviewStatus) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
+func (ec *executionContext) unmarshalOReleaseReviewView2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewView(ctx context.Context, v any) (*model.ReleaseReviewView, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ReleaseReviewView)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOReleaseReviewView2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐReleaseReviewView(ctx context.Context, sel ast.SelectionSet, v *model.ReleaseReviewView) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}

@@ -145,6 +145,7 @@ func subscriptionReleasePolicyToModel(snapshot SubscriptionReleasePolicySnapshot
 		VrBehavior:             model.SubscriptionReleaseBehavior(vrBehavior),
 		MaxGroupPerformerCount: snapshot.MaxGroupPerformerCount,
 		ReleaseDateRange:       model.SubscriptionReleaseDateRange(snapshot.ReleaseDateRange),
+		ReviewOutOfRange:       snapshot.ReviewOutOfRange,
 	}
 }
 

@@ -1,3 +1,4 @@
+import { ReviewPreview } from "../components/reviews/ReviewPreview";
 import { FormEvent, useMemo, useRef } from "react";
 import { SegmentedTab } from "../components/common/SegmentedTab";
 import { SearchHistoryDropdown } from "../components/common/SearchHistoryDropdown";
@@ -126,6 +127,7 @@ export function DiscoveryPage({
       </section>
 
       <UpcomingReleases />
+      <ReviewPreview />
       <section className="section-band section-band--preview">
         <div className="band-head">
           <div>

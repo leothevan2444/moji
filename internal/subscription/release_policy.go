@@ -54,7 +54,7 @@ func evaluateReleasePolicy(policy ReleasePolicyConfig, now time.Time, targetPerf
 		} else {
 			applyBehavior(&evaluation, policy.GroupBehavior, "group_behavior")
 		}
-		applyReleaseDateRange(&evaluation, policy.ReleaseDateRange, now, scene)
+		applyReleaseDateRange(&evaluation, policy, now, scene)
 	}
 	if evaluation.Decision == ReleaseDecisionDownloaded {
 		if err := releasedate.Check(stringValue(scene.Date), now, apptime.DefaultTimezone); err == releasedate.ErrUnknown {
@@ -96,7 +96,7 @@ func releaseDateBoundaryCandidate(policy ReleasePolicyConfig, now time.Time, tar
 	if !matched || baseEvaluation.Decision != ReleaseDecisionDownloaded {
 		return false, false
 	}
-	return true, evaluation.DecisionReason == "release_date_out_of_range_review"
+	return true, strings.HasPrefix(evaluation.DecisionReason, "release_date_out_of_range_")
 }
 
 func applyBehavior(evaluation *ReleaseEvaluation, behavior config.SubscriptionReleaseBehavior, reasonPrefix string) {
@@ -113,11 +113,11 @@ func applyBehavior(evaluation *ReleaseEvaluation, behavior config.SubscriptionRe
 	}
 }
 
-func applyReleaseDateRange(evaluation *ReleaseEvaluation, dateRange config.SubscriptionReleaseDateRange, now time.Time, scene *stashboxgraphql.SceneFragment) {
+func applyReleaseDateRange(evaluation *ReleaseEvaluation, policy ReleasePolicyConfig, now time.Time, scene *stashboxgraphql.SceneFragment) {
 	if evaluation.Decision != ReleaseDecisionDownloaded {
 		return
 	}
-	if config.NormalizeSubscriptionReleaseDateRange(dateRange) == config.SubscriptionReleaseDateRangeAll {
+	if config.NormalizeSubscriptionReleaseDateRange(policy.ReleaseDateRange) == config.SubscriptionReleaseDateRangeAll {
 		return
 	}
 	releaseDate, ok := parseReleaseDate(stringValue(scene.Date))
@@ -126,9 +126,13 @@ func applyReleaseDateRange(evaluation *ReleaseEvaluation, dateRange config.Subsc
 		evaluation.DecisionReason = "release_date_unknown_review"
 		return
 	}
-	if releaseDate.Before(releaseDateCutoff(now, dateRange)) {
+	if releaseDate.Before(releaseDateCutoff(now, policy.ReleaseDateRange)) {
 		evaluation.Decision = ReleaseDecisionQueued
 		evaluation.DecisionReason = "release_date_out_of_range_review"
+		if !policy.ReviewOutOfRange {
+			evaluation.Decision = ReleaseDecisionBlocked
+			evaluation.DecisionReason = "release_date_out_of_range_block"
+		}
 	}
 }
 

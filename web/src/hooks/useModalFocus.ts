@@ -29,11 +29,14 @@ function focusableElements(panel: HTMLElement) {
 /** Keep keyboard focus inside the topmost modal and restore its opener on close. */
 export function useModalFocus(ref: RefObject<HTMLElement | null>, onClose: () => void, initialFocus: "first" | "panel" = "first") {
   const closeRef = useRef(onClose);
+  const openerRef = useRef<HTMLElement | null | undefined>(undefined);
   closeRef.current = onClose;
   useEffect(() => {
     const panel = ref.current;
     if (!panel) return;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Effect replay must not replace the original opener with a nested dialog control.
+    if (openerRef.current === undefined) openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const opener = openerRef.current;
     const taskId = opener?.dataset.taskId;
     if (!modalStack.length) {
       previousOverflow = document.body.style.overflow;

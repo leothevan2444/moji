@@ -5,8 +5,9 @@ import { ToolbarRow } from "./ToolbarRow";
 import type { ToolbarContent } from "./types";
 import "../../../styles/workspace-toolbar.scss";
 
-export function WorkspaceToolbar({ selecting, toggleLabel, toggleDisabled = false, onToggleSelection, normal, selection, selectionLabel }: {
+export function WorkspaceToolbar({ selecting, toggleLabel, toggleDisabled = false, onToggleSelection, normal, selection, selectionLabel, singleRow = false }: {
   selecting: boolean;
+  singleRow?: boolean;
   toggleLabel: string;
   toggleDisabled?: boolean;
   onToggleSelection: () => void;
@@ -16,16 +17,16 @@ export function WorkspaceToolbar({ selecting, toggleLabel, toggleDisabled = fals
 }) {
   const id = useId();
   const [height, setHeight] = useState(38);
-  return <div className={`workspace-toolbar${selecting ? " is-selecting" : ""}`}>
+  return <div className={`workspace-toolbar${singleRow ? " is-single-row" : ""}${selecting ? " is-selecting" : ""}`}>
     <button type="button" className="ghost-button workspace-toolbar__toggle workspace-toolbar__action" aria-label={toggleLabel} title={toggleLabel} aria-pressed={selecting} aria-controls={id} disabled={toggleDisabled} onClick={onToggleSelection}>
       <span className="workspace-toolbar__toggle-icon"><FontAwesomeIcon icon={selecting ? workspaceToolbarIcons.exitSelection : workspaceToolbarIcons.enterSelection} aria-hidden="true" /></span>
     </button>
     <div id={id} className="workspace-toolbar__body" style={{ height }}>
       <div className={`workspace-toolbar__panel${!selecting ? " is-active" : ""}`} aria-hidden={selecting} inert={selecting}>
-        <ToolbarRow {...normal} active={!selecting} onHeight={setHeight} />
+        <ToolbarRow {...normal} singleRow={singleRow} active={!selecting} onHeight={setHeight} />
       </div>
       <div className={`workspace-toolbar__panel${selecting ? " is-active" : ""}`} role="region" aria-label={selectionLabel} aria-hidden={!selecting} inert={!selecting}>
-        <ToolbarRow {...selection} active={selecting} onHeight={setHeight} />
+        <ToolbarRow {...selection} singleRow={singleRow} active={selecting} onHeight={setHeight} />
       </div>
     </div>
   </div>;

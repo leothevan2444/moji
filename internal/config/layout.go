@@ -64,6 +64,7 @@ func (c *Config) UnmarshalYAML(node *yaml.Node) error {
 	*c = Config{}
 	c.Downloader.Cleanup = DefaultDownloaderCleanup()
 	c.Automation.TaskProcessingFrequency = "MEDIUM"
+	c.Automation.SubscriptionReleasePolicy.ReviewOutOfRange = true
 	c.Automation.TorrentSelection = DefaultTorrentSelectionConfig()
 	c.Indexers = DefaultIndexersConfig()
 	var version struct {

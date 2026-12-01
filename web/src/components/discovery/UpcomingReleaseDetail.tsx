@@ -1,7 +1,8 @@
+import { reviewHref } from "../reviews/reviewLocation";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Drawer } from "../layout/Drawer";
 import { SceneArtwork } from "../common/SceneArtwork";
@@ -19,6 +20,7 @@ interface Props {
 
 export function UpcomingReleaseDetail({ release, status, sourceUrl, refreshing, feedback, onRefresh, onClose }: Props) {
   const { t } = useTranslation();
+  const location = useLocation();
   return <Drawer visibleDrawer="discovery" variant="media" closing={false} title={release.code || t("upcoming.title")} onClose={onClose}>
     <div className="upcoming-detail">
       <div className="upcoming-player" role="region" aria-label={t("upcoming.trailer")}>
@@ -42,7 +44,7 @@ export function UpcomingReleaseDetail({ release, status, sourceUrl, refreshing, 
         <div className="upcoming-detail__performers">
           {release.performers.map(actor => <Link key={actor.id} to={`/performers/${encodeURIComponent(actor.id)}`} onClick={onClose}>{actor.name}</Link>)}
         </div>
-        {release.state === "HANDED_OFF" && release.decision === "QUEUED" ? <Link to="/performers/review" onClick={onClose}>{t("upcoming.review")}</Link> : null}
+        {release.state === "HANDED_OFF" && release.decision === "QUEUED" ? <Link to={reviewHref(location, {film:release.key})} onClick={onClose}>{t("upcoming.review")}</Link> : null}
         {feedback ? <p className="upcoming-detail__feedback" role="status">{feedback}</p> : null}
       </div>
     </div>

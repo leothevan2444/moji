@@ -114,8 +114,9 @@ const rootValue = {
   torrentPieces: ({hash}:{hash:string})=>({hash,total:32,observedAt:now,buckets:Array.from({length:32},(_,i)=>({start:i,count:1,missing:hash.startsWith("b")&&i>=24?1:0,downloading:hash.startsWith("b")&&i>=20&&i<24?1:0,downloaded:hash.startsWith("b")?(i<20?1:0):1}))}),
   discoverScenes: { items: [], usedStashBox: null, fallbackCount: 0, searchedQuery: "" },
   dashboardStats: { total: 0, active: 0, completed: 0, downloading: 0, pendingScans: 0, failed: 0 },
+  releaseWorkSummary: { pendingCount: 2, upcomingCount: 3 },
   releaseReviews: ({ input }: { input: { status?: string; page?: number } }) => ({
-    totalCount: 2, pendingCount: 2, failedCount: 0, page: input.page ?? 1, pageSize: 24, totalPages: 1,
+    totalCount: 2, pendingCount: 2, failedCount: 0, historyCount: 0, page: input.page ?? 1, pageSize: 24, totalPages: 1,
     performers: [{ id: "review-actor", name: "Example performer", pendingCount: 2 }],
     items: [
       { key: "review-1", code: "ABCVR-123", title: "A release recorded for manual review", date: "2026-01-12", url: "https://example.com/releases/1", imageUrl: null, source: "stash-box:https://example.com/graphql", vr: true, status: "PENDING", reasonCode: "vr_behavior_review", error: null, taskId: null, seenAt: now, updatedAt: now, performerNames: ["Example performer"], performers: [{ id: "review-actor", name: "Example performer" }] },
@@ -144,7 +145,7 @@ const rootValue = {
       taskProcessingFrequency: "MEDIUM", sourcingRetryIntervalHours: 6, stashBoxEndpoints: [],
       subscriptionReleasePolicy: {
         soloBehavior: "DOWNLOAD", groupBehavior: "REVIEW", compilationBehavior: "BLOCK", vrBehavior: "REVIEW",
-        maxGroupPerformerCount: 5, releaseDateRange: "ALL",
+        maxGroupPerformerCount: 5, reviewOutOfRange: true, releaseDateRange: "ALL",
       },
       torrentSelection: {version:7,activeGroup:"",rules:[],groups:[]},
     },

@@ -5,6 +5,8 @@
     "direction": "{{field}}：{{current}}；点击切换为{{next}}"
   },
   "filterCount": {
+    "reviewsLabel": "影片复核视图",
+    "reviewsCount": "{{count}} 部影片",
     "tasksLabel": "筛选任务状态",
     "performersLabel": "筛选演员范围",
     "showOnly": "只看{{label}}",
@@ -676,7 +678,7 @@
     "update": "刷新",
     "updating": "刷新中…",
     "updated": "已更新",
-    "review": "发行复核",
+    "review": "下载复核",
     "open": "查看 {{name}}",
     "trailer": "预告片",
     "noTrailer": "暂无预告片"
@@ -710,14 +712,14 @@
     "policyScope": "用于定时和手动检查演员，不影响主动选片或已有任务。",
     "behaviorHelp": "人工复核只记录作品，不启动下载。",
     "priorityHelp": "同时命中多项策略时，优先跳过，其次人工复核。",
-    "reviewHelp": "待复核作品在演员页的“发行复核”中处理。修改策略不会重新处理已记录的作品。",
+    "reviewHelp": "在主页、发现页或演员页打开“下载复核”处理待复核影片。修改策略不会重新处理已有决定。",
     "policyTitle": "新发行下载策略",
     "solo": "单人作品",
     "group": "多人作品",
     "compilation": "合集／总集",
     "compilationInfo": "标题、简介或标签含合集特征，或演员不少于 10 人时归为合集。",
     "dateRange": "自动下载的发行日期范围",
-    "dateRangeInfo": "仅限单人和多人作品；超出范围或日期未知时进入复核。",
+    "dateRangeInfo": "仅限原本允许自动下载的单人和多人作品；日期未知时仍需复核。",
     "title": "任务与订阅",
     "frequency": "任务推进频率",
     "frequencyOptions": {
@@ -730,7 +732,9 @@
       "MEDIUM": "平衡任务响应速度与后台开销，适合日常使用。",
       "LOW": "减少后台检查和对下载器、Stash 的请求，任务完成后的确认及后续入库可能等待更久。"
     },
-    "frequencyScope": "不改变下载速度、媒体处理并发或演员订阅的自动检查安排。"
+    "frequencyScope": "不改变下载速度、媒体处理并发或演员订阅的自动检查安排。",
+    "reviewOutOfRange": "超出自动下载日期范围时进入下载复核",
+    "reviewOutOfRangeInfo": "关闭后跳过这些影片；不影响其他复核原因或已有决定。选择全部时间时不生效。"
   },
   "metadataSources": {
     "title": "元数据来源优先级",
@@ -1049,7 +1053,7 @@
     "nextRetry": "下次自动重试：{{time}}",
     "openTask": "查看任务",
     "openFilm": "处理此影片",
-    "omitted": "另有 {{count}} 条结果未在此记录中展开，请到发行复核查看。",
+    "omitted": "另有 {{count}} 条结果未在此记录中展开，请到下载复核查看。",
     "phases": {
       "CATALOG": "读取目录",
       "RELEASES": "处理发行",
@@ -1170,23 +1174,14 @@
   },
   "releaseReview": {
     "select": "选择 {{code}}",
-    "title": "发行复核",
-    "intro": "选择要下载的影片。确认下载前不会创建任务；不下载的决定会保存，后续检查不再询问。",
-    "entry": "发行复核 · {{count}}",
+    "title": "下载复核",
+    "entry": "下载复核 · {{count}}",
     "actorEntry": "待复核 {{count}} 部",
-    "pendingCount": "待复核 {{count}} 部",
-    "failedCount": "创建任务失败 {{count}} 部",
     "search": "搜索",
-    "searchPlaceholder": "搜索番号或标题",
     "performer": "演员",
     "allPerformers": "全部演员",
-    "vr": "影片类型",
-    "allFormats": "全部类型",
-    "onlyVR": "仅 VR",
-    "nonVR": "非 VR",
-    "status": "处理状态",
     "limit": "一次最多选择 100 部影片。",
-    "selected": "已选 {{count}} 部（跨页保留）",
+    "selected": "已选 {{count}} 部",
     "selectPage": "选择本页",
     "clear": "清空选择",
     "downloadSelected": "下载所选（{{count}}）",
@@ -1198,28 +1193,21 @@
     "reconsider": "重新考虑",
     "openTask": "查看任务",
     "openSource": "查看来源",
-    "results": "本次处理结果",
     "resultSummary": "成功 {{succeeded}} 部，未变更 {{skipped}} 部，失败 {{failed}} 部。",
     "noResult": "未收到处理结果，请刷新后重试。",
     "empty": "没有符合条件的发行记录",
-    "emptyHelp": "新发现且需要人工确认的影片会出现在这里，可调整筛选条件查看历史记录。",
     "unknownDate": "发行日期不明确",
     "reason": "原因：{{reason}}",
-    "seenAt": "发现于 {{time}}",
-    "updatedAt": "更新于 {{time}}",
     "error": "查看失败原因",
-    "page": "第 {{page}} / {{pages}} 页 · {{count}} 部",
-    "prev": "上一页",
-    "next": "下一页",
     "states": {
       "ALL": "全部记录",
       "PENDING": "待复核",
-      "APPROVED": "已批准",
-      "REJECTED": "已拒绝",
-      "RESOLVED": "已解决"
+      "APPROVED": "已确认下载",
+      "REJECTED": "不下载",
+      "RESOLVED": "已处理"
     },
     "reasons": {
-      "vr_behavior_review": "VR 策略为人工确认",
+      "vr_behavior_review": "VR 作品需人工确认",
       "vr_behavior_block": "VR 策略为跳过",
       "vr_behavior_download": "VR 策略允许下载",
       "solo_behavior_review": "单人作品需人工确认",
@@ -1236,7 +1224,8 @@
       "release_date_out_of_range_review": "超出自动下载时间范围",
       "user_rejected": "用户选择不下载",
       "user_reconsidered": "用户选择重新考虑",
-      "unknown": "记录供人工复核"
+      "unknown": "记录供人工复核",
+      "release_date_out_of_range_block": "超出自动下载时间范围，按设置跳过"
     },
     "resultsByCode": {
       "DOWNLOAD_READY": "已关联下载任务，可查看任务进度。",
@@ -1249,6 +1238,37 @@
       "CANCELLED": "操作已中断，请重试。",
       "TASK_CREATION_FAILED": "创建任务失败，选择已保留。",
       "SAVE_FAILED": "保存结果失败，请刷新后重试。"
+    },
+    "views": {
+      "PENDING": "待复核",
+      "RETRY": "需重试",
+      "HISTORY": "历史"
+    },
+    "statusLabel": "复核状态",
+    "reasonFilter": "复核原因",
+    "allReasons": "全部原因",
+    "sort": "排序",
+    "sorts": {
+      "SEEN": "发现时间",
+      "DATE": "发行日期",
+      "CODE": "番号"
+    },
+    "detail": "查看影片详情",
+    "enterSelection": "进入多选模式",
+    "exitSelection": "退出多选模式",
+    "selectionActions": "影片复核批量操作",
+    "previewEmpty": "暂无待复核影片",
+    "viewAll": "查看全部",
+    "unknownUpcoming": "暂时无法确认待发行数量",
+    "notFound": "影片记录不存在",
+    "clearFilters": "清除筛选",
+    "selectedPerformers": "已选 {{count}} 位演员",
+    "detailActions": "影片复核操作",
+    "metadata": {
+      "releaseDate": "发行日期",
+      "performers": "演员",
+      "unknownPerformers": "演员信息不明确",
+      "updatedAt": "最近更新"
     }
   },
   "homeStash": {

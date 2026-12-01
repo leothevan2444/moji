@@ -143,7 +143,7 @@ for (const locale of ["qps-ploc", "ar-XB"] as const) {
   test(`${locale} home layout`, async ({ page }) => {
     await page.goto(`/?__locale=${locale}`);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
-    await expect(page.locator(".home-metric")).toHaveCount(4);
+    await expect(page.locator(".home-metric")).toHaveCount(6);
     await expect(page.locator(".home-loading")).toHaveCount(0);
     await page.evaluate(() => document.fonts.ready);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

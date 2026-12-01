@@ -27,15 +27,16 @@ type ReleaseReview struct {
 	InLibrary          bool
 }
 type ReleaseReviewQuery struct {
-	Search, PerformerID string
-	Status              ReviewStatus
-	VR                  *bool
-	Page, PageSize      int
+	Search                             string
+	Key, View, Reason, Sort, Direction string
+	PerformerIDs                       []string
+	Status                             ReviewStatus
+	Page, PageSize                     int
 }
 type ReleaseReviewPage struct {
-	Items                                                             []ReleaseReview
-	Performers                                                        []ReviewPerformer
-	TotalCount, PendingCount, FailedCount, Page, PageSize, TotalPages int
+	Items                                                                           []ReleaseReview
+	Performers                                                                      []ReviewPerformer
+	TotalCount, PendingCount, FailedCount, HistoryCount, Page, PageSize, TotalPages int
 }
 type ReviewAction string
 

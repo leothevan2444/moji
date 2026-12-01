@@ -222,6 +222,7 @@ type SubscriptionReleasePolicySnapshot struct {
 	VRBehavior             string
 	MaxGroupPerformerCount int
 	ReleaseDateRange       string
+	ReviewOutOfRange       bool
 }
 
 type SystemSettingsSnapshot struct {

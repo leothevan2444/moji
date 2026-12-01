@@ -1,10 +1,11 @@
+import { closeReviewParams } from "../components/reviews/reviewLocation";
 import { Provider } from "urql";
 import { settingsClient } from "../graphql/client";
 import { useLocale } from "../i18n/LocaleProvider";
 import type { LocalePreference } from "../i18n/locales";
 import { useInterfaceSettings } from "../hooks/useInterfaceSettings";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Outlet, useLocation } from "react-router";
+import { Outlet, useLocation, useSearchParams } from "react-router";
 import { Drawer } from "../components/layout/Drawer";
 import { Header } from "../components/layout/Header";
 import { ToastStack } from "../components/layout/ToastStack";
@@ -13,6 +14,8 @@ import { useToast } from "../hooks/useToast";
 import type { HelpTopicId } from "../help/types";
 import { useTranslation } from "react-i18next";
 import { TaskEventBridge } from "../components/events/TaskEventBridge";
+
+const ReleaseReviewWorkbench = lazy(() => import("../components/reviews/ReleaseReviewWorkbench").then(module => ({ default: module.ReleaseReviewWorkbench })));
 
 const PerformanceDrawer = lazy(() => import("../components/drawers/PerformanceDrawer"));
 
@@ -31,6 +34,8 @@ export interface AppOutletContext {
 
 export function AppLayout() {
   const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const closeReview = () => setParams(current => closeReviewParams(current), { replace: true, preventScrollReset: true });
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { toasts, pushToast, dismissToast, copyText } = useToast();
@@ -76,6 +81,7 @@ export function AppLayout() {
           </Suspense>
         </Drawer>
       ) : null}
+      {params.get("review") === "1" ? <Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><div className="skeleton skeleton-card" /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense> : null}
     </div>
   );
 }

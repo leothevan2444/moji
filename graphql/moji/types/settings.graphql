@@ -241,6 +241,7 @@ type SubscriptionReleasePolicy {
   compilationBehavior: SubscriptionReleaseBehavior!
   vrBehavior: SubscriptionReleaseBehavior!
   maxGroupPerformerCount: Int!
+  reviewOutOfRange: Boolean!
   releaseDateRange: SubscriptionReleaseDateRange!
 }
 
@@ -407,6 +408,7 @@ input SubscriptionReleasePolicyInput {
   "Omit to preserve the current VR policy. VR is identified only by VR in the release code."
   vrBehavior: SubscriptionReleaseBehavior
   maxGroupPerformerCount: Int!
+  reviewOutOfRange: Boolean!
   releaseDateRange: SubscriptionReleaseDateRange!
 }
 
@@ -528,6 +530,7 @@ input ReleasePolicyPatchInput {
   compilation_behavior: SubscriptionReleaseBehavior
   vr_behavior: SubscriptionReleaseBehavior
   max_group_performer_count: Int
+  review_out_of_range: Boolean
   release_date_range: SubscriptionReleaseDateRange
 }
 

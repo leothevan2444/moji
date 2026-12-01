@@ -96,6 +96,7 @@ tasks:
         vr_behavior: REVIEW
         max_group_performer_count: 3
         release_date_range: ALL
+        review_out_of_range: true
     torrent_selection:
         version: 7
         active_group: ""

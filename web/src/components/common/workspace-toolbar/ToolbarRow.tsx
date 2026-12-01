@@ -9,7 +9,7 @@ import type { ToolbarContent } from "./types";
 interface Plan { compact: boolean; actions: string[]; filters: string[] }
 interface Width { id: string; kind: string; width: number; priority: number }
 
-export function ToolbarRow({ search, filters = [], actions, summary, active, onHeight }: ToolbarContent & { active: boolean; onHeight: (height: number) => void }) {
+export function ToolbarRow({ search, filters = [], actions, summary, active, onHeight, singleRow = false }: ToolbarContent & { singleRow?: boolean; active: boolean; onHeight: (height: number) => void }) {
   const { t } = useTranslation();
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
@@ -58,13 +58,13 @@ export function ToolbarRow({ search, filters = [], actions, summary, active, onH
       });
       if (!fits(visible(wide), 1)) {
         next.compact = true;
-        // Functions move first; filters remain available inline until the three-row budget is exhausted.
+        // Move functions first, then filters, using the consumer's row budget.
         for (const action of compact.filter(item => item.kind === "action").reverse().sort((a, b) => a.priority - b.priority)) {
           if (fits(visible(compact), 1)) break;
           next.actions.push(action.id);
         }
         for (const filter of compact.filter(item => item.kind === "filter").reverse()) {
-          if (fits(visible(compact), 3)) break;
+          if (fits(visible(compact), singleRow ? 1 : 3)) break;
           next.filters.push(filter.id);
         }
       }
@@ -76,7 +76,7 @@ export function ToolbarRow({ search, filters = [], actions, summary, active, onH
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     for (const target of [row.current, full.current, small.current]) if (target) observer?.observe(target);
     return () => observer?.disconnect();
-  }, [search, filters, actions, summary]);
+  }, [search, filters, actions, summary, singleRow]);
   useLayoutEffect(() => {
     if (open) {
       setOpen(false);
@@ -99,7 +99,7 @@ export function ToolbarRow({ search, filters = [], actions, summary, active, onH
     return <>
       {summary ? <span data-kind="summary" className="workspace-toolbar__summary" role={measuring ? undefined : "status"} title={measuring ? undefined : summary}>{summary}</span> : null}
       {search ? <input type="search" data-kind="search" className="workspace-toolbar__search" aria-label={measuring ? undefined : search.label} placeholder={search.label} value={search.value} disabled={measuring} onChange={measuring ? undefined : event => search.onChange(event.target.value)} /> : null}
-      {filters.map(filter => <span key={filter.id} data-kind="filter" data-control={filter.id} style={{ display: hidden("filter", filter.id) ? "none" : undefined }}><FilterControl filter={filter} measuring={measuring} /></span>)}
+      {filters.map(filter => <span key={filter.id} className={`workspace-toolbar__filter-slot${filter.accessory ? " workspace-toolbar__filter-slot--compound" : ""}`} data-kind="filter" data-control={filter.id} style={{ display: hidden("filter", filter.id) ? "none" : undefined }}><FilterControl filter={filter} measuring={measuring} /></span>)}
       {actions.map(action => <span key={action.id} data-kind="action" data-control={action.id} data-priority={action.primary ? "1" : "0"} style={{ display: hidden("action", action.id) ? "none" : undefined }}><ActionControl action={action} measuring={measuring} /></span>)}
       {measuring ? <span data-kind="more" className="ghost-button workspace-toolbar__more workspace-toolbar__action"><FontAwesomeIcon icon={workspaceToolbarIcons.more} /></span> : overflowing ? <button ref={more} type="button" data-kind="more" className="ghost-button workspace-toolbar__more workspace-toolbar__action" aria-label={t("workspaceToolbar.more")} title={t("workspaceToolbar.more")} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)}><FontAwesomeIcon icon={workspaceToolbarIcons.more} aria-hidden="true" /></button> : null}
     </>;

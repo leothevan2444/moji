@@ -29,21 +29,45 @@ func (r *mutationResolver) ProcessReleaseReviews(ctx context.Context, input mode
 	return out, nil
 }
 
+// ReleaseWorkSummary is the resolver for the releaseWorkSummary field.
+func (r *queryResolver) ReleaseWorkSummary(ctx context.Context) (*model.ReleaseWorkSummary, error) {
+	service, ok := r.PerformerSubscription.(interface {
+		ReleaseWorkSummary(context.Context) (subscription.ReleaseWorkSummary, error)
+	})
+	if !ok {
+		return &model.ReleaseWorkSummary{}, nil
+	}
+	summary, err := service.ReleaseWorkSummary(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &model.ReleaseWorkSummary{PendingCount: summary.PendingCount, UpcomingCount: summary.UpcomingCount}, nil
+}
+
 // ReleaseReviews is the resolver for the releaseReviews field.
 func (r *queryResolver) ReleaseReviews(ctx context.Context, input model.ReleaseReviewQueryInput) (*model.ReleaseReviewConnection, error) {
 	service, ok := r.PerformerSubscription.(ReleaseReviewService)
 	if !ok {
 		return &model.ReleaseReviewConnection{Items: []*model.ReleaseReview{}, Performers: []*model.ReleaseReviewPerformer{}, Page: 1, PageSize: 24}, nil
 	}
-	query := subscription.ReleaseReviewQuery{Search: derefString(input.Search), PerformerID: derefString(input.PerformerID), VR: input.Vr, Page: normalizePage(input.Page), PageSize: normalizePageSize(input.PageSize)}
+	query := subscription.ReleaseReviewQuery{Search: derefString(input.Search), PerformerIDs: input.PerformerIds, Key: derefString(input.Key), Reason: derefString(input.Reason), Page: normalizePage(input.Page), PageSize: normalizePageSize(input.PageSize)}
 	if input.Status != nil {
 		query.Status = subscription.ReviewStatus(*input.Status)
+	}
+	if input.View != nil {
+		query.View = string(*input.View)
+	}
+	if input.Sort != nil {
+		query.Sort = string(*input.Sort)
+	}
+	if input.Direction != nil {
+		query.Direction = string(*input.Direction)
 	}
 	page, err := service.ListReleaseReviews(ctx, query)
 	if err != nil {
 		return nil, err
 	}
-	out := &model.ReleaseReviewConnection{Items: []*model.ReleaseReview{}, Performers: []*model.ReleaseReviewPerformer{}, TotalCount: page.TotalCount, PendingCount: page.PendingCount, FailedCount: page.FailedCount, Page: page.Page, PageSize: page.PageSize, TotalPages: page.TotalPages}
+	out := &model.ReleaseReviewConnection{Items: []*model.ReleaseReview{}, Performers: []*model.ReleaseReviewPerformer{}, TotalCount: page.TotalCount, PendingCount: page.PendingCount, FailedCount: page.FailedCount, HistoryCount: page.HistoryCount, Page: page.Page, PageSize: page.PageSize, TotalPages: page.TotalPages}
 	for _, record := range page.Items {
 		copy := record
 		out.Items = append(out.Items, releaseReviewToModel(&copy))

@@ -1022,6 +1022,7 @@ type ReleasePolicyPatchInput struct {
 	CompilationBehavior    *SubscriptionReleaseBehavior  `json:"compilation_behavior,omitempty"`
 	VrBehavior             *SubscriptionReleaseBehavior  `json:"vr_behavior,omitempty"`
 	MaxGroupPerformerCount *int                          `json:"max_group_performer_count,omitempty"`
+	ReviewOutOfRange       *bool                         `json:"review_out_of_range,omitempty"`
 	ReleaseDateRange       *SubscriptionReleaseDateRange `json:"release_date_range,omitempty"`
 }
 
@@ -1051,6 +1052,7 @@ type ReleaseReviewConnection struct {
 	TotalCount   int                       `json:"totalCount"`
 	PendingCount int                       `json:"pendingCount"`
 	FailedCount  int                       `json:"failedCount"`
+	HistoryCount int                       `json:"historyCount"`
 	Page         int                       `json:"page"`
 	PageSize     int                       `json:"pageSize"`
 	TotalPages   int                       `json:"totalPages"`
@@ -1070,12 +1072,16 @@ type ReleaseReviewPerformer struct {
 }
 
 type ReleaseReviewQueryInput struct {
-	Search      *string              `json:"search,omitempty"`
-	PerformerID *string              `json:"performerId,omitempty"`
-	Status      *ReleaseReviewStatus `json:"status,omitempty"`
-	Vr          *bool                `json:"vr,omitempty"`
-	Page        *int                 `json:"page,omitempty"`
-	PageSize    *int                 `json:"pageSize,omitempty"`
+	Key          *string              `json:"key,omitempty"`
+	View         *ReleaseReviewView   `json:"view,omitempty"`
+	Reason       *string              `json:"reason,omitempty"`
+	Sort         *ReleaseReviewSort   `json:"sort,omitempty"`
+	Direction    *SortDirection       `json:"direction,omitempty"`
+	Search       *string              `json:"search,omitempty"`
+	PerformerIds []string             `json:"performerIds,omitempty"`
+	Status       *ReleaseReviewStatus `json:"status,omitempty"`
+	Page         *int                 `json:"page,omitempty"`
+	PageSize     *int                 `json:"pageSize,omitempty"`
 }
 
 type ReleaseReviewResult struct {
@@ -1083,6 +1089,11 @@ type ReleaseReviewResult struct {
 	Outcome    string         `json:"outcome"`
 	ReasonCode string         `json:"reasonCode"`
 	Release    *ReleaseReview `json:"release,omitempty"`
+}
+
+type ReleaseWorkSummary struct {
+	PendingCount  int  `json:"pendingCount"`
+	UpcomingCount *int `json:"upcomingCount,omitempty"`
 }
 
 type ResolveBlockedSourcingTaskInput struct {
@@ -1593,6 +1604,7 @@ type SubscriptionReleasePolicy struct {
 	CompilationBehavior    SubscriptionReleaseBehavior  `json:"compilationBehavior"`
 	VrBehavior             SubscriptionReleaseBehavior  `json:"vrBehavior"`
 	MaxGroupPerformerCount int                          `json:"maxGroupPerformerCount"`
+	ReviewOutOfRange       bool                         `json:"reviewOutOfRange"`
 	ReleaseDateRange       SubscriptionReleaseDateRange `json:"releaseDateRange"`
 }
 
@@ -1603,6 +1615,7 @@ type SubscriptionReleasePolicyInput struct {
 	// Omit to preserve the current VR policy. VR is identified only by VR in the release code.
 	VrBehavior             *SubscriptionReleaseBehavior `json:"vrBehavior,omitempty"`
 	MaxGroupPerformerCount int                          `json:"maxGroupPerformerCount"`
+	ReviewOutOfRange       bool                         `json:"reviewOutOfRange"`
 	ReleaseDateRange       SubscriptionReleaseDateRange `json:"releaseDateRange"`
 }
 
@@ -3453,6 +3466,63 @@ func (e ReleaseReviewAction) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type ReleaseReviewSort string
+
+const (
+	ReleaseReviewSortSeen ReleaseReviewSort = "SEEN"
+	ReleaseReviewSortDate ReleaseReviewSort = "DATE"
+	ReleaseReviewSortCode ReleaseReviewSort = "CODE"
+)
+
+var AllReleaseReviewSort = []ReleaseReviewSort{
+	ReleaseReviewSortSeen,
+	ReleaseReviewSortDate,
+	ReleaseReviewSortCode,
+}
+
+func (e ReleaseReviewSort) IsValid() bool {
+	switch e {
+	case ReleaseReviewSortSeen, ReleaseReviewSortDate, ReleaseReviewSortCode:
+		return true
+	}
+	return false
+}
+
+func (e ReleaseReviewSort) String() string {
+	return string(e)
+}
+
+func (e *ReleaseReviewSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ReleaseReviewSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ReleaseReviewSort", str)
+	}
+	return nil
+}
+
+func (e ReleaseReviewSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ReleaseReviewSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ReleaseReviewSort) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type ReleaseReviewStatus string
 
 const (
@@ -3509,6 +3579,65 @@ func (e *ReleaseReviewStatus) UnmarshalJSON(b []byte) error {
 }
 
 func (e ReleaseReviewStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type ReleaseReviewView string
+
+const (
+	ReleaseReviewViewPending ReleaseReviewView = "PENDING"
+	ReleaseReviewViewRetry   ReleaseReviewView = "RETRY"
+	ReleaseReviewViewHistory ReleaseReviewView = "HISTORY"
+	ReleaseReviewViewAll     ReleaseReviewView = "ALL"
+)
+
+var AllReleaseReviewView = []ReleaseReviewView{
+	ReleaseReviewViewPending,
+	ReleaseReviewViewRetry,
+	ReleaseReviewViewHistory,
+	ReleaseReviewViewAll,
+}
+
+func (e ReleaseReviewView) IsValid() bool {
+	switch e {
+	case ReleaseReviewViewPending, ReleaseReviewViewRetry, ReleaseReviewViewHistory, ReleaseReviewViewAll:
+		return true
+	}
+	return false
+}
+
+func (e ReleaseReviewView) String() string {
+	return string(e)
+}
+
+func (e *ReleaseReviewView) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ReleaseReviewView(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ReleaseReviewView", str)
+	}
+	return nil
+}
+
+func (e ReleaseReviewView) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ReleaseReviewView) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ReleaseReviewView) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

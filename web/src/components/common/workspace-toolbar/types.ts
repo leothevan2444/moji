@@ -15,14 +15,16 @@ export interface ToolbarAction {
   danger?: boolean;
   showLabel?: boolean;
 }
-export interface ToolbarFilter {
+interface FilterBase {
   accessory?: ToolbarAction;
   id: string;
   label: string;
-  value: string;
   options: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
 }
+export type ToolbarFilter = FilterBase & (
+  | { multiple?: false; value: string; onChange: (value: string) => void }
+  | { multiple: true; value: string[]; allLabel: string; selectedLabel: string; onChange: (value: string[]) => void }
+);
 export interface ToolbarContent {
   search?: { label: string; value: string; onChange: (value: string) => void };
   filters?: readonly ToolbarFilter[];

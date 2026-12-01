@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"github.com/leothevan2444/moji/internal/film"
+	"github.com/leothevan2444/moji/internal/ordering"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -185,7 +187,18 @@ func (s *Service) ensureManualReview(ctx context.Context, h releaseHistory) erro
 func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQuery) (ReleaseReviewPage, error) {
 	s.reviewMu.Lock()
 	defer s.reviewMu.Unlock()
-	records, err := s.reviewRecordsLocked(ctx)
+	var records map[string]ReleaseReview
+	var err error
+	if query.Key != "" {
+		records = map[string]ReleaseReview{}
+		var r *ReleaseReview
+		r, err = s.reviews.GetReleaseReview(ctx, query.Key)
+		if r != nil {
+			records[r.Key] = *r
+		}
+	} else {
+		records, err = s.reviewRecordsLocked(ctx)
+	}
 	if err != nil {
 		return ReleaseReviewPage{}, err
 	}
@@ -206,7 +219,7 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 	actorCounts := make(map[string]int)
 	items := make([]ReleaseReview, 0)
 	for _, record := range records {
-		matchesActor := query.PerformerID == ""
+		matchesActor := len(query.PerformerIDs) == 0
 		for i, actor := range record.Performers {
 			if record.Status == ReviewPending {
 				actorCounts[actor.ID]++
@@ -219,17 +232,17 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 				page.Performers = append(page.Performers, actor)
 				seenActors[actor.ID] = true
 			}
-			if actor.ID == query.PerformerID {
+			if slices.Contains(query.PerformerIDs, actor.ID) {
 				matchesActor = true
 			}
 		}
 		if !matchesActor {
 			continue
 		}
-		if query.VR != nil && strings.Contains(strings.ToUpper(record.Code), "VR") != *query.VR {
+		if search := strings.ToLower(strings.TrimSpace(query.Search)); search != "" && !strings.Contains(strings.ToLower(record.Code+" "+record.Title+" "+strings.Join(record.PerformerNames, " ")), search) {
 			continue
 		}
-		if search := strings.ToLower(strings.TrimSpace(query.Search)); search != "" && !strings.Contains(strings.ToLower(record.Code+" "+record.Title+" "+strings.Join(record.PerformerNames, " ")), search) {
+		if query.Reason != "" && record.DecisionReason != query.Reason {
 			continue
 		}
 		if record.Status == ReviewPending {
@@ -238,16 +251,49 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 		if record.Status == ReviewApproved && record.Error != "" {
 			page.FailedCount++
 		}
+		if record.Status != ReviewPending && !(record.Status == ReviewApproved && record.Error != "") {
+			page.HistoryCount++
+		}
+		switch query.View {
+		case "PENDING":
+			if record.Status != ReviewPending {
+				continue
+			}
+		case "RETRY":
+			if record.Status != ReviewApproved || record.Error == "" {
+				continue
+			}
+		case "HISTORY":
+			if record.Status == ReviewPending || (record.Status == ReviewApproved && record.Error != "") {
+				continue
+			}
+		}
 		if query.Status != "ALL" && record.Status != query.Status && !(query.Status == "" && record.Status == ReviewPending) {
 			continue
 		}
 		items = append(items, record)
 	}
 	sort.Slice(items, func(i, j int) bool {
-		if items[i].SeenAt.Equal(items[j].SeenAt) {
-			return items[i].Key < items[j].Key
+		left, right := items[i], items[j]
+		comparison := 0
+		switch query.Sort {
+		case "CODE":
+			comparison = ordering.Compare(left.Code, right.Code)
+		case "DATE":
+			if (left.Date == "") != (right.Date == "") {
+				return left.Date != ""
+			}
+			comparison = strings.Compare(left.Date, right.Date)
+		default:
+			comparison = left.SeenAt.Compare(right.SeenAt)
 		}
-		return items[i].SeenAt.After(items[j].SeenAt)
+		if comparison != 0 {
+			if query.Direction == "ASC" {
+				return comparison < 0
+			}
+			return comparison > 0
+		}
+		return left.Key < right.Key
 	})
 	sort.Slice(page.Performers, func(i, j int) bool { return page.Performers[i].Name < page.Performers[j].Name })
 	for i := range page.Performers {

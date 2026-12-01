@@ -93,3 +93,9 @@ Under **Tasks & subscriptions > Scheduling**, task processing frequency is High,
 Subscribed-performer checks, upcoming-release handoff and release retries run automatically while Moji is running. Existing per-performer deadlines and failure backoff remain persisted across restart. Subscription membership and normal eligibility still apply.
 
 **System > General > Timezone** provides Follow system, UTC, and IANA geographic timezones. `system.timezone` defaults to `auto`; this follows the Moji process/container timezone, not the browser. The same setting controls calendar decisions, activity scoring, upcoming release boundaries, displayed timestamps and new log-file timestamp offsets. Instants stay stored in UTC; durations, relative elapsed times, remote protocol dates and film calendar dates do not move when the timezone changes. A successful save updates displays without discarding page state; a failed save keeps the active timezone and the pending draft.
+
+## Releases outside the automatic download date range
+
+Under **Tasks & subscriptions → Release policy**, **Review releases outside the automatic download date range** is on by default. Turn it off to skip otherwise downloadable single- and multiple-performer films older than the selected date range. It has no effect with **All time**; compilation policy and other review reasons, including unknown dates, remain unchanged. Existing review decisions are not reprocessed.
+
+The setting is saved as `tasks.subscription_release_policy.review_out_of_range` in `config.yaml`; an omitted value defaults to `true`.

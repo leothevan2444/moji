@@ -173,6 +173,7 @@ func (r *mutationResolver) UpdateAutomationSettings(ctx context.Context, input m
 			VRBehavior:             vrBehavior,
 			MaxGroupPerformerCount: input.SubscriptionReleasePolicy.MaxGroupPerformerCount,
 			ReleaseDateRange:       string(input.SubscriptionReleasePolicy.ReleaseDateRange),
+			ReviewOutOfRange:       input.SubscriptionReleasePolicy.ReviewOutOfRange,
 		},
 		TorrentSelection: torrentSelectionSettingsFromModel(input.TorrentSelection),
 	})

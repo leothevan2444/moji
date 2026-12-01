@@ -21,7 +21,7 @@
 .home-search input { min-width: 0; flex: 1; background: transparent; border: 0; box-shadow: none; padding: 10px 0; font-size: 14px; }
 .home-search input:focus { outline: none; box-shadow: none; }
 .home-search > button { flex: 0 0 auto; margin-inline-start: auto; max-width: 100%; display: flex; align-items: center; justify-content: center; gap: 18px; min-height: 42px; padding: 10px 22px; border-radius: 8px; background: var(--accent); color: light-dark(#fff, #0b1220); border: 0; box-shadow: none; }
-.home-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.home-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .home-metric { display: grid; grid-template-columns: 1fr auto; row-gap: 9px; padding: 18px 20px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); text-decoration: none; transition: border-color 160ms, background 160ms; }
 .home-metric > span { color: var(--muted); font-size: 13px; grid-column: 1 / -1; }
 .home-metric > strong { color: var(--text); font-size: 30px; font-weight: 650; line-height: 1.1; font-variant-numeric: tabular-nums; }
@@ -87,6 +87,7 @@
 
 @keyframes home-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @media (max-width: 960px) {
+  .home-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attention" "active" "subscriptions" "recent" "stash" "indexers" "downloader"; }
   .home-main, .home-sidebar { display: contents; }
   .home-attention { grid-area: attention; }

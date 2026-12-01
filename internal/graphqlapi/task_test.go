@@ -837,7 +837,8 @@ func TestUpdateAutomationSettingsMutation(t *testing.T) {
 					compilationBehavior: BLOCK
 					vrBehavior: REVIEW
 					maxGroupPerformerCount: 3
-					releaseDateRange: ALL
+					reviewOutOfRange: true
+ releaseDateRange: ALL
 				}
                 torrentSelection: {version:7 activeGroup:"" rules:[] groups:[]}
 		}) {

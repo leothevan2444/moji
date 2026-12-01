@@ -107,6 +107,7 @@ func subscriptionReleasePolicyConfigFromSnapshot(snapshot graphqlapi.Subscriptio
 		VRBehavior:             config.SubscriptionReleaseBehavior(strings.TrimSpace(snapshot.VRBehavior)),
 		MaxGroupPerformerCount: snapshot.MaxGroupPerformerCount,
 		ReleaseDateRange:       config.SubscriptionReleaseDateRange(strings.TrimSpace(snapshot.ReleaseDateRange)),
+		ReviewOutOfRange:       snapshot.ReviewOutOfRange,
 	}
 }
 

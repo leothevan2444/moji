@@ -972,6 +972,7 @@ func TestRefreshPerformerPollStopsAtReleaseDateBoundary(t *testing.T) {
 		SoloBehavior:     config.SubscriptionReleaseBehaviorDownload,
 		GroupBehavior:    config.SubscriptionReleaseBehaviorDownload,
 		ReleaseDateRange: config.SubscriptionReleaseDateRangeOneYear,
+		ReviewOutOfRange: true,
 	})
 
 	item, err := service.RefreshSubscribedPerformer(context.Background(), "p1")

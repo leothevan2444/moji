@@ -205,6 +205,7 @@ type SubscriptionReleasePolicyConfig struct {
 	VRBehavior             SubscriptionReleaseBehavior  `yaml:"vr_behavior"`
 	MaxGroupPerformerCount int                          `yaml:"max_group_performer_count"`
 	ReleaseDateRange       SubscriptionReleaseDateRange `yaml:"release_date_range"`
+	ReviewOutOfRange       bool                         `yaml:"review_out_of_range"`
 }
 
 type IngestConfig struct {
@@ -261,6 +262,7 @@ func DefaultSubscriptionReleasePolicyConfig() SubscriptionReleasePolicyConfig {
 		VRBehavior:             SubscriptionReleaseBehaviorReview,
 		MaxGroupPerformerCount: 3,
 		ReleaseDateRange:       SubscriptionReleaseDateRangeAll,
+		ReviewOutOfRange:       true,
 	}
 }
 
@@ -302,6 +304,7 @@ func (p SubscriptionReleasePolicyConfig) Effective() SubscriptionReleasePolicyCo
 		VRBehavior:             NormalizeSubscriptionReleaseBehavior(p.VRBehavior),
 		MaxGroupPerformerCount: NormalizeSubscriptionReleaseMaxGroupPerformerCount(p.MaxGroupPerformerCount),
 		ReleaseDateRange:       NormalizeSubscriptionReleaseDateRange(p.ReleaseDateRange),
+		ReviewOutOfRange:       p.ReviewOutOfRange,
 	}
 }
 

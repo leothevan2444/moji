@@ -777,6 +777,7 @@ func buildSettingsSnapshot(cfg *config.Config, version string) *graphqlapi.Setti
 				VRBehavior:             string(cfg.Automation.SubscriptionReleasePolicy.Effective().VRBehavior),
 				MaxGroupPerformerCount: cfg.Automation.SubscriptionReleasePolicy.Effective().MaxGroupPerformerCount,
 				ReleaseDateRange:       string(cfg.Automation.SubscriptionReleasePolicy.Effective().ReleaseDateRange),
+				ReviewOutOfRange:       cfg.Automation.SubscriptionReleasePolicy.Effective().ReviewOutOfRange,
 			},
 			TorrentSelection: torrentSelectionSnapshot(cfg.Automation.TorrentSelection.Effective()),
 		},

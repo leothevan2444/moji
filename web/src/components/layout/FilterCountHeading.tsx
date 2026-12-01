@@ -13,7 +13,7 @@ interface WindowRect { x: number; y: number; width: number; height: number }
 interface Item { id: string; label: string; icon: IconDefinition; count?: number | null }
 interface Props {
   title: string;
-  kind: "tasks" | "performers";
+  kind: "tasks" | "performers" | "reviews";
   value: string;
   items: readonly Item[];
   loading?: boolean;

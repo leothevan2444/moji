@@ -1,3 +1,4 @@
+import { SettingsSwitch } from "./SettingsSwitch";
 import "../../styles/resource-selection.scss";
 import { hasResourceConditionValue } from "./resourceSelectionDraft";
 import { ResourceSelectionEditor } from "./ResourceSelectionEditor";
@@ -69,7 +70,7 @@ function encodePolicy(form: PolicySettingsForm, area: SettingsPolicyArea) {
     task_processing_frequency:form.taskProcessingFrequency,
 
     sourcing_retry_interval_hours:numeric(form.sourcingRetryIntervalHours),
-    subscription_release_policy:{solo_behavior:form.subscriptionReleasePolicy.soloBehavior,group_behavior:form.subscriptionReleasePolicy.groupBehavior,compilation_behavior:form.subscriptionReleasePolicy.compilationBehavior,vr_behavior:form.subscriptionReleasePolicy.vrBehavior,max_group_performer_count:numeric(form.subscriptionReleasePolicy.maxGroupPerformerCount),release_date_range:form.subscriptionReleasePolicy.releaseDateRange}
+    subscription_release_policy:{solo_behavior:form.subscriptionReleasePolicy.soloBehavior,group_behavior:form.subscriptionReleasePolicy.groupBehavior,compilation_behavior:form.subscriptionReleasePolicy.compilationBehavior,vr_behavior:form.subscriptionReleasePolicy.vrBehavior,max_group_performer_count:numeric(form.subscriptionReleasePolicy.maxGroupPerformerCount),release_date_range:form.subscriptionReleasePolicy.releaseDateRange,review_out_of_range:form.subscriptionReleasePolicy.reviewOutOfRange}
   }};
   const p=form.torrentSelection;
   return {tasks:{torrent_selection:{version:p.version,active_group:p.activeGroup,rules:p.rules.map(({id,name,conditions})=>({id,name,conditions:conditions.filter(hasResourceConditionValue).map(({scope,value,minimum,maximum})=>({scope,value,minimum:minimum.trim(),maximum:maximum.trim()}))})),groups:p.groups.map(({id,name,fallback,require,exclude,tiers})=>({id,name,fallback,require:[...require],exclude:[...exclude],tiers:tiers.map(({id,name,rules})=>({id,name,rules:[...rules]}))}))}}};
@@ -292,6 +293,12 @@ export function PolicySettingsEditor({
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="switch-row">
+              <FieldLabel text={t("taskSettings.reviewOutOfRange")} info={t("taskSettings.reviewOutOfRangeInfo")}/>
+              <SettingsSwitch label={t("taskSettings.reviewOutOfRange")} checked={policyForm.subscriptionReleasePolicy.reviewOutOfRange}
+                disabled={policyForm.subscriptionReleasePolicy.releaseDateRange === SubscriptionReleaseDateRange.All}
+                onChange={reviewOutOfRange => setPolicySettingsForm(current => ({...current,subscriptionReleasePolicy:{...current.subscriptionReleasePolicy,reviewOutOfRange}}))}/>
             </label>
             <p className="settings-section__hint">{t("taskSettings.behaviorHelp")}</p>
             <p className="settings-section__hint">{t("taskSettings.priorityHelp")}</p>

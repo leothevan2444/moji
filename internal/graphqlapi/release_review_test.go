@@ -38,8 +38,8 @@ func TestReleaseReviewGraphQLContract(t *testing.T) {
 		}
 		Errors []struct{ Message string }
 	}
-	executeGraphQLInto(t, resolver, `query { releaseReviews(input:{performerId:"p1",vr:true,status:PENDING,page:2,pageSize:10,search:"abc"}) { pendingCount failedCount page totalCount items {key code vr status performers{id name} } } }`, &result)
-	if len(result.Errors) > 0 || !result.Data.ReleaseReviews.Items[0].Vr || service.query.PerformerID != "p1" || service.query.VR == nil || !*service.query.VR || service.query.Page != 2 || service.query.PageSize != 10 || service.query.Search != "abc" {
+	executeGraphQLInto(t, resolver, `query { releaseReviews(input:{performerIds:["p1","p2"],status:PENDING,page:2,pageSize:10,search:"abc"}) { pendingCount failedCount page totalCount items {key code vr status performers{id name} } } }`, &result)
+	if len(result.Errors) > 0 || !result.Data.ReleaseReviews.Items[0].Vr || len(service.query.PerformerIDs) != 2 || service.query.PerformerIDs[1] != "p2" || service.query.Page != 2 || service.query.PageSize != 10 || service.query.Search != "abc" {
 		t.Fatalf("incorrect query contract: %+v %+v", result, service.query)
 	}
 	executeGraphQLInto(t, resolver, `mutation { processReleaseReviews(input:{keys:["r1"],action:REJECT}) { succeededCount results { key outcome release { key status } } } }`, &result)

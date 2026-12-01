@@ -471,3 +471,30 @@ func TestDeveloperModeFailedSaveDoesNotEnableItInMemory(t *testing.T) {
 		t.Fatal("failed save enabled developer mode")
 	}
 }
+
+func TestOutOfRangeReviewDefaultsAndExplicitFalseSurviveUnrelatedPatch(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("automation:\n  subscription_release_policy:\n    release_date_range: ONE_YEAR\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.Config().Automation.SubscriptionReleasePolicy.ReviewOutOfRange {
+		t.Fatal("omitted setting must preserve review")
+	}
+	if _, err = store.ApplyPatch(map[string]any{"tasks": map[string]any{"subscription_release_policy": map[string]any{"review_out_of_range": false}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.ApplyPatch(map[string]any{"tasks": map[string]any{"sourcing_retry_interval_hours": 12}}); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded.Config().Automation.SubscriptionReleasePolicy.Effective().ReviewOutOfRange {
+		t.Fatal("explicit false was lost")
+	}
+}
