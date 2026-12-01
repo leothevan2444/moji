@@ -1,7 +1,9 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { SettingsGroup } from "./SettingsPanels";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import {
   ServiceConnectionSettingsDocument,
   TestServiceConnectionDocument, SettingsConnectionService, ServiceConnectionTestCode,
@@ -62,7 +64,7 @@ export default function ServiceConnectionSettings({ service = "stash", onSaved, 
       <label className="settings-field"><span>{service === "qbittorrent" ? t("serviceConnection.password") : t("serviceConnection.apiKey")}</span><SecretInput value={service === "stash" ? form.stash.apiKey : service === "jackett" ? form.jackett.apiKey : form.qbittorrent.password} onChange={(value) => setForm((current) => service === "stash" ? { ...current, stash: { ...current.stash, apiKey: value } } : service === "jackett" ? { ...current, jackett: { ...current.jackett, apiKey: value } } : { ...current, qbittorrent: { ...current.qbittorrent, password: value } })} /></label>
       {service === "jackett" ? <label className="settings-field"><span>{t("serviceConnection.dashboardPassword")}</span><SecretInput value={form.jackett.password} onChange={(value) => setForm((current) => ({ ...current, jackett: { ...current.jackett, password: value } }))} /></label> : null}
       <div className="settings-connection-test" aria-busy={testing}>
-        <button type="button" disabled={testing || !form[service].url.trim()} onClick={() => void runTest()}>{t(testing ? "serviceConnection.testing" : "serviceConnection.test")}</button>
+        <button type="button" className={testing ? "data-loading" : undefined} aria-busy={testing} disabled={testing || !form[service].url.trim()} onClick={() => void runTest()}>{t(testing ? "serviceConnection.testing" : "serviceConnection.test")}</button>
         {!testing && testResult?.revision === currentDraft.current.revision ? <p className={`settings-connection-test__result ${testResult.code === ServiceConnectionTestCode.Ok ? "is-success" : "is-failure"}`} role={testResult.code === ServiceConnectionTestCode.Ok ? "status" : "alert"}>{t(`serviceConnection.results.${testResult.code}`)}</p> : null}
       </div>
       </div>
@@ -71,8 +73,8 @@ export default function ServiceConnectionSettings({ service = "stash", onSaved, 
     </form>;
   };
 
-  if (embedded) return serviceForm(service);
+  if (embedded) return <LoadingContent variant="section" loading={fetching} preserve>{serviceForm(service)}</LoadingContent>;
   return <SettingsCard title={serviceLabel}>
-    {serviceForm(service)}
+    <LoadingContent variant="section" loading={fetching} preserve>{serviceForm(service)}</LoadingContent>
   </SettingsCard>;
 }

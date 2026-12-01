@@ -18,7 +18,7 @@ export function PerformerListFilters({ page, selection }: { page: PerformersPage
       search: { label: t("performerUi.search"), value: page.subscriptionSearch, onChange: page.onSearchChange }, filters: [
         { id: "sort", label: t("performerWorkspace.sort"), value: page.listSort ?? "name", onChange: value => page.onListSortChange?.(value as NonNullable<PerformersPageProps["listSort"]>), accessory:sortDirectionAction(t,t(`performerWorkspace.sorts.${page.listSort??"name"}`),page.listDirection??"asc",direction=>page.onListDirectionChange?.(direction)), options: (["name", "created", "scene_count", "last_checked"] as const).map(value => ({ value, label: t(`performerWorkspace.sorts.${value}`) })) }
       ], actions: [
-        { id: "reload", label: t("performerUi.reloadFromStash"), icon: workspaceToolbarIcons.refresh, onClick: page.onReload, disabled: page.refreshingList, busy: page.refreshingList, spinning: page.refreshingList },
+        { id: "reload", label: t("performerUi.reloadFromStash"), icon: workspaceToolbarIcons.refresh, onClick: page.onReload, disabled: page.refreshingList, busy: page.refreshingList },
         { id: "check", label: t(checkingAll ? "performerUi.checking" : "performerUi.checkAllSubscribed"), title: t(checkingAll ? "performerUi.checking" : "performerUi.checkAllHelp"), icon: workspaceToolbarIcons.check, onClick: page.onRefreshAll, disabled: page.refreshingSubscriptionNow || !page.subscribedPerformers.length || Boolean(page.checkActivity?.activeCount || page.checkStarting || page.checksLoading || page.checksError), busy: checkingAll },
         { id: "review", label: t("releaseReview.entry", { count: page.reviewPendingCount ?? 0 }), icon: workspaceToolbarIcons.review, href: reviewHref(location), showLabel: true },
       ]

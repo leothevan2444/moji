@@ -29,8 +29,6 @@
   }
 }
 
-
-
 .settings-meta {
   display: flex;
   flex-wrap: wrap;
@@ -468,9 +466,6 @@
   &__refresh {
     gap: 6px;
 
-    .is-spinning {
-      animation: stashbox-spin 0.9s linear infinite;
-    }
   }
 
   &__list {
@@ -514,19 +509,11 @@
       background: linear-gradient(180deg, rgba(220, 38, 38, 0.06), rgba(220, 38, 38, 0.02));
     }
 
-    &--loading {
-      border-style: dashed;
-      background: linear-gradient(180deg, rgba(15, 118, 110, 0.05), rgba(37, 99, 235, 0.04));
-    }
-  }
-
-  &__icon,
-  &__spinner {
-    flex: 0 0 auto;
-    border-radius: 50%;
   }
 
   &__icon {
+    flex: 0 0 auto;
+    border-radius: 50%;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -539,15 +526,6 @@
     line-height: 1;
   }
 
-  &__spinner {
-    width: 22px;
-    height: 22px;
-    margin-top: 3px;
-    border: 2px solid var(--line-strong);
-    border-top-color: var(--accent);
-    animation: stashbox-spin 0.9s linear infinite;
-  }
-
   &__error {
     color: rgb(220, 38, 38) !important;
     font-family: var(--font-mono, ui-monospace, "SFMono-Regular", monospace);
@@ -555,10 +533,6 @@
     margin-top: 6px !important;
     word-break: break-all;
   }
-}
-
-@keyframes stashbox-spin {
-  to { transform: rotate(360deg); }
 }
 
 /* Per-card layout */
@@ -680,8 +654,6 @@
   min-width: 28px;
 }
 
-
-
 [data-theme="dark"] {
   .switch {
     &__track {
@@ -786,7 +758,6 @@
     }
   }
 }
-
 
 .task-processing-settings {
   grid-column: 1 / -1;

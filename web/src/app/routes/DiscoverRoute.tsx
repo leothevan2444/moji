@@ -1,3 +1,5 @@
+import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { LoadingContent } from "../../components/common/LoadingContent";
 import { ResourceRuleGroupPicker } from "../../components/discovery/ResourceRuleGroupPicker";
 import { SelectionTargetPicker } from "../../components/discovery/SelectionTargetPicker";
 import type { TaskFilmFieldsFragment } from "../../graphql/generated/graphql";
@@ -58,7 +60,8 @@ export function Component() {
   const snapshot = torrents.snapshot;
   const running = snapshot?.state === TorrentSearchState.Queued || snapshot?.state === TorrentSearchState.Running;
   const activePreview = preview.value?.searchId === runID && preview.value.searchRevision === snapshot?.revision && preview.value.offset === (state.page - 1) * DISCOVERY_PAGE_SIZE ? preview.value : null;
-  const candidates = activePreview?.candidates ?? snapshot?.candidates ?? [];
+  const resultsLoading = torrents.fetching || torrents.starting || preview.busy;
+  const candidates = resultsLoading ? [] : activePreview?.candidates ?? snapshot?.candidates ?? [];
   const total = mode === "stashbox" ? discovered.results.length : activePreview?.total ?? snapshot?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / DISCOVERY_PAGE_SIZE));
   const page = state.page;
@@ -104,7 +107,7 @@ export function Component() {
       <div className="drawer-stack"><article className="drawer-card"><div className="drawer-card__head"><h3>{t("discoverUi.query", { query: mode === "stashbox" ? query : keywords })}</h3></div>
         {mode === "indexers" ? <>
           <TorrentSearchSources selected={state.instances} disabled={torrents.starting || preview.busy} onChange={instances => update({ instances, run: "", page: 1 })}/>
-          <div className="torrent-search__actions"><span role="status">{snapshot ? t(`torrentSearch.states.${snapshot.state}`) : t(torrents.fetching ? "torrentSearch.loading" : "torrentSearch.ready")}</span>
+          <div className="torrent-search__actions"><span role="status">{snapshot ? t(`torrentSearch.states.${snapshot.state}`) : torrents.fetching ? <LoadingIndicator label={t("torrentSearch.loading")} inline /> : t("torrentSearch.ready")}</span>
             {running ? <button type="button" className="ghost-button" disabled={!!snapshot?.cancelRequested || torrents.cancelling} onClick={() => void torrents.cancel()}>{t(snapshot?.cancelRequested ? "torrentSearch.cancelling" : "torrentSearch.cancel")}</button> : null}
             <button type="button" disabled={torrents.starting || !keywords.trim()} onClick={() => void beginSearch(keywords, true)}>{t(state.run ? "torrentSearch.searchAgain" : "torrentSearch.search")}</button>
             {state.run ? <button type="button" className="ghost-button" onClick={() => { torrents.refresh(); }}>{t("torrentSearch.refresh")}</button> : null}
@@ -114,7 +117,7 @@ export function Component() {
           {snapshot?.truncated ? <p>{t("torrentSearch.truncated")}</p> : null}
           {snapshot?.sites.length ? <details className="torrent-search__sites"><summary>{t("torrentSearch.sites")}</summary><ul>{snapshot.sites.map(site => <li key={site.instanceId}><strong>{site.name}</strong> · {t(`torrentSearch.siteStates.${site.state}`)}{site.cacheHit ? ` · ${t("torrentSearch.cached")}` : ""}{site.fetchedAt ? ` · ${formatDateTime(site.fetchedAt)}` : ""}{site.errorCode ? <span className="inline-error"> · {t(`indexerErrors.${site.errorCode}`, { defaultValue: t("indexerErrors.INDEXER_REQUEST_FAILED") })}</span> : null}</li>)}</ul></details> : null}
         </> : null}
-        <SortAndPagination sortValue={mode === "stashbox" ? stashSort : torrentSort} sortOptions={mode === "stashbox" ? DISCOVER_SORT_OPTIONS : INDEXER_SORT_OPTIONS}
+        <SortAndPagination loading={mode === "stashbox" ? discovered.fetching || query !== state.q : resultsLoading} sortValue={mode === "stashbox" ? stashSort : torrentSort} sortOptions={mode === "stashbox" ? DISCOVER_SORT_OPTIONS : INDEXER_SORT_OPTIONS}
           onSortChange={value => { if (!preview.busy) void move(1, String(value).toLowerCase().replaceAll("_", "-")); }} page={page} totalPages={pages} total={total}
           onPrevPage={() => { if (!preview.busy) void move(Math.max(1, page - 1)); }} onNextPage={() => { if (!preview.busy) void move(Math.min(pages, page + 1)); }}
           extraContent={mode === "indexers" ? <div className="discovery-toolbar__preview">
@@ -124,11 +127,11 @@ export function Component() {
             {activePreview?<button className="ghost-button" type="button" onClick={()=>{preview.clear();}}>{t("torrentSearch.clearPreview")}</button>:null}
             {activePreview?.partial?<span>{t("resourceSelection.partial")}</span>:null}
           </div> : null}/>
-        {mode === "stashbox" ? <DiscoveryDrawer query={query} searching={discovered.fetching} error={discovered.error ?? null} pendingAddId={pendingAdd}
+        {mode === "stashbox" ? <DiscoveryDrawer query={query} searching={discovered.fetching || query !== state.q} error={discovered.error ?? null} pendingAddId={pendingAdd}
           discoverItems={discovered.results.slice((page - 1) * DISCOVERY_PAGE_SIZE, page * DISCOVERY_PAGE_SIZE)} hasAnyResults={discovered.results.length > 0} usedStashBoxName={discovered.result?.usedStashBox?.name}
           onQueueDiscovered={item => void queueScene(item)} onTryIndexers={() => void beginSearch(state.q)}/> : <>
           {snapshot && !running && total === 0 ? <p>{t(activePreview ? "torrentSearch.noMatching" : "discoverUi.result.noResults")}</p> : null}
-          <TorrentSearchResults key={runID} searchId={runID ?? ""} candidates={candidates} evaluations={activePreview?.evaluations} keywords={keywords} pending={torrents.queueing} onQueue={queueCandidate}/>
+          <LoadingContent loading={resultsLoading}><TorrentSearchResults key={runID} searchId={runID ?? ""} candidates={candidates} evaluations={activePreview?.evaluations} keywords={keywords} pending={torrents.queueing} onQueue={queueCandidate}/></LoadingContent>
         </>}
       </article></div>
     </Drawer> : null}

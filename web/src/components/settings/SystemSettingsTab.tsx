@@ -1,10 +1,12 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { TIMEZONES } from "../../utils/timezones";
 import { SettingsSubpanel, useSettingsPanel } from "./SettingsPanels";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import type { AppOutletContext } from "../../app/AppLayout";
 import { ClearImageCacheDocumentDocument, SystemSettingsTabDocument } from "../../graphql/generated/graphql";
 import { SUPPORTED_LOCALES, isLocalePreference, type LocalePreference } from "../../i18n/locales";
@@ -38,7 +40,7 @@ export default function SystemSettingsTab() {
     if ("language" in system) onLanguageChange?.(value.language);
     if ("timezone" in system) {
       onTimezoneChange?.(value.timezone);
-      refresh({ requestPolicy: "network-only" });
+      refresh({ requestPolicy: "network-only", silent: true });
     }
   }});
   const {value:form,setValue:setForm}=autosave;
@@ -56,7 +58,7 @@ export default function SystemSettingsTab() {
     refresh();
   };
 
-  return <SettingsCard title={t(panel ? `settingsLayout.panels.${panel}` : "settings.tabs.system")}><form className="settings-form" onSubmit={event => event.preventDefault()}>
+  return <LoadingContent variant="section" loading={fetching} preserve><SettingsCard title={t(panel ? `settingsLayout.panels.${panel}` : "settings.tabs.system")}><form className="settings-form" onSubmit={event => event.preventDefault()}>
     <SettingsSubpanel id="general">
     <label className="settings-field"><FieldLabel text={t("common.language")} /><select aria-label={t("common.language")} aria-describedby="system-language-help" value={form.language} onChange={event => setForm(current => ({...current,language:event.target.value as LocalePreference}))}><option value="auto">{t("common.auto")}</option>{Object.entries(SUPPORTED_LOCALES).map(([value,meta]) => <option key={value} value={value}>{meta.label}</option>)}</select><small id="system-language-help">{t("systemSettings.languageHelp")}</small></label>
     <label className="settings-field"><FieldLabel text={t("systemSettings.timezone")} /><select aria-label={t("systemSettings.timezone")} value={form.timezone} onChange={event => setForm(current => ({...current,timezone:event.target.value}))}>
@@ -81,5 +83,5 @@ export default function SystemSettingsTab() {
     {image?.lastError ? <p className="settings-feedback tone-danger">{image.lastError}</p> : null}
     </SettingsSubpanel>
     <SettingsSaveStatus {...autosave} />
-  </form></SettingsCard>;
+  </form></SettingsCard></LoadingContent>;
 }

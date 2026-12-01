@@ -1,8 +1,10 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import type { AppOutletContext } from "../../app/AppLayout";
 import { ClearStashBoxDataCacheDocumentDocument, SystemSettingsTabDocument } from "../../graphql/generated/graphql";
 import { describeQueryError } from "../../services/queryError";
@@ -30,7 +32,7 @@ export default function StashBoxCacheSettings() {
     if (result.error) { setClearError(describeQueryError(result.error)); return; }
     setConfirming(false); pushToast("tone-success", t("stashBoxCacheUi.cleared")); refresh({ requestPolicy: "network-only" });
   };
-  return <SettingsCard title={t("stashBoxCacheUi.title")}>
+  return <LoadingContent variant="section" loading={fetching} preserve><SettingsCard title={t("stashBoxCacheUi.title")}>
     <form className="settings-form" onSubmit={event => event.preventDefault()}>
       <label className="settings-field"><FieldLabel text={t("stashBoxCacheUi.ttl")} info={t("stashBoxCacheUi.ttlInfo")} /><input type="number" required min="12" max="360" value={ttl} onChange={event => setTtl(event.target.value)} /></label>
     <div className="image-cache-management"><div><div className="settings-meta"><span>{t("systemSettings.usage", { size: formatBytes(Number(cache?.usedBytes ?? 0)) })}</span><span>{t("stashBoxCacheUi.scenes", { count: cache?.sceneCount ?? 0 })}</span><span>{t("stashBoxCacheUi.performers", { count: cache?.performerCount ?? 0 })}</span><span>{t("systemSettings.cleanup", { time: formatDateTime(cache?.lastCleanupAt) })}</span></div></div><button type="button" className="image-cache-management__clear" disabled={clearing || (!cache?.sceneCount && !cache?.performerCount)} onClick={() => setConfirming(true)}>{t(clearing ? "systemSettings.clearing" : "stashBoxCacheUi.clear")}</button></div>
@@ -40,5 +42,5 @@ export default function StashBoxCacheSettings() {
       <p>{t("stashBoxCacheUi.clearDescription")}</p>
     </ConfirmationDialog> : null}
     {cache?.lastError ? <p role="alert" className="settings-feedback tone-danger">{cache.lastError}</p> : null}
-  </SettingsCard>;
+  </SettingsCard></LoadingContent>;
 }

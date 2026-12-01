@@ -1,5 +1,7 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useEffect,useRef,useState } from "react";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { TorrentPiecesDocumentDocument,type TorrentPiecesDocumentQuery } from "../../graphql/generated/graphql";
 
@@ -9,10 +11,10 @@ export function TorrentPieces({hash,observedAt,enabled}:{hash:string;observedAt:
   const [result,reload]=useQuery({query:TorrentPiecesDocumentDocument,variables:{hash},pause:!enabled,requestPolicy:"network-only"});
   const [confirmed,setConfirmed]=useState<PieceMap|null>(null);
   const previous=useRef(observedAt);
-  useEffect(()=>{if(enabled && previous.current!==observedAt) reload({requestPolicy:"network-only"});previous.current=observedAt;},[observedAt,enabled,reload]);
+  useEffect(()=>{if(enabled && previous.current!==observedAt) reload({requestPolicy:"network-only",silent:true});previous.current=observedAt;},[observedAt,enabled,reload]);
   useEffect(()=>{if(result.data?.torrentPieces && !result.error && !result.fetching) setConfirmed(result.data.torrentPieces);},[result.data,result.error,result.fetching]);
   const candidate=result.error?confirmed:result.data?.torrentPieces??confirmed;
-  const pieces=candidate?.hash===hash?candidate:null;
+  const pieces=!result.fetching && candidate?.hash===hash?candidate:null;
   const totals=pieces?.buckets.reduce((sum,b)=>({missing:sum.missing+b.missing,downloading:sum.downloading+b.downloading,downloaded:sum.downloaded+b.downloaded}),{missing:0,downloading:0,downloaded:0});
   return <section className="torrent-pieces" aria-label={t("torrentPieces.title")}>
     {pieces && pieces.total>0 && totals ? <>
@@ -25,6 +27,6 @@ export function TorrentPieces({hash,observedAt,enabled}:{hash:string;observedAt:
       </svg>
       <div className="torrent-pieces__legend">{(["missing","downloading","downloaded"] as const).map(state=><span key={state}><i className={`torrent-pieces__${state}`} aria-hidden="true"/>{t(`torrentPieces.${state}`)} {totals[state]}</span>)}</div>
     </>:null}
-    {result.error?<p role="status">{t(pieces?"torrentPieces.stale":"torrentPieces.failed")}</p>:!enabled&&pieces?<p role="status">{t("torrentPieces.stale")}</p>:!pieces?<p role="status">{t(enabled?"torrentPieces.loading":"torrentPieces.unavailable")}</p>:pieces.total===0?<p role="status">{t("torrentPieces.empty")}</p>:null}
+    {result.error?<p role="status">{t(pieces?"torrentPieces.stale":"torrentPieces.failed")}</p>:!enabled&&pieces?<p role="status">{t("torrentPieces.stale")}</p>:!pieces?enabled?<LoadingIndicator variant="section" label={t("torrentPieces.loading")} />:<p role="status">{t("torrentPieces.unavailable")}</p>:pieces.total===0?<p role="status">{t("torrentPieces.empty")}</p>:null}
   </section>;
 }

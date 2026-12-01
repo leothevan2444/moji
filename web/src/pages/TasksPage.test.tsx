@@ -39,7 +39,6 @@ function renderPage(overrides: Partial<React.ComponentProps<typeof TasksPage>> =
     selectedTaskIds={[]}
     batchPending={false}
     refreshing={false}
-    lastRefreshedAt={null}
     {...callbacks}
     {...overrides}
   />);
@@ -49,6 +48,13 @@ function renderPage(overrides: Partial<React.ComponentProps<typeof TasksPage>> =
 describe("TasksPage task controls", () => {
   beforeEach(async () => { localStorage.removeItem("moji:tasks-grouped"); await i18n.changeLanguage("en"); });
   afterEach(cleanup);
+
+  it("replaces retained tasks with loading feedback instead of showing stale cards", () => {
+    renderPage({ refreshing: true });
+    expect(screen.queryByRole("button", { name: /TASK-1.*Open details/i })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
+    expect(screen.queryByText("No tasks yet")).toBeNull();
+  });
 
   it("matches the homepage rolling completion count using verified completion time", () => {
     const now = Date.now();

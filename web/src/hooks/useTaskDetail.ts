@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import { TaskDetailDocumentDocument } from "../graphql/generated/graphql";
 import { latestTaskEvent, subscribeTaskBatches, taskStreamCursor } from "../graphql/taskRealtime";
 import { useTaskSnapshotRecoveryGeneration } from "../graphql/taskRecovery";
@@ -24,21 +25,22 @@ export function useTaskDetail(id: string | null | undefined) {
     const event = latestTaskEvent(id); const full = snapshot?.task;
     const staleRevision = full && event?.task && Number(event.task.revision) > full.revision;
     const staleBoundary = snapshot && cursor.readyGeneration && (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor);
-    if (!raw.fetching && !raw.error && event?.type !== "DELETED" && (pendingRecovery.current || staleRevision || staleBoundary)) {
+    if (!raw.pending && !raw.error && event?.type !== "DELETED" && (pendingRecovery.current || staleRevision || staleBoundary)) {
       pendingRecovery.current = null;
-      refresh({ requestPolicy: "network-only" });
+      refresh({ requestPolicy: "network-only", silent: true });
     }
-  }, [id, recovery, refresh, raw.fetching, raw.data, raw.error, tick]);
+  }, [id, recovery, refresh, raw.pending, raw.data, raw.error, tick]);
   const event = id ? latestTaskEvent(id) : undefined;
-  const full = raw.data?.taskDetailSnapshot.task;
+  const candidate = raw.data?.taskDetailSnapshot.task;
+  const full = candidate?.id === id ? candidate : undefined;
   const stale = full && event?.task && Number(event.task.revision) > full.revision;
   const progressPatch = event?.task ? Object.fromEntries(
     ["version", "progress", "torrentName", "qbittorrentState", "lastProgressAt", "updatedAt"]
       .filter(field => field in event.task!).map(field => [field, event.task![field]])
   ) : {};
   const task = event?.type === "DELETED" ? null : full && !stale && event?.task && event.task.version > full.version
-    ? { ...full, ...progressPatch, __typename: "Task" as const } : stale ? null : full;
+    ? { ...full, ...progressPatch, __typename: "Task" as const } : full;
   return [{ ...raw, data: event?.type === "DELETED" ? { task:null } : raw.data ? { task } : undefined,
     error: event?.type === "DELETED" ? undefined : raw.error,
-    fetching: event?.type === "DELETED" ? false : raw.fetching || Boolean(stale) }, refresh] as const;
+    fetching: event?.type === "DELETED" ? false : raw.fetching }, refresh] as const;
 }

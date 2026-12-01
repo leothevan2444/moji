@@ -67,9 +67,25 @@ function updatePerformerSceneTask(cache: Cache, task: any) {
   });
 }
 
-function invalidatePerformerSceneQueries(cache: Cache) {
-  for (const field of cache.inspectFields("Query")) {
-    if (field.fieldName === "stashPerformerScenes") cache.invalidate("Query", field.fieldName, field.arguments ?? {});
+function invalidatePerformerSceneQueries(cache: Cache, taskId: string, code?: string) {
+  const pages = cache.inspectFields("Query").filter(field => field.fieldName === "stashPerformerScenes");
+  const affected = new Set<string>();
+  for (const field of pages) {
+    const page = cache.resolve("Query", field.fieldName, field.arguments ?? {});
+    if (typeof page !== "string") continue;
+    const scenes = cache.resolve(page, "items");
+    if (!Array.isArray(scenes)) continue;
+    const matches = scenes.some(scene => {
+      if (typeof scene !== "string") return false;
+      const task = cache.resolve(scene, "mojiTask");
+      if (typeof task === "string" && cache.resolve(task, "id") === taskId) return true;
+      const sceneCode = cache.resolve(scene, "code");
+      return Boolean(code && typeof sceneCode === "string" && sceneCode.toUpperCase() === code.toUpperCase());
+    });
+    if (matches && typeof field.arguments?.id === "string") affected.add(field.arguments.id);
+  }
+  for (const field of pages) {
+    if (typeof field.arguments?.id === "string" && affected.has(field.arguments.id)) cache.invalidate("Query", field.fieldName, field.arguments ?? {});
   }
 }
 
@@ -252,13 +268,14 @@ export const graphcacheUpdates: UpdatesConfig = {
     taskEvents(result: any, _args, cache) {
       const event = result.taskEvents;
       if (!event || event.type === "READY") return;
+      // Inspect task links before deletion removes normalized entities.
+      if (event.type === "CREATED" || event.type === "DELETED") invalidatePerformerSceneQueries(cache, event.taskId, event.task?.code);
       if (event.type === "DELETED") unlinkTask(cache, event.taskId);
       else {
         linkTask(cache, event.task, event.type === "CREATED");
         updatePerformerSceneTask(cache, event.task);
       }
       if (event.type === "CREATED" || event.type === "DELETED") {
-        invalidatePerformerSceneQueries(cache);
         invalidatePerformerDetailQueries(cache);
         for (const field of cache.inspectFields("Query")) if (field.fieldName === "releaseReviews") cache.invalidate("Query", field.fieldName, field.arguments ?? {});
       }

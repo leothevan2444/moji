@@ -1,3 +1,4 @@
+import "../../styles/loading.scss";
 import type { IconDefinition } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -17,12 +18,19 @@ interface Props {
   value: string;
   items: readonly Item[];
   loading?: boolean;
+  silentAfterLoad?: boolean;
   onChange: (value: string) => void;
 }
 
 /** A single-choice filter, with counts for the search scope rather than the current page. */
-export function FilterCountHeading({ title, kind, value, items, loading = false, onChange }: Props) {
+export function FilterCountHeading({ title, kind, value, items, loading = false, silentAfterLoad = false, onChange }: Props) {
   const { t } = useTranslation();
+  const [confirmedCounts, setConfirmedCounts] = useState<Record<string, number | null | undefined> | null>(null);
+  useLayoutEffect(() => {
+    if (silentAfterLoad && !loading) setConfirmedCounts(Object.fromEntries(items.map(item => [item.id, item.count])));
+  }, [items, loading, silentAfterLoad]);
+  const showLoading = loading && !(silentAfterLoad && confirmedCounts);
+
   const root = useRef<HTMLDivElement>(null), titleProbe = useRef<HTMLHeadingElement>(null);
   const group = useRef<HTMLDivElement>(null);
   const [windowReady, setWindowReady] = useState(false);
@@ -114,11 +122,12 @@ export function FilterCountHeading({ title, kind, value, items, loading = false,
   }, [value, items, layout]);
 
   const render = (measuring = false) => items.map((item, index) => {
-    const known = item.count !== undefined && item.count !== null;
-    const count = known ? String(item.count) : "—";
+    const confirmed = loading && silentAfterLoad && confirmedCounts ? confirmedCounts[item.id] : item.count;
+    const known = !showLoading && confirmed !== undefined && confirmed !== null;
+    const count = known ? String(confirmed) : "—";
     const name = `${item.label} ${count}`;
-    const help = `${t("filterCount.showOnly", { label: item.label })} · ${known ? t(`filterCount.${kind}Count`, { count: item.count }) : t("filterCount.unknown")}`;
-    const content = <><span className="filter-count__identity"><FontAwesomeIcon icon={item.icon} aria-hidden="true" /><span className="filter-count__label">{item.label}</span></span><span className="filter-count__number">{count}</span></>;
+    const help = `${t("filterCount.showOnly", { label: item.label })} · ${known ? t(`filterCount.${kind}Count`, { count: confirmed }) : t("filterCount.unknown")}`;
+    const content = <><span className="filter-count__identity"><FontAwesomeIcon icon={item.icon} aria-hidden="true" /><span className="filter-count__label">{item.label}</span></span><span className={`filter-count__number${showLoading ? " data-loading" : ""}`}>{count}</span></>;
     const className = `filter-count__item${item.id === value ? " is-active" : ""}`;
     return measuring ? <span key={item.id} className={className}>{content}</span> : <button key={item.id} type="button" className={className}
       style={layout.widths[index] > 0 ? { width: layout.widths[index] } : undefined}
@@ -127,7 +136,7 @@ export function FilterCountHeading({ title, kind, value, items, loading = false,
   });
   return <div ref={root} className={`band-head filter-count-heading filter-count-heading--${kind}${layout.density === "icons" ? " is-compact" : ""}${layout.wrapped ? " is-wrapped" : ""}`}>
     <h2>{title}</h2>
-    <div ref={group} data-window-ready={windowReady || undefined} className={`filter-count__items is-${layout.density}`} data-density={layout.density} role="toolbar" aria-label={t(`filterCount.${kind}Label`)} aria-busy={loading || undefined}
+    <div ref={group} data-window-ready={windowReady || undefined} className={`filter-count__items is-${layout.density}`} data-density={layout.density} role="toolbar" aria-label={t(`filterCount.${kind}Label`)} aria-busy={showLoading || undefined}
       onKeyDown={event => {
         const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
         if (!keys.includes(event.key)) return;

@@ -10,7 +10,6 @@ export interface ToolbarAction {
   pressed?: boolean;
   disabled?: boolean;
   busy?: boolean;
-  spinning?: boolean;
   primary?: boolean;
   danger?: boolean;
   showLabel?: boolean;

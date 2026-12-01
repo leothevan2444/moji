@@ -1,7 +1,9 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { reviewHref } from "./reviewLocation";
 import { useCallback, useEffect } from "react";
 import { Link, useLocation } from "react-router";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import {
   ReleaseReviewsDocument,
@@ -27,7 +29,7 @@ export function ReviewPreview() {
     },
     requestPolicy: "cache-and-network",
   });
-  const refresh = useCallback(() => reload({ requestPolicy: "network-only" }), [reload]);
+  const refresh = useCallback(() => reload({ requestPolicy: "network-only", silent: true }), [reload]);
   const { event } = usePerformerSubscriptionEvents({
     enabled: true,
     onRefresh: refresh,
@@ -42,7 +44,7 @@ export function ReviewPreview() {
     document.addEventListener("visibilitychange", visible);
     return () => document.removeEventListener("visibilitychange", visible);
   }, [refresh]);
-  const connection = data?.releaseReviews;
+  const connection = fetching ? undefined : data?.releaseReviews;
   return (
     <section
       className="section-band section-band--preview review-preview"
@@ -64,6 +66,7 @@ export function ReviewPreview() {
           {describeQueryError(error)}
         </p>
       ) : null}
+      <LoadingContent variant="section" loading={fetching}>
       <div className="review-preview__items" aria-busy={fetching}>
         {connection?.items.map((item) => (
           <Link
@@ -85,6 +88,7 @@ export function ReviewPreview() {
           </Link>
         ))}
       </div>
+      </LoadingContent>
       {!fetching && !error && !connection?.items.length ? (
         <p className="band-note">{t("releaseReview.previewEmpty")}</p>
       ) : null}

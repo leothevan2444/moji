@@ -10,7 +10,7 @@ for (const locale of ["zh-CN", "en"] as const) {
       await page.goto(`/settings/${tab}`);
       await expect(page.locator(".settings-tabs [aria-current=page]")).toHaveCount(1);
       await expect(page.locator(".settings-workspace .drawer-card").first()).toBeVisible();
-      await expect(page.locator(".skeleton, .settings-loading")).toHaveCount(0);
+      await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
       await page.screenshot({ path: info.outputPath(`${locale}-${tab}.png`), fullPage: true });
@@ -151,5 +151,5 @@ test("slow settings queries keep the current service and section titles",async({
     await expect(page.getByRole("heading",{name:"Connections",exact:true})).toHaveCount(0);
     await expect(page.getByRole("heading",{name:"Automation",exact:true})).toHaveCount(0);
   } finally {release();}
-  await expect(page.locator(".settings-loading")).toHaveCount(0);
+  await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
 });

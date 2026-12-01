@@ -1,3 +1,4 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { IndexerDiagnosticsDrawer } from "../indexers/IndexerDiagnosticsDrawer";
 import { IndexerLoginDialog } from "./IndexerLoginDialog";
 import { useIndexerConnections } from "../../hooks/useIndexerConnections";
@@ -29,10 +30,10 @@ export function IndexerSitesPanel() {
   const [removing, setRemoving] = useState<IndexerSite | null>(null);
   const { sites } = management;
   const checks = useIndexerConnections(management.snapshot?.revision ?? "", "sites", Object.fromEntries(sites.map(site => [site.id, site.connectionRevision])));
-  const busy = management.busy;
+  const busy = management.busy || management.loading;
   const move=(from:number,to:number)=>{if(busy||from<0||from===to||to<0||to>=sites.length)return;const ids=sites.map(site=>site.id);const [id]=ids.splice(from,1);ids.splice(to,0,id);void management.reorder(ids);};
   const reorder=useIndexerReorder<HTMLDivElement>(sites.map(site=>site.id),move,busy);
-  if (management.loading) return <SettingsLoading title={t("indexers.sites")} />;
+  if (management.loading && !management.snapshot) return <SettingsLoading title={t("indexers.sites")} />;
   if (!management.snapshot) return <SettingsError title={t("indexers.sites")} error={management.error} onRetry={management.refresh} />;
   const { snapshot } = management;
   const historyStatus = (site: IndexerSite) => t(!site.recent.count ? "indexerHistoryStatus.empty" : site.recent.latestFailed ? "indexerHistoryStatus.latestFailed" : "indexerHistoryStatus.summary", {count:site.recent.count,failures:site.recent.failures});
@@ -47,6 +48,7 @@ export function IndexerSitesPanel() {
 
     {snapshot.catalogErrorCode ? <p className="settings-feedback">{t(`indexerErrors.${snapshot.catalogErrorCode}`, { defaultValue: t("indexers.catalogFailed") })}</p> : null}
     {snapshot.healthErrorCode ? <p role="status" className="settings-feedback">{t("indexerHealth.unavailable")}</p> : null}
+    <LoadingContent variant="section" loading={management.loading}>
     <div ref={reorder.list} className="indexer-list" aria-busy={busy}>
       {!sites.length ? <p>{t("indexers.empty")}</p> : null}
       {sites.map(site => <div className={`indexer-row${reorder.dragged===site.id?" is-dragging":""}${reorder.over===site.id?" is-drop-target":""}`} key={site.id} data-indexer-id={site.id} {...reorder.row(site.id)}>
@@ -70,6 +72,7 @@ export function IndexerSitesPanel() {
         </div>
       </div>)}
     </div>
+    </LoadingContent>
     {diagnostics ? <IndexerDiagnosticsDrawer instanceId={diagnostics.id} name={diagnostics.name} onClose={() => setDiagnostics(null)} /> : null}
     {loginId && sites.some(site=>site.id===loginId)?<IndexerLoginDialog input={{instanceId:loginId,expectedRevision:snapshot.revision}} name={sites.find(site=>site.id===loginId)!.name} onClose={()=>setLoginId(null)}/>:null}
     {adding ? <IndexerCatalog sites={sites} busy={busy} mutationError={management.error} onQuickAdd={definition => management.save(null, snapshot.revision, { definitionId: definition.id, name: definition.name, enabled: true })} onClose={() => setAdding(false)} onSelect={definition => { setAdding(false); setEditor({ definition, revision: snapshot.revision }); }} /> : null}

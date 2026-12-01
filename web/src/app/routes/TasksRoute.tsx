@@ -1,6 +1,9 @@
+import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { LoadingContent } from "../../components/common/LoadingContent";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { Drawer } from "../../components/layout/Drawer";
 import { TasksPage } from "../../pages/TasksPage";
 import { useEventCallback } from "../../hooks/useEventCallback";
@@ -50,27 +53,25 @@ export function Component() {
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[]>([]);
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [batchResult, setBatchResult] = useState<TaskBatchResultView | null>(null);
-  const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
   const [queueOpen, setQueueOpen] = useState(searchParams.get("workbench") === "1");
 
   const search = useDebounce(filter.q, 250);
   const [deleteGeneration, setDeleteGeneration] = useState(0);
-  const [updatesPending, setUpdatesPending] = useState(false);
   const input = useMemo(() => ({ search, page: filter.page ?? 1, pageSize: filter.pageSize ?? 24,
     status: ({ all: TaskListStatus.All, running: TaskListStatus.Active, failed: TaskListStatus.Attention, waiting: TaskListStatus.Waiting, completed: TaskListStatus.Completed })[filter.status],
     sort: ({ title:TaskListSort.Title, createdAt: TaskListSort.Created, releaseDate:TaskListSort.ReleaseDate, progress: TaskListSort.Progress })[filter.sort],
     direction:filter.direction==="asc"?SortDirection.Asc:SortDirection.Desc,
     completedWithin24Hours: searchParams.get("completedWithin") === "24h"
   }), [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, searchParams]);
-  const [{ data, fetching, error }, refresh] = useQuery({ query: TasksWorkspaceDocument, variables: { input }, requestPolicy: "cache-and-network" });
+  const [{ data, fetching, pending, error }, refresh] = useQuery({ query: TasksWorkspaceDocument, variables: { input }, requestPolicy: "cache-and-network" });
   const [{ data: detailData, fetching: detailFetching, error: detailError }] = useTaskDetail(taskId);
   const selectionKey = selectedTaskIds.slice().sort().join("\u0000");
   const selectionIDs = useMemo(() => selectionKey ? selectionKey.split("\u0000") : [], [selectionKey]);
-  const [{ data: selectionData, fetching: selectionFetching }, refreshSelection] = useQuery({ query: TaskSelectionSummariesDocument, variables: { ids: selectionIDs }, pause: !selectionIDs.length, requestPolicy: "cache-and-network" });
+  const [{ data: selectionData, fetching: selectionFetching, pending: selectionPending }, refreshSelection] = useQuery({ query: TaskSelectionSummariesDocument, variables: { ids: selectionIDs }, pause: !selectionIDs.length, requestPolicy: "cache-and-network" });
   useEffect(() => {
     const snapshot = selectionData?.taskSelection; const cursor = taskStreamCursor();
-    if (!selectionFetching && snapshot && cursor.readyGeneration && (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor)) refreshSelection({requestPolicy:"network-only"});
-  }, [selectionData, selectionFetching, refreshSelection]);
+    if (!selectionPending && snapshot && cursor.readyGeneration && (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor)) refreshSelection({requestPolicy:"network-only",silent:true});
+  }, [selectionData, selectionPending, refreshSelection]);
   const selectedTasks = useMemo(() => (selectionData?.taskSelection.items ?? []).map(taskSummaryToDashboard).filter(task => selectedTaskIds.includes(task.id)), [selectionData, selectedTaskIds]);
   const { restartTaskSourcing, restartingTaskSourcing, deleteTask, retryTask, retryTasks, retryingTasks, deleteTasks, deletingTasks } = useTaskMutations();
   const tasks = useMemo(() => (data?.taskPage.items ?? []).map(taskSummaryToDashboard).filter(task => latestTaskEvent(task.id)?.type !== "DELETED"), [data?.taskPage.items, deleteGeneration]);
@@ -81,10 +82,9 @@ export function Component() {
   const deletePolicy = data?.settings.system.taskDeletePolicy ?? TaskDeletePolicy.KeepOnly;
   const isResolution = Boolean(taskId && location.pathname.endsWith("/resolve"));
 
-  const requery = () => { setUpdatesPending(false); refresh({ requestPolicy: "network-only" }); };
-  useEffect(() => { if (!fetching && data) setLastRefreshedAt(new Date()); }, [data, fetching]);
-  const recoveryRef = useRef({ fetching, data, refresh, selectionIDs, refreshSelection, input, taskId, queueOpen, selectedTaskIds });
-  recoveryRef.current = { fetching, data, refresh, selectionIDs, refreshSelection, input, taskId, queueOpen, selectedTaskIds };
+  const requery = () => refresh({ requestPolicy: "network-only" });
+  const recoveryRef = useRef({ pending, refresh, input });
+  recoveryRef.current = { pending, refresh, input };
   const deferredRefresh = useRef(false);
   const recoveryBoundary = useRef<{streamId:string;sequence:number} | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,15 +95,11 @@ export function Component() {
     const affectsMembership = events.some(event => event.listChanged);
     const dynamicSort = state.input.sort === TaskListSort.Progress;
     if (!affectsMembership && !dynamicSort) return;
-    setUpdatesPending(true);
-    // Reordering a progress sort is an explicit refresh; ordinary progress
-    // never moves a card. Membership refreshes automatically when the list is idle.
-    if (dynamicSort || state.taskId || state.queueOpen || state.selectedTaskIds.length || document.activeElement?.closest(".task-grid")) return;
     deferredRefresh.current = true;
-    if (!state.fetching && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
+    if (!state.pending && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
       refreshTimer.current = null;
-      if (!recoveryRef.current.fetching) { deferredRefresh.current = false; recoveryBoundary.current = null; setUpdatesPending(false); recoveryRef.current.refresh({ requestPolicy: "network-only" }); }
-    }, 300);
+      if (!recoveryRef.current.pending) { deferredRefresh.current = false; recoveryBoundary.current = null; recoveryRef.current.refresh({ requestPolicy: "network-only", silent: true }); }
+    }, dynamicSort ? 1000 : 300);
   }), []);
   useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current); }, []);
   useEffect(() => {
@@ -112,17 +108,16 @@ export function Component() {
     if (observedRecoveryGeneration.current !== recoveryGeneration) {
       observedRecoveryGeneration.current = recoveryGeneration;
       recoveryBoundary.current = {streamId:cursor.streamId,sequence:cursor.sequence};
-      if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only" });
+      if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
     }
     const boundary = recoveryBoundary.current;
     if (boundary && page && page.streamId === boundary.streamId && page.sequence >= boundary.sequence) recoveryBoundary.current = null;
-    const needsRecovery = Boolean(recoveryBoundary.current) || Boolean(page && cursor.readyGeneration && (page.streamId !== cursor.streamId || page.sequence < cursor.journalFloor));
-    if (!fetching && (deferredRefresh.current || needsRecovery) && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
+    const needsRecovery = Boolean(recoveryBoundary.current) || Boolean(page && cursor.readyGeneration && (page.streamId !== cursor.streamId || page.sequence < cursor.journalFloor || page.sequence < cursor.membershipSequence));
+    if (!pending && !error && (deferredRefresh.current || needsRecovery) && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
       refreshTimer.current = null;
-      if (!recoveryRef.current.fetching) { deferredRefresh.current = false; recoveryBoundary.current = null; setUpdatesPending(false); recoveryRef.current.refresh({ requestPolicy: "network-only" }); }
-    }, 300);
-    else if (page && cursor.streamId === page.streamId && cursor.membershipSequence > page.sequence) setUpdatesPending(true);
-  }, [data, fetching, recoveryGeneration, refresh, refreshSelection, selectionIDs]);
+      if (!recoveryRef.current.pending) { deferredRefresh.current = false; recoveryBoundary.current = null; recoveryRef.current.refresh({ requestPolicy: "network-only", silent: true }); }
+    }, input.sort === TaskListSort.Progress ? 1000 : 300);
+  }, [data, pending, error, recoveryGeneration, refresh, refreshSelection, selectionIDs]);
   useEffect(() => {
     if (!data?.taskPage || fetching || data.taskPage.page === (filter.page ?? 1)) return;
     const next=serializeTaskSearchParams({ ...filter, page: data.taskPage.page }); if (input.completedWithin24Hours) next.set("completedWithin","24h"); setSearchParams(next, { replace: true });
@@ -200,15 +195,15 @@ export function Component() {
 
   if (error && !data) return <div className="empty-card"><h3>{t("taskRoute.loadFailed")}</h3><p>{describeQueryError(error)}</p><button type="button" onClick={requery}>{t("common.retry")}</button></div>;
   return <>
+    {error ? <p className="inline-error" role="alert">{describeQueryError(error)} <button type="button" onClick={requery}>{t("common.retry")}</button></p> : null}
     <TasksPage tasks={tasks} serverPage={data?.taskPage ? { ...data.taskPage, stats: data.taskPage.stats } : null}
-      selectedTasks={selectedTasks} selectionLoading={selectionFetching} updatesPending={updatesPending}
+      selectedTasks={selectedTasks} selectionLoading={selectionFetching}
       onPageChange={page => { const next = serializeTaskSearchParams({ ...filter, page }); if (input.completedWithin24Hours) next.set("completedWithin", "24h"); setSearchParams(next); }}
       onPageSizeChange={pageSize => { const next = serializeTaskSearchParams({ ...filter, pageSize, page: 1 }); if (input.completedWithin24Hours) next.set("completedWithin", "24h"); setSearchParams(next); }} completedWithin24Hours={searchParams.get("completedWithin") === "24h"}
       onClearCompletedWindow={() => { const next = new URLSearchParams(searchParams); next.delete("completedWithin"); setSearchParams(next); }}
       taskSearch={filter.q} taskStatus={filter.status} taskSort={filter.sort} taskDirection={filter.direction} onDirectionChange={direction=>updateFilter({direction})} taskGroupOpen={groups}
       pendingTaskRetryId={pendingRetry} pendingTaskDeleteId={pendingDelete} selectedTaskIds={selectedTaskIds}
-      batchPending={retryingTasks || deletingTasks} refreshing={fetching}
-      lastRefreshedAt={lastRefreshedAt}
+      batchPending={retryingTasks || deletingTasks} refreshing={fetching || search !== filter.q}
       onSearchChange={(q) => updateFilter({ q })} onStatusChange={(status) => updateFilter({ status })} onSortChange={(sort) => updateFilter({ sort })}
       onToggleGroup={(group) => setGroups((current) => ({ ...current, [group]: !current[group] }))}
       onRefresh={requery}
@@ -217,14 +212,16 @@ export function Component() {
       onRetryTask={handleRetryTask} onResolveTask={handleResolveTask}
       onDeleteTask={handleDeleteTask} onToggleTaskSelection={handleToggleSelection} onSelectVisibleTasks={selectVisible} onClearTaskSelection={() => setSelectedTaskIds([])}
       onBatchRetry={(ids) => void runBatchRetry(ids)} onBatchDelete={setConfirmDeleteIds} />
-    {queueOpen && data ? <Suspense fallback={<Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={() => { setQueueOpen(false); if (searchParams.get("workbench") === "1") navigate(taskCloseTarget(location.state, new URLSearchParams("status=failed")), { replace: true }); }}><div className="skeleton skeleton-card" /></Drawer>}>
+    {queueOpen && data ? <Suspense fallback={<Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={() => { setQueueOpen(false); if (searchParams.get("workbench") === "1") navigate(taskCloseTarget(location.state, new URLSearchParams("status=failed")), { replace: true }); }}><LoadingIndicator label={t("common.loading")} /></Drawer>}>
       <TaskQueueLoader autoAdvance={searchParams.get("workbench") !== "1"} onCopy={copyText} onNotify={pushToast} onClose={() => { requery(); setQueueOpen(false); if (searchParams.get("workbench") === "1") navigate(taskCloseTarget(location.state, new URLSearchParams("status=failed")), { replace: true }); }} />
     </Suspense> : null}
     {taskId ? <Drawer visibleDrawer={isResolution ? "task-resolution" : "task"} closing={false} title={isResolution ? t("taskRoute.resolutionTitle", { task: activeTask ? taskSummary(activeTask) : t("taskRoute.task") }) : activeTask ? taskSummary(activeTask) : t("taskRoute.details")} onClose={closeTask}>
-      <Suspense fallback={<div className="skeleton skeleton-card" />}>
-        {detailFetching && !activeTask ? <p>{t("taskRoute.loading")}</p> : detailError ? <div className="empty-card"><h3>{t("taskRoute.loadFailed")}</h3><p>{describeQueryError(detailError)}</p></div> : !activeTask ? <div className="empty-card"><h3>{t("taskRoute.notFound")}</h3></div> : isResolution ?
+      <Suspense fallback={<LoadingIndicator label={t("common.loading")} />}>
+        <LoadingContent loading={detailFetching} preserve>
+        {detailFetching && !activeTask ? <LoadingIndicator label={t("taskRoute.loading")} /> : detailError ? <div className="empty-card"><h3>{t("taskRoute.loadFailed")}</h3><p>{describeQueryError(detailError)}</p></div> : !activeTask ? <div className="empty-card"><h3>{t("taskRoute.notFound")}</h3></div> : isResolution ?
           <SourcingResolutionDrawer task={activeTask} onNotify={pushToast} onResolved={async () => { requery(); navigate(`/tasks/${encodeURIComponent(taskId)}${location.search}`); }} /> :
           <TaskDrawer onRestartTask={setRestartTargetId} pendingRestart={restartingTaskSourcing} task={activeTask} pendingRetry={pendingRetry === taskId} pendingDelete={pendingDelete === taskId} onCopy={copyText} onResolveTask={(id) => openTask(id, true)} onRetryTask={(id) => void runRetry(id)} onDeleteTask={(id) => setConfirmDeleteIds([id])} />}
+      </LoadingContent>
       </Suspense>
     </Drawer> : null}
     {restartTargetId ? <Drawer visibleDrawer="confirm" closing={false} title={t("taskRestart.title")} onClose={() => { if (!restartingTaskSourcing) setRestartTargetId(null); }}>
@@ -250,7 +247,7 @@ function TaskQueueLoader(props: Omit<React.ComponentProps<typeof TaskProcessingQ
  const [{data, fetching, error}, refresh] = useQuery({query:TaskAttentionQueueDocument,requestPolicy:"network-only"});
  const recovery = useTaskSnapshotRecoveryGeneration();
  const previous = useRef(recovery);
- useEffect(() => { if (previous.current !== recovery) { previous.current = recovery; refresh({requestPolicy:"network-only"}); } },[recovery,refresh]);
- if (!data) return <Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={props.onClose}>{error ? <><p role="alert">{describeQueryError(error)}</p><button type="button" disabled={fetching} onClick={() => refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></> : <div className="skeleton skeleton-card" />}</Drawer>;
+ useEffect(() => { if (previous.current !== recovery) { previous.current = recovery; refresh({requestPolicy:"network-only",silent:true}); } },[recovery,refresh]);
+ if (!data) return <Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={props.onClose}>{error ? <><p role="alert">{describeQueryError(error)}</p><button type="button" disabled={fetching} onClick={() => refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></> : <LoadingIndicator label={t("common.loading")} />}</Drawer>;
  return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"" }))} />;
 }

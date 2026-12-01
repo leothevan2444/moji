@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +18,7 @@ interface SortAndPaginationProps<V extends string> {
   onNextPage: () => void;
   label?: string;
   extraContent?: ReactNode;
+  loading?: boolean;
 }
 
 /**
@@ -32,18 +34,20 @@ export function SortAndPagination<V extends string>({
   onPrevPage,
   onNextPage,
   label,
-  extraContent
+  extraContent,
+  loading = false
 }: SortAndPaginationProps<V>) {
   const { t } = useTranslation();
   const hasResults = total > 0;
   const safeTotalPages = Math.max(totalPages, 1);
 
   return (
-    <div className="discovery-toolbar">
+    <div className="discovery-toolbar" aria-busy={loading}>
       <div className="discovery-toolbar__sort">
         <span>{t("discoverUi.toolbar.sort")}</span>
         <select
           value={sortValue}
+          disabled={loading}
           onChange={(event) => onSortChange(event.target.value as V)}
           aria-label={t("discoverUi.toolbar.sortAria")}
         >
@@ -59,16 +63,16 @@ export function SortAndPagination<V extends string>({
 
       <div className="discovery-toolbar__spacer" />
 
-      {hasResults && (
+      {(loading || hasResults) && (
         <div className="discovery-toolbar__page">
           <span className="discovery-toolbar__page-summary">
-            {t("discoverUi.toolbar.summary", { label: label ?? t("discoverUi.toolbar.results"), page, pages: safeTotalPages, total })}
+            {loading ? <LoadingIndicator label={t("common.loading")} inline /> : t("discoverUi.toolbar.summary", { label: label ?? t("discoverUi.toolbar.results"), page, pages: safeTotalPages, total })}
           </span>
           <button
             type="button"
             className="discovery-toolbar__page-btn"
             onClick={onPrevPage}
-            disabled={page <= 1}
+            disabled={loading || page <= 1}
             aria-label={t("discoverUi.toolbar.previous")}
           >
             ‹
@@ -77,7 +81,7 @@ export function SortAndPagination<V extends string>({
             type="button"
             className="discovery-toolbar__page-btn"
             onClick={onNextPage}
-            disabled={page >= safeTotalPages}
+            disabled={loading || page >= safeTotalPages}
             aria-label={t("discoverUi.toolbar.next")}
           >
             ›

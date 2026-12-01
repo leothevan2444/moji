@@ -1,6 +1,8 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { TaskStashScenesDocumentDocument, type TaskStashScenesDocumentQuery } from "../../graphql/generated/graphql";
@@ -25,9 +27,9 @@ export function TaskSummary({task,onCopy,action}:{task:DashboardTask;action?:Rea
   const [confirmed,setConfirmed] = useState<StashScene[]>([]);
   const refreshKey = [task.stage,task.stageStatus,task.stashIngestPhase,...ids].join(":");
   const previous = useRef({refreshKey,linked});
-  const refreshing = linked && (result.fetching || previous.current.refreshKey !== refreshKey);
+  const refreshing = linked && result.fetching;
   useEffect(() => {
-    if (previous.current.refreshKey !== refreshKey && previous.current.linked && linked) reload({requestPolicy:"network-only"});
+    if (previous.current.refreshKey !== refreshKey && previous.current.linked && linked) reload({requestPolicy:"network-only",silent:true});
     previous.current = {refreshKey,linked};
   },[refreshKey,linked,reload]);
   useEffect(() => {
@@ -52,6 +54,7 @@ export function TaskSummary({task,onCopy,action}:{task:DashboardTask;action?:Rea
 
   return (
     <article className="drawer-card task-detail-overview" aria-label={t("taskDetail.overview")}>
+      <LoadingContent variant="section" loading={refreshing} label={t("taskStash.loading")}>
       <div className="task-detail-identities">
         {identities.map((identity) => {
           const title = identity.title?.trim() || t(identity.fromStash ? "taskStash.untitled" : "taskDetail.overview");
@@ -73,7 +76,7 @@ export function TaskSummary({task,onCopy,action}:{task:DashboardTask;action?:Rea
           </div>;
         })}
       </div>
-      {linked && refreshing && !scenes.length ? <p className="task-detail-summary__notice" role="status">{t("taskStash.loading")}</p> : null}
+      </LoadingContent>
       {linked && result.error ? <div className="task-detail-summary__feedback" role="status"><span>{t("taskStash.failed")}</span><button type="button" className="ghost-button" disabled={result.fetching} onClick={() => reload({requestPolicy:"network-only"})}>{t("taskStash.retry")}</button></div> : null}
       {linked && !refreshing && !result.error && missing > 0 ? <p className="task-detail-summary__notice">{t(scenes.length ? "taskStash.missing" : "taskStash.notFound", {count:missing})}</p> : null}
       {!linked && task.stage === "COMPLETED" ? <p className="task-detail-summary__notice">{t("taskStash.empty")}</p> : null}

@@ -1,7 +1,9 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import type { AppOutletContext } from "../../app/AppLayout";
 import { LogLevel, LogsDocumentDocument } from "../../graphql/generated/graphql";
 import { mergeLogEntries, type StreamedLogEntry } from "../../hooks/useLogEvents";
@@ -38,8 +40,7 @@ export default function LogsSettingsTab() {
       pause={false}
       onEntries={(entries) => setStreamed((current) => mergeLogEntries([], [...entries, ...current]))}
       onResync={() => {
-        setStreamed([]);
-        void refresh({ requestPolicy: "network-only" });
+        void refresh({ requestPolicy: "network-only", silent: true });
       }}
     />
     <div className="toolbar-inline toolbar-inline--logs">
@@ -53,7 +54,7 @@ export default function LogsSettingsTab() {
         <option value={LogLevel.Error}>ERROR</option>
       </select>
       <button type="button" className="ghost-button" onClick={() => void refresh({ requestPolicy: "network-only" })}>
-        {fetching ? t("logsUi.refreshing") : t("logsUi.refresh")}
+        {fetching ? <LoadingIndicator variant="section" label={t("logsUi.refreshing")} inline /> : t("logsUi.refresh")}
       </button>
       <button type="button" className="ghost-button" disabled={downloading} onClick={() => void download()}>
         {downloading ? t("logsUi.downloading") : t("logsUi.download")}

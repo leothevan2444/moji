@@ -1,7 +1,8 @@
 import { useIndexerEvents } from "./useIndexerEvents";
 import i18n from "../i18n/i18n";
 import { createContext, useContext, useCallback, useEffect, useRef, useState } from "react";
-import { useClient, useQuery, useSubscription } from "urql";
+import { useClient,  useSubscription } from "urql";
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import { useFragment } from "../graphql/generated/fragment-masking";
 import {
   AddBuiltinIndexerDocument, UpdateBuiltinIndexerDocument, RemoveBuiltinIndexerDocument,
@@ -27,7 +28,7 @@ export function indexerSite(value: FragmentType<typeof IndexerInstanceFieldsFrag
 export function useIndexerManagementState() {
   const client = useClient();
   const [query, refresh] = useQuery({ query: IndexerInstancesDocument, requestPolicy: "network-only" });
-  const refreshSites = useCallback(() => refresh({ requestPolicy: "network-only" }), [refresh]);
+  const refreshSites = useCallback(() => refresh({ requestPolicy: "network-only", silent: true }), [refresh]);
   useIndexerEvents(refreshSites);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -54,8 +55,8 @@ export function useIndexerManagementState() {
     }
   });
   return {
-    snapshot, sites, busy, error: error ?? query.error, loading: query.fetching && !snapshot,
-    refresh: () => refresh({ requestPolicy: "network-only" }), save,
+    snapshot, sites, busy, error: error ?? query.error, loading: query.fetching,
+    refresh: () => refresh({ requestPolicy: "network-only" }), refreshSilently: refreshSites, save,
     setEnabled: (id: string, enabled: boolean) => run(async () => { const result = await client.mutation(SetIndexerEnabledDocument, { id, enabled, expectedRevision: snapshot?.revision ?? "" }).toPromise(); if (result.error) throw result.error; }),
     remove: (id: string) => run(async () => { const result = await client.mutation(RemoveBuiltinIndexerDocument, { id, expectedRevision: snapshot?.revision ?? "" }).toPromise(); if (result.error) throw result.error; }),
     reorder: (ids: string[]) => run(async () => { const result = await client.mutation(ReorderIndexersDocument, { ids, expectedRevision: snapshot?.revision ?? "" }).toPromise(); if (result.error) throw result.error; }),
@@ -102,7 +103,7 @@ export function useIndexerLibraryState() {
   const job = status?.job ? useFragment(IndexerDefinitionJobFieldsFragmentDoc, status.job) : null;
   const active = Boolean(job && ["QUEUED", "DOWNLOADING", "VALIDATING", "CHECKING_INSTANCES", "ACTIVATING"].includes(job.state));
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(null); const lock = useRef(false);
-  useEffect(() => { if (events.error) refresh({ requestPolicy: "network-only" }); }, [events.error, refresh]);
+  useEffect(() => { if (events.error) refresh({ requestPolicy: "network-only", silent: true }); }, [events.error, refresh]);
   const run = async (kind: "CHECK" | "INSTALL" | "UPDATE" | "ROLLBACK" | "REPAIR" | "CANCEL", reviewed?: { activeRevision: string; previousRevision: string }) => {
     if (lock.current || !status) return;
     lock.current = true; setBusy(true); setError(null);

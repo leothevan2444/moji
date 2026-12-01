@@ -75,6 +75,13 @@ describe("review film detail", () => {
       screen.getByRole("link", { name: "View source" }).getAttribute("rel"),
     ).toBe("noreferrer");
   });
+  it("hides retained metadata and decisions until the detail query completes", () => {
+    render(<ReviewFilmDetail film={film} loading busy={false} onClose={vi.fn()} onRefresh={vi.fn()} onAction={vi.fn()} onOpenTask={vi.fn()} />);
+    expect(screen.queryByRole("heading", { name: film.title })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Download release" })).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading page" })).toBeTruthy();
+  });
+
   it("keeps approval visible and folds raw errors below a readable failure summary", () => {
     const view = setup({
       status: ReleaseReviewStatus.Approved,

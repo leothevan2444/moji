@@ -692,19 +692,6 @@
     opacity: 1;
   }
 
-  &__submit-spinner {
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    border: 2px solid currentColor;
-    border-right-color: transparent;
-    border-radius: 50%;
-    animation: discovery-shell-spin 0.7s linear infinite;
-  }
-}
-
-@keyframes discovery-shell-spin {
-  to { transform: rotate(360deg); }
 }
 
 // Explicit media markers leave functional images (e.g. login challenges) readable.

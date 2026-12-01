@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUpRightFromSquare, faRotate } from "@fortawesome/free-solid-svg-icons";
@@ -44,11 +45,11 @@ export function HomeStash({ status, url, error, refreshing = false, onRefresh }:
       <h2 id="home-stash-title">Stash</h2>
       <div className="profile-card__icons">
         <Link className="home-inline-button" to="/settings/stash?panel=connection" aria-label={t("homeStash.settings")}>{t("home.configure")}</Link>
-        <button type="button" className="home-inline-button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} aria-label={t("homeStash.refresh")}><FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button>
+        <button type="button" className={`home-inline-button${refreshing ? " data-loading" : ""}`} onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} aria-label={t("homeStash.refresh")}><FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button>
       </div>
     </div>
     {error ? <div className="home-module-error" role="status"><p>{status ? t("workbench.refreshFailed") : null} {error}</p><button type="button" className="ghost-button" onClick={onRefresh}>{t("common.retry")}</button></div> : null}
-    {!status && !error ? <div className="home-loading" role="status" aria-label={t("common.loading")}><div className="skeleton" /></div> : <>
+    {!status && !error ? <LoadingIndicator variant="section" label={t("common.loading")} /> : <>
       <dl className="home-downloader-metrics" aria-busy={refreshing}>{metrics.map(([key, value]) => <div key={key}>
         <dt>{t(`homeStash.${key}`)}</dt><dd className={key === "connection" ? state === "connected" ? "home-success" : "home-warning" : undefined}>{value}</dd>
       </div>)}</dl>

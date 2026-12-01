@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import { StartSubscriptionCheckDocument, SubscriptionCheckActivityDocument, type SubscriptionCheckActivityQuery } from "../graphql/generated/graphql";
 import { useSubscriptionCheckPolling } from "./useSubscriptionCheckPolling";
 import { describeQueryError } from "../services/queryError";
@@ -10,17 +11,18 @@ export type SubscriptionCheckActivityView = SubscriptionCheckActivityQuery["subs
 export function useSubscriptionChecks(enabled: boolean, performerIds: string[] = []) {
   const key = [...new Set(performerIds)].sort().join("\u0000");
   const ids = useMemo(() => key ? key.split("\u0000") : [], [key]);
-  const [{ data, error }, refresh] = useQuery({ query: SubscriptionCheckActivityDocument, variables: { ids }, pause: !enabled, requestPolicy: "network-only" });
+  const [{ data, fetching, error }, refresh] = useQuery({ query: SubscriptionCheckActivityDocument, variables: { ids }, pause: !enabled, requestPolicy: "network-only" });
   const [{ fetching: startingCheck }, start] = useMutation(StartSubscriptionCheckDocument);
   const checkActivity = data?.subscriptionCheckActivity ?? null;
   const refreshChecks = useCallback(() => refresh({ requestPolicy: "network-only" }), [refresh]);
-  useSubscriptionCheckPolling(enabled, Boolean(checkActivity?.activeCount), refreshChecks);
+  const pollChecks = useCallback(() => refresh({ requestPolicy: "network-only", silent: true }), [refresh]);
+  useSubscriptionCheckPolling(enabled, Boolean(checkActivity?.activeCount), pollChecks);
   const startCheck = async (ids?: string[]) => {
     const result = await start(ids ? { ids } : {});
     refreshChecks();
     return { error: result.error, run: result.data?.startSubscriptionCheck ?? null };
   };
-  return { checkActivity, checksLoading: enabled && !checkActivity && !error, checksError: error ? describeQueryError(error) : null, startingCheck, startCheck, refreshChecks };
+  return { checkActivity, checksLoading: enabled && (fetching || (!checkActivity && !error)), checksError: error ? describeQueryError(error) : null, startingCheck, startCheck, refreshChecks };
 }
 
 export function performerCheckRun(activity: SubscriptionCheckActivityView | null | undefined, id: string) {

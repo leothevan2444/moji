@@ -1,3 +1,4 @@
+import { LoadingContent } from "../components/common/LoadingContent";
 import { workspaceToolbarIcons } from "../components/common/workspace-toolbar/icons";
 import { FilterCountHeading } from "../components/layout/FilterCountHeading";
 import { Pagination } from "../components/common/pagination/Pagination";
@@ -9,7 +10,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { PerformerCard } from "../components/performers/PerformerCard";
-import { PerformerError, PerformerLoading } from "../components/performers/PerformerFeedback";
+import { PerformerError } from "../components/performers/PerformerFeedback";
 import { WorkspaceToolbar } from "../components/common/workspace-toolbar/WorkspaceToolbar";
 import { PerformerListFilters } from "../components/performers/PerformerListFilters";
 import { performerCheckRun } from "../hooks/useSubscriptionChecks";
@@ -104,12 +105,11 @@ export function PerformersPage(props: PerformersPageProps) {
         {performerScenesError ? <PerformerError error={performerScenesError} onRetry={props.onRetryScenes} /> : null}
         {checkStatusError}
 
-        {performerDetail ? (
-          <PerformerOverview performerDetail={performerDetail} performerSubscription={performerSubscription} performerSummary={props.performerSummary} page={props} />
-        ) : fetchingPerformerDetail ? <PerformerLoading detail /> : !performerDetailError ? <article className="empty-card empty-card--wide"><h3>{t("performerUi.detailMissing")}</h3><p>{t("performerUi.detailMissingHelp")}</p></article> : null}
+        {fetchingPerformerDetail ? null : performerDetail ? (
+          <PerformerOverview performerDetail={performerDetail} performerSubscription={performerSubscription} performerSummary={props.fetchingPerformerSummary ? null : props.performerSummary} page={props} />
+        ) : !performerDetailError ? <article className="empty-card empty-card--wide"><h3>{t("performerUi.detailMissing")}</h3><p>{t("performerUi.detailMissingHelp")}</p></article> : null}
 
         {props.performerSummaryError ? <PerformerError error={props.performerSummaryError} onRetry={props.onRetrySummary} /> : null}
-        {props.fetchingPerformerSummary && !props.performerSummary ? <p className="settings-meta" role="status">{t("performerWorkspace.summaryLoading")}</p> : null}
         <WorkspaceToolbar selecting={sceneSelectionMode} toggleDisabled={queueingPerformerScenes}
           toggleLabel={t(sceneSelectionMode ? "performerUi.exitSceneSelection" : "performerUi.selectScenes")} onToggleSelection={onToggleSceneSelectionMode}
           selectionLabel={t("performerUi.selectScenes")}
@@ -132,11 +132,10 @@ export function PerformersPage(props: PerformersPageProps) {
           hasNextPage={performerScenePage?.hasNextPage} loading={fetchingPerformerScenes}
           onPageChange={onPerformerScenePageChange} onPageSizeChange={onPerformerScenePageSizeChange} />
         <div className="settings-meta performer-results-meta" aria-live="polite">
-          <span>{t("performerWorkspace.visible", { count: performerScenes.length })}</span>
-          <span>{t("performerUi.state", { state: t(fetchingPerformerDetail || fetchingPerformerScenes ? "performerUi.loading" : "performerUi.ready") })}</span>
+          {!fetchingPerformerScenes ? <span>{t("performerWorkspace.visible", { count: performerScenes.length })}</span> : null}
         </div>
 
-        {fetchingPerformerScenes && performerScenes.length === 0 ? <PerformerLoading /> : null}
+        <LoadingContent loading={fetchingPerformerScenes} label={t("performerWorkspace.loading")}>
         <div
           className="card-grid"
           style={{ marginTop: 16 }}
@@ -151,6 +150,7 @@ export function PerformersPage(props: PerformersPageProps) {
           ) : null}
         </div>
 
+        </LoadingContent>
         <Pagination label={t("performerUi.works")} position="bottom" page={performerScenePage?.page ?? 1} pageSize={performerScenePageSize}
           totalPages={performerScenePage?.totalCountExact ? performerScenePage.totalPages ?? null : null} totalCount={performerScenePage?.totalCount ?? null}
           hasNextPage={performerScenePage?.hasNextPage} loading={fetchingPerformerScenes}
@@ -164,7 +164,7 @@ export function PerformersPage(props: PerformersPageProps) {
 
   return (
     <section className="section-band performer-workspace">
-      <FilterCountHeading title={t("performerUi.list")} kind="performers" value={props.listFilter ?? "all"} loading={fetchingStashPerformers}
+      <FilterCountHeading title={t("performerUi.list")} kind="performers" value={props.listFilter ?? "all"} loading={fetchingStashPerformers} silentAfterLoad
         onChange={value => props.onListFilterChange?.(value as NonNullable<PerformersPageProps["listFilter"]>)}
         items={([["all", faUsers, "total"], ["subscribed", faBookmark, "subscribed"], ["favorite", faHeart, "favorite"], ["review", faClipboardQuestion, "review"], ["error", faTriangleExclamation, "error"]] as const).map(([id, icon, field]) => ({
           id, label: t(`performerWorkspace.filters.${id}`), icon, count: props.performerFilterCounts?.[field],
@@ -182,7 +182,7 @@ export function PerformersPage(props: PerformersPageProps) {
         ],
       }} />
 
-      {lastRefreshedAt ? <p className="task-sync-meta">{t("performerUi.updatedAt", { time: formatDateTime(lastRefreshedAt) })}</p> : null}
+      {lastRefreshedAt ? <p className="performer-list-updated">{t("performerUi.updatedAt", { time: formatDateTime(lastRefreshedAt) })}</p> : null}
 
       <Pagination label={t("performerUi.list")} position="top" page={props.stashPerformerPage?.page ?? 1} pageSize={props.subscriptionPageSize}
         totalPages={props.stashPerformerPage?.totalPages ?? null} totalCount={props.stashPerformerPage?.totalCount ?? null} loading={fetchingStashPerformers}
@@ -190,7 +190,7 @@ export function PerformersPage(props: PerformersPageProps) {
 
 
       {subscriptionError || stashPerformersError ? <PerformerError error={(subscriptionError || stashPerformersError)!} onRetry={onReload} /> : null}
-      {fetchingStashPerformers && stashPerformers.length === 0 ? <PerformerLoading /> : null}
+      <LoadingContent loading={fetchingStashPerformers} label={t("performerWorkspace.loading")}>
 
       <div className="profile-grid">
         {stashPerformers.length === 0 && !fetchingStashPerformers && !stashPerformersError && !subscriptionError ? (
@@ -203,6 +203,7 @@ export function PerformersPage(props: PerformersPageProps) {
         {stashPerformers.map((performer) => <PerformerCard key={performer.id} performer={performer} activity={activityByID.get(performer.id)} subscription={subscribedByID.get(performer.id) ?? null} reviewCount={reviewCounts[performer.id] ?? subscribedByID.get(performer.id)?.reviewReleaseCount ?? 0} page={props} />)}
       </div>
 
+      </LoadingContent>
       <Pagination label={t("performerUi.list")} position="bottom" page={props.stashPerformerPage?.page ?? 1} pageSize={props.subscriptionPageSize}
         totalPages={props.stashPerformerPage?.totalPages ?? null} totalCount={props.stashPerformerPage?.totalCount ?? null} loading={fetchingStashPerformers}
         onPageChange={props.onPageChange} onPageSizeChange={props.onPageSizeChange} />

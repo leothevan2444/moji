@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { SettingsSwitch } from "./SettingsSwitch";
 import "../../styles/resource-selection.scss";
 import { hasResourceConditionValue } from "./resourceSelectionDraft";
@@ -321,24 +322,18 @@ export function PolicySettingsEditor({
               <div className="stashbox-source__stats">
                 <button
                   type="button"
-                  className="ghost-button stashbox-source__refresh"
+                  className={`ghost-button stashbox-source__refresh${refreshingStashBoxes ? " data-loading" : ""}`}
                   disabled={refreshingStashBoxes}
                   onClick={() => void refreshStashBoxes()}
                 >
-                  <FontAwesomeIcon icon={faRotate} className={refreshingStashBoxes ? "is-spinning" : undefined} />
+                  <FontAwesomeIcon icon={faRotate} />
                   <span>{refreshingStashBoxes ? t("metadataSources.refreshing") : t("metadataSources.refresh")}</span>
                 </button>
               </div>
             </header>
 
             {!loaded ? (
-              <div className="stashbox-source__empty stashbox-source__empty--loading">
-                <div className="stashbox-source__spinner" aria-hidden="true" />
-                <div>
-                  <strong>{t("metadataSources.loading")}</strong>
-
-                </div>
-              </div>
+              <LoadingIndicator variant="section" label={t("metadataSources.loading")} />
             ) : display.length === 0 ? (
               <div className="stashbox-source__empty stashbox-source__empty--danger">
                 <div className="stashbox-source__icon" aria-hidden="true">!</div>

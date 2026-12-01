@@ -1,3 +1,5 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
+import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { useTranslation } from "react-i18next";
@@ -10,10 +12,11 @@ import { describeQueryError } from "../../services/queryError";
 export type ResourceChoice = { searchId?: string; candidateId?: string; title?: string; sourceName?: string; resourceUrl?: string };
 export function FilmTaskConfirmation({ resource, onClose, onCreated }: { resource: ResourceChoice; onClose: () => void; onCreated: (id: string) => void }) {
  const {t}=useTranslation();const client=useClient();const [keywords,setKeywords]=useState("");const [endpoint,setEndpoint]=useState("");
- const [sources,setSources]=useState<Array<{name:string;endpoint:string}>>([]);
+ const [sourceQuery,refreshSources]=useFreshQuery({query:TaskFilmSourcesDocument,requestPolicy:"network-only"});
+ const sources=sourceQuery.data?.taskFilmSources??[];
  const [resourceUrl,setResourceUrl]=useState(resource.resourceUrl??"");const [items,setItems]=useState<TaskFilmFieldsFragment[]>([]);const [selected,setSelected]=useState<TaskFilmFieldsFragment|null>(null);
  const [busy,setBusy]=useState(false);const [error,setError]=useState<string|null>(null);const [acknowledged,setAcknowledged]=useState(false);const generation=useRef(0);const submitting=useRef(false);
- useEffect(()=>{let active=true;void client.query(TaskFilmSourcesDocument,{}, {requestPolicy:"network-only"}).toPromise().then(response=>{if(active&&response.data)setSources(response.data.taskFilmSources)});return()=>{active=false;generation.current++}},[client]);
+ useEffect(()=>()=>{generation.current++},[]);
  const search=async(automatic=false)=>{
   const version=++generation.current;setBusy(true);setError(null);setSelected(null);setAcknowledged(false);
   try {
@@ -40,12 +43,13 @@ export function FilmTaskConfirmation({ resource, onClose, onCreated }: { resourc
    {!selected&&!resource.searchId?<label>{t("filmCreation.resourceUrl")}<input value={resourceUrl} disabled={busy} onChange={e=>{setResourceUrl(e.target.value);setSelected(null);setAcknowledged(false)}}/><button type="button" className="ghost-button" disabled={busy||!resourceUrl.trim()} onClick={()=>void search(true)}>{t("filmCreation.match")}</button></label>:null}
    {!selected?<form onSubmit={e=>{e.preventDefault();void search()}}>
     <label>{t("filmCreation.keywords")}<input value={keywords} disabled={busy} onChange={e=>setKeywords(e.target.value)}/></label>
-    <label>{t("filmCreation.source")}<select value={endpoint} disabled={busy} onChange={e=>{setEndpoint(e.target.value);setSelected(null);setAcknowledged(false)}}><option value="">{t("filmCreation.preferredSource")}</option>{sources.map(source=><option key={source.endpoint} value={source.endpoint}>{source.name||source.endpoint}</option>)}</select></label>
+    <label>{t("filmCreation.source")}<select value={endpoint} disabled={busy||sourceQuery.fetching} onChange={e=>{setEndpoint(e.target.value);setSelected(null);setAcknowledged(false)}}><option value="">{t("filmCreation.preferredSource")}</option>{sources.map(source=><option key={source.endpoint} value={source.endpoint}>{source.name||source.endpoint}</option>)}</select></label>
     <button type="submit" disabled={busy||!keywords.trim()}>{t("filmCreation.search")}</button>
    </form>:null}
-   {busy?<p role="status">{t("filmCreation.loading")}</p>:null}
+   {busy||sourceQuery.fetching?<LoadingIndicator variant="section" label={t("filmCreation.loading")} />:null}
    {error?<p className="inline-error" role="alert">{error}</p>:null}
-   {!busy&&!error&&!selected&&!items.length?<p>{t("filmCreation.noResults")}</p>:null}
+   {sourceQuery.error?<p className="inline-error" role="alert">{describeQueryError(sourceQuery.error)} <button type="button" onClick={()=>refreshSources({requestPolicy:"network-only"})}>{t("common.retry")}</button></p>:null}
+   {!busy&&!sourceQuery.fetching&&!error&&!sourceQuery.error&&!selected&&!items.length?<p>{t("filmCreation.noResults")}</p>:null}
    {!selected?items.map(item=><button type="button" className="ghost-button film-confirmation__candidate" key={`${item.endpoint}/${item.sceneId}`} disabled={busy||!item.code.trim()} onClick={()=>void choose(item)}><strong>{item.code} · {item.title}</strong><span>{item.date} · {item.studio} · {item.performers.join(" / ")}</span><small>{item.endpoint}</small></button>):<article className="film-confirmation__film">
     {selected.imageUrl?<SceneArtwork src={selected.imageUrl} alt={selected.title}/>:null}<div><h3>{selected.code} · {selected.title}</h3><p>{selected.date} · {selected.studio}</p><p>{selected.performers.join(" / ")}</p><p>{selected.endpoint}</p></div>
     {isResource?<p className="film-confirmation__resource"><strong>{t("filmCreation.resource")}</strong><br/>{resource.title||t("filmCreation.providedLink")}{resource.sourceName?` · ${resource.sourceName}`:""}</p>:null}

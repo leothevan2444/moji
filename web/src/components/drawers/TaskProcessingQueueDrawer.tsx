@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faClipboardCheck } from "@fortawesome/free-solid-svg-icons/faClipboardCheck";
@@ -166,7 +167,7 @@ function TaskQueueItem({ task: snapshot, draft, onDraftChange, onBusyChange, onC
   };
 
   if (error) return <div className="empty-card"><p role="alert">{describeQueryError(error)}</p><button type="button" className="ghost-button" disabled={fetching} onClick={() => refresh({ requestPolicy: "network-only" })}>{t("common.retry")}</button></div>;
-  if (fetching && !data?.task) return <div className="skeleton skeleton-card" role="status" aria-label={t("taskRoute.loading")} />;
+  if (fetching) return <LoadingIndicator label={t("taskRoute.loading")} />;
   if (data && !data.task) return <div className="empty-card"><p>{t("taskRoute.notFound")}</p><button type="button" className="ghost-button" onClick={onDone}>{t("taskProcessingQueue.removeMissing")}</button></div>;
   if (taskGroup(task) !== "attention") return <p role="status">{t("taskProcessingQueue.advancing")}</p>;
 

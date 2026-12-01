@@ -1,4 +1,5 @@
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { ResourceRuleGroupsDocument } from "../../graphql/generated/graphql";
 import { describeQueryError } from "../../services/queryError";

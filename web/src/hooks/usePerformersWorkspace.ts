@@ -40,16 +40,17 @@ export function usePerformersWorkspace(options: Options) {
   });
   const cacheRefreshAttempts = useRef(0);
   useEffect(() => { cacheRefreshAttempts.current = 0; }, [options.performerId]);
-  const stale = Boolean(performers.performerSummary?.sceneStatsStale || scenes.performerScenePage?.cacheStale);
+  const summaryStale = Boolean(performers.performerSummary?.sceneStatsStale);
+  const scenesStale = Boolean(scenes.performerScenePage?.cacheStale);
   useEffect(() => {
-    if (!options.enabled || !options.performerId || !stale || performers.fetchingPerformerSummary || scenes.fetchingPerformerScenes || cacheRefreshAttempts.current >= 5) return;
+    if (!options.enabled || !options.performerId || (!summaryStale && !scenesStale) || performers.fetchingPerformerSummary || scenes.fetchingPerformerScenes || cacheRefreshAttempts.current >= 5) return;
     const timer = setTimeout(() => {
       cacheRefreshAttempts.current += 1;
-      performers.refreshPerformerSummary({ requestPolicy: "network-only" });
-      scenes.refreshPerformerScenes({ requestPolicy: "network-only" });
+      if (summaryStale) performers.refreshPerformerSummary({ requestPolicy: "network-only", silent: true });
+      if (scenesStale) scenes.refreshPerformerScenes({ requestPolicy: "network-only", silent: true });
     }, 1000 * 2 ** cacheRefreshAttempts.current);
     return () => clearTimeout(timer);
-  }, [options.enabled, options.performerId, stale, performers.fetchingPerformerSummary, scenes.fetchingPerformerScenes, performers.refreshPerformerSummary, scenes.refreshPerformerScenes]);
+  }, [options.enabled, options.performerId, summaryStale, scenesStale, performers.fetchingPerformerSummary, scenes.fetchingPerformerScenes, performers.refreshPerformerSummary, scenes.refreshPerformerScenes]);
   const subscriptions = useSubscriptions(options.enabled, performers.subscribedPerformers, performers.reloadStashPerformers);
   const queue = useQueuePerformerScenes();
   const checks = useSubscriptionChecks(options.enabled, [...performers.stashPerformers.map(actor => actor.id), ...(options.performerId ? [options.performerId] : []), ...(options.checkPerformerIds ?? [])]);
@@ -67,5 +68,5 @@ export function usePerformersWorkspace(options: Options) {
     return [await performers.reloadStashPerformers()];
   };
 
-  return { performerActivity:activity.activity, performerActivityError:Boolean(activity.error), refreshActivity:activity.reload, ...performers, ...scenes, ...subscriptions, ...queue, ...checks, fetchingSubscription: performers.fetchingStashPerformers, subscriptionError: performers.stashPerformersError, refreshingPerformerCache, reloadSubscription };
+  return { performerActivityLoading:activity.loading, performerActivity:activity.activity, performerActivityError:Boolean(activity.error), refreshActivity:activity.reload, ...performers, ...scenes, ...subscriptions, ...queue, ...checks, fetchingSubscription: performers.fetchingStashPerformers, subscriptionError: performers.stashPerformersError, refreshingPerformerCache, reloadSubscription };
 }

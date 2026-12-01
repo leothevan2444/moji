@@ -35,3 +35,18 @@ it("supports keyboard exploration without changing filters, zero counts and unkn
   await user.keyboard(" ");
   expect(onChange).toHaveBeenCalledTimes(1);
 });
+
+it("keeps confirmed counts while switching types and applies the next counts silently", () => {
+  const items = [{id:"all",label:"All performers",icon:faUsers,count:12}, {id:"favorite",label:"Favorites",icon:faHeart,count:3}];
+  const view = render(<FilterCountHeading title="Performers" kind="performers" value="all" items={items} loading silentAfterLoad onChange={() => {}} />);
+  const toolbar = screen.getByRole("toolbar");
+  expect(toolbar.getAttribute("aria-busy")).toBe("true");
+  expect(within(toolbar).getByRole("button", {name:"All performers —"})).toBeTruthy();
+  view.rerender(<FilterCountHeading title="Performers" kind="performers" value="all" items={items} silentAfterLoad onChange={() => {}} />);
+  view.rerender(<FilterCountHeading title="Performers" kind="performers" value="favorite" items={items.map(item => ({...item,count:undefined}))} loading silentAfterLoad onChange={() => {}} />);
+  expect(toolbar.hasAttribute("aria-busy")).toBe(false);
+  expect(within(toolbar).getByRole("button", {name:"All performers 12"})).toBeTruthy();
+  expect(within(toolbar).getByRole("button", {name:"Favorites 3"}).getAttribute("aria-pressed")).toBe("true");
+  view.rerender(<FilterCountHeading title="Performers" kind="performers" value="favorite" items={[items[0], {...items[1],count:0}]} silentAfterLoad onChange={() => {}} />);
+  expect(within(toolbar).getByRole("button", {name:"Favorites 0"}).title).toBe("Show only Favorites · 0 performers");
+});

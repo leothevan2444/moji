@@ -1,3 +1,4 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { useReviewSearchParams } from "./reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import {
@@ -8,7 +9,8 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import {
   faClipboardQuestion,
@@ -134,39 +136,42 @@ export function ReleaseReviewWorkbench({
   const running = useRef(false);
   const [selecting, setSelecting] = useState(false),
     [selected, setSelected] = useState(new Map<string, ReviewFilm>());
+  const listLoading = fetching || search !== deferredSearch;
   const connection = data?.releaseReviews;
   const items = connection?.items ?? [];
   const busy = mutation.fetching;
   const activeFilm =
     detail.data?.releaseReviews.items.find((item) => item.key === film) ??
     items.find((item) => item.key === film);
-  const refresh = useCallback(() => {
-    reload({ requestPolicy: "network-only" });
-    if (film) reloadDetail({ requestPolicy: "network-only" });
+  const read = useCallback((silent: boolean) => {
+    reload({ requestPolicy: "network-only", silent });
+    if (film) reloadDetail({ requestPolicy: "network-only", silent });
   }, [reload, reloadDetail, film]);
+  const refresh = useCallback(() => read(false), [read]);
+  const refreshSilently = useCallback(() => read(true), [read]);
   const events = usePerformerSubscriptionEvents({
     enabled: true,
-    onRefresh: refresh,
+    onRefresh: refreshSilently,
   });
   useEffect(() => {
     if (!events.event) return;
-    const timer = window.setTimeout(refresh, 200);
+    const timer = window.setTimeout(refreshSilently, 200);
     return () => window.clearTimeout(timer);
-  }, [events.event, refresh]);
+  }, [events.event, refreshSilently]);
   useTaskEvents({
     onEvent: (event) => {
-      if (event.type === "CREATED") refresh();
+      if (event.type === "CREATED") refreshSilently();
     },
-    onReconnect: refresh,
-    onSequenceGap: refresh,
+    onReconnect: refreshSilently,
+    onSequenceGap: refreshSilently,
   });
   useEffect(() => {
     const visible = () => {
-      if (document.visibilityState === "visible") refresh();
+      if (document.visibilityState === "visible") refreshSilently();
     };
     document.addEventListener("visibilitychange", visible);
     return () => document.removeEventListener("visibilitychange", visible);
-  }, [refresh]);
+  }, [refreshSilently]);
   useEffect(() => {
     if (!connection) return;
     setSelected((current) => {
@@ -268,7 +273,7 @@ export function ReleaseReviewWorkbench({
       pageSize={pageSize}
       totalPages={connection?.totalPages ?? null}
       totalCount={connection?.totalCount ?? null}
-      loading={fetching}
+      loading={listLoading}
       onPageChange={(next) => change({ page: String(next) })}
       onPageSizeChange={(next) => change({ pageSize: String(next) })}
     />
@@ -287,7 +292,7 @@ export function ReleaseReviewWorkbench({
             value={
               view === ReleaseReviewView.All ? ReleaseReviewView.History : view
             }
-            loading={fetching}
+            loading={listLoading}
             onChange={(value) => change({ view: value })}
             items={[
               {
@@ -386,7 +391,7 @@ export function ReleaseReviewWorkbench({
                   icon: icons.refresh,
                   onClick: refresh,
                   disabled: fetching,
-                  spinning: fetching,
+                  busy: fetching,
                 },
               ],
             }}
@@ -468,6 +473,7 @@ export function ReleaseReviewWorkbench({
             </p>
           ) : null}
           {pageControl("top")}
+          <LoadingContent loading={listLoading}>
           <div className="release-review__list" aria-busy={fetching}>
             {items.map((item) => (
               <ReviewFilmCard
@@ -501,6 +507,7 @@ export function ReleaseReviewWorkbench({
               </button>
             </article>
           ) : null}
+          </LoadingContent>
           {pageControl("bottom")}
         </section>
       </Drawer>

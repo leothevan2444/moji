@@ -38,7 +38,7 @@ for (const locale of ["zh-CN", "en"] as const) {
     await page.goto("/performers");
     await expect(page.locator(".profile-card")).toHaveCount(24);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
-    await expect(page.locator(".skeleton")).toHaveCount(0);
+    await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
     const cards=page.locator(".profile-card");
     const known=cards.nth(0).locator(".performer-activity-icons");
     await expect(known.locator("svg")).toHaveCount(5);

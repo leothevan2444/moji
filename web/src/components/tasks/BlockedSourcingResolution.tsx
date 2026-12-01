@@ -1,8 +1,8 @@
+import "../../styles/loading.scss";
 import { TaskIndexerSearch } from "./TaskIndexerSearch";
 import { type FormEvent, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUpFromBracket } from "@fortawesome/free-solid-svg-icons/faArrowUpFromBracket";
-import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
 import { useMutation } from "urql";
 import { describeQueryError } from "../../services/queryError";
 import {
@@ -96,9 +96,9 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
       <button type="submit" className="ghost-button task-primary-action" disabled={!magnetURL.trim() || busy} aria-busy={resolvingKey === "manual-magnet"}>
         {t(resolvingKey === "manual-magnet" ? "taskUi.resolution.submitting" : "taskUi.resolution.useMagnet")}
       </button>
-      <button type="button" className="ghost-button sourcing-resolution__upload" disabled={busy} aria-busy={resolvingKey === "torrent-file"}
+      <button type="button" className={`ghost-button sourcing-resolution__upload${resolvingKey === "torrent-file" ? " data-loading" : ""}`} disabled={busy} aria-busy={resolvingKey === "torrent-file"}
         title={t("sourcingManual.fileHelp")} onClick={() => fileInput.current?.click()}>
-        <FontAwesomeIcon icon={resolvingKey === "torrent-file" ? faSpinner : faArrowUpFromBracket} aria-hidden="true" />
+        <FontAwesomeIcon icon={faArrowUpFromBracket} aria-hidden="true" />
         {t(resolvingKey === "torrent-file" ? "sourcingManual.validating" : "sourcingManual.fileLabel")}
       </button>
       <input ref={fileInput} type="file" hidden accept=".torrent,application/x-bittorrent" disabled={busy}

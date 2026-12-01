@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -23,6 +23,7 @@ vi.mock("../../components/drawers/SourcingResolutionDrawer", () => ({
 
 import i18n from "../../i18n/i18n";
 import { Component } from "./TasksRoute";
+import { publishTaskBatch } from "../../graphql/taskRealtime";
 
 beforeEach(async () => {
   vi.clearAllMocks();
@@ -65,4 +66,15 @@ it("keeps the task and restart confirmation open if cleanup fails", async () => 
   await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith("tone-danger", expect.stringContaining("Torrent reselection cleanup is incomplete")));
   expect(router.state.location.pathname).toBe("/tasks/task-184");
   expect(screen.getByRole("button", { name: "Delete files and reselect torrent" })).toBeTruthy();
+});
+
+it("silently coalesces membership updates even with a task drawer open", async () => {
+  renderRoute();
+  await screen.findByRole("button", { name: "Restart test task" });
+  mocks.refresh.mockClear();
+  act(() => {
+    for (let sequence = 1; sequence <= 3; sequence++) publishTaskBatch([{ streamId: "route-refresh", sequence, type: "CREATED", taskId: `new-${sequence}`, listChanged: true }]);
+  });
+  await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
+  expect(mocks.refresh).toHaveBeenCalledWith({ requestPolicy: "network-only" });
 });

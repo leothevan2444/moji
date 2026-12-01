@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { useState } from "react";
 import { Provider } from "urql";
@@ -19,7 +20,8 @@ function Summary() {
   useAppTimezone();
   const { t, i18n } = useTranslation();
   const [hours, setHours] = useState(72);
-  const { snapshot, error, fetching, refresh } = useHomeIndexers(hours);
+  const { snapshot: loadedSnapshot, error, fetching, refresh } = useHomeIndexers(hours);
+  const snapshot = fetching ? null : loadedSnapshot;
   const [history, setHistory] = useState(false);
   const stats = snapshot?.hours === hours ? snapshot.statistics : null;
   const savedRecords = snapshot?.statistics?.records;
@@ -44,7 +46,7 @@ function Summary() {
       </div>
     </div>
     {error ? <div className="home-module-error" role="status"><p>{snapshot ? t("workbench.refreshFailed") : null} {describeQueryError(error)}</p><button className="ghost-button" onClick={refresh}>{t("common.retry")}</button></div> : null}
-    {!snapshot ? !error && <div className="home-loading" role="status" aria-label={t("common.loading")}><div className="skeleton" /></div> : <>
+    {!snapshot ? !error && <LoadingIndicator variant="section" label={t("common.loading")} /> : <>
       <dl className="home-downloader-metrics" aria-busy={fetching}>{metrics.map(([key, value]) => <div key={key} title={key === "enabled" ? t("indexerOverview.enabledHint") : window}><dt>{t(`indexerOverview.${key}`)}</dt><dd>{value}</dd></div>)}</dl>
       {snapshot.statisticsErrorCode ? <p className="home-indexer-note" role="status">{t("indexerOverview.unavailable")}</p>
         : stats?.searches === 0 ? <p className="home-indexer-note home-muted" role="status">{t("indexerOverview.noSamples")}</p> : null}

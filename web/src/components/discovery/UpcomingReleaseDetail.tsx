@@ -1,3 +1,4 @@
+import "../../styles/loading.scss";
 import { reviewHref } from "../reviews/reviewLocation";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
@@ -36,8 +37,8 @@ export function UpcomingReleaseDetail({ release, status, sourceUrl, refreshing, 
           </div>
           <div className="upcoming-detail__actions">
             {sourceUrl ? <a className="profile-action-icon" href={sourceUrl} target="_blank" rel="noreferrer" referrerPolicy="no-referrer" aria-label={t("upcoming.source")} title={t("upcoming.source")}><FontAwesomeIcon icon={faArrowUpRightFromSquare} /></a> : null}
-            <button type="button" className="profile-action-icon" disabled={refreshing || release.state === "HANDED_OFF"} aria-label={t(refreshing ? "upcoming.updating" : "upcoming.update")} title={t(refreshing ? "upcoming.updating" : "upcoming.update")} onClick={onRefresh}>
-              <FontAwesomeIcon icon={faRotateRight} spin={refreshing} />
+            <button type="button" className={`profile-action-icon${refreshing ? " data-loading" : ""}`} disabled={refreshing || release.state === "HANDED_OFF"} aria-label={t(refreshing ? "upcoming.updating" : "upcoming.update")} title={t(refreshing ? "upcoming.updating" : "upcoming.update")} onClick={onRefresh}>
+              <FontAwesomeIcon icon={faRotateRight} />
             </button>
           </div>
         </div>

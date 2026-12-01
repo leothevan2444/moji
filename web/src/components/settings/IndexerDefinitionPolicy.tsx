@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import {useId,useState} from "react";
 import {useTranslation} from "react-i18next";
 import {useIndexerDefinitionPolicy} from "../../hooks/useIndexerDefinitionPolicy";
@@ -15,7 +16,8 @@ export function IndexerDefinitionPolicy(){
  const policy=useIndexerDefinitionPolicy();const {t}=useTranslation();const heading=useId();
  return <section className="indexer-definition-policy" aria-labelledby={heading}><h4 id={heading}>{t("indexerPolicy.title")}</h4>
   {policy.error?<p className="settings-feedback tone-danger" role="alert">{describeQueryError(policy.error)} <button type="button" onClick={policy.refresh}>{t("common.retry")}</button></p>:null}
-  {policy.snapshot?<PolicyEditor snapshot={policy.snapshot} policy={policy}/>:policy.loading?<p role="status">{t("common.loading")}</p>:null}
+  {policy.loading && policy.snapshot ? <LoadingIndicator variant="section" label={t("common.loading")} /> : null}
+  {policy.snapshot?<PolicyEditor snapshot={policy.snapshot} policy={policy}/>:policy.loading?<LoadingIndicator variant="section" label={t("common.loading")} />:null}
  </section>;
 }
 function PolicyEditor({snapshot,policy}:{snapshot:IndexerDefinitionPolicyFieldsFragment;policy:Policy}){
@@ -26,7 +28,7 @@ function PolicyEditor({snapshot,policy}:{snapshot:IndexerDefinitionPolicyFieldsF
   if("checkIntervalHours" in patch){const value=patch.checkIntervalHours;if(typeof value!=="number"||!Number.isInteger(value)||value<1||value>168)throw new Error(t("settings.autosave.invalid"));input.checkIntervalHours=value}
   return policy.update(input,revision);
  };
- const form=useSettingsAutosave("indexers:definition-policy",draft(snapshot),encode,{persist,sourceRevision:snapshot.revision,onSaved:policy.refresh});
+ const form=useSettingsAutosave("indexers:definition-policy",draft(snapshot),encode,{persist,sourceRevision:snapshot.revision,onSaved:policy.refreshSilently});
  const reload=async()=>{setBusy(true);setError(null);try{const current=await policy.reload();if(form.discard(draft(current),current.revision))setReloadOpen(false)}catch(failure){setError(failure)}finally{setBusy(false)}};
  return <>
   <div className="settings-form indexer-policy-fields"><label className="settings-field" htmlFor={inputId}><span>{t("indexerPolicy.interval")}</span><input id={inputId} type="number" min={1} max={168} step={1} value={form.value.checkIntervalHours} onChange={event=>{const value=event.target.value;form.setValue(previous=>({...previous,checkIntervalHours:value}))}}/></label>

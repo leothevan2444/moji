@@ -76,7 +76,7 @@ Task events coalesce bounded Home refreshes. Service and subscription events
 refresh their independent snapshots. Home also refreshes every 30 seconds while
 visible and immediately upon returning to the tab. Normal connections have no status indicator, global timestamp, or refresh
 control. Interruptions show a notice and retry action until reconnection succeeds.
-Failed modules remain visible; available content is retained during refresh.
+Failed modules retain explicit errors and retry actions. Entering a page, changing the query and explicit refreshes show a rotating spinner through the shared loading indicator. The task list has no update timestamp, and performer details have no persistent loading/ready status line. Polling, events, reconnection and visibility recovery retain content and controls and update silently, without loading or update notices. Task membership changes apply automatically, including while a detail is open.
 The global task bridge calibrates Home with its bounded query.
 
 ## Presentation
@@ -85,3 +85,9 @@ Desktop uses independent main and secondary columns; mobile uses one ordered
 column. The interface supports Chinese, English, light/dark themes, keyboard
 navigation, and reduced motion. Task downloads animate only between reported
 progress values. Other stages show phase labels rather than simulated progress.
+
+Task and performer type-filter counts show loading only on page entry. Subsequent reads retain the last confirmed counts until the new counts arrive, while the result list keeps its own explicit loading feedback. Performer pages do not add separate loading indicators above their toolbars for profile, activity, check or summary reads.
+
+Page and main result loading indicators use a prominent 56px spinner with an accessible description and no visible explanation. Functional sections (including Home panels) and controls use theme-aware shimmer instead of spinning icons. Shimmer becomes static when reduced motion is enabled; background reads remain silent.
+
+Shimmer is explicitly enabled on data-loading controls, rather than on every busy button. Local loading regions reserve 64px, with 96px in Home panels; inline controls retain their compact size.

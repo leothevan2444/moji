@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import {
   DiscoverScenesDocumentDocument,
   QueueDiscoveredSceneDocumentDocument,

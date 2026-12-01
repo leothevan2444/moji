@@ -1,6 +1,8 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWrench, faPlus } from "@fortawesome/free-solid-svg-icons";
@@ -37,7 +39,7 @@ export function IndexerCatalog({ onSelect, onQuickAdd, onClose, sites, busy, mut
     });
   }, [sites]);
   const [{ data, fetching, error }, refresh] = useQuery({ query: IndexerDefinitionsDocument, variables: { input: { query: search, language, privacy, capability, offset, limit: 30 } }, requestPolicy: "network-only" });
-  const page = data?.indexerDefinitions;
+  const page = fetching ? undefined : data?.indexerDefinitions;
   const close = () => { if (!busy) onClose(); };
   const failure = mutationError ?? error;
   return createPortal(<Drawer className="indexer-catalog" visibleDrawer="settings" closing={false} title={t("indexers.addSite")} closeDisabled={busy} onClose={close}>
@@ -72,7 +74,7 @@ export function IndexerCatalog({ onSelect, onQuickAdd, onClose, sites, busy, mut
         </div>;
       })}
       {!fetching && page?.totalCount === 0 ? <p>{t("indexers.noMatch")}</p> : null}
-      {fetching && !page ? <p role="status">{t("common.loading")}</p> : null}
+      {fetching && !page ? <LoadingIndicator variant="section" label={t("common.loading")} /> : null}
     </div>
     {page ? <div className="indexer-actions"><button disabled={fetching || offset === 0} onClick={() => setOffset(value => Math.max(0, value - 30))}>{t("indexers.previous")}</button><span>{t("indexers.catalogCount", { total: page.totalCount })}</span><button disabled={fetching || offset + 30 >= page.totalCount} onClick={() => setOffset(value => value + 30)}>{t("indexers.next")}</button></div> : null}
   </Drawer>, document.body);

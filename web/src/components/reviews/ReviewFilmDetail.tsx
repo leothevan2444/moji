@@ -1,3 +1,4 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
@@ -53,7 +54,7 @@ export function ReviewFilmDetail({
         defaultValue: t("checkDetails.errors.MANUAL_REVIEW_REQUIRED"),
       })
     : null;
-  const footer = film ? (
+  const footer = film && !loading ? (
     <div
       className="review-detail__footer"
       role="group"
@@ -108,6 +109,7 @@ export function ReviewFilmDetail({
           </button>
         </div>
       ) : null}
+      <LoadingContent loading={loading}>
       {film ? (
         <article className="review-detail" aria-busy={loading}>
           <h3 className="review-detail__title" title={film.title || film.code}>
@@ -197,17 +199,10 @@ export function ReviewFilmDetail({
             </dl>
           </div>
         </article>
-      ) : loading ? (
-        <div
-          className="review-detail__loading"
-          role="status"
-          aria-label={t("common.loading")}
-        >
-          <div className="skeleton skeleton-card" />
-        </div>
       ) : !error ? (
         <p className="review-detail__empty">{t("releaseReview.notFound")}</p>
       ) : null}
+      </LoadingContent>
     </Drawer>
   );
 }

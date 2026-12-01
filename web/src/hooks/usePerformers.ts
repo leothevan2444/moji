@@ -1,4 +1,5 @@
-import { useClient, useQuery } from "urql";
+import { useClient } from "urql";
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import {
   PerformerWorkspaceDocument,
   StashPerformerDetailDocument,
@@ -17,16 +18,16 @@ interface Options { options?: PerformerListOptions; enabled: boolean; search: st
 
 export function usePerformers({ enabled, search, page, pageSize, performerId, options }: Options) {
   const client = useClient();
-  const [{ data: listData, fetching: fetchingStashPerformers, error: stashPerformersError }, refreshStashPerformers] = useQuery<PerformerWorkspaceQuery, PerformerWorkspaceQueryVariables>({
+  const [{ data: listData, pending: fetchingStashPerformers, loading: loadingStashPerformers, error: stashPerformersError }, refreshStashPerformers] = useQuery<PerformerWorkspaceQuery, PerformerWorkspaceQueryVariables>({
     query: PerformerWorkspaceDocument, variables: { search, page, pageSize, options }, requestPolicy: "cache-and-network", pause: !enabled
   });
-  const [{ data: detailData, fetching: fetchingPerformerDetail, error: performerDetailError }, refreshPerformerDetail] = useQuery<StashPerformerProfileQuery, StashPerformerProfileQueryVariables>({
+  const [{ data: detailData, pending: fetchingPerformerDetail, loading: loadingPerformerDetail, error: performerDetailError }, refreshPerformerDetail] = useQuery<StashPerformerProfileQuery, StashPerformerProfileQueryVariables>({
     query: StashPerformerProfileDocument, variables: { id: performerId ?? "" }, requestPolicy: "cache-and-network", pause: !enabled || !performerId
   });
-  const [{ data: summaryData, fetching: fetchingPerformerSummary, error: performerSummaryError }, refreshPerformerSummary] = useQuery<StashPerformerDetailQuery, StashPerformerDetailQueryVariables>({
+  const [{ data: summaryData, pending: fetchingPerformerSummary, loading: loadingPerformerSummary, error: performerSummaryError }, refreshPerformerSummary] = useQuery<StashPerformerDetailQuery, StashPerformerDetailQueryVariables>({
     query: StashPerformerDetailDocument, variables: { id: performerId ?? "" }, requestPolicy: "cache-and-network", pause: !enabled || !performerId
   });
   const stashPerformerPage = listData?.performerWorkspace.performers ?? null;
   const reloadStashPerformers = () => client.query(PerformerWorkspaceDocument, { search, page, pageSize, options }, { requestPolicy: "network-only" }).toPromise();
-  return { performerFilterCounts: listData?.performerWorkspace.filterCounts ?? null, performerActivities:listData?.performerWorkspace.activities ?? [], performerSummary: summaryData?.stashPerformerDetail.performer.id === performerId ? summaryData.stashPerformerDetail : null, fetchingPerformerSummary, performerSummaryError, refreshPerformerSummary, stashPerformerPage, stashPerformers: stashPerformerPage?.items ?? [], subscribedPerformers: listData?.performerWorkspace.subscribedPerformers ?? [], performerDetail: detailData?.stashPerformerProfile.performer.id === performerId ? detailData.stashPerformerProfile : null, fetchingStashPerformers, fetchingPerformerDetail, stashPerformersError, performerDetailError, refreshStashPerformers, reloadStashPerformers, refreshPerformerDetail };
+  return { loadingStashPerformers, loadingPerformerDetail, loadingPerformerSummary, performerFilterCounts: listData?.performerWorkspace.filterCounts ?? null, performerActivities:listData?.performerWorkspace.activities ?? [], performerSummary: summaryData?.stashPerformerDetail.performer.id === performerId ? summaryData.stashPerformerDetail : null, fetchingPerformerSummary, performerSummaryError, refreshPerformerSummary, stashPerformerPage, stashPerformers: stashPerformerPage?.items ?? [], subscribedPerformers: listData?.performerWorkspace.subscribedPerformers ?? [], performerDetail: detailData?.stashPerformerProfile.performer.id === performerId ? detailData.stashPerformerProfile : null, fetchingStashPerformers, fetchingPerformerDetail, stashPerformersError, performerDetailError, refreshStashPerformers, reloadStashPerformers, refreshPerformerDetail };
 }

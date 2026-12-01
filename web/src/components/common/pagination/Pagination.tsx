@@ -1,3 +1,4 @@
+import "../../../styles/loading.scss";
 import { faAngleLeft, faAngleRight, faAnglesLeft, faAnglesRight, faEllipsis } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -23,6 +24,7 @@ interface PaginationProps {
 }
 
 export function Pagination({ label, position, page, pageSize, totalPages, totalCount, hasNextPage = false, loading = false, onPageChange, onPageSizeChange }: PaginationProps) {
+  if (loading) { totalCount = null; totalPages = null; }
   const { t, i18n } = useTranslation();
   const id = useId();
   const viewport = useRef<HTMLDivElement>(null);
@@ -134,7 +136,7 @@ export function Pagination({ label, position, page, pageSize, totalPages, totalC
         {arrow("next", faAngleRight, nextDisabled, page + 1)}
         {arrow("last", faAnglesRight, lastDisabled, totalPages ?? page)}
       </div>
-      <span className="pagination__count" title={measuring ? undefined : countLabel}>
+      <span className={`pagination__count${loading ? " data-loading" : ""}`} title={measuring ? undefined : countLabel}>
         <span className="pagination__full-count">{countLabel}</span>
         <span className="pagination__short-count">{totalCount === null ? "—" : t(totalPages === null ? "pagination.loadedItems" : "pagination.itemsCompact", { total: number(totalCount) })}</span>
       </span>

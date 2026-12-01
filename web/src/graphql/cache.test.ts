@@ -99,7 +99,7 @@ describe("graphcache configuration", () => {
   });
 
   it("updates performer scene task summaries and invalidates scene queries when membership can change", () => {
-    const { cache } = fakeCache({ "Query.tasks": ["Task:task-1"] }, [
+    const { cache } = fakeCache({ "Query.tasks": ["Task:task-1"], "Query.stashPerformerScenes":"Page:p1", "Page:p1.items":["Scene:a"], "Scene:a.code":"ABC-123" }, [
       { fieldName: "stashPerformerScenes", arguments: { id: "p1", input: { page: 1 } } },
       { fieldName: "stashPerformerDetail", arguments: { id: "p1" } },
       { fieldName: "tasks" }
@@ -108,12 +108,22 @@ describe("graphcache configuration", () => {
     expect(cache.writeFragment).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ __typename: "PerformerSceneTask", id: "task-1", progress: 0.5 }));
     expect(cache.invalidate).not.toHaveBeenCalledWith("Query", "stashPerformerScenes", expect.anything());
 
-    updates.Subscription.taskEvents({ taskEvents: { type: "CREATED", taskId: "task-2", task: { __typename: "Task", id: "task-2" } } }, {}, cache);
+    updates.Subscription.taskEvents({ taskEvents: { type: "CREATED", taskId: "task-2", task: { __typename: "Task", id: "task-2", code:"ABC-123" } } }, {}, cache);
     expect(cache.invalidate).toHaveBeenCalledWith("Query", "stashPerformerScenes", { id: "p1", input: { page: 1 } });
     expect(cache.invalidate).toHaveBeenCalledWith("Query", "stashPerformerDetail", { id: "p1" });
     cache.invalidate.mockClear();
     updates.Subscription.taskEvents({ taskEvents: { type: "UPDATED", taskId: "task-1", task: { id: "task-1", stage: "COMPLETED" } } }, {}, cache);
     expect(cache.invalidate).toHaveBeenCalledWith("Query", "stashPerformerDetail", { id: "p1" });
+  });
+
+  it("does not reload unrelated performer scene pages for task membership changes", () => {
+    const { cache } = fakeCache({ "Query.stashPerformerScenes":"Page:p1", "Page:p1.items":["Scene:a"], "Scene:a.code":"ABC-123", "Scene:a.mojiTask":"PerformerSceneTask:linked", "PerformerSceneTask:linked.id":"linked" }, [
+      {fieldName:"stashPerformerScenes",arguments:{id:"p1",input:{page:1}}},
+    ]);
+    updates.Subscription.taskEvents({ taskEvents:{type:"CREATED",taskId:"other",task:{id:"other",code:"OTHER-001"}} }, {}, cache);
+    expect(cache.invalidate).not.toHaveBeenCalledWith("Query","stashPerformerScenes",expect.anything());
+    updates.Subscription.taskEvents({ taskEvents:{type:"DELETED",taskId:"linked",task:null} }, {}, cache);
+    expect(cache.invalidate).toHaveBeenCalledWith("Query","stashPerformerScenes",{id:"p1",input:{page:1}});
   });
 
   it("updates subscribed performer membership without broad query refreshes", () => {

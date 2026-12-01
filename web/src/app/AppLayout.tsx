@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { closeReviewParams } from "../components/reviews/reviewLocation";
 import { Provider } from "urql";
 import { settingsClient } from "../graphql/client";
@@ -65,23 +66,23 @@ export function AppLayout() {
       <div className="ambient ambient-c" />
       <Header developerMode={interfaceSettings.developerMode} onOpenPerformance={() => setPerformanceOpen(true)} onOpenHelp={() => setHelpOpen(true)} theme={theme} />
       <main className="content">
-        <Suspense fallback={<div className="skeleton skeleton-card" aria-label={t("common.loading")} />}>
+        <Suspense fallback={<LoadingIndicator label={t("common.loading")} />}>
           <Outlet context={{ pushToast, copyText, openHelp, onDeveloperModeChange: interfaceSettings.updateDeveloperMode, onLanguageChange: interfaceSettings.updateLanguage, onTimezoneChange: interfaceSettings.updateTimezone, localeLoadError, retryLocale } satisfies AppOutletContext} />
         </Suspense>
       </main>
       {interfaceSettings.developerMode && performanceOpen ? (
         <Drawer visibleDrawer="performance" closing={false} title={t("performance.title")} onClose={() => setPerformanceOpen(false)}>
-          <Provider value={settingsClient}><Suspense fallback={<div className="skeleton skeleton-card" aria-label={t("common.loading")} />}><PerformanceDrawer /></Suspense></Provider>
+          <Provider value={settingsClient}><Suspense fallback={<LoadingIndicator label={t("common.loading")} />}><PerformanceDrawer /></Suspense></Provider>
         </Drawer>
       ) : null}
       {helpOpen ? (
         <Drawer visibleDrawer="help" closing={false} title={t("help.title")} onClose={() => setHelpOpen(false)}>
-          <Suspense fallback={<div className="skeleton skeleton-card" aria-label={t("common.helpLoading")} />}>
+          <Suspense fallback={<LoadingIndicator label={t("common.helpLoading")} />}>
             <HelpDrawer topicId={helpTopicId} onTopicChange={setHelpTopicId} />
           </Suspense>
         </Drawer>
       ) : null}
-      {params.get("review") === "1" ? <Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><div className="skeleton skeleton-card" /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense> : null}
+      {params.get("review") === "1" ? <Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><LoadingIndicator label={t("common.loading")} /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense> : null}
     </div>
   );
 }

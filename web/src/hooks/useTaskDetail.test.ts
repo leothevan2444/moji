@@ -23,7 +23,7 @@ it("waits for an in-flight detail before refetching a newer durable revision onc
  act(()=>{const event=update(2);recordTaskEvent(event);publishTaskBatch([event])});
  expect(mocks.refresh).not.toHaveBeenCalled();
  mocks.state={fetching:false,data:{taskDetailSnapshot:{sequence:10,streamId:"detail-test",task:full()}}};rerender();
- expect(result.current[0].data?.task).toBeNull();expect(mocks.refresh).toHaveBeenCalledTimes(1);
+ expect(result.current[0].data?.task?.revision).toBe(1);expect(result.current[0].fetching).toBe(false);expect(mocks.refresh).toHaveBeenCalledTimes(1);
  mocks.state={fetching:false,data:{taskDetailSnapshot:{sequence:11,streamId:"detail-test",task:full(2)}}};rerender();
  expect(result.current[0].data?.task?.revision).toBe(2);expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });

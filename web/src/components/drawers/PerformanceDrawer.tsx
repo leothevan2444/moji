@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSubscription } from "urql";
@@ -35,7 +36,7 @@ export default function PerformanceDrawer() {
   return <div className="drawer-stack performance-panel">
     {error || metrics?.lastError || stale ? <div className="performance-panel__status" role="status"><span className="status-pill tone-warning">{t("performance.stale")}</span></div> : null}
     {error || metrics?.lastError ? <div className="empty-card" role="alert"><p>{error ? describeQueryError(error) : metrics?.lastError}</p><button type="button" onClick={() => restart()}>{t("common.retry")}</button></div> : null}
-    {!metrics && fetching ? <div className="skeleton skeleton-card" aria-label={t("common.loading")} /> : null}
+    {!metrics && fetching ? <LoadingIndicator label={t("common.loading")} /> : null}
     {metrics ? <p className="performance-panel__note">{t("performance.since", { time: formatDateTime(metrics.startedAt) })}</p> : null}
     {metrics?.databases.map((database) => <article className="drawer-card performance-card" key={database.role}>
       <h3>{t(`performance.roles.${database.role}`)}</h3>

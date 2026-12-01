@@ -28,7 +28,7 @@ import {
 import { performerCheckRun } from "../../hooks/useSubscriptionChecks";
 import type { PerformerSummary, PerformersPageProps, StashPerformerDetail, SubscribedPerformerEntry } from "./types";
 
-export function PerformerOverview({ performerDetail, performerSummary, performerSubscription, page }: { performerDetail: NonNullable<StashPerformerDetail>; performerSummary?: PerformerSummary | null; performerSubscription: SubscribedPerformerEntry | null; page: Pick<PerformersPageProps, "checkActivity" | "checksLoading" | "checksError" | "checkStarting" | "stashBaseURL" | "reviewCounts" | "pendingSubscriptionID" | "onToggle" | "onRefreshOne" | "fetchingPerformerSummary" | "performerActivity" | "performerActivityError" | "onRefreshActivity" | "onOpenActivityHelp">; }) {
+export function PerformerOverview({ performerDetail, performerSummary, performerSubscription, page }: { performerDetail: NonNullable<StashPerformerDetail>; performerSummary?: PerformerSummary | null; performerSubscription: SubscribedPerformerEntry | null; page: Pick<PerformersPageProps, "checkActivity" | "checksLoading" | "checksError" | "checkStarting" | "stashBaseURL" | "reviewCounts" | "pendingSubscriptionID" | "onToggle" | "onRefreshOne" | "fetchingPerformerSummary" | "performerActivity" | "performerActivityLoading" | "performerActivityError" | "onRefreshActivity" | "onOpenActivityHelp">; }) {
   useAppTimezone();
   const location = useLocation();
   const { t } = useTranslation();
@@ -142,7 +142,7 @@ export function PerformerOverview({ performerDetail, performerSummary, performer
             <section className="performer-summary-group performer-summary-group--activity" aria-label={t("performerActivity.rank")}>
               <h4>{t("performerActivity.rank")}</h4>
               <button type="button" className="performer-activity-help" title={t("performerActivity.help")} onClick={page.onOpenActivityHelp}>{t("performerActivity.help")}</button>
-              <dl className="performer-summary-metrics performer-summary-metrics--activity">
+              {page.performerActivityLoading ? null : <dl className="performer-summary-metrics performer-summary-metrics--activity">
                 <div>
                   <dt>{t("performerActivity.rank")}</dt>
                   <dd title={rankDescription}>
@@ -156,7 +156,7 @@ export function PerformerOverview({ performerDetail, performerSummary, performer
                     <span className="performer-activity-retry">{activityError ? <button type="button" className="performer-check-reason" title={`${t("performerActivity.loadFailed")} ${t("common.retry")}`} aria-label={`${t("performerActivity.loadFailed")} ${t("common.retry")}`} onClick={reloadActivity}><FontAwesomeIcon icon={faRotateRight} /></button> : null}</span>
                   </dd>
                 </div>
-              </dl>
+              </dl>}
             </section>
             <section className="performer-summary-group" aria-label={t("performerWorkspace.checks")}>
               <h4>{t("performerWorkspace.checks")}</h4>

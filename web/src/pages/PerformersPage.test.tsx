@@ -220,6 +220,12 @@ describe("Performer workspace interactions", () => {
     expect(onListSortChange).toHaveBeenCalledWith("scene_count");
   });
 
+  it("hides retained performers while a new scope is loading", () => {
+    render(<PerformersPage {...props({ fetchingStashPerformers: true })} />);
+    expect(screen.queryByText("Alpha")).toBeNull();
+    expect(screen.getByRole("status", { name: "Loading performer information…" })).toBeTruthy();
+  });
+
   it("distinguishes loading and failures from empty results and supports retry", () => {
     const onReload = vi.fn();
     const view = render(<PerformersPage {...props({ fetchingStashPerformers: true, stashPerformers: [] })} />);
@@ -345,4 +351,14 @@ describe("manual review scene states", () => {
   expect(screen.getByText("In library")).toBeTruthy();
   expect(screen.queryByRole("link",{name:label})).toBeNull();
  });
+});
+
+describe("one loading indicator per performer view", () => {
+  beforeEach(async () => { await i18n.changeLanguage("en"); });
+  afterEach(() => document.body.replaceChildren());
+  it.each([null, "p1"])("keeps the loading indicator below the toolbar for %s", selectedPerformerId => {
+    const view = render(<PerformersPage {...props({selectedPerformerId, fetchingStashPerformers:true, fetchingPerformerDetail:true, fetchingPerformerScenes:true, fetchingPerformerSummary:true, performerActivityLoading:true, checksLoading:true})} />);
+    expect(view.container.querySelectorAll(".loading-indicator")).toHaveLength(1);
+    expect(view.container.querySelector(".loading-indicator:has(~ .workspace-toolbar)")).toBeNull();
+  });
 });

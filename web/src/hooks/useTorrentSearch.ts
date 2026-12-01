@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import { useFragment } from "../graphql/generated/fragment-masking";
 import {
   TorrentSearchDocument, TorrentSearchFieldsFragmentDoc, TorrentSearchSort, TorrentSearchState,
@@ -15,14 +16,14 @@ export function useTorrentSearch(id: string | null, offset = 0, limit = 100, sor
   const raw = read.data ? useFragment(TorrentSearchFieldsFragmentDoc, read.data.torrentSearch) : null;
   const snapshot = raw?.id === id && raw.offset === offset && raw.limit === limit && (raw.filterInstanceId ?? "") === instanceId && (raw.candidateQuery ?? "") === candidateQuery.trim() ? raw : null;
   const running = !snapshot || snapshot.state === TorrentSearchState.Queued || snapshot.state === TorrentSearchState.Running;
-  const refresh = useCallback(() => { if (id) requery({ requestPolicy: "network-only" }); }, [id, requery]);
+  const refresh = useCallback(() => { if (id) requery({ requestPolicy: "network-only", silent: true }); }, [id, requery]);
   const events = useTorrentSearchEvents(id, refresh, running);
   const [startState, startMutation] = useMutation(StartTorrentSearchDocument);
   const [cancelState, cancelMutation] = useMutation(CancelTorrentSearchDocument);
   const [actionError, setActionError] = useState<unknown>(null);
   const currentID = useRef(id); currentID.current = id;
   useEffect(() => setActionError(null), [id]);
-  const startLock = useRef(false); const cancelLock = useRef(false); const queueLock = useRef(false);
+  const startLock = useRef(false); const cancelLock = useRef(false);
   const start = async (input: StartTorrentSearchInput) => {
     if (startLock.current) return null;
     startLock.current = true; setActionError(null); const scope = id;
@@ -38,5 +39,5 @@ export function useTorrentSearch(id: string | null, offset = 0, limit = 100, sor
     finally { cancelLock.current = false; }
   };
   return { snapshot, progressSnapshot: raw?.id === id ? raw : null, fetching: read.fetching, starting: startState.fetching, cancelling: cancelState.fetching, queueing: false,
-    error: actionError ?? read.error ?? events.error, start, cancel, refresh: () => { refresh(); events.retry(); }, clearActionError: () => setActionError(null) };
+    error: actionError ?? read.error ?? events.error, start, cancel, refresh: () => { if (id) requery({ requestPolicy: "network-only" }); events.retry(); }, clearActionError: () => setActionError(null) };
 }

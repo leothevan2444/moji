@@ -1,5 +1,7 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useEffect, useState } from "react";
-import { Provider, useMutation, useQuery } from "urql";
+import { Provider, useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
@@ -31,14 +33,14 @@ function Manager({ taskId, onCountChange, embedded, task, onCopy }: DownloadMana
   const [, refreshServer] = useMutation(RefreshDownloaderDocumentDocument);
   const [, control] = useMutation(ControlTorrentDocumentDocument);
   useEffect(() => {
-    const timer = window.setInterval(() => { if (!document.hidden) requery({ requestPolicy: "network-only" }); }, 3000);
-    const onVisible = () => { if (!document.hidden) requery({ requestPolicy: "network-only" }); };
+    const timer = window.setInterval(() => { if (!document.hidden) requery({ requestPolicy: "network-only", silent: true }); }, 3000);
+    const onVisible = () => { if (!document.hidden) requery({ requestPolicy: "network-only", silent: true }); };
     document.addEventListener("visibilitychange", onVisible);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [requery]);
   const [confirmed,setConfirmed]=useState<Overview|null>(null);
   useEffect(()=>{if(data?.downloader && !error && !fetching) setConfirmed(data.downloader);},[data,error,fetching]);
-  const snapshot = (error ? confirmed : data?.downloader) ?? confirmed;
+  const snapshot = fetching ? null : (error ? confirmed : data?.downloader) ?? confirmed;
   const torrents = snapshot?.torrents.filter(torrent => taskId || torrent.present) ?? [];
   useEffect(() => { if (!fetching && snapshot && offset > 0 && offset >= snapshot.total) setOffset(Math.max(0, Math.floor((snapshot.total - 1) / 30) * 30)); }, [fetching, snapshot, offset]);
   useEffect(() => { if (!taskId && snapshot) onCountChange?.(snapshot.total); }, [onCountChange, snapshot?.total, taskId]);
@@ -60,7 +62,7 @@ function Manager({ taskId, onCountChange, embedded, task, onCopy }: DownloadMana
       requery({ requestPolicy: "network-only" });
     } finally { setPending(null); }
   };
-  const refreshButton = <button type="button" className="icon-button" title={t("downloader.refresh")} aria-label={t("downloader.refresh")} aria-busy={pending === "refresh"} disabled={Boolean(pending) || fetching} onClick={() => void refresh()}><FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button>;
+  const refreshButton = <button type="button" className={`icon-button${pending === "refresh" ? " data-loading" : ""}`} title={t("downloader.refresh")} aria-label={t("downloader.refresh")} aria-busy={pending === "refresh"} disabled={Boolean(pending) || fetching} onClick={() => void refresh()}><FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button>;
   const savedInformation=embedded?<><TorrentIdentity task={task} onCopy={onCopy}/><TorrentInformation task={task} onCopy={onCopy}/></>:null;
   return <section className={`download-manager${embedded ? " download-manager--embedded" : ""}`} aria-label={t(taskId ? "downloader.taskTitle" : "downloader.title")}>
     {taskId ? <div className="download-manager__toolbar task-torrent-heading">{embedded?<h3>{t("fileList.title")}</h3>:<h4>{t("downloader.taskTitle")}</h4>}{embedded && torrents.length===1?<span className={`status-chip ${torrents[0].needsAttention?"tone-danger":"tone-neutral"}`}>{qbittorrentStateLabel(torrents[0].state,t)}</span>:null}{refreshButton}</div> : <div className="download-manager__toolbar download-manager__filters">
@@ -71,7 +73,7 @@ function Manager({ taskId, onCountChange, embedded, task, onCopy }: DownloadMana
     {error ? <p role="alert" className="tone-danger">{describeQueryError(error)}</p> : null}
     {feedback ? <p role="alert" className="tone-danger">{feedback}</p> : null}
     {snapshot && (snapshot.stale || error) ? <p className="tone-danger" role="status">{t("downloader.stale")}</p> : null}
-    {!snapshot ? <>{!error?<p role="status">{t("common.loading")}</p>:null}{savedInformation}</> : <>
+    {!snapshot ? <>{!error?<LoadingIndicator label={t("common.loading")} />:null}{savedInformation}</> : <>
       <div className="download-manager__list">
         {torrents.length ? taskId ? torrents.map(torrent => <TaskTorrentCard observationAvailable={observationAvailable} key={torrent.hash} torrent={torrent} embedded={embedded} task={task} onCopy={onCopy} showState={!embedded || torrents.length!==1} disabled={disabled} pending={pending === torrent.hash} onAction={action} />) : <TorrentTable torrents={torrents} disabled={disabled} pending={pending} onAction={action} /> : <><p>{t("downloader.empty")}</p>{savedInformation}</>}
       </div>

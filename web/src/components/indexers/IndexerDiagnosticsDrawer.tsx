@@ -1,7 +1,9 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { useCallback, useId, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSearch, faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
@@ -43,9 +45,9 @@ export function IndexerDiagnosticsDrawer({instanceId,name,onClose}:{instanceId?:
  const [range,setRange]=useState(0);const [search,setSearch]=useState("");
  const [pages,setPages]=useState<Array<string|undefined>>([undefined]);
  const [query,requery]=useQuery({query:IndexerDiagnosticsDocument,variables:{input:{...filter,before:pages.at(-1)}},requestPolicy:"network-only"});
- const refresh=useCallback(()=>requery({requestPolicy:"network-only"}),[requery]);useIndexerEvents(refresh,[IndexerEventKind.Site]);
+ const refresh=useCallback(()=>requery({requestPolicy:"network-only"}),[requery]);const refreshSilently=useCallback(()=>requery({requestPolicy:"network-only",silent:true}),[requery]);useIndexerEvents(refreshSilently,[IndexerEventKind.Site]);
  const update=(patch:Partial<IndexerDiagnosticFilterInput>)=>{setPages([undefined]);setFilter(current=>({...current,...patch}));};
- const page=query.data?.indexerDiagnostics;
+ const page=query.fetching?undefined:query.data?.indexerDiagnostics;
  const selectedName=page?.sites.find(site=>site.id===filter.instanceId)?.name||(filter.instanceId===instanceId?name:undefined);
  return createPortal(<Drawer visibleDrawer="indexer-diagnostics" closing={false} className="indexer-history-drawer" title={selectedName?t("indexerDiagnostics.siteTitle",{name:selectedName}):t("indexerDiagnostics.title")} onClose={onClose} footer={<>
   <span className="indexer-history-total">{page?t("indexerRecordUi.total",{count:page.total}):""}</span>
@@ -61,7 +63,7 @@ export function IndexerDiagnosticsDrawer({instanceId,name,onClose}:{instanceId?:
    <div className="indexer-history-search"><label htmlFor={searchId}>{t("indexerRecordUi.search")}</label><div><input id={searchId} type="search" value={search} maxLength={256} placeholder={t("indexerRecordUi.searchPlaceholder")} onChange={event=>setSearch(event.target.value)}/><button className="ghost-button" type="submit" aria-label={t("indexerRecordUi.applySearch")}><FontAwesomeIcon icon={faSearch} aria-hidden="true"/></button></div></div>
   </form>
   {query.error?<p role="alert">{describeQueryError(query.error)} <button onClick={refresh}>{t("common.retry")}</button></p>:null}
-  {query.fetching&&!page?<p role="status">{t("common.loading")}</p>:null}
+  {query.fetching&&!page?<LoadingIndicator label={t("common.loading")} />:null}
   {page?.items.length===0?<p>{t("indexerDiagnostics.empty")}</p>:null}
   <ul className="indexer-diagnostics" aria-busy={query.fetching}>{page?.items.map(record=><Record key={record.id} record={record}/>)}</ul>
  </Drawer>,document.body);

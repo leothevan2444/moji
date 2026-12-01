@@ -1,3 +1,4 @@
+import { LoadingContent } from "../components/common/LoadingContent";
 import { workspaceToolbarIcons } from "../components/common/workspace-toolbar/icons";
 import { WorkspaceToolbar } from "../components/common/workspace-toolbar/WorkspaceToolbar";
 import { Pagination } from "../components/common/pagination/Pagination";
@@ -7,7 +8,6 @@ import { useAppTimezone } from "../hooks/useAppTimezone";
 import {sortDirectionAction} from "../components/common/workspace-toolbar/sortDirection";
 import { TaskCard, TaskGroupSection } from "../components/tasks";
 import {
-  formatTime,
   taskGroup,
   taskGroupTone,
   taskBatchEligibility,
@@ -24,7 +24,6 @@ interface TasksPageProps {
   serverPage?: { filterCounts?: { total: number; active: number; waiting: number; completed: number; attention: number } | null; page: number; pageSize: number; totalPages: number; totalCount: number; stats: { total: number; active: number; completed: number; attention: number; waiting: number } } | null;
   selectedTasks?: DashboardTask[];
   selectionLoading?: boolean;
-  updatesPending?: boolean;
   onPageChange?: (page: number) => void;
   onPageSizeChange?: (size: number) => void;
   tasks: DashboardTask[];
@@ -41,7 +40,6 @@ interface TasksPageProps {
   selectedTaskIds: string[];
   batchPending: boolean;
   refreshing: boolean;
-  lastRefreshedAt: Date | null;
   onSearchChange: (value: string) => void;
   onStatusChange: (status: TaskStatusFilter) => void;
   onSortChange: (sort: TaskSortKey) => void;
@@ -60,7 +58,7 @@ interface TasksPageProps {
 }
 
 export function TasksPage({
-  tasks, serverPage, selectedTasks: selectedSnapshots, selectionLoading = false, updatesPending = false, onPageChange, onPageSizeChange,
+  tasks, serverPage, selectedTasks: selectedSnapshots, selectionLoading = false, onPageChange, onPageSizeChange,
   completedWithin24Hours = false,
   onClearCompletedWindow,
   taskSearch,
@@ -72,7 +70,6 @@ export function TasksPage({
   selectedTaskIds,
   batchPending,
   refreshing,
-  lastRefreshedAt,
   onSearchChange,
   onStatusChange,
   onSortChange,
@@ -181,7 +178,7 @@ export function TasksPage({
 
   return (
     <section className="section-band section-band--tasks">
-      <FilterCountHeading title={t("tasks.title")} kind="tasks" value={taskStatus} loading={refreshing}
+      <FilterCountHeading title={t("tasks.title")} kind="tasks" value={taskStatus} loading={refreshing} silentAfterLoad
         onChange={value => onStatusChange(value as TaskStatusFilter)} items={[
           { id: "all", label: t("tasks.filters.all"), icon: faLayerGroup, count: filterCounts?.total },
           { id: "running", label: t("tasks.filters.running"), icon: faBarsProgress, count: filterCounts?.active },
@@ -199,13 +196,13 @@ export function TasksPage({
             { id: "sort", label: t("tasks.sortLabel"), value: taskSort, onChange: value => onSortChange(value as TaskSortKey), accessory:sortDirectionAction(t,t(`tasks.sorts.${taskSort}`),taskDirection,direction=>onDirectionChange?.(direction)), options: (["title", "createdAt", "releaseDate", "progress"] as const).map(value => ({ value, label: t(`tasks.sorts.${value}`) })) },
           ], actions: [
             {id:"group",label:t(grouped?"tasks.disableGrouping":"tasks.enableGrouping"),icon:workspaceToolbarIcons.group,pressed:grouped,onClick:toggleGrouping},
-            { id: "refresh", label: t("common.refresh"), icon: workspaceToolbarIcons.refresh, onClick: onRefresh, disabled: refreshing, busy: refreshing, spinning: refreshing },
+            { id: "refresh", label: t("common.refresh"), icon: workspaceToolbarIcons.refresh, onClick: onRefresh, disabled: refreshing, busy: refreshing },
             { id: "queue", label: t("taskProcessingQueue.open", { count: metrics.failed }), title: t("taskProcessingQueue.entryHelp"), icon: workspaceToolbarIcons.queue, onClick: onOpenQueue, disabled: metrics.failed === 0, showLabel: true },
           ]
         }}
         selection={{
           summary: t("taskBatch.selected", { count: selectedTaskIds.length }) + (hiddenSelectedCount ? ` · ${t(serverPage ? "taskList.hiddenSelection" : "taskBatch.hidden", { count: hiddenSelectedCount })}` : ""), actions: [
-            { id: "select-page", label: t(serverPage ? "taskList.selectPage" : "taskBatch.selectVisible", { count: visibleTasks.length }), icon: workspaceToolbarIcons.selectPage, showLabel: true, disabled: batchPending || !visibleTasks.length, onClick: () => onSelectVisibleTasks(visibleTasks.map(task => task.id)) },
+            { id: "select-page", label: t(serverPage ? "taskList.selectPage" : "taskBatch.selectVisible", { count: visibleTasks.length }), icon: workspaceToolbarIcons.selectPage, showLabel: true, disabled: refreshing || batchPending || !visibleTasks.length, onClick: () => onSelectVisibleTasks(visibleTasks.map(task => task.id)) },
             { id: "retry", label: t("taskBatch.retry", { count: retryableIds.length }), icon: workspaceToolbarIcons.retry, showLabel: true, disabled: batchPending || selectionLoading || !retryableIds.length, onClick: () => onBatchRetry(retryableIds) },
             { id: "delete", label: t("taskBatch.delete", { count: selectedTaskIds.length }), icon: workspaceToolbarIcons.delete, showLabel: true, danger: true, disabled: batchPending || !selectedTaskIds.length, onClick: () => onBatchDelete(selectedTaskIds) },
             { id: "clear", label: t("taskBatch.clear"), icon: workspaceToolbarIcons.clearSelection, showLabel: true, disabled: batchPending || !selectedTaskIds.length, onClick: onClearTaskSelection },
@@ -215,11 +212,7 @@ export function TasksPage({
       {serverPage ? <Pagination label={t("tasks.title")} position="top" page={serverPage.page} pageSize={serverPage.pageSize}
         totalPages={serverPage.totalPages} totalCount={serverPage.totalCount} loading={refreshing}
         onPageChange={page => onPageChange?.(page)} onPageSizeChange={size => onPageSizeChange?.(size)} /> : null}
-      {updatesPending ? <p className="task-sync-meta"><button type="button" className="ghost-button" disabled={refreshing} onClick={onRefresh}>{t("taskList.updates")}</button></p> : null}
-      {lastRefreshedAt ? <p className="task-sync-meta">
-        {lastRefreshedAt ? t("taskBatch.updatedAt", { time: formatTime(lastRefreshedAt) }) : ""}
-      </p> : null}
-
+      <LoadingContent loading={refreshing}>
       {!visibleTasks.length ? (
         <div className="task-grid">
           <article className="empty-card empty-card--wide">
@@ -254,6 +247,7 @@ export function TasksPage({
           />
         )) : null}
 
+      </LoadingContent>
       {serverPage ? <Pagination label={t("tasks.title")} position="bottom" page={serverPage.page} pageSize={serverPage.pageSize}
         totalPages={serverPage.totalPages} totalCount={serverPage.totalCount} loading={refreshing}
         onPageChange={page => onPageChange?.(page)} onPageSizeChange={size => onPageSizeChange?.(size)} /> : null}

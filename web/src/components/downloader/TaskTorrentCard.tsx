@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TorrentPieces } from "./TorrentPieces";
@@ -53,7 +54,7 @@ export function TaskTorrentCard({torrent,task,onCopy,disabled,pending,onAction,e
       </>:null}
     </div>
     <TorrentPieces key={torrent.hash} hash={torrent.hash} observedAt={torrent.lastSeenAt} enabled={torrent.present&&(observationAvailable??!disabled)}/>
-    <div className="task-torrent-actions" ref={actionsRef}><TorrentActions flat torrent={torrent} disabled={disabled} pending={pending} onAction={onAction} onConfirm={setConfirm} />{pending?<span role="status">{t("common.loading")}</span>:null}</div>
+    <div className="task-torrent-actions" ref={actionsRef}><TorrentActions flat torrent={torrent} disabled={disabled} pending={pending} onAction={onAction} onConfirm={setConfirm} />{pending?<LoadingIndicator label={t("common.loading")} inline />:null}</div>
     {confirm ? <div ref={confirmRef} className="image-cache-confirm" role="group" aria-label={t("downloader.confirmTitle")}>
       <p>{t(confirm===TorrentAction.Recheck?"downloader.confirmRecheck":confirm===TorrentAction.RemoveFiles?"downloader.confirmRemoveFiles":"downloader.confirmRemove")}</p>
       <div className="image-cache-confirm__actions"><button type="button" className="ghost-button" disabled={confirmDisabled} onClick={()=>{const action=confirm;closeConfirm();void onAction(torrent.hash,action);}}>{t("downloader.confirm")}</button><button type="button" className="ghost-button" onClick={closeConfirm}>{t("downloader.cancel")}</button></div>

@@ -16,7 +16,7 @@ async function prepare(page: Page, locale: "zh-CN" | "en") {
 
 async function expectReady(page: Page) {
   await expect(page.locator(".app-shell main .section-band").first()).toBeVisible();
-  await expect(page.locator(".skeleton, .settings-loading, .is-spinning")).toHaveCount(0);
+  await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth,

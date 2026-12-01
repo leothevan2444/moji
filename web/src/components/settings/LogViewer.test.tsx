@@ -24,7 +24,7 @@ describe("LogViewer", () => {
     expect(log.textContent).not.toContain("line 300");
     fireEvent.click(screen.getByText("logsUi.copy"));
     expect(copy).toHaveBeenLastCalledWith([entry(1), entry(2), entry(3)]);
-    fireEvent.click(screen.getByText("logsUi.resumeNew"));
+    fireEvent.click(screen.getByText("logsUi.resumeFollow"));
     expect(log.scrollTop).toBe(1000);
     expect(log.textContent).toContain("line 300");
     expect(log.getAttribute("aria-live")).toBe("polite");

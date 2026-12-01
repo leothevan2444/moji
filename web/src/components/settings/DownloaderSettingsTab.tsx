@@ -1,3 +1,4 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { SettingsInfoTooltip } from "./SettingsInfoTooltip";
 import DownloaderSwitch from "./DownloaderSwitch";
@@ -6,7 +7,8 @@ import { SettingsSubpanel } from "./SettingsPanels";
 import ServiceConnectionSettings from "./ServiceConnectionSettings";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { DownloaderSettingsDocumentDocument, SetDownloaderSpeedLimitDocumentDocument, UpdateDownloaderPolicyDocumentDocument, CapacityCleanupOrder, type DownloaderSettingsDocumentQuery } from "../../graphql/generated/graphql";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsSaveStatus, SettingsError, SettingsLoading } from "./SettingsTabCommon";
@@ -20,7 +22,7 @@ export default function DownloaderSettingsTab() {
   if (fetching && !data) return <SettingsLoading title={t("settings.tabs.downloader")} />;
   if (error && !data) return <><SettingsSubpanel id="connection"><ServiceConnectionSettings service="qbittorrent" /></SettingsSubpanel><SettingsSubpanel id={["cleanup","speed"]}><SettingsError title={t("settings.tabs.downloader")} error={error} onRetry={() => refresh({ requestPolicy: "network-only" })} /></SettingsSubpanel></>;
   if (!data) return null;
-  return <div className="drawer-stack"><SettingsSubpanel id="connection"><ServiceConnectionSettings service="qbittorrent" /></SettingsSubpanel><SettingsSubpanel id="cleanup"><CleanupSettings snapshot={data.downloader} onSaved={() => refresh({ requestPolicy: "network-only" })} /></SettingsSubpanel><SettingsSubpanel id="speed"><SettingsCard title={t("downloader.speedLimits")}><p className="settings-note">{t("downloader.limitHelp")}</p><div className="settings-grid"><SpeedLimit snapshot={data.downloader} upload={false} /><SpeedLimit snapshot={data.downloader} upload /></div></SettingsCard><QBTransferSettings /></SettingsSubpanel></div>;
+  return <LoadingContent variant="section" loading={fetching} preserve><div className="drawer-stack"><SettingsSubpanel id="connection"><ServiceConnectionSettings service="qbittorrent" /></SettingsSubpanel><SettingsSubpanel id="cleanup"><CleanupSettings snapshot={data.downloader} onSaved={() => refresh({ requestPolicy: "network-only", silent: true })} /></SettingsSubpanel><SettingsSubpanel id="speed"><SettingsCard title={t("downloader.speedLimits")}><p className="settings-note">{t("downloader.limitHelp")}</p><div className="settings-grid"><SpeedLimit snapshot={data.downloader} upload={false} /><SpeedLimit snapshot={data.downloader} upload /></div></SettingsCard><QBTransferSettings /></SettingsSubpanel></div></LoadingContent>;
 }
 function CleanupSettings({ snapshot, onSaved }: { snapshot: Snapshot; onSaved: () => void }) {
   const { t } = useTranslation();

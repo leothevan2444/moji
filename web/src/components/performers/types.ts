@@ -15,6 +15,7 @@ export interface PerformersPageProps {
   performerActivity?: import("../../graphql/generated/graphql").PerformerActivityQuery["performerActivity"] | null;
   performerActivityError?: boolean;
   onRefreshActivity?: () => void;
+  performerActivityLoading?: boolean;
   checkActivity?: import("../../hooks/useSubscriptionChecks").SubscriptionCheckActivityView | null;
   checksLoading?: boolean;
   checksError?: string | null;

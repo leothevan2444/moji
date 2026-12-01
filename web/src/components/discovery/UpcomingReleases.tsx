@@ -1,6 +1,8 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { UpcomingReleasesDocument, RefreshUpcomingReleaseDocument } from "../../graphql/generated/graphql";
 import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscriptionEvents";
@@ -31,13 +33,18 @@ export function UpcomingReleases() {
   const days = [7, 30].includes(daysValue) ? daysValue : undefined;
   const [result, execute] = useQuery({ query: UpcomingReleasesDocument, variables: { input: { page: expanded ? page : 1, pageSize: expanded ? 24 : 8, search: expanded ? search : undefined, performerId: expanded ? performerId : undefined, days: expanded ? days : undefined } }, requestPolicy: "cache-and-network" });
   const refresh = () => execute({ requestPolicy: "network-only" });
-  const { event } = usePerformerSubscriptionEvents({ enabled: true, onRefresh: refresh });
-  useEffect(() => { if (!event) return; const timer = window.setTimeout(refresh, 200); return () => window.clearTimeout(timer); }, [event]); // Domain events invalidate only this mounted page.
-  useEffect(() => { const visible = () => { if (document.visibilityState === "visible") refresh(); }; window.addEventListener("focus", visible); document.addEventListener("visibilitychange", visible); return () => {window.removeEventListener("focus", visible); document.removeEventListener("visibilitychange", visible);}; }, []);
+  const refreshSilently = () => execute({ requestPolicy: "network-only", silent: true });
+  const { event } = usePerformerSubscriptionEvents({ enabled: true, onRefresh: refreshSilently });
+  useEffect(() => { if (!event) return; const timer = window.setTimeout(refreshSilently, 200); return () => window.clearTimeout(timer); }, [event]); // Domain events invalidate only this mounted page.
+  useEffect(() => { const visible = () => { if (document.visibilityState === "visible") refreshSilently(); }; window.addEventListener("focus", visible); document.addEventListener("visibilitychange", visible); return () => {window.removeEventListener("focus", visible); document.removeEventListener("visibilitychange", visible);}; }, []);
   const [mutation, update] = useMutation(RefreshUpcomingReleaseDocument);
   const [selected, setSelected] = useState<Release | null>(null);
   const [feedback, setFeedback] = useState<{ key: string; text: string } | null>(null);
-  const data = result.data?.upcomingReleases;
+  const data = result.fetching ? undefined : result.data?.upcomingReleases;
+  useEffect(() => {
+    if (result.fetching) return;
+    setSelected(current => current ? result.data?.upcomingReleases.items.find(item => item.key === current.key) ?? current : null);
+  }, [result.data, result.fetching]);
   const patch = (key: string, value: string) => setParams(previous => { const next = new URLSearchParams(previous); if (value) next.set(key, value); else next.delete(key); if (key !== "upcomingPage") next.delete("upcomingPage"); return next; });
   const status = (item: Release) => {
     if (item.state === "HANDED_OFF") return t("upcoming.handedOff");
@@ -68,7 +75,7 @@ export function UpcomingReleases() {
       <label>{t("upcoming.range")}<select value={days ?? ""} onChange={e => patch("upcomingDays", e.target.value)}><option value="">{t("upcoming.allDates")}</option><option value="7">{t("upcoming.week")}</option><option value="30">{t("upcoming.month")}</option></select></label>
     </form> : null}
     {result.error ? <p role="alert">{t("upcoming.loadFailed")} <button className="ghost-button" onClick={refresh}>{t("upcoming.retry")}</button></p> : null}
-    {!data && result.fetching ? <p role="status">{t("upcoming.loading")}</p> : null}
+    {!data && result.fetching ? <LoadingIndicator variant="section" label={t("upcoming.loading")} /> : null}
     {data?.items.length === 0 ? <div className="preview-panel"><p>{t(data.subscribedCount === 0 ? "upcoming.noSubscriptions" : search || performerId || days ? "upcoming.noMatch" : "upcoming.empty")}</p><Link to="/performers">{t("upcoming.performers")}</Link></div> : null}
     <div className="card-grid upcoming-grid" aria-busy={result.fetching}>
       {data?.items.map(item => <UpcomingReleaseCard key={item.key} release={item} status={status(item)} onOpen={() => { setSelected(item); setFeedback(null); }} />)}

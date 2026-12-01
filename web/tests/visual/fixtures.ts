@@ -26,7 +26,7 @@ export const homeOverview = {
   recentTasks: [homeTask("MOJI-301", "COMPLETED", "DONE", { ingestCompletedAt: "2026-01-15T11:50:00Z", stashSceneIds: ["301"] }), homeTask("MOJI-302", "COMPLETED", "DONE", { ingestCompletedAt: "2026-01-15T11:25:00Z", stashSceneIds: ["302"] })],
 };
 // Execute the real queries against the schema so missing non-null fields fail
-// the test instead of silently producing an error page or a loading skeleton.
+// the test instead of silently producing an error page or a loading indicator.
 export const transferPreferences = {queueingEnabled:true,maxActiveDownloads:3,maxActiveUploads:3,maxActiveTorrents:5,dontCountSlowTorrents:true,slowTorrentDlRateThreshold:2,slowTorrentUlRateThreshold:2,slowTorrentInactiveTimer:60,maxRatioEnabled:false,maxRatio:1,maxRatioAction:0,maxSeedingTimeEnabled:false,maxSeedingTime:1440,maxInactiveSeedingTimeEnabled:false,maxInactiveSeedingTime:1440,shareLimitMode:"MatchAny"};
 export const downloaderSnapshot = {
     checkedAt: now, connected: true, stale: false, storageAvailable: true, freeSpace: 230000000000,

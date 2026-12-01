@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { reviewHref } from "../components/reviews/reviewLocation";
 import { useAppTimezone } from "../hooks/useAppTimezone";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -26,8 +27,6 @@ export interface HomePageProps {
   onRefreshChecks?: () => void;
   onOpenCheck?: (id: string) => void;
   interactionOpen?: boolean;
-  listUpdatePending?: boolean;
-  onApplyUpdates?: () => void;
   overview: (Omit<HomePageDocumentQuery["homeOverview"], "attentionTasks" | "activeTasks" | "recentTasks" | "sequence" | "streamId"> & { attentionTasks: DashboardTask[]; activeTasks: DashboardTask[]; recentTasks: DashboardTask[] }) | null;
   runtimeSettings: HomePageDocumentQuery["settings"] | null;
   runtimeStatus: HomeServiceStatusQuery["settingsStatus"] | null;
@@ -78,7 +77,7 @@ export function HomePage(props: HomePageProps) {
   }, [props.connectionStatus]);
   const submit = (event: FormEvent) => { event.preventDefault(); if (query.trim()) props.onSearch(query.trim(), source); };
   const error = (message: string | null, retry: () => void, hasData = false) => message ? <div className="home-module-error" role="status">{hasData ? <strong>{t("workbench.refreshFailed")}</strong> : null}<p>{message}</p><button type="button" className="ghost-button" onClick={retry}>{t("common.retry")}</button></div> : null;
-  const loading = <div className="home-loading" role="status" aria-label={t("common.loading")}><div className="skeleton" /><div className="skeleton" /></div>;
+  const loading = <LoadingIndicator variant="section" label={t("common.loading")} />;
 
   return <div className="home-workspace">
     <section className="home-intro section-band">
@@ -104,7 +103,6 @@ export function HomePage(props: HomePageProps) {
     {needsSetup ? <section className="home-alert home-alert--setup" aria-label={t("workbench.setupTitle")}><FontAwesomeIcon icon={faBolt} aria-hidden="true" /><div><strong>{t("workbench.setupTitle")}</strong><p>{t("workbench.setupDetail")}</p><div className="home-setup-steps">{(["stash", "qbittorrent", "ingest"] as const).map(service => <button type="button" key={service} onClick={() => props.onOpenSettings(settingsForService(service))}><FontAwesomeIcon icon={status?.[service]?.configured ? faCheck : faCircleExclamation} aria-hidden="true" />{service === "ingest" ? t("workbench.delivery") : serviceNames[service]} · {t(status?.[service]?.configured ? "workbench.configured" : "workbench.configure")}</button>)}</div></div></section>
       : null}
 
-    {props.listUpdatePending ? <button type="button" className="ghost-button home-update-notice" onClick={props.onApplyUpdates}>{t("workbench.updates")} <FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button> : null}
     <div className="home-grid">
       <div className="home-main">
       <section className="home-panel home-attention" aria-labelledby="home-attention-title">

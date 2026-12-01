@@ -77,11 +77,8 @@
 .home-alert--setup { align-items: flex-start; }
 .home-setup-steps { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
 .home-setup-steps button { display: flex; align-items: center; gap: 7px; min-height: 34px; font-size: 12px; padding: 7px 10px; background: var(--surface); border: 1px solid var(--line); box-shadow: none; }
-.home-update-notice { justify-self: start; font-size: 12px; color: var(--accent); }
 .home-module-error { padding: 0 22px 20px; color: var(--home-warning); font-size: 13px; overflow-wrap: anywhere; }
 .home-module-error button { font-size: 12px; }
-.home-loading { display: grid; gap: 15px; padding: 0 22px 22px; }
-.home-loading .skeleton { height: 44px; border-radius: 7px; }
 .home-search .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .home-workspace a:focus-visible, .home-workspace button:focus-visible, .home-workspace summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 

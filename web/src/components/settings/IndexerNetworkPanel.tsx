@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useIndexerNetwork } from "../../hooks/useIndexerNetwork";
@@ -32,7 +33,7 @@ function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkS
   for(const key of ["flareSolverrMaxTimeoutMs","requestTimeoutSeconds","siteTimeoutSeconds"] as const)if(key in patch){if(typeof patch[key]!=="number"||!Number.isInteger(patch[key]))throw new Error(t("settings.autosave.invalid"));input[key]=patch[key];}
   return (await network.save(revision,input)).revision;
  };
- const form=useSettingsAutosave("indexers:shared-network",draft(snapshot),encode,{persist,sourceRevision:snapshot.revision,onSaved:()=>{network.refresh();onSaved();}});
+ const form=useSettingsAutosave("indexers:shared-network",draft(snapshot),encode,{persist,sourceRevision:snapshot.revision,onSaved:()=>{network.refreshSilently();onSaved();}});
  const value=form.value;
  const change=<K extends keyof typeof value>(key:K,next:typeof value[K])=>form.setValue(previous=>({...previous,[key]:next}));
  const reload=async()=>{setReload(true);setReloadError(null);try{const latest=await network.load();if(form.discard(draft(latest),latest.revision))setReloadOpen(false);}catch(error){setReloadError(error);}finally{setReload(false);}};
@@ -56,6 +57,7 @@ function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkS
     <div className="settings-form indexer-timeout-fields">{([["requestTimeoutSeconds","requestTimeout",1,120],["siteTimeoutSeconds","siteTimeout",10,600]] as const).map(([key,label,min,max])=><label className="settings-field" key={key}><FieldLabel text={t(`indexerNetwork.${label}`)} info={t(`indexerNetwork.${label}Info`)}/><input type="number" min={min} max={max} step={1} value={value[key]} onChange={e=>change(key,e.target.value)}/></label>)}</div>
    </SettingsCard>
    <SettingsSaveStatus state={form.state} error={form.error} retry={form.retry}/>
+   {network.loading ? <LoadingIndicator variant="section" label={t("common.loading")} /> : null}
    {network.error?<p role="alert" className="settings-feedback tone-danger">{describeQueryError(network.error)} <button type="button" onClick={network.refresh}>{t("common.retry")}</button></p>:null}
    {form.state==="error"?<button type="button" className="ghost-button" onClick={()=>{setReloadError(null);setReloadOpen(true);}}>{t("indexerCache.reload")}</button>:null}
   </div>
@@ -65,5 +67,5 @@ function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkS
 export function IndexerNetworkPanel(){
  const {t}=useTranslation();const management=useIndexerManagement();const network=useIndexerNetwork();
  if(!network.snapshot)return network.error?<SettingsError title={t("indexerNetwork.title")} error={network.error} onRetry={network.refresh}/>:<SettingsLoading title={t("indexerNetwork.title")}/>;
- return <NetworkForm snapshot={network.snapshot} network={network} onSaved={management.refresh}/>;
+ return <NetworkForm snapshot={network.snapshot} network={network} onSaved={management.refreshSilently}/>;
 }

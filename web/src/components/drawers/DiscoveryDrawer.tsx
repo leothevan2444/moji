@@ -1,5 +1,5 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { formatDurationSeconds } from "../../utils";
-import { SkeletonCardList } from "../common/Skeleton";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import type { DiscoverScenesDocumentQuery } from "../../graphql/generated/graphql";
@@ -14,7 +14,7 @@ export function DiscoveryDrawer({query,searching,error,pendingAddId,discoverItem
  const {t}=useTranslation();
  return <>
  {error?<p className="inline-error">{error.message}</p>:null}
- {searching && !hasAnyResults ? <SkeletonCardList count={6}/> : !hasAnyResults ? <div className="empty-card empty-card--wide"><h3>{t(query.trim()?"discoverUi.result.noStash":"discoverUi.result.enter")}</h3><p>{t(query.trim()?"torrentSearch.tryDetail":"discoverUi.result.enterDetail")}</p>{query.trim()?<button type="button" className="ghost-button" onClick={onTryIndexers}>{t("torrentSearch.search")}</button>:null}</div> : (
+ {searching ? <LoadingIndicator label={t("common.loading")} /> : !hasAnyResults ? <div className="empty-card empty-card--wide"><h3>{t(query.trim()?"discoverUi.result.noStash":"discoverUi.result.enter")}</h3><p>{t(query.trim()?"torrentSearch.tryDetail":"discoverUi.result.enterDetail")}</p>{query.trim()?<button type="button" className="ghost-button" onClick={onTryIndexers}>{t("torrentSearch.search")}</button>:null}</div> : (
         <div className="discovery-results">
           {discoverItems.map((result) => (
             <article key={result.key} className="candidate-card candidate-card--stashbox">

@@ -1,7 +1,9 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { SettingsGroup } from "./SettingsPanels";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { LibraryDeliverySettingsDocument } from "../../graphql/generated/graphql";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsSaveStatus, SettingsError, SettingsLoading } from "./SettingsTabCommon";
@@ -34,7 +36,7 @@ export default function LibraryDeliverySettings() {
 
   const libraries = data?.settingsStatus.stashLibraries ?? [];
 
-  return <SettingsCard title={t("libraryDelivery.title")}>
+  return <LoadingContent variant="section" loading={fetching} preserve><SettingsCard title={t("libraryDelivery.title")}>
     <form className="settings-form" onSubmit={event => event.preventDefault()}>
       <SettingsGroup title={t("settingsLayout.groups.processing")}>
         <label className="switch-row"><span className="switch-row__label"><FieldLabel text={t("libraryDelivery.generateTranscodes")} info={t("libraryDelivery.generateTranscodesInfo")} /></span><span className="switch"><input type="checkbox" checked={form.generateTranscodes} aria-label={t("libraryDelivery.generateTranscodes")} onChange={event => setForm(current => ({...current,generateTranscodes:event.target.checked}))} /><span className="switch__track" aria-hidden="true" /><span className="switch__thumb" aria-hidden="true" /></span></label>
@@ -56,5 +58,5 @@ export default function LibraryDeliverySettings() {
       </SettingsGroup>
       <SettingsSaveStatus {...autosave} />
     </form>
-  </SettingsCard>;
+  </SettingsCard></LoadingContent>;
 }

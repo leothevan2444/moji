@@ -1,8 +1,10 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { createPortal } from "react-dom";
 import { useState } from "react";
 import { Link } from "react-router";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { Drawer } from "../layout/Drawer";
 import { SubscriptionCheckHistoryDocument, HomeSubscriptionCheckRunFieldsFragmentDoc } from "../../graphql/generated/graphql";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
@@ -65,7 +67,7 @@ export function HomeSubscriptions({ subscription, subscriptionError, onRetrySubs
       <Link to="/performers" aria-label={t("workbench.manageSubscriptions")}>{t("workbench.manageShort")}</Link>
     </div>
     {subscriptionError ? <div className="home-module-error" role="alert" aria-label={t("workbench.subscriptions")}><p>{subscription ? t("workbench.refreshFailed") : subscriptionError}</p><button type="button" onClick={onRetrySubscription}>{t("common.retry")}</button></div> : null}
-    {!subscription ? !subscriptionError && <div className="home-loading" aria-label={t("common.loading")}><span /><span /><span /></div> : <>
+    {!subscription ? !subscriptionError && <LoadingIndicator variant="section" label={t("common.loading")} /> : <>
       <div className="home-subscription-metrics">
         <div className="home-subscription-total">
           <p className="home-big-number">{subscription.total}</p>
@@ -83,7 +85,7 @@ export function HomeSubscriptions({ subscription, subscriptionError, onRetrySubs
       <div className="home-check-status-line">
         <div className="home-check-status">
           {error ? <div className="home-module-error" role="alert" aria-label={t("subscriptionChecks.title")}><p>{snapshot ? t("workbench.refreshFailed") : error}</p><button type="button" onClick={onRetry}>{t("common.retry")}</button></div> : null}
-          {!snapshot ? !error && <div className="home-loading" aria-label={t("subscriptionChecks.loading")}><span /><span /><span /></div> : snapshot.activeRuns.length > 0 ? <div className="home-check-list" aria-label={t("subscriptionChecks.current")}><RunRow run={snapshot.activeRuns[0]} compact onOpen={onOpenRun} /></div> : <>
+          {!snapshot ? !error && <LoadingIndicator variant="section" label={t("subscriptionChecks.loading")} /> : snapshot.activeRuns.length > 0 ? <div className="home-check-list" aria-label={t("subscriptionChecks.current")}><RunRow run={snapshot.activeRuns[0]} compact onOpen={onOpenRun} /></div> : <>
             {!snapshot.enabled ? <span className="home-muted"><FontAwesomeIcon icon={faBinoculars} aria-hidden="true" /> {t("subscriptionChecks.automaticUnavailable")}</span> : null}
             {snapshot.activeCount > 0 ? <span className="home-muted">{t("subscriptionChecks.runningCount", { count: snapshot.activeCount })}</span> : snapshot.enabled ? <span className="home-muted"><FontAwesomeIcon icon={faBinoculars} aria-hidden="true" /> {snapshot.nextRunAt ? <time dateTime={snapshot.nextRunAt} title={formatDateTime(snapshot.nextRunAt)} aria-label={t("subscriptionChecks.nextCheckIn", { time: formatNextRun(snapshot.nextRunAt, i18n.language) })}>{t("subscriptionChecks.nextCheckIn", { time: formatNextRun(snapshot.nextRunAt, i18n.language) })}</time> : t("subscriptionChecks.nextCheckUnknown")}</span> : null}
           </>}
@@ -123,9 +125,9 @@ function CheckHistory({ onOpen, snapshot }: { onOpen: (id: string) => void; snap
         </dl>
       </div> : null}
   {error ? <div role="alert"><p>{describeQueryError(error)}</p><button type="button" onClick={()=>refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></div> : null}
-  {fetching && !data ? <p role="status">{t("subscriptionChecks.loading")}</p> : null}
-  {data?.subscriptionCheckHistory.map(item=>{const run=readFragment(HomeSubscriptionCheckRunFieldsFragmentDoc,item);return <RunRow key={run.id} run={run} onOpen={onOpen}/>;})}
-  {data?.subscriptionCheckHistory.length===0 ? <p>{t("subscriptionChecks.noHistory")}</p> : null}
+  {fetching ? <LoadingIndicator variant="section" label={t("subscriptionChecks.loading")} /> : null}
+  {!fetching && data?.subscriptionCheckHistory.map(item=>{const run=readFragment(HomeSubscriptionCheckRunFieldsFragmentDoc,item);return <RunRow key={run.id} run={run} onOpen={onOpen}/>;})}
+  {!fetching && data?.subscriptionCheckHistory.length===0 ? <p>{t("subscriptionChecks.noHistory")}</p> : null}
  </div>;
 }
 

@@ -1,6 +1,8 @@
+import { LoadingContent } from "../common/LoadingContent";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useMutation, useQuery } from "urql";
+import { useMutation } from "urql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { DownloaderTransferPreferencesDocumentDocument, UpdateDownloaderTransferPreferencesDocumentDocument, type DownloaderTransferPreferencesDocumentQuery } from "../../graphql/generated/graphql";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsError, SettingsLoading, SettingsSaveStatus } from "./SettingsTabCommon";
@@ -17,7 +19,7 @@ export default function QBTransferSettings() {
  const [{data,error,fetching},refresh]=useQuery({query:DownloaderTransferPreferencesDocumentDocument,requestPolicy:"network-only"});
  if(error)return <SettingsError title={t("downloader.qbTransfer")} error={error} onRetry={()=>refresh({requestPolicy:"network-only"})}/>;
  if(fetching&&!data)return <SettingsLoading title={t("downloader.qbTransfer")}/>;
- return data?.downloaderTransferPreferences ? <TransferForm prefs={data.downloaderTransferPreferences} refresh={()=>refresh({requestPolicy:"network-only"})}/> : null;
+ return data?.downloaderTransferPreferences ? <LoadingContent variant="section" loading={fetching} preserve><TransferForm prefs={data.downloaderTransferPreferences} refresh={()=>refresh({requestPolicy:"network-only",silent:true})}/></LoadingContent> : null;
 }
 function TransferForm({prefs,refresh}:{prefs:Preferences;refresh:()=>void}) {
  const {t}=useTranslation();

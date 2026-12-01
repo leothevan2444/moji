@@ -1,3 +1,4 @@
+import { LoadingIndicator } from "../common/LoadingIndicator";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { SettingsInfoTooltip } from "./SettingsInfoTooltip";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
@@ -9,7 +10,7 @@ import "../../styles/settings-shell.scss";
 
 export function SettingsLoading({ title, embedded = false }: { title: string; embedded?: boolean }) {
   const { t } = useTranslation();
-  const content = <div className="settings-loading" role="status" aria-label={t("common.loading")}><span className="settings-loading__spinner" aria-hidden="true" /></div>;
+  const content = <LoadingIndicator variant="section" label={t("common.loading")} />;
   return embedded ? content : <SettingsCard title={title}>{content}</SettingsCard>;
 }
 

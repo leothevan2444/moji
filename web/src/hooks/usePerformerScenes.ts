@@ -1,18 +1,19 @@
 import { useCallback, useEffect } from "react";
 import { usePerformerSubscriptionEvents } from "./usePerformerSubscriptionEvents";
-import { useQuery } from "urql";
+
+import { useFreshQuery as useQuery } from "./useFreshQuery";
 import { StashPerformerScenesDocument, type SceneCastFilter, type LibraryFilter, type SceneSourceFilter, type StashPerformerScenesQuery, type StashPerformerScenesQueryVariables } from "../graphql/generated/graphql";
 
 interface Options { enabled: boolean; performerId: string | null; search: string | null; source: SceneSourceFilter; cast: SceneCastFilter; library: LibraryFilter; page: number; pageSize: number; }
 
 export function usePerformerScenes({ enabled, performerId, search, source, cast, library, page, pageSize }: Options) {
-  const [{ data, fetching: fetchingPerformerScenes, error: performerScenesError }, refreshPerformerScenes] = useQuery<StashPerformerScenesQuery, StashPerformerScenesQueryVariables>({
+  const [{ data, pending: fetchingPerformerScenes, loading: loadingPerformerScenes, error: performerScenesError }, refreshPerformerScenes] = useQuery<StashPerformerScenesQuery, StashPerformerScenesQueryVariables>({
     query: StashPerformerScenesDocument,
     variables: { id: performerId ?? "", input: { search, source, cast, inLibrary: library, page, pageSize } },
     requestPolicy: "cache-and-network", pause: !enabled || !performerId
   });
   const refresh = useCallback(() => {
-    if (enabled && performerId) refreshPerformerScenes({ requestPolicy: "network-only" });
+    if (enabled && performerId) refreshPerformerScenes({ requestPolicy: "network-only", silent: true });
   }, [enabled, performerId, refreshPerformerScenes]);
   const { event } = usePerformerSubscriptionEvents({ enabled: enabled && Boolean(performerId), onRefresh: refresh });
   useEffect(() => {
@@ -21,5 +22,5 @@ export function usePerformerScenes({ enabled, performerId, search, source, cast,
     const timer = window.setTimeout(refresh, 200);
     return () => window.clearTimeout(timer);
   }, [enabled, performerId, event?.performerId, event?.sequence, refresh]);
-  return { performerScenePage: data?.stashPerformerScenes ?? null, performerScenes: data?.stashPerformerScenes.items ?? [], fetchingPerformerScenes, performerScenesError, refreshPerformerScenes };
+  return { loadingPerformerScenes, performerScenePage: data?.stashPerformerScenes ?? null, performerScenes: data?.stashPerformerScenes.items ?? [], fetchingPerformerScenes, performerScenesError, refreshPerformerScenes };
 }

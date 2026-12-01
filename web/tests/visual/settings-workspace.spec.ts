@@ -16,7 +16,7 @@ for (const locale of ["zh-CN", "en"] as const) {
       await page.goto(`/settings/${section}`);
       await expect(page.locator(".settings-tabs [aria-current=page]")).toHaveCount(1);
       await expect(page.locator(".settings-main .drawer-card:visible").first()).toBeVisible();
-      await expect(page.locator(".settings-loading, .skeleton")).toHaveCount(0);
+      await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
       for (const panel of subpages.length ? subpages : [""]) {
         if (panel) await page.locator(`#settings-tab-${panel}`).click();
         if (panel === "resources") {
@@ -50,7 +50,7 @@ test("panel URL, keyboard navigation and fixed sidebar preserve context", async 
   await expect(page.getByRole("tab",{name:"Resource selection",exact:true})).toHaveAttribute("aria-selected","true");
   await page.reload();
   await expect(page.getByRole("tab",{name:"Resource selection",exact:true})).toHaveAttribute("aria-selected","true");
-  await expect(page.locator(".settings-loading")).toHaveCount(0);
+  await expect(page.locator(".loading-indicator:visible")).toHaveCount(0);
   await page.getByLabel("Enable rule chain",{exact:true}).check();
   const expand = page.locator(".torrent-rules__expand");
   if (await expand.getAttribute("aria-expanded") === "false") await expand.click();
