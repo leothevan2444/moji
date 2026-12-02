@@ -3,16 +3,19 @@ import {test,homeOverview} from './fixtures';
 
 const tasks=Array.from({length:16},(_,i)=>({...homeOverview.activeTasks[0],id:`sort-${i+1}`,code:`ABC-${i+1}`,stage:'DOWNLOADING',stageStatus:'RUNNING',progress:(i+1)/20,createdAt:new Date(Date.UTC(2026,0,i+1)).toISOString(),releaseDate:i<3?null:`2025-01-${String(i+1).padStart(2,'0')}`}));
 const actors=[
- {id:'a',name:'Actor 10',created:'2020-01-01',sceneCount:10,checked:'2025-01-01'},
- {id:'b',name:'Actor 2',created:'2025-01-01',sceneCount:2,checked:null},
- {id:'c',name:'Actor 1',created:null,sceneCount:0,checked:'2026-01-01'},
+ {id:'a',name:'Actor 10',created:'2020-01-01',sceneCount:10,activity:0},
+ {id:'b',name:'Actor 2',created:'2025-01-01',sceneCount:2,activity:null},
+ {id:'c',name:'Actor 1',created:null,sceneCount:0,activity:1.5},
 ].map(actor=>({...actor,aliasList:[],favorite:false,subscribed:false,imagePath:null}));
 const performerWorkspace=({options}:{options?:{sort?:string;direction?:string}})=>{
  const items=[...actors].sort((a,b)=>{
   const field=options?.sort??'NAME';let value=0;
   if(field==='SCENE_COUNT')value=a.sceneCount-b.sceneCount;
-  else if(field==='CREATED'||field==='LAST_CHECKED'){
-   const x=field==='CREATED'?a.created:a.checked,y=field==='CREATED'?b.created:b.checked;
+  else if(field==='ACTIVITY'){
+   if((a.activity!=null)!==(b.activity!=null))return a.activity!=null?-1:1;
+   value=(a.activity??0)-(b.activity??0);
+  }else if(field==='CREATED'){
+   const x=a.created,y=b.created;
    if(Boolean(x)!==Boolean(y))return x?-1:1;
    value=(x??'').localeCompare(y??'');
   }else value=a.name.localeCompare(b.name,'en',{numeric:true});
@@ -53,16 +56,16 @@ test('task sort field and direction persist independently and grouping stays in 
  await page.locator('.workspace-toolbar').screenshot({path:info.outputPath('task-sort-controls.png')});
 });
 
-test('performers use name ascending by default and keep unknown dates last in either direction',async({page},info)=>{
+test('performers use name ascending by default and keep unknown values last in either direction',async({page},info)=>{
  await page.goto('/performers');const cards=page.locator('.profile-card');
  await expect(cards.first()).toContainText('Actor 1');
  const sort=page.getByRole('combobox',{name:'Sort'});
  await sort.selectOption('created');await expect(cards.first()).toContainText('Actor 10');await expect(cards.last()).toContainText('Actor 1');
  await page.getByRole('button',{name:'Creation time: Ascending; switch to Descending'}).click();
  await expect(cards.first()).toContainText('Actor 2');await expect(cards.last()).toContainText('Actor 1');
- await sort.selectOption('last_checked');await expect(cards.first()).toContainText('Actor 1');await expect(cards.last()).toContainText('Actor 2');
- await page.getByRole('button',{name:'Last check time: Descending; switch to Ascending'}).click();
+ await sort.selectOption('activity');await expect(cards.first()).toContainText('Actor 1');await expect(cards.last()).toContainText('Actor 2');
+ await page.getByRole('button',{name:'Activity: Descending; switch to Ascending'}).click();
  await expect(cards.first()).toContainText('Actor 10');await expect(cards.last()).toContainText('Actor 2');
- await page.reload();await expect(sort).toHaveValue('last_checked');await expect(page.getByRole('button',{name:'Last check time: Ascending; switch to Descending'})).toBeVisible();
+ await page.reload();await expect(sort).toHaveValue('activity');await expect(page.getByRole('button',{name:'Activity: Ascending; switch to Descending'})).toBeVisible();
  await page.locator('.workspace-toolbar').screenshot({path:info.outputPath('performer-sort-controls.png')});
 });

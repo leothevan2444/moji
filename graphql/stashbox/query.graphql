@@ -221,3 +221,23 @@ query GetVersion {
     version
   }
 }
+
+# Trending cards deliberately exclude full performer profiles and scene catalogs.
+fragment TrendingSceneFragment on Scene {
+  id
+  title
+  code
+  duration
+  date
+  urls { url }
+  images { url }
+  studio { name }
+  performers { performer { name } }
+}
+
+query QueryTrendingScenes($input: SceneQueryInput!) {
+  queryScenes(input: $input) {
+    count
+    scenes { ...TrendingSceneFragment }
+  }
+}

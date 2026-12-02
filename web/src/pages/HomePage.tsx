@@ -65,7 +65,7 @@ export function HomePage(props: HomePageProps) {
     { key: "waiting", count: overview?.waiting, to: "/tasks?status=waiting", tone: "waiting" },
     { key: "completed", count: overview?.completedLast24Hours, to: "/tasks?status=completed&completedWithin=24h", tone: "completed" },
     { key: "review", count: props.releaseSummary?.pendingCount, to: reviewHref(location), tone: "active" },
-    { key: "upcoming", count: props.releaseSummary?.upcomingCount, to: "/discover?section=upcoming", tone: "waiting" }
+    { key: "upcoming", count: props.releaseSummary?.upcomingCount, to: "/?upcoming=1", tone: "waiting" }
   ];
   const unconfigured = status ? (["stash", "qbittorrent"] as const).filter(service => !status[service].configured) : [];
   const needsSetup = Boolean(status && (!status.ingest?.configured || unconfigured.length));

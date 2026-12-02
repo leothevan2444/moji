@@ -6,7 +6,7 @@ Performers are read from Stash. Moji saves subscription markers in Stash custom 
 
 Search matches Stash performer names and aliases. Open a performer to see Stash details, the preferred StashBox match, subscription health, release counts, and a deduplicated scene list built from Stash and StashBox.
 
-Filter the complete list by subscribed performers, Stash favorites, pending reviews, or subscribed performers with failed latest checks. Sort by name, scene count, or most recent check. Filters and sorting are saved in the URL. The pending-review filter also includes performers who are no longer subscribed.
+Filter the complete list by subscribed performers, Stash favorites, pending reviews, or subscribed performers with failed latest checks. Sort by name, creation time, scene count in Stash, or activity. Activity sorts by its numeric value in ascending or descending order, with unavailable ratings always last. Filters and sorting are saved in the URL. The pending-review filter also includes performers who are no longer subscribed.
 
 Enter selection mode to select performers with checkboxes. Selections persist across pages, searches, and filters; the action bar reports selections outside the current page. Exiting selection mode clears them. Performer names, subscription buttons, and check buttons support independent keyboard operation.
 

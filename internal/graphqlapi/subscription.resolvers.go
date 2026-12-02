@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"time"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	"github.com/leothevan2444/moji/internal/performer"
@@ -245,30 +244,32 @@ func (r *queryResolver) PerformerWorkspace(ctx context.Context, search *string, 
 		}
 	}
 	counts := performerFilterCounts(items, subscribed, reviews, needle, reviewsKnown)
-	var checks map[string]time.Time
-	if options != nil && options.Sort != nil && *options.Sort == model.PerformerListSortLastChecked {
-		if service, ok := r.PerformerSubscription.(performerCheckTimes); ok {
-			ids := make([]string, 0, len(items))
-			for _, item := range items {
-				ids = append(ids, item.ID)
+	observations := map[string]subscription.ActivityState{}
+	source, hasActivity := r.PerformerSubscription.(performerActivitySource)
+	activitySort := options != nil && options.Sort != nil && *options.Sort == model.PerformerListSortActivity
+	if activitySort && hasActivity {
+		ids := make([]string, 0, len(items))
+		for _, item := range items {
+			ids = append(ids, item.ID)
+		}
+		for start := 0; start < len(ids); start += subscription.MaxPerformerBatchSize {
+			batch, loadErr := source.PerformerActivities(ctx, ids[start:min(start+subscription.MaxPerformerBatchSize, len(ids))])
+			if loadErr != nil {
+				return nil, loadErr
 			}
-			checks, err = service.PerformerCheckTimes(ctx, ids)
-			if err != nil {
-				return nil, err
+			for id, activity := range batch {
+				observations[id] = activity
 			}
 		}
 	}
-	items = filterAndSortPerformers(items, subscribed, reviews, options, checks)
+	items = filterAndSortPerformers(items, subscribed, reviews, options, observations)
 	visible := buildStashPerformerPage(items, needle, page, pageSize)
 	activities := make([]*model.PerformerActivity, 0, len(visible.Items))
 	ids := make([]string, 0, len(visible.Items))
 	for _, actor := range visible.Items {
 		ids = append(ids, actor.ID)
 	}
-	observations := map[string]subscription.ActivityState{}
-	if source, ok := r.PerformerSubscription.(interface {
-		PerformerActivities(context.Context, []string) (map[string]subscription.ActivityState, error)
-	}); ok {
+	if !activitySort && hasActivity {
 		observations, err = source.PerformerActivities(ctx, ids)
 		if err != nil {
 			return nil, err

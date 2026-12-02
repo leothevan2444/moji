@@ -30,7 +30,7 @@ export const INDEXER_SORT_OPTIONS: ReadonlyArray<{ value: TorrentSearchSort; lab
 
 /** placeholder 轮播文案。聚焦输入框时会停止轮播，避免抖动。 */
 export const SEARCH_PLACEHOLDERS: readonly string[] = [
-  "discoverUi.placeholders.first", "discoverUi.placeholders.second", "discoverUi.placeholders.third", "discoverUi.placeholders.fourth"
+  "discoverUi.placeholders.first", "discoverUi.placeholders.second", "discoverUi.placeholders.third"
 ];
 
 /**

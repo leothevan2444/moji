@@ -48,7 +48,7 @@ describe("performer search params", () => {
   });
 
   it("round trips shareable list and scene state", () => {
-    const state = parsePerformerSearchParams(new URLSearchParams("q=a&filter=review&sort=last_checked&page=2&sceneQ=b&source=stashbox&library=not-in-library&cast=solo&scenePage=3"));
+    const state = parsePerformerSearchParams(new URLSearchParams("q=a&filter=review&sort=activity&page=2&sceneQ=b&source=stashbox&library=not-in-library&cast=solo&scenePage=3"));
     expect(parsePerformerSearchParams(serializePerformerSearchParams(state))).toEqual(state);
   });
 });

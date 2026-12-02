@@ -30,7 +30,7 @@ enum PerformerListSort {
   NAME
   CREATED
   SCENE_COUNT
-  LAST_CHECKED
+  ACTIVITY
 }
 
 input PerformerListOptions {

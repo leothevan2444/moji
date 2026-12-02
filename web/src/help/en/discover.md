@@ -22,10 +22,16 @@ Choose **Get download link** to acquire a resource without creating a task. Once
 
 ## Upcoming releases
 
-Below Search, upcoming releases found for subscribed performers are ordered by expected date. **View all** provides code/title search, performer filters and 7/30-day windows. Filters are preserved in the URL.
+Open the independent browser from the **Upcoming releases** card on Home. Search by code/title, filter by performer or 7/30-day windows, and sort by release date or title. Filters, sorting and paging are preserved in the URL. Closing the browser returns to Home.
 
 Unreleased films do not create download tasks or search indexers. On the release date, Moji checks current metadata and policy before downloading, requesting review or skipping the release. Changed dates reschedule checks; unavailable sources retain their last confirmed information. Records without any currently subscribed performer are hidden and paused.
 
 Open a film for a player-style detail view, source link and refresh action. Trailers are not connected yet. Updating before release does not create a task; updating on or after release can start processing according to policy. Manual updates remain available. This list contains releases found by subscription checks, rather than a guaranteed complete catalog. Run a performer check if necessary.
 
 Dates follow the Moji runtime system timezone by default, including a container’s TZ. Select a timezone under **Settings > System > General** or with YAML `system.timezone`. An empty value or `auto` follows the system. Browser timezones do not change eligibility. A specified resource also requires a confirmed StashBox film and uses that film’s date to validate release eligibility.
+
+## Trending scenes
+
+Below Search, browse the selected StashBox source’s trending scenes in upstream ranking order. Cards adapt to the available width, initially showing two rows with up to twelve films. Use the down arrow below the cards to load more. Sources follow their configured order, with the first selected by default. Pages from the same source share a 30-minute cache lifetime. If the ranking has changed when loading more, browsing restarts from the first page. Rankings are kept separate between sources. Retry or choose another source when a query is unsupported or unavailable. Trending does not guarantee an available download resource. Use the download icon at the top right of a card to confirm the film and create a task. An arrow opens an existing task; a check mark indicates a film already in the library. Clicking the cover or title does not create a task.
+
+**Create task** offers **By film** and **Use a resource**. Choose a film to let Moji find a resource, or paste a magnet/torrent download link, match the film and confirm the relationship to use that resource.

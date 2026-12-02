@@ -18,7 +18,8 @@ type testClientFactory struct {
 func (f testClientFactory) NewClient(stash.StashBoxEndpoint) metadata.Client { return f.client }
 
 type testStashBoxClient struct {
-	scenes []*stashboxgraphql.SceneFragment
+	scenes   []*stashboxgraphql.SceneFragment
+	trending func(context.Context, stashboxgraphql.SceneQueryInput) (stashboxpkg.TrendingPage, error)
 }
 
 func (testStashBoxClient) FindPerformerByID(context.Context, string) (*stashboxgraphql.PerformerFragment, error) {
@@ -41,8 +42,14 @@ func (testStashBoxClient) QueryScenes(context.Context, stashboxgraphql.SceneQuer
 	return nil, nil
 }
 
-func (testStashBoxClient) QueryScenesPage(context.Context, stashboxgraphql.SceneQueryInput) (stashboxpkg.ScenePage, error) {
+func (c testStashBoxClient) QueryScenesPage(context.Context, stashboxgraphql.SceneQueryInput) (stashboxpkg.ScenePage, error) {
 	return stashboxpkg.ScenePage{}, nil
+}
+func (c testStashBoxClient) QueryTrendingScenesPage(ctx context.Context, input stashboxgraphql.SceneQueryInput) (stashboxpkg.TrendingPage, error) {
+	if c.trending != nil {
+		return c.trending(ctx, input)
+	}
+	return stashboxpkg.TrendingPage{}, nil
 }
 
 type testTaskCreator struct {

@@ -27,6 +27,8 @@ type UpcomingRelease struct {
 }
 type UpcomingQuery struct {
 	Search, PerformerID, Before string
+	Sort                        string
+	Descending                  bool
 	Page, PageSize, Days        int
 }
 type UpcomingPage struct {
@@ -123,8 +125,15 @@ func (s *MemoryStore) QueryUpcoming(_ context.Context, q UpcomingQuery, ids []st
 		records = append(records, cloneUpcoming(r))
 	}
 	sort.Slice(records, func(i, j int) bool {
-		if records[i].Release.Date != records[j].Release.Date {
-			return records[i].Release.Date < records[j].Release.Date
+		left, right := records[i].Release.Date, records[j].Release.Date
+		if q.Sort == "TITLE" {
+			left, right = records[i].Release.Title, records[j].Release.Title
+		}
+		if left != right {
+			if q.Descending {
+				return left > right
+			}
+			return left < right
 		}
 		return records[i].Release.Key < records[j].Release.Key
 	})
@@ -270,7 +279,15 @@ func (s *SQLiteStore) QueryUpcoming(ctx context.Context, q UpcomingQuery, ids []
 		return page, err
 	}
 	page.TotalPages = (page.TotalCount + q.PageSize - 1) / q.PageSize
-	query, args, err = sqlx.In("SELECT record_json,revision FROM subscription_upcoming_releases u WHERE "+where+" ORDER BY release_date,release_key LIMIT ? OFFSET ?", append(values, q.PageSize, (q.Page-1)*q.PageSize)...)
+	order := "u.release_date"
+	if q.Sort == "TITLE" {
+		order = "u.title"
+	}
+	if q.Descending {
+		order += " DESC"
+	}
+	order += ",u.release_key"
+	query, args, err = sqlx.In("SELECT record_json,revision FROM subscription_upcoming_releases u WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?", append(values, q.PageSize, (q.Page-1)*q.PageSize)...)
 	if err != nil {
 		return page, err
 	}

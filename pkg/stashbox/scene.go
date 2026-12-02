@@ -42,3 +42,17 @@ func (c *Client) FindSceneByID(ctx context.Context, id string) (*graphql.SceneFr
 	}
 	return resp.FindScene, nil
 }
+
+// TrendingPage contains only the metadata needed by trending cards.
+type TrendingPage struct {
+	Scenes []*graphql.TrendingSceneFragment
+	Count  int
+}
+
+func (c *Client) QueryTrendingScenesPage(ctx context.Context, input graphql.SceneQueryInput) (TrendingPage, error) {
+	result, err := c.graphql.QueryTrendingScenes(ctx, input)
+	if err != nil {
+		return TrendingPage{}, err
+	}
+	return TrendingPage{Scenes: result.QueryScenes.Scenes, Count: result.QueryScenes.Count}, nil
+}

@@ -293,3 +293,10 @@ mutation CreateIngestTag($input: TagCreateInput!) { tagCreate(input: $input) { i
 mutation SaveIngestScene($input: SceneUpdateInput!) {
   sceneUpdate(input: $input) { id }
 }
+
+query SceneLibraryIdentities($scene_filter: SceneFilterType!, $filter: FindFilterType!) {
+  findScenes(scene_filter: $scene_filter, filter: $filter) {
+    count
+    scenes { stash_ids { endpoint stash_id } }
+  }
+}

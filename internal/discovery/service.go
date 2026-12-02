@@ -5,6 +5,8 @@ import (
 	"errors"
 	"sort"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/metadata"
@@ -43,13 +45,17 @@ type TaskCreator interface {
 type ImageProxy func(context.Context, string, string) string
 
 type Service struct {
-	metadata *metadata.Service
-	tasks    TaskCreator
-	images   ImageProxy
+	metadata        *metadata.Service
+	tasks           TaskCreator
+	images          ImageProxy
+	trendingMu      sync.Mutex
+	trendingCache   map[string]trendingEntry
+	trendingSources map[string]*trendingSourceState
+	now             func() time.Time
 }
 
 func NewService(source *metadata.Service, tasks TaskCreator, images ImageProxy) *Service {
-	return &Service{metadata: source, tasks: tasks, images: images}
+	return &Service{metadata: source, tasks: tasks, images: images, trendingCache: make(map[string]trendingEntry), trendingSources: make(map[string]*trendingSourceState), now: time.Now}
 }
 
 func (s *Service) Search(ctx context.Context, query string, limit int, sortBy Sort) (Page, error) {

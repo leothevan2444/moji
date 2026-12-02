@@ -32,6 +32,10 @@ type TorrentClient interface {
 	DeleteTorrents(ctx context.Context, hashes []string, deleteFiles bool) error
 }
 
+type SceneLibraryReader interface {
+	ScenesInLibrary(context.Context, string, []string) (map[string]bool, error)
+}
+
 type StashService interface {
 	MetadataScan(ctx context.Context, req stashsync.ScanRequest) (string, error)
 	FindJob(ctx context.Context, id string) (*stashsync.Job, error)
@@ -355,6 +359,7 @@ type Resolver struct {
 	Stash                            StashService
 	Performer                        PerformerService
 	Discovery                        DiscoveryService
+	SceneLibrary                     SceneLibraryReader
 	PerformerSubscription            SubscriptionService
 	TaskEventSource                  taskruntime.TaskEventSource
 	ServiceStatusEventSource         stats.ServiceStatusEventSource

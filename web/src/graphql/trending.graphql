@@ -1,0 +1,7 @@
+fragment TrendingPageFields on TrendingSceneConnection {
+    batchId page totalPages
+    items { key taskId inLibrary sceneId stashBoxEndpoint stashBoxName title durationSeconds code date studioName imageUrl url performerNames derivedQuery }
+}
+query TrendingScenes($input: TrendingScenesInput!) {
+ trendingScenes(input: $input) { ...TrendingPageFields }
+}

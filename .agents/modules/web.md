@@ -12,7 +12,7 @@
 | `/tasks`、`/tasks/:taskId`、`/tasks/:taskId/resolve` | 有界列表、详情、人工寻源与处理台 |
 | `/performers`、`/performers/:performerId` | 演员、订阅、检查、跨页选片 |
 | 当前页面 `?review=1` | 全局下载复核弹窗，`review.*` 参数保存弹窗筛选与影片详情，不属于演员子路由 |
-| `/discover` | StashBox 影片、统一索引搜索与待发行 |
+| `/discover` | StashBox 影片／资源搜索、按来源浏览近期热门 |
 | `/stats` | 统计 |
 | `/settings/:section` | indexers/downloader/stash/tasks/system/logs/about；默认 indexers；旧 connections/ingest/automation 重定向 |
 | 帮助、种子列表、数据库性能 | 共享抽屉；性能入口受已保存开发者模式控制 |
@@ -93,7 +93,7 @@ TaskDetail 通过 TaskSummary 将影片封面、简要资料、任务状态和�
 
 ## 待发行、日志与文案
 
-待发行 `section=upcoming` 与 upcomingSearch/Performer/Days/Page 恢复筛选。卡片/详情复用 SceneArtwork、现有影片卡与 Drawer media，16:9 封面；无下载按钮、预告片未接入。状态来自服务端持久 upcomingState，已入库/已有任务优先，未来影片不进入可选集合；只移除当前页已确认不合资格项，其他跨页选择保留。相对天数基于服务端 today/effectiveTimezone。
+待发行仅通过主页统计卡片打开 `/?upcoming=1` 独立窗口，以 upcomingSearch/Performer/Days/Sort/Direction/Page/PageSize 恢复筛选排序分页，关闭时移除这些参数。卡片/详情复用 SceneArtwork、现有影片卡与 Drawer media，16:9 封面；无下载按钮、预告片未接入。状态来自服务端持久 upcomingState，已入库/已有任务优先，未来影片不进入可选集合；只移除当前页已确认不合资格项，其他跨页选择保留。相对天数基于服务端 today/effectiveTimezone。
 
 日志显式读取期间显示加载，重连补读保留当前行并静默更新，不提示发现新日志；最近 200 条按旧到新；上滚离底超过 24px 或暂停时冻结显示，后台缓存继续更新，恢复回底。切换级别重置跟随，复制当前顺序，下载是活动文件全部级别；不是历史文件查询。路径/轮转见[运维](operations.md)。
 

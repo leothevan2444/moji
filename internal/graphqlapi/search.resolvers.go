@@ -12,6 +12,11 @@ import (
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 )
 
+// RefreshTrendingScenes is the resolver for the refreshTrendingScenes field.
+func (r *mutationResolver) RefreshTrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error) {
+	return r.trendingScenes(ctx, input, true)
+}
+
 // QueueDiscoveredScene is the resolver for the queueDiscoveredScene field.
 func (r *mutationResolver) QueueDiscoveredScene(ctx context.Context, input model.QueueDiscoveredSceneInput) (*model.Task, error) {
 	if r.Discovery == nil {
@@ -46,4 +51,9 @@ func (r *queryResolver) DiscoverScenes(ctx context.Context, input model.Discover
 		return nil, err
 	}
 	return discoveredScenePageToModel(page), nil
+}
+
+// TrendingScenes is the resolver for the trendingScenes field.
+func (r *queryResolver) TrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error) {
+	return r.trendingScenes(ctx, input, false)
 }

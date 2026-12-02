@@ -6,11 +6,11 @@ import type { DiscoverScenesDocumentQuery } from "../../graphql/generated/graphq
 import { useTranslation } from "react-i18next";
 type DiscoverResult = DiscoverScenesDocumentQuery["discoverScenes"]["items"][number];
 interface DiscoveryDrawerProps {
- query:string; searching:boolean;error:Error|null;pendingAddId:string|null;
+ query:string; searching:boolean;error:Error|null;
  discoverItems:DiscoverResult[];hasAnyResults:boolean;usedStashBoxName?:string|null;
- onQueueDiscovered:(result:DiscoverResult)=>void;onTryIndexers:()=>void;
+ onChooseFilm:(result:DiscoverResult)=>void;onTryIndexers:()=>void;
 }
-export function DiscoveryDrawer({query,searching,error,pendingAddId,discoverItems,hasAnyResults,usedStashBoxName,onQueueDiscovered,onTryIndexers}:DiscoveryDrawerProps){
+export function DiscoveryDrawer({query,searching,error,discoverItems,hasAnyResults,usedStashBoxName,onChooseFilm,onTryIndexers}:DiscoveryDrawerProps){
  const {t}=useTranslation();
  return <>
  {error?<p className="inline-error">{error.message}</p>:null}
@@ -78,10 +78,10 @@ export function DiscoveryDrawer({query,searching,error,pendingAddId,discoverItem
                     ) : null}
                     <button
                       type="button"
-                      onClick={() => onQueueDiscovered(result)}
-                      disabled={pendingAddId === result.key}
+                      onClick={() => onChooseFilm(result)}
+                      disabled={!result.code}
                     >
-                      {pendingAddId === result.key ? t("discoverUi.result.queueing") : t("discoverUi.result.queue")}
+                      {t("filmCreation.create")}
                     </button>
                   </div>
                 </div>

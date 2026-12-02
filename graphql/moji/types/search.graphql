@@ -6,6 +6,8 @@ extend type Query {
 }
 
 extend type Mutation {
+  "Refresh one configured source ranking directly from StashBox"
+  refreshTrendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
   "Queue a discovered StashBox scene into the standard download workflow"
   queueDiscoveredScene(input: QueueDiscoveredSceneInput!): Task!
 }
@@ -33,6 +35,8 @@ type DiscoverSceneConnection {
 
 type DiscoveredScene {
   key: ID!
+  taskId: ID
+  inLibrary: Boolean
   sceneId: ID!
   stashBoxEndpoint: String!
   stashBoxName: String!
@@ -50,4 +54,23 @@ type DiscoveredScene {
 input QueueDiscoveredSceneInput {
   sceneId: ID!
   stashBoxEndpoint: String!
+}
+
+extend type Query {
+  "Browse one configured StashBox site's upstream trending ranking"
+  trendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
+}
+input TrendingScenesInput {
+  endpoint: String
+  page: Int = 1
+  pageSize: Int = 24
+}
+type TrendingSceneConnection {
+  batchId: ID!
+  items: [DiscoveredScene!]!
+  source: MatchedStashBox
+  page: Int!
+  pageSize: Int!
+  totalCount: Int!
+  totalPages: Int!
 }

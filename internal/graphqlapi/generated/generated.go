@@ -129,12 +129,14 @@ type ComplexityRoot struct {
 		DerivedQuery     func(childComplexity int) int
 		DurationSeconds  func(childComplexity int) int
 		ImageURL         func(childComplexity int) int
+		InLibrary        func(childComplexity int) int
 		Key              func(childComplexity int) int
 		PerformerNames   func(childComplexity int) int
 		SceneID          func(childComplexity int) int
 		StashBoxEndpoint func(childComplexity int) int
 		StashBoxName     func(childComplexity int) int
 		StudioName       func(childComplexity int) int
+		TaskID           func(childComplexity int) int
 		Title            func(childComplexity int) int
 		URL              func(childComplexity int) int
 	}
@@ -702,6 +704,7 @@ type ComplexityRoot struct {
 		RefreshSubscribedPerformer          func(childComplexity int, stashPerformerID string) int
 		RefreshSubscribedPerformers         func(childComplexity int, ids []string) int
 		RefreshSubscriptionsNow             func(childComplexity int) int
+		RefreshTrendingScenes               func(childComplexity int, input model.TrendingScenesInput) int
 		RefreshUpcomingRelease              func(childComplexity int, key string) int
 		RemoveBuiltinIndexer                func(childComplexity int, id string, expectedRevision string) int
 		ReorderIndexers                     func(childComplexity int, expectedRevision string, ids []string) int
@@ -920,6 +923,7 @@ type ComplexityRoot struct {
 		Tasks                         func(childComplexity int) int
 		TorrentPieces                 func(childComplexity int, hash string) int
 		TorrentSearch                 func(childComplexity int, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string) int
+		TrendingScenes                func(childComplexity int, input model.TrendingScenesInput) int
 		UpcomingReleases              func(childComplexity int, input model.UpcomingReleaseQueryInput) int
 		Version                       func(childComplexity int) int
 	}
@@ -1678,6 +1682,16 @@ type ComplexityRoot struct {
 		Action func(childComplexity int) int
 	}
 
+	TrendingSceneConnection struct {
+		BatchID    func(childComplexity int) int
+		Items      func(childComplexity int) int
+		Page       func(childComplexity int) int
+		PageSize   func(childComplexity int) int
+		Source     func(childComplexity int) int
+		TotalCount func(childComplexity int) int
+		TotalPages func(childComplexity int) int
+	}
+
 	UpcomingPerformer struct {
 		ID   func(childComplexity int) int
 		Name func(childComplexity int) int
@@ -1750,6 +1764,7 @@ type MutationResolver interface {
 	RefreshJackettIndexers(ctx context.Context) (*model.IndexerInstances, error)
 	UpdateIndexerNetwork(ctx context.Context, expectedRevision string, input model.IndexerNetworkPatchInput) (*model.IndexerNetworkSettings, error)
 	ProcessReleaseReviews(ctx context.Context, input model.ProcessReleaseReviewsInput) (*model.ReleaseReviewPayload, error)
+	RefreshTrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error)
 	QueueDiscoveredScene(ctx context.Context, input model.QueueDiscoveredSceneInput) (*model.Task, error)
 	TestServiceConnection(ctx context.Context, input model.TestServiceConnectionInput) (*model.ServiceConnectionTestResult, error)
 	PatchSettings(ctx context.Context, input model.SettingsPatchInput) (*model.Settings, error)
@@ -1807,6 +1822,7 @@ type QueryResolver interface {
 	ReleaseWorkSummary(ctx context.Context) (*model.ReleaseWorkSummary, error)
 	ReleaseReviews(ctx context.Context, input model.ReleaseReviewQueryInput) (*model.ReleaseReviewConnection, error)
 	DiscoverScenes(ctx context.Context, input model.DiscoverScenesInput) (*model.DiscoverSceneConnection, error)
+	TrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error)
 	Settings(ctx context.Context) (*model.Settings, error)
 	SettingsStatus(ctx context.Context) (*model.SettingsStatus, error)
 	StashJob(ctx context.Context, id string) (*model.StashJob, error)
@@ -2249,6 +2265,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.DiscoveredScene.ImageURL(childComplexity), true
 
+	case "DiscoveredScene.inLibrary":
+		if e.complexity.DiscoveredScene.InLibrary == nil {
+			break
+		}
+
+		return e.complexity.DiscoveredScene.InLibrary(childComplexity), true
+
 	case "DiscoveredScene.key":
 		if e.complexity.DiscoveredScene.Key == nil {
 			break
@@ -2290,6 +2313,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DiscoveredScene.StudioName(childComplexity), true
+
+	case "DiscoveredScene.taskId":
+		if e.complexity.DiscoveredScene.TaskID == nil {
+			break
+		}
+
+		return e.complexity.DiscoveredScene.TaskID(childComplexity), true
 
 	case "DiscoveredScene.title":
 		if e.complexity.DiscoveredScene.Title == nil {
@@ -5257,6 +5287,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Mutation.RefreshSubscriptionsNow(childComplexity), true
 
+	case "Mutation.refreshTrendingScenes":
+		if e.complexity.Mutation.RefreshTrendingScenes == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_refreshTrendingScenes_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.RefreshTrendingScenes(childComplexity, args["input"].(model.TrendingScenesInput)), true
+
 	case "Mutation.refreshUpcomingRelease":
 		if e.complexity.Mutation.RefreshUpcomingRelease == nil {
 			break
@@ -6755,6 +6797,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.TorrentSearch(childComplexity, args["id"].(string), args["offset"].(*int), args["limit"].(*int), args["sortBy"].(*model.TorrentSearchSort), args["instanceId"].(*string), args["candidateQuery"].(*string)), true
+
+	case "Query.trendingScenes":
+		if e.complexity.Query.TrendingScenes == nil {
+			break
+		}
+
+		args, err := ec.field_Query_trendingScenes_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.TrendingScenes(childComplexity, args["input"].(model.TrendingScenesInput)), true
 
 	case "Query.upcomingReleases":
 		if e.complexity.Query.UpcomingReleases == nil {
@@ -10593,6 +10647,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.TransferIngestSettings.Action(childComplexity), true
 
+	case "TrendingSceneConnection.batchId":
+		if e.complexity.TrendingSceneConnection.BatchID == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.BatchID(childComplexity), true
+
+	case "TrendingSceneConnection.items":
+		if e.complexity.TrendingSceneConnection.Items == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.Items(childComplexity), true
+
+	case "TrendingSceneConnection.page":
+		if e.complexity.TrendingSceneConnection.Page == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.Page(childComplexity), true
+
+	case "TrendingSceneConnection.pageSize":
+		if e.complexity.TrendingSceneConnection.PageSize == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.PageSize(childComplexity), true
+
+	case "TrendingSceneConnection.source":
+		if e.complexity.TrendingSceneConnection.Source == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.Source(childComplexity), true
+
+	case "TrendingSceneConnection.totalCount":
+		if e.complexity.TrendingSceneConnection.TotalCount == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.TotalCount(childComplexity), true
+
+	case "TrendingSceneConnection.totalPages":
+		if e.complexity.TrendingSceneConnection.TotalPages == nil {
+			break
+		}
+
+		return e.complexity.TrendingSceneConnection.TotalPages(childComplexity), true
+
 	case "UpcomingPerformer.id":
 		if e.complexity.UpcomingPerformer.ID == nil {
 			break
@@ -10816,6 +10919,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputTorrentSelectionSettingsInput,
 		ec.unmarshalInputTransferIngestSettingsInput,
 		ec.unmarshalInputTransferPatchInput,
+		ec.unmarshalInputTrendingScenesInput,
 		ec.unmarshalInputUpcomingReleaseQueryInput,
 		ec.unmarshalInputUpdateAutomationSettingsInput,
 		ec.unmarshalInputUpdateIngestSettingsInput,
@@ -11772,6 +11876,8 @@ type ReleaseReviewPayload {
 }
 
 extend type Mutation {
+  "Refresh one configured source ranking directly from StashBox"
+  refreshTrendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
   "Queue a discovered StashBox scene into the standard download workflow"
   queueDiscoveredScene(input: QueueDiscoveredSceneInput!): Task!
 }
@@ -11799,6 +11905,8 @@ type DiscoverSceneConnection {
 
 type DiscoveredScene {
   key: ID!
+  taskId: ID
+  inLibrary: Boolean
   sceneId: ID!
   stashBoxEndpoint: String!
   stashBoxName: String!
@@ -11816,6 +11924,25 @@ type DiscoveredScene {
 input QueueDiscoveredSceneInput {
   sceneId: ID!
   stashBoxEndpoint: String!
+}
+
+extend type Query {
+  "Browse one configured StashBox site's upstream trending ranking"
+  trendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
+}
+input TrendingScenesInput {
+  endpoint: String
+  page: Int = 1
+  pageSize: Int = 24
+}
+type TrendingSceneConnection {
+  batchId: ID!
+  items: [DiscoveredScene!]!
+  source: MatchedStashBox
+  page: Int!
+  pageSize: Int!
+  totalCount: Int!
+  totalPages: Int!
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/service_status_events.graphql", Input: `enum ExternalService {
@@ -12472,7 +12599,7 @@ enum PerformerListSort {
   NAME
   CREATED
   SCENE_COUNT
-  LAST_CHECKED
+  ACTIVITY
 }
 
 input PerformerListOptions {
@@ -13387,7 +13514,10 @@ input ResolveTaskSourcingCandidateInput {
 extend type Mutation {
   refreshUpcomingRelease(key: ID!): UpcomingRelease!
 }
+enum UpcomingReleaseSort { DATE TITLE }
 input UpcomingReleaseQueryInput {
+  sort: UpcomingReleaseSort = DATE
+  direction: SortDirection = ASC
   search: String
   performerId: ID
   days: Int
@@ -14227,6 +14357,34 @@ func (ec *executionContext) field_Mutation_refreshSubscribedPerformers_argsIds(
 	}
 
 	var zeroVal []string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_refreshTrendingScenes_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_refreshTrendingScenes_argsInput(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_refreshTrendingScenes_argsInput(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (model.TrendingScenesInput, error) {
+	if _, ok := rawArgs["input"]; !ok {
+		var zeroVal model.TrendingScenesInput
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
+	if tmp, ok := rawArgs["input"]; ok {
+		return ec.unmarshalNTrendingScenesInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingScenesInput(ctx, tmp)
+	}
+
+	var zeroVal model.TrendingScenesInput
 	return zeroVal, nil
 }
 
@@ -16773,6 +16931,34 @@ func (ec *executionContext) field_Query_torrentSearch_argsCandidateQuery(
 	return zeroVal, nil
 }
 
+func (ec *executionContext) field_Query_trendingScenes_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Query_trendingScenes_argsInput(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Query_trendingScenes_argsInput(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (model.TrendingScenesInput, error) {
+	if _, ok := rawArgs["input"]; !ok {
+		var zeroVal model.TrendingScenesInput
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
+	if tmp, ok := rawArgs["input"]; ok {
+		return ec.unmarshalNTrendingScenesInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingScenesInput(ctx, tmp)
+	}
+
+	var zeroVal model.TrendingScenesInput
+	return zeroVal, nil
+}
+
 func (ec *executionContext) field_Query_upcomingReleases_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -19174,6 +19360,10 @@ func (ec *executionContext) fieldContext_DiscoverSceneConnection_items(_ context
 			switch field.Name {
 			case "key":
 				return ec.fieldContext_DiscoveredScene_key(ctx, field)
+			case "taskId":
+				return ec.fieldContext_DiscoveredScene_taskId(ctx, field)
+			case "inLibrary":
+				return ec.fieldContext_DiscoveredScene_inLibrary(ctx, field)
 			case "sceneId":
 				return ec.fieldContext_DiscoveredScene_sceneId(ctx, field)
 			case "stashBoxEndpoint":
@@ -19383,6 +19573,88 @@ func (ec *executionContext) fieldContext_DiscoveredScene_key(_ context.Context, 
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiscoveredScene_taskId(ctx context.Context, field graphql.CollectedField, obj *model.DiscoveredScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiscoveredScene_taskId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TaskID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOID2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiscoveredScene_taskId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiscoveredScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiscoveredScene_inLibrary(ctx context.Context, field graphql.CollectedField, obj *model.DiscoveredScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiscoveredScene_inLibrary(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.InLibrary, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiscoveredScene_inLibrary(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiscoveredScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
 		},
 	}
 	return fc, nil
@@ -40711,6 +40983,77 @@ func (ec *executionContext) fieldContext_Mutation_processReleaseReviews(ctx cont
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_refreshTrendingScenes(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_refreshTrendingScenes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().RefreshTrendingScenes(rctx, fc.Args["input"].(model.TrendingScenesInput))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.TrendingSceneConnection)
+	fc.Result = res
+	return ec.marshalNTrendingSceneConnection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingSceneConnection(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_refreshTrendingScenes(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "batchId":
+				return ec.fieldContext_TrendingSceneConnection_batchId(ctx, field)
+			case "items":
+				return ec.fieldContext_TrendingSceneConnection_items(ctx, field)
+			case "source":
+				return ec.fieldContext_TrendingSceneConnection_source(ctx, field)
+			case "page":
+				return ec.fieldContext_TrendingSceneConnection_page(ctx, field)
+			case "pageSize":
+				return ec.fieldContext_TrendingSceneConnection_pageSize(ctx, field)
+			case "totalCount":
+				return ec.fieldContext_TrendingSceneConnection_totalCount(ctx, field)
+			case "totalPages":
+				return ec.fieldContext_TrendingSceneConnection_totalPages(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type TrendingSceneConnection", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_refreshTrendingScenes_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_queueDiscoveredScene(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_queueDiscoveredScene(ctx, field)
 	if err != nil {
@@ -48160,6 +48503,77 @@ func (ec *executionContext) fieldContext_Query_discoverScenes(ctx context.Contex
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_discoverScenes_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_trendingScenes(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Query_trendingScenes(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Query().TrendingScenes(rctx, fc.Args["input"].(model.TrendingScenesInput))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.TrendingSceneConnection)
+	fc.Result = res
+	return ec.marshalNTrendingSceneConnection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingSceneConnection(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Query_trendingScenes(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "batchId":
+				return ec.fieldContext_TrendingSceneConnection_batchId(ctx, field)
+			case "items":
+				return ec.fieldContext_TrendingSceneConnection_items(ctx, field)
+			case "source":
+				return ec.fieldContext_TrendingSceneConnection_source(ctx, field)
+			case "page":
+				return ec.fieldContext_TrendingSceneConnection_page(ctx, field)
+			case "pageSize":
+				return ec.fieldContext_TrendingSceneConnection_pageSize(ctx, field)
+			case "totalCount":
+				return ec.fieldContext_TrendingSceneConnection_totalCount(ctx, field)
+			case "totalPages":
+				return ec.fieldContext_TrendingSceneConnection_totalPages(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type TrendingSceneConnection", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_trendingScenes_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -75633,6 +76047,353 @@ func (ec *executionContext) fieldContext_TransferIngestSettings_action(_ context
 	return fc, nil
 }
 
+func (ec *executionContext) _TrendingSceneConnection_batchId(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_batchId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.BatchID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_batchId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_items(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_items(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Items, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.DiscoveredScene)
+	fc.Result = res
+	return ec.marshalNDiscoveredScene2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐDiscoveredSceneᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_items(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "key":
+				return ec.fieldContext_DiscoveredScene_key(ctx, field)
+			case "taskId":
+				return ec.fieldContext_DiscoveredScene_taskId(ctx, field)
+			case "inLibrary":
+				return ec.fieldContext_DiscoveredScene_inLibrary(ctx, field)
+			case "sceneId":
+				return ec.fieldContext_DiscoveredScene_sceneId(ctx, field)
+			case "stashBoxEndpoint":
+				return ec.fieldContext_DiscoveredScene_stashBoxEndpoint(ctx, field)
+			case "stashBoxName":
+				return ec.fieldContext_DiscoveredScene_stashBoxName(ctx, field)
+			case "title":
+				return ec.fieldContext_DiscoveredScene_title(ctx, field)
+			case "durationSeconds":
+				return ec.fieldContext_DiscoveredScene_durationSeconds(ctx, field)
+			case "code":
+				return ec.fieldContext_DiscoveredScene_code(ctx, field)
+			case "date":
+				return ec.fieldContext_DiscoveredScene_date(ctx, field)
+			case "studioName":
+				return ec.fieldContext_DiscoveredScene_studioName(ctx, field)
+			case "imageUrl":
+				return ec.fieldContext_DiscoveredScene_imageUrl(ctx, field)
+			case "url":
+				return ec.fieldContext_DiscoveredScene_url(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_DiscoveredScene_performerNames(ctx, field)
+			case "derivedQuery":
+				return ec.fieldContext_DiscoveredScene_derivedQuery(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type DiscoveredScene", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_source(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_source(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Source, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.MatchedStashBox)
+	fc.Result = res
+	return ec.marshalOMatchedStashBox2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐMatchedStashBox(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_source(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_MatchedStashBox_name(ctx, field)
+			case "endpoint":
+				return ec.fieldContext_MatchedStashBox_endpoint(ctx, field)
+			case "performerId":
+				return ec.fieldContext_MatchedStashBox_performerId(ctx, field)
+			case "performerName":
+				return ec.fieldContext_MatchedStashBox_performerName(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type MatchedStashBox", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_page(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_page(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Page, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_page(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_pageSize(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_pageSize(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PageSize, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_pageSize(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_totalCount(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_totalCount(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TotalCount, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_totalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TrendingSceneConnection_totalPages(ctx context.Context, field graphql.CollectedField, obj *model.TrendingSceneConnection) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TrendingSceneConnection_totalPages(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TotalPages, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TrendingSceneConnection_totalPages(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TrendingSceneConnection",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _UpcomingPerformer_id(ctx context.Context, field graphql.CollectedField, obj *model.UpcomingPerformer) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_UpcomingPerformer_id(ctx, field)
 	if err != nil {
@@ -81886,8 +82647,8 @@ func (ec *executionContext) unmarshalInputTransferPatchInput(ctx context.Context
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.Context, obj any) (model.UpcomingReleaseQueryInput, error) {
-	var it model.UpcomingReleaseQueryInput
+func (ec *executionContext) unmarshalInputTrendingScenesInput(ctx context.Context, obj any) (model.TrendingScenesInput, error) {
+	var it model.TrendingScenesInput
 	asMap := map[string]any{}
 	for k, v := range obj.(map[string]any) {
 		asMap[k] = v
@@ -81900,13 +82661,81 @@ func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.
 		asMap["pageSize"] = 24
 	}
 
-	fieldsInOrder := [...]string{"search", "performerId", "days", "page", "pageSize"}
+	fieldsInOrder := [...]string{"endpoint", "page", "pageSize"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "endpoint":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("endpoint"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Endpoint = data
+		case "page":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("page"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Page = data
+		case "pageSize":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("pageSize"))
+			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.PageSize = data
+		}
+	}
+
+	return it, nil
+}
+
+func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.Context, obj any) (model.UpcomingReleaseQueryInput, error) {
+	var it model.UpcomingReleaseQueryInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	if _, present := asMap["sort"]; !present {
+		asMap["sort"] = "DATE"
+	}
+	if _, present := asMap["direction"]; !present {
+		asMap["direction"] = "ASC"
+	}
+	if _, present := asMap["page"]; !present {
+		asMap["page"] = 1
+	}
+	if _, present := asMap["pageSize"]; !present {
+		asMap["pageSize"] = 24
+	}
+
+	fieldsInOrder := [...]string{"sort", "direction", "search", "performerId", "days", "page", "pageSize"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "sort":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sort"))
+			data, err := ec.unmarshalOUpcomingReleaseSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpcomingReleaseSort(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Sort = data
+		case "direction":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("direction"))
+			data, err := ec.unmarshalOSortDirection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐSortDirection(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Direction = data
 		case "search":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("search"))
 			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
@@ -82876,6 +83705,10 @@ func (ec *executionContext) _DiscoveredScene(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "taskId":
+			out.Values[i] = ec._DiscoveredScene_taskId(ctx, field, obj)
+		case "inLibrary":
+			out.Values[i] = ec._DiscoveredScene_inLibrary(ctx, field, obj)
 		case "sceneId":
 			out.Values[i] = ec._DiscoveredScene_sceneId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -86733,6 +87566,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "refreshTrendingScenes":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_refreshTrendingScenes(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "queueDiscoveredScene":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_queueDiscoveredScene(ctx, field)
@@ -88417,6 +89257,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_discoverScenes(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "trendingScenes":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_trendingScenes(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -93618,6 +94480,72 @@ func (ec *executionContext) _TransferIngestSettings(ctx context.Context, sel ast
 			out.Values[i] = graphql.MarshalString("TransferIngestSettings")
 		case "action":
 			out.Values[i] = ec._TransferIngestSettings_action(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var trendingSceneConnectionImplementors = []string{"TrendingSceneConnection"}
+
+func (ec *executionContext) _TrendingSceneConnection(ctx context.Context, sel ast.SelectionSet, obj *model.TrendingSceneConnection) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, trendingSceneConnectionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TrendingSceneConnection")
+		case "batchId":
+			out.Values[i] = ec._TrendingSceneConnection_batchId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "items":
+			out.Values[i] = ec._TrendingSceneConnection_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "source":
+			out.Values[i] = ec._TrendingSceneConnection_source(ctx, field, obj)
+		case "page":
+			out.Values[i] = ec._TrendingSceneConnection_page(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pageSize":
+			out.Values[i] = ec._TrendingSceneConnection_pageSize(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalCount":
+			out.Values[i] = ec._TrendingSceneConnection_totalCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalPages":
+			out.Values[i] = ec._TrendingSceneConnection_totalPages(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -98887,6 +99815,25 @@ func (ec *executionContext) unmarshalNTransferIngestSettingsInput2ᚖgithubᚗco
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) marshalNTrendingSceneConnection2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingSceneConnection(ctx context.Context, sel ast.SelectionSet, v model.TrendingSceneConnection) graphql.Marshaler {
+	return ec._TrendingSceneConnection(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNTrendingSceneConnection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingSceneConnection(ctx context.Context, sel ast.SelectionSet, v *model.TrendingSceneConnection) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._TrendingSceneConnection(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNTrendingScenesInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTrendingScenesInput(ctx context.Context, v any) (model.TrendingScenesInput, error) {
+	res, err := ec.unmarshalInputTrendingScenesInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
 func (ec *executionContext) marshalNUpcomingPerformer2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpcomingPerformerᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.UpcomingPerformer) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -100292,6 +101239,22 @@ func (ec *executionContext) unmarshalOTransferPatchInput2ᚖgithubᚗcomᚋleoth
 	}
 	res, err := ec.unmarshalInputTransferPatchInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOUpcomingReleaseSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpcomingReleaseSort(ctx context.Context, v any) (*model.UpcomingReleaseSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.UpcomingReleaseSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOUpcomingReleaseSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpcomingReleaseSort(ctx context.Context, sel ast.SelectionSet, v *model.UpcomingReleaseSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOUpload2ᚖgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚐUpload(ctx context.Context, v any) (*graphql.Upload, error) {

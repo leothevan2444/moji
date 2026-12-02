@@ -41,6 +41,7 @@ type StashGraphQLClient interface {
 	CreateIngestPerformer(ctx context.Context, input PerformerCreateInput, interceptors ...clientv2.RequestInterceptor) (*CreateIngestPerformer, error)
 	CreateIngestTag(ctx context.Context, input TagCreateInput, interceptors ...clientv2.RequestInterceptor) (*CreateIngestTag, error)
 	SaveIngestScene(ctx context.Context, input SceneUpdateInput, interceptors ...clientv2.RequestInterceptor) (*SaveIngestScene, error)
+	SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFilterType, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SceneLibraryIdentities, error)
 }
 
 type Client struct {
@@ -2603,6 +2604,53 @@ func (t *SaveIngestScene_SceneUpdate) GetID() string {
 	return t.ID
 }
 
+type SceneLibraryIdentities_FindScenes_Scenes_StashIds struct {
+	Endpoint string "json:\"endpoint\" graphql:\"endpoint\""
+	StashID  string "json:\"stash_id\" graphql:\"stash_id\""
+}
+
+func (t *SceneLibraryIdentities_FindScenes_Scenes_StashIds) GetEndpoint() string {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes_Scenes_StashIds{}
+	}
+	return t.Endpoint
+}
+func (t *SceneLibraryIdentities_FindScenes_Scenes_StashIds) GetStashID() string {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes_Scenes_StashIds{}
+	}
+	return t.StashID
+}
+
+type SceneLibraryIdentities_FindScenes_Scenes struct {
+	StashIds []*SceneLibraryIdentities_FindScenes_Scenes_StashIds "json:\"stash_ids\" graphql:\"stash_ids\""
+}
+
+func (t *SceneLibraryIdentities_FindScenes_Scenes) GetStashIds() []*SceneLibraryIdentities_FindScenes_Scenes_StashIds {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes_Scenes{}
+	}
+	return t.StashIds
+}
+
+type SceneLibraryIdentities_FindScenes struct {
+	Count  int                                         "json:\"count\" graphql:\"count\""
+	Scenes []*SceneLibraryIdentities_FindScenes_Scenes "json:\"scenes\" graphql:\"scenes\""
+}
+
+func (t *SceneLibraryIdentities_FindScenes) GetCount() int {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes{}
+	}
+	return t.Count
+}
+func (t *SceneLibraryIdentities_FindScenes) GetScenes() []*SceneLibraryIdentities_FindScenes_Scenes {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes{}
+	}
+	return t.Scenes
+}
+
 type PerformerList struct {
 	AllPerformers []*PerformerListFragment "json:\"allPerformers\" graphql:\"allPerformers\""
 }
@@ -2942,6 +2990,17 @@ func (t *SaveIngestScene) GetSceneUpdate() *SaveIngestScene_SceneUpdate {
 		t = &SaveIngestScene{}
 	}
 	return t.SceneUpdate
+}
+
+type SceneLibraryIdentities struct {
+	FindScenes SceneLibraryIdentities_FindScenes "json:\"findScenes\" graphql:\"findScenes\""
+}
+
+func (t *SceneLibraryIdentities) GetFindScenes() *SceneLibraryIdentities_FindScenes {
+	if t == nil {
+		t = &SceneLibraryIdentities{}
+	}
+	return &t.FindScenes
 }
 
 const PerformerListDocument = `query PerformerList {
@@ -4111,6 +4170,37 @@ func (c *Client) SaveIngestScene(ctx context.Context, input SceneUpdateInput, in
 	return &res, nil
 }
 
+const SceneLibraryIdentitiesDocument = `query SceneLibraryIdentities ($scene_filter: SceneFilterType!, $filter: FindFilterType!) {
+	findScenes(scene_filter: $scene_filter, filter: $filter) {
+		count
+		scenes {
+			stash_ids {
+				endpoint
+				stash_id
+			}
+		}
+	}
+}
+`
+
+func (c *Client) SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFilterType, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SceneLibraryIdentities, error) {
+	vars := map[string]any{
+		"scene_filter": sceneFilter,
+		"filter":       filter,
+	}
+
+	var res SceneLibraryIdentities
+	if err := c.Client.Post(ctx, "SceneLibraryIdentities", SceneLibraryIdentitiesDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
+}
+
 var DocumentOperationNames = map[string]string{
 	PerformerListDocument:               "PerformerList",
 	PerformerSubscriptionFlagsDocument:  "PerformerSubscriptionFlags",
@@ -4143,4 +4233,5 @@ var DocumentOperationNames = map[string]string{
 	CreateIngestPerformerDocument:       "CreateIngestPerformer",
 	CreateIngestTagDocument:             "CreateIngestTag",
 	SaveIngestSceneDocument:             "SaveIngestScene",
+	SceneLibraryIdentitiesDocument:      "SceneLibraryIdentities",
 }

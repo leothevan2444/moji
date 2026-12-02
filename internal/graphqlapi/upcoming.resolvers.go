@@ -44,6 +44,10 @@ func (r *queryResolver) UpcomingReleases(ctx context.Context, input model.Upcomi
 		return empty, nil
 	}
 	q := subscription.UpcomingQuery{Search: derefString(input.Search), PerformerID: derefString(input.PerformerID), Page: normalizePage(input.Page), PageSize: normalizePageSize(input.PageSize)}
+	if input.Sort != nil {
+		q.Sort = string(*input.Sort)
+	}
+	q.Descending = input.Direction != nil && *input.Direction == model.SortDirectionDesc
 	if input.Days != nil && *input.Days != 0 {
 		if *input.Days != 7 && *input.Days != 30 {
 			return nil, errors.New("upcoming date window must be 7 or 30 days")

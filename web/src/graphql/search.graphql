@@ -25,19 +25,3 @@ query DiscoverScenesDocument($input: DiscoverScenesInput!) {
     searchedQuery
   }
 }
-
-mutation QueueDiscoveredSceneDocument($input: QueueDiscoveredSceneInput!) {
-  queueDiscoveredScene(input: $input) {
-    id
-    source
-    stage
-    stageStatus
-    stageLabel
-    stageStatusLabel
-    code
-    torrentName
-    progress
-
-    createdAt
-  }
-}

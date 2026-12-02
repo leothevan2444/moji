@@ -1,3 +1,4 @@
+import { TrendingScenes } from "../../components/discovery/TrendingScenes";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
 import { LoadingContent } from "../../components/common/LoadingContent";
 import { ResourceRuleGroupPicker } from "../../components/discovery/ResourceRuleGroupPicker";
@@ -7,7 +8,7 @@ import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { FilmTaskConfirmation, type ResourceChoice } from "../../components/discovery/FilmTaskConfirmation";
 import "../../styles/film-confirmation.scss";
 import { useDeferredValue, useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { DiscoveryPage } from "../../pages/DiscoveryPage";
 import { Drawer } from "../../components/layout/Drawer";
 import { DiscoveryDrawer } from "../../components/drawers/DiscoveryDrawer";
@@ -23,7 +24,6 @@ import { DISCOVERY_PAGE_SIZE, DISCOVER_SORT_OPTIONS, INDEXER_SORT_OPTIONS } from
 import { DiscoverSortBy, TorrentSearchSort, TorrentSearchState, type DiscoverScenesDocumentQuery } from "../../graphql/generated/graphql";
 import { formatDateTime } from "../../utils";
 import { describeQueryError } from "../../services/queryError";
-import type { AppOutletContext } from "../AppLayout";
 import "../../styles/filter-panel.scss";
 import "../../styles/discovery-toolbar.scss";
 import "../../styles/torrent-search.scss";
@@ -35,10 +35,9 @@ export function Component() {
   const [params, setParams] = useSearchParams(); const state = parseDiscoverSearchParams(params);
   const latestSearch=useRef({search:location.search,state});
   if(latestSearch.current.search!==location.search)latestSearch.current={search:location.search,state};
-  const { pushToast, openHelp } = useOutletContext<AppOutletContext>();
   const [draft, setDraft] = useState(state.q); const [focused, setFocused] = useState(false); const [historyVisible, setHistoryVisible] = useState(false);
   const [confirmResource,setConfirmResource]=useState<ResourceChoice|null>(null);
- const [pendingAdd, setPendingAdd] = useState<string | null>(null); const history = useSearchHistory();
+ const history = useSearchHistory();
   useEffect(() => setDraft(state.q), [state.q]);
   const query = useDeferredValue(state.q); const mode = state.source;
   const stashSort = state.sort.toUpperCase().replaceAll("-", "_") as DiscoverSortBy;
@@ -89,19 +88,16 @@ export function Component() {
   const queueCandidate = async (id: string, _code: string) => {
     setConfirmResource({searchId:runID??undefined,candidateId:id,title:candidates.find(c=>c.id===id)?.title,sourceName:candidates.find(c=>c.id===id)?.instanceName});return true;
   };
-  const queueScene = async (item: DiscoverScenesDocumentQuery["discoverScenes"]["items"][number]) => {
-    setPendingAdd(item.key);
-    try { const result = await discovered.queueDiscoveredScene({ input: { sceneId: item.sceneId, stashBoxEndpoint: item.stashBoxEndpoint } }); if (result.error) pushToast("tone-danger", describeQueryError(result.error)); else if (result.data?.queueDiscoveredScene.id) { pushToast("tone-success", t("discoverUi.queued", { title: item.title })); navigate(`/tasks/${encodeURIComponent(result.data.queueDiscoveredScene.id)}`, { state: { backgroundLocation: location } }); } }
-    finally { setPendingAdd(null); }
+  const chooseScene = (item: DiscoverScenesDocumentQuery["discoverScenes"]["items"][number]) => {
+    setConfirmResource({endpoint:item.stashBoxEndpoint,sceneId:item.sceneId});
   };
   return <>
- <button type="button" className="ghost-button" onClick={()=>setConfirmResource({})}>{t("filmCreation.manualEntry")}</button>
     <DiscoveryPage query={draft} searching={mode === "stashbox" ? discovered.fetching : torrents.starting} inputFocused={focused} mode={mode} history={history.history} historyVisible={historyVisible}
       onQueryChange={value => { setDraft(value); setHistoryVisible(!value.trim() && focused); }}
       onInputFocus={() => { setFocused(true); setHistoryVisible(!draft.trim()); }} onInputBlur={() => { setFocused(false); setHistoryVisible(false); }}
       onSubmit={submit} onModeChange={source => update({ source, run: "",  sort: "relevance", page: 1 })}
       onPickHistory={q => { setDraft(q); setHistoryVisible(false); if (mode === "indexers") void beginSearch(q); else { history.push(q); update({ q, page: 1 }, false); } }}
-      onRemoveHistory={history.remove} onClearHistory={history.clear} onDismissHistory={() => setHistoryVisible(false)} onOpenHelp={() => openHelp()}/>
+      onRemoveHistory={history.remove} onClearHistory={history.clear} onDismissHistory={() => setHistoryVisible(false)} onCreateTask={() => setConfirmResource({})}><TrendingScenes onDownload={scene=>setConfirmResource({endpoint:scene.stashBoxEndpoint,sceneId:scene.sceneId})}/></DiscoveryPage>
     {mode === "indexers" && torrents.error && !state.q && !state.run ? <p className="inline-error">{describeQueryError(torrents.error)}</p> : null}
     {state.q || state.run ? <Drawer visibleDrawer="discovery" closing={false} title={t(mode === "stashbox" ? "discoverUi.stashResults" : "torrentSearch.results")} onClose={() => update({ q: "", run: "", page: 1 })}>
       <div className="drawer-stack"><article className="drawer-card"><div className="drawer-card__head"><h3>{t("discoverUi.query", { query: mode === "stashbox" ? query : keywords })}</h3></div>
@@ -127,9 +123,9 @@ export function Component() {
             {activePreview?<button className="ghost-button" type="button" onClick={()=>{preview.clear();}}>{t("torrentSearch.clearPreview")}</button>:null}
             {activePreview?.partial?<span>{t("resourceSelection.partial")}</span>:null}
           </div> : null}/>
-        {mode === "stashbox" ? <DiscoveryDrawer query={query} searching={discovered.fetching || query !== state.q} error={discovered.error ?? null} pendingAddId={pendingAdd}
+        {mode === "stashbox" ? <DiscoveryDrawer query={query} searching={discovered.fetching || query !== state.q} error={discovered.error ?? null}
           discoverItems={discovered.results.slice((page - 1) * DISCOVERY_PAGE_SIZE, page * DISCOVERY_PAGE_SIZE)} hasAnyResults={discovered.results.length > 0} usedStashBoxName={discovered.result?.usedStashBox?.name}
-          onQueueDiscovered={item => void queueScene(item)} onTryIndexers={() => void beginSearch(state.q)}/> : <>
+          onChooseFilm={chooseScene} onTryIndexers={() => void beginSearch(state.q)}/> : <>
           {snapshot && !running && total === 0 ? <p>{t(activePreview ? "torrentSearch.noMatching" : "discoverUi.result.noResults")}</p> : null}
           <LoadingContent loading={resultsLoading}><TorrentSearchResults key={runID} searchId={runID ?? ""} candidates={candidates} evaluations={activePreview?.evaluations} keywords={keywords} pending={torrents.queueing} onQueue={queueCandidate}/></LoadingContent>
         </>}

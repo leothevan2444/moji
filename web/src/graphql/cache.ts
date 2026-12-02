@@ -225,6 +225,8 @@ export const graphcacheKeys: KeyingConfig = {
   StashPerformerScene: (data) => typeof data.key === "string" ? data.key : null,
   DiscoveredScene: (data) => typeof data.key === "string" ? data.key : null,
   ReleaseReview: (data) => typeof data.key === "string" ? data.key : null,
+  TrendingSceneConnection: () => null,
+  TaskFilmSource: data => typeof data.endpoint === "string" ? data.endpoint : null,
   ReleaseReviewConnection: () => null,
   ReleaseWorkSummary: singleton,
  UpcomingRelease: (data) => typeof data.key === "string" ? data.key : null,
@@ -300,7 +302,7 @@ export const graphcacheUpdates: UpdatesConfig = {
     },
     addTorrent(result: any, _args, cache) { linkTask(cache, result.addTorrent, true); },
     downloadMedia(result: any, _args, cache) { linkTask(cache, result.downloadMedia, true); },
-    queueDiscoveredScene(result: any, _args, cache) { linkTask(cache, result.queueDiscoveredScene, true); },
+    createFilmTask(result: any, _args, cache) { linkTask(cache, result.createFilmTask, true); },
     restartTaskSourcing(result: any, _args, cache) {
       linkTask(cache, result.restartTaskSourcing);
       for (const field of cache.inspectFields("Query")) {

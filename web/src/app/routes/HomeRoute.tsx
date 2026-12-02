@@ -31,6 +31,8 @@ const TaskDrawer = lazy(() => import("../../components/drawers/TaskDrawer").then
 const SourcingResolutionDrawer = lazy(() => import("../../components/drawers/SourcingResolutionDrawer").then(m => ({ default: m.SourcingResolutionDrawer })));
 const ConfirmDeleteDrawer = lazy(() => import("../../components/drawers/ConfirmDeleteDrawer").then(m => ({ default: m.ConfirmDeleteDrawer })));
 
+const UpcomingReleases = lazy(() => import("../../components/discovery/UpcomingReleases").then(m=>({default:m.UpcomingReleases})));
+
 const DownloadManager = lazy(() => import("../../components/downloader/DownloadManager").then(m => ({default:m.DownloadManager})));
 
 export function Component() {
@@ -39,6 +41,7 @@ export function Component() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const closeUpcoming=useCallback(()=>setParams(previous=>{const next=new URLSearchParams(previous);for(const key of [...next.keys()])if(key.startsWith("upcoming"))next.delete(key);return next;}),[setParams]);
   const checkId = params.get("check");
   const taskId = checkId ? null : params.get("task");
   const resolve = params.get("resolve") === "1";
@@ -157,6 +160,7 @@ export function Component() {
       onRefresh={refreshAll} onRefreshStatus={() => refreshStatus({ requestPolicy: "network-only" })} onRefreshSubscription={() => refreshSubscriptions({ requestPolicy: "network-only" })}
       onSearch={(q, source) => navigate(`/discover?${new URLSearchParams({ q, source })}`)} onOpenTask={id => openTask(id)} onConfirmFiles={id => openTask(id, false, true)} onRetryTask={id => void retry(id)} onResolveTask={id => openTask(id, true)}
       onOpenQueue={() => navigate("/tasks?status=failed&workbench=1", { state: { backgroundLocation: { pathname: "/", search: "" } } })} onOpenSettings={tab => navigate(`/settings/${tab}`)} />
+    {params.get("upcoming")==="1"?<Suspense fallback={<Drawer visibleDrawer="upcoming" closing={false} title={t("upcoming.title")} onClose={closeUpcoming}><LoadingIndicator label={t("common.loading")}/></Drawer>}><UpcomingReleases onClose={closeUpcoming}/></Suspense>:null}
     {torrentsOpen ? <Drawer visibleDrawer="torrents" closing={false} title={torrentCount === null ? t("downloader.torrentList") : t("downloader.torrentListCount", { count: torrentCount })} onClose={() => setTorrentsOpen(false)}><Suspense fallback={<LoadingIndicator label={t("common.loading")} />}><DownloadManager onCountChange={setTorrentCount} /></Suspense></Drawer> : null}
     {checkId ? <Drawer visibleDrawer="subscription-check" closing={false} title={t("subscriptionChecks.title")} onClose={closeCheck}>
       <Suspense fallback={<LoadingIndicator label={t("common.loading")} />}>

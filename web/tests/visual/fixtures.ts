@@ -112,6 +112,8 @@ const rootValue = {
   task: ({ id }: { id: string }) => [...homeOverview.attentionTasks, ...homeOverview.activeTasks, ...homeOverview.recentTasks].find(task => task.id === id),
   taskStashScenes: [],
   torrentPieces: ({hash}:{hash:string})=>({hash,total:32,observedAt:now,buckets:Array.from({length:32},(_,i)=>({start:i,count:1,missing:hash.startsWith("b")&&i>=24?1:0,downloading:hash.startsWith("b")&&i>=20&&i<24?1:0,downloaded:hash.startsWith("b")?(i<20?1:0):1}))}),
+  taskFilmSources: [{name:"Test source",endpoint:"https://metadata.example/graphql"}],
+  trendingScenes: ({input}:any) => ({batchId:"initial-ranking",items:[],source:{name:"Test source",endpoint:input.endpoint||"https://metadata.example/graphql"},page:input.page??1,pageSize:input.pageSize??24,totalCount:0,totalPages:0}),
   discoverScenes: { items: [], usedStashBox: null, fallbackCount: 0, searchedQuery: "" },
   dashboardStats: { total: 0, active: 0, completed: 0, downloading: 0, pendingScans: 0, failed: 0 },
   releaseWorkSummary: { pendingCount: 2, upcomingCount: 3 },

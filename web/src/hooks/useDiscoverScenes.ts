@@ -1,14 +1,10 @@
-import { useMutation } from "urql";
 import { useFreshQuery as useQuery } from "./useFreshQuery";
 import {
   DiscoverScenesDocumentDocument,
-  QueueDiscoveredSceneDocumentDocument,
   type DiscoverScenesDocumentQuery,
   type DiscoverScenesDocumentQueryVariables,
   type DiscoverScenesInput,
-  type DiscoverSortBy,
-  type QueueDiscoveredSceneDocumentMutation,
-  type QueueDiscoveredSceneDocumentMutationVariables
+  type DiscoverSortBy
 } from "../graphql/generated/graphql";
 
 const DISCOVER_PAGE_SIZE = 50;
@@ -37,16 +33,10 @@ export function useDiscoverScenes(deferredQuery: string, options: UseDiscoverSce
     pause: !enabled || deferredQuery.length === 0
   });
 
-  const [, queueDiscoveredScene] = useMutation<
-    QueueDiscoveredSceneDocumentMutation,
-    QueueDiscoveredSceneDocumentMutationVariables
-  >(QueueDiscoveredSceneDocumentDocument);
-
   return {
     result: data?.discoverScenes ?? null,
     results: data?.discoverScenes.items ?? [],
     fetching,
-    error,
-    queueDiscoveredScene
+    error
   };
 }

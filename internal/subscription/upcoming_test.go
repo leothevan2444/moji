@@ -365,3 +365,33 @@ func TestUpcomingReleaseStateLookupMemoryAndSQLite(t *testing.T) {
 		})
 	}
 }
+
+func TestUpcomingSortsBeforePaginationInMemoryAndSQLite(t *testing.T) {
+	ctx := context.Background()
+	manager, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	stores := map[string]UpcomingStore{"memory": NewMemoryStore(), "sqlite": NewManagedStore(manager.Core)}
+	for name, store := range stores {
+		t.Run(name, func(t *testing.T) {
+			for _, value := range []struct{ key, title, date string }{{"a", "Zeta", "2027-01-01"}, {"b", "Alpha", "2027-01-03"}, {"c", "Beta", "2027-01-02"}} {
+				record := UpcomingRelease{Release: Release{Key: value.key, Title: value.title, Code: value.key, Date: value.date}, State: "WAITING", Performers: []ReviewPerformer{{ID: "actor", Name: "Actor"}}}
+				if err := store.PutUpcoming(ctx, &record); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, scenario := range []struct {
+				sort string
+				desc bool
+				want string
+			}{{"DATE", false, "a"}, {"DATE", true, "b"}, {"TITLE", false, "b"}, {"TITLE", true, "a"}} {
+				page, err := store.QueryUpcoming(ctx, UpcomingQuery{Sort: scenario.sort, Descending: scenario.desc, PageSize: 1}, []string{"actor"})
+				if err != nil || page.TotalCount != 3 || len(page.Items) != 1 || page.Items[0].Release.Key != scenario.want {
+					t.Fatalf("%s desc=%v page=%+v err=%v", scenario.sort, scenario.desc, page, err)
+				}
+			}
+		})
+	}
+}

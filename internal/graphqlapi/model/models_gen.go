@@ -95,6 +95,8 @@ type DiscoverScenesInput struct {
 
 type DiscoveredScene struct {
 	Key              string   `json:"key"`
+	TaskID           *string  `json:"taskId,omitempty"`
+	InLibrary        *bool    `json:"inLibrary,omitempty"`
 	SceneID          string   `json:"sceneId"`
 	StashBoxEndpoint string   `json:"stashBoxEndpoint"`
 	StashBoxName     string   `json:"stashBoxName"`
@@ -2005,6 +2007,22 @@ type TransferPatchInput struct {
 	Action *string `json:"action,omitempty"`
 }
 
+type TrendingSceneConnection struct {
+	BatchID    string             `json:"batchId"`
+	Items      []*DiscoveredScene `json:"items"`
+	Source     *MatchedStashBox   `json:"source,omitempty"`
+	Page       int                `json:"page"`
+	PageSize   int                `json:"pageSize"`
+	TotalCount int                `json:"totalCount"`
+	TotalPages int                `json:"totalPages"`
+}
+
+type TrendingScenesInput struct {
+	Endpoint *string `json:"endpoint,omitempty"`
+	Page     *int    `json:"page,omitempty"`
+	PageSize *int    `json:"pageSize,omitempty"`
+}
+
 type UpcomingPerformer struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -2037,11 +2055,13 @@ type UpcomingReleaseConnection struct {
 }
 
 type UpcomingReleaseQueryInput struct {
-	Search      *string `json:"search,omitempty"`
-	PerformerID *string `json:"performerId,omitempty"`
-	Days        *int    `json:"days,omitempty"`
-	Page        *int    `json:"page,omitempty"`
-	PageSize    *int    `json:"pageSize,omitempty"`
+	Sort        *UpcomingReleaseSort `json:"sort,omitempty"`
+	Direction   *SortDirection       `json:"direction,omitempty"`
+	Search      *string              `json:"search,omitempty"`
+	PerformerID *string              `json:"performerId,omitempty"`
+	Days        *int                 `json:"days,omitempty"`
+	Page        *int                 `json:"page,omitempty"`
+	PageSize    *int                 `json:"pageSize,omitempty"`
 }
 
 type UpdateAutomationSettingsInput struct {
@@ -3184,22 +3204,22 @@ func (e PerformerListFilter) MarshalJSON() ([]byte, error) {
 type PerformerListSort string
 
 const (
-	PerformerListSortName        PerformerListSort = "NAME"
-	PerformerListSortCreated     PerformerListSort = "CREATED"
-	PerformerListSortSceneCount  PerformerListSort = "SCENE_COUNT"
-	PerformerListSortLastChecked PerformerListSort = "LAST_CHECKED"
+	PerformerListSortName       PerformerListSort = "NAME"
+	PerformerListSortCreated    PerformerListSort = "CREATED"
+	PerformerListSortSceneCount PerformerListSort = "SCENE_COUNT"
+	PerformerListSortActivity   PerformerListSort = "ACTIVITY"
 )
 
 var AllPerformerListSort = []PerformerListSort{
 	PerformerListSortName,
 	PerformerListSortCreated,
 	PerformerListSortSceneCount,
-	PerformerListSortLastChecked,
+	PerformerListSortActivity,
 }
 
 func (e PerformerListSort) IsValid() bool {
 	switch e {
-	case PerformerListSortName, PerformerListSortCreated, PerformerListSortSceneCount, PerformerListSortLastChecked:
+	case PerformerListSortName, PerformerListSortCreated, PerformerListSortSceneCount, PerformerListSortActivity:
 		return true
 	}
 	return false
@@ -5117,6 +5137,61 @@ func (e *TorrentSearchState) UnmarshalJSON(b []byte) error {
 }
 
 func (e TorrentSearchState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type UpcomingReleaseSort string
+
+const (
+	UpcomingReleaseSortDate  UpcomingReleaseSort = "DATE"
+	UpcomingReleaseSortTitle UpcomingReleaseSort = "TITLE"
+)
+
+var AllUpcomingReleaseSort = []UpcomingReleaseSort{
+	UpcomingReleaseSortDate,
+	UpcomingReleaseSortTitle,
+}
+
+func (e UpcomingReleaseSort) IsValid() bool {
+	switch e {
+	case UpcomingReleaseSortDate, UpcomingReleaseSortTitle:
+		return true
+	}
+	return false
+}
+
+func (e UpcomingReleaseSort) String() string {
+	return string(e)
+}
+
+func (e *UpcomingReleaseSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = UpcomingReleaseSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid UpcomingReleaseSort", str)
+	}
+	return nil
+}
+
+func (e UpcomingReleaseSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *UpcomingReleaseSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e UpcomingReleaseSort) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

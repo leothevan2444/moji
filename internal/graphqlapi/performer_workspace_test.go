@@ -3,6 +3,7 @@ package graphqlapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -123,11 +124,10 @@ func TestPerformerListOptionsApplyAcrossPagesAndKeepReviewOnlyActors(t *testing.
 		{ID: "b", Name: "Beta", SceneCount: 20, Favorite: true},
 		{ID: "c", Name: "Charlie", SceneCount: 10, Subscribed: true},
 	}
-	lastCheck, failed := "2026-10-24T10:00:00Z", "check failed"
+	failed := "check failed"
 	states := []*model.SubscribedPerformer{
 		{Performer: &model.StashPerformer{ID: "a"}, LastError: &failed},
 		{Performer: &model.StashPerformer{ID: "b"}, LastError: &failed},
-		{Performer: &model.StashPerformer{ID: "c"}, LastCheckedAt: &lastCheck},
 	}
 	for _, test := range []struct {
 		filter model.PerformerListFilter
@@ -155,7 +155,6 @@ func TestPerformerListOptionsApplyAcrossPagesAndKeepReviewOnlyActors(t *testing.
 	}{
 		{model.PerformerListSortName, "a"},
 		{model.PerformerListSortSceneCount, "b"},
-		{model.PerformerListSortLastChecked, "c"},
 	} {
 		direction := model.SortDirectionDesc
 		if test.sort == model.PerformerListSortName {
@@ -287,16 +286,17 @@ func TestPerformerWorkspaceCountsAndOptionalReviewFailure(t *testing.T) {
 	}
 }
 
-func TestPerformerSortingHasIndependentDirectionAndUnknownTimesLast(t *testing.T) {
+func TestPerformerSortingHasIndependentDirectionAndUnknownValuesLast(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	items := []performerdomain.Performer{{ID: "a", Name: "Actor 10", SceneCount: 10, CreatedAt: now.Add(time.Hour), Subscribed: true}, {ID: "b", Name: "actor 2", SceneCount: 2}, {ID: "c", Name: "Actor 1", CreatedAt: now}}
-	checks := map[string]time.Time{"a": now, "c": now.Add(time.Hour)}
+	valueA, valueC, rank := 0.0, 1.5, 1
+	activities := map[string]subscription.ActivityState{"a": {Value: &valueA, Rank: &rank}, "c": {Value: &valueC, Rank: &rank}}
 	for _, test := range []struct {
 		field     model.PerformerListSort
 		asc, desc string
-	}{{model.PerformerListSortName, "cba", "abc"}, {model.PerformerListSortCreated, "cab", "acb"}, {model.PerformerListSortSceneCount, "cba", "abc"}, {model.PerformerListSortLastChecked, "acb", "cab"}} {
+	}{{model.PerformerListSortName, "cba", "abc"}, {model.PerformerListSortCreated, "cab", "acb"}, {model.PerformerListSortSceneCount, "cba", "abc"}, {model.PerformerListSortActivity, "acb", "cab"}} {
 		for _, direction := range []model.SortDirection{model.SortDirectionAsc, model.SortDirectionDesc} {
-			result := filterAndSortPerformers(items, nil, nil, &model.PerformerListOptions{Sort: &test.field, Direction: &direction}, checks)
+			result := filterAndSortPerformers(items, nil, nil, &model.PerformerListOptions{Sort: &test.field, Direction: &direction}, activities)
 			got := ""
 			for _, item := range result {
 				got += item.ID
@@ -316,24 +316,41 @@ func TestPerformerSortingHasIndependentDirectionAndUnknownTimesLast(t *testing.T
 	}
 }
 
-type workspaceCheckTimesService struct {
+type workspaceActivitySortService struct {
 	workspaceSubscriptionService
-	ids []string
+	observations map[string]subscription.ActivityState
 }
 
-func (s *workspaceCheckTimesService) PerformerCheckTimes(_ context.Context, ids []string) (map[string]time.Time, error) {
-	s.ids = append([]string(nil), ids...)
-	return map[string]time.Time{"unsubscribed": time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}, nil
+func (s *workspaceActivitySortService) PerformerActivities(_ context.Context, ids []string) (map[string]subscription.ActivityState, error) {
+	if len(ids) > subscription.MaxPerformerBatchSize {
+		return nil, subscription.ErrPerformerBatchTooLarge
+	}
+	s.activityIDs = append(s.activityIDs, ids...)
+	s.activityCalls++
+	out := make(map[string]subscription.ActivityState, len(ids))
+	for _, id := range ids {
+		out[id] = s.observations[id]
+	}
+	return out, nil
 }
-func TestPerformerWorkspaceSortsRetainedChecksWithoutChangingSubscriptionMembership(t *testing.T) {
-	service := &workspaceCheckTimesService{}
-	resolver := &queryResolver{Resolver: &Resolver{Performer: &workspacePerformerService{items: []performerdomain.Performer{{ID: "subscribed", Name: "Alpha", Subscribed: true}, {ID: "unsubscribed", Name: "Beta"}}}, PerformerSubscription: service}}
-	field, direction := model.PerformerListSortLastChecked, model.SortDirectionDesc
-	page, err := resolver.PerformerWorkspace(context.Background(), nil, nil, nil, &model.PerformerListOptions{Sort: &field, Direction: &direction})
+
+func TestPerformerWorkspaceSortsActivityBeforePaginationWithBoundedReads(t *testing.T) {
+	value, rank := 1.5, 3
+	service := &workspaceActivitySortService{observations: map[string]subscription.ActivityState{"unsubscribed": {Value: &value, Rank: &rank}}}
+	items := []performerdomain.Performer{{ID: "subscribed", Name: "Alpha", Subscribed: true}, {ID: "unsubscribed", Name: "Beta"}}
+	for i := 0; i < subscription.MaxPerformerBatchSize; i++ {
+		items = append(items, performerdomain.Performer{ID: fmt.Sprintf("unknown-%03d", i), Name: "Unknown"})
+	}
+	resolver := &queryResolver{Resolver: &Resolver{Performer: &workspacePerformerService{items: items}, PerformerSubscription: service}}
+	field, direction, size := model.PerformerListSortActivity, model.SortDirectionDesc, 1
+	page, err := resolver.PerformerWorkspace(context.Background(), nil, nil, &size, &model.PerformerListOptions{Sort: &field, Direction: &direction})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(service.ids) != 2 || page.Performers.Items[0].ID != "unsubscribed" || len(page.SubscribedPerformers) != 1 || page.FilterCounts.Subscribed != 1 {
-		t.Fatalf("check sorting changed membership or dropped history: %+v ids=%v", page, service.ids)
+	if service.activityCalls != 2 || len(service.activityIDs) != len(items) || page.Performers.Items[0].ID != "unsubscribed" || len(page.SubscribedPerformers) != 1 || page.FilterCounts.Subscribed != 1 {
+		t.Fatalf("activity sorting changed membership or pagination: %+v service=%+v", page, service)
+	}
+	if len(page.Activities) != 1 || page.Activities[0].Value == nil || *page.Activities[0].Value != value {
+		t.Fatalf("visible activity was not projected from the sorting snapshot: %+v", page.Activities)
 	}
 }

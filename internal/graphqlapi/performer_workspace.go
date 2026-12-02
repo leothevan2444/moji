@@ -2,26 +2,26 @@ package graphqlapi
 
 import (
 	"context"
-	"github.com/leothevan2444/moji/internal/ordering"
 	"math"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/ordering"
 	"github.com/leothevan2444/moji/internal/performer"
+	"github.com/leothevan2444/moji/internal/subscription"
 )
 
-// Apply list options before pagination, while retaining the complete subscription snapshot.
-type performerCheckTimes interface {
-	PerformerCheckTimes(context.Context, []string) (map[string]time.Time, error)
+type performerActivitySource interface {
+	PerformerActivities(context.Context, []string) (map[string]subscription.ActivityState, error)
 }
 
 type performerReviewCounts interface {
 	PendingReviewPerformerCounts(context.Context) (map[string]int, error)
 }
 
-func filterAndSortPerformers(items []performer.Performer, subscribed []*model.SubscribedPerformer, reviews map[string]int, options *model.PerformerListOptions, checks map[string]time.Time) []performer.Performer {
+// Apply list options before pagination, while retaining the complete subscription snapshot.
+func filterAndSortPerformers(items []performer.Performer, subscribed []*model.SubscribedPerformer, reviews map[string]int, options *model.PerformerListOptions, activities map[string]subscription.ActivityState) []performer.Performer {
 	if options == nil {
 		options = &model.PerformerListOptions{}
 	}
@@ -46,16 +46,6 @@ func filterAndSortPerformers(items []performer.Performer, subscribed []*model.Su
 		field = *options.Sort
 	}
 	descending := options.Direction != nil && *options.Direction == model.SortDirectionDesc
-	checkedAt := func(id string) time.Time {
-		if checks != nil {
-			return checks[id]
-		}
-		if state := states[id]; state != nil {
-			value, _ := time.Parse(time.RFC3339Nano, derefString(state.LastCheckedAt))
-			return value
-		}
-		return time.Time{}
-	}
 	sort.SliceStable(filtered, func(i, j int) bool {
 		a, b := filtered[i], filtered[j]
 		comparison := 0
@@ -71,12 +61,20 @@ func filterAndSortPerformers(items []performer.Performer, subscribed []*model.Su
 				return !a.CreatedAt.IsZero()
 			}
 			comparison = a.CreatedAt.Compare(b.CreatedAt)
-		case model.PerformerListSortLastChecked:
-			left, right := checkedAt(a.ID), checkedAt(b.ID)
-			if left.IsZero() != right.IsZero() {
-				return !left.IsZero()
+		case model.PerformerListSortActivity:
+			left, right := activities[a.ID], activities[b.ID]
+			leftKnown := left.EvaluationStatus() == subscription.ActivityReady
+			rightKnown := right.EvaluationStatus() == subscription.ActivityReady
+			if leftKnown != rightKnown {
+				return leftKnown
 			}
-			comparison = left.Compare(right)
+			if leftKnown {
+				if *left.Value < *right.Value {
+					comparison = -1
+				} else if *left.Value > *right.Value {
+					comparison = 1
+				}
+			}
 		default:
 			comparison = ordering.Compare(a.Name, b.Name)
 		}

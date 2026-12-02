@@ -150,7 +150,7 @@ describe("graphcache configuration", () => {
 
   it("refreshes filtered and sorted performer pages after subscription changes", () => {
     const filtered = { options: { filter: "SUBSCRIBED", sort: "DEFAULT" } };
-    const sorted = { options: { filter: "ALL", sort: "LAST_CHECKED" } };
+    const sorted = { options: { filter: "ALL", sort: "ACTIVITY" } };
     const { cache } = fakeCache({}, [
       { fieldName: "performerWorkspace", arguments: filtered },
       { fieldName: "performerWorkspace", arguments: sorted },

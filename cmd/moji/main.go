@@ -422,6 +422,7 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		performerService.SetReviewStateReader(subscriptionService)
 		resolver.Performer = performerService
 		resolver.Discovery = discovery.NewService(metadataService, taskFlowService, stashBoxImage)
+		resolver.SceneLibrary = stashClient
 	}
 	if subscriptionService != nil {
 		resolver.PerformerSubscription = subscriptionService

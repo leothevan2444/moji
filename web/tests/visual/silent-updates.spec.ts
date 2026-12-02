@@ -120,12 +120,12 @@ test("opening film confirmation explicitly loads its source list", async ({
   await page.goto("/discover");
   await page
     .getByRole("button", {
-      name: "Create from a film or resource",
+      name: "Create task",
       exact: true,
     })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Confirm film",
+    name: "Create task",
     exact: true,
   });
   try {

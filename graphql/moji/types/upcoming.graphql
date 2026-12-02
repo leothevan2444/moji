@@ -4,7 +4,10 @@ extend type Query {
 extend type Mutation {
   refreshUpcomingRelease(key: ID!): UpcomingRelease!
 }
+enum UpcomingReleaseSort { DATE TITLE }
 input UpcomingReleaseQueryInput {
+  sort: UpcomingReleaseSort = DATE
+  direction: SortDirection = ASC
   search: String
   performerId: ID
   days: Int

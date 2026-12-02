@@ -41,7 +41,7 @@ describe("Home workspace", () => {
     setup();
     const region = screen.getByLabelText("Task overview");
     const links = within(region).getAllByRole("link");
-    expect(links.map(link => link.getAttribute("href"))).toEqual(["/tasks?status=failed", "/tasks?status=active", "/tasks?status=waiting", "/tasks?status=completed&completedWithin=24h", "/?review=1", "/discover?section=upcoming"]);
+    expect(links.map(link => link.getAttribute("href"))).toEqual(["/tasks?status=failed", "/tasks?status=active", "/tasks?status=waiting", "/tasks?status=completed&completedWithin=24h", "/?review=1", "/?upcoming=1"]);
     expect(within(screen.getByRole("region", { name: "Needs attention" })).getByText(/Nothing needs/)).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("62");
   });

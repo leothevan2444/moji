@@ -48,16 +48,6 @@ test("review workspace preserves source context and keeps compact controls reach
   await expect(metric).toBeFocused();
   await expect(page).toHaveURL("/");
   await page.goto("/discover");
-  const preview = page.getByRole("region", { name: "Download review", exact: true });
-  await expect(preview.locator(".review-preview__item")).toHaveCount(2);
-  expect(await preview.evaluate(node => node.getBoundingClientRect().height)).toBeLessThan(200);
-  await preview.locator(".review-preview__item").first().click();
-  await expect(page.getByRole("dialog", { name: "ABCVR-123" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", {name:"ABCVR-123"})).toHaveCount(0);
-  await expect(page.getByRole("dialog", {name:"Download review"})).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", {name:"Download review"})).toHaveCount(0);
-  await expect(page).toHaveURL("/discover");
-  await expect(preview.locator(".review-preview__item").first()).toBeFocused();
+  await expect(page.locator(".review-preview")).toHaveCount(0);
+  await expect(page.getByRole("heading",{name:"Trending scenes"})).toBeVisible();
 });

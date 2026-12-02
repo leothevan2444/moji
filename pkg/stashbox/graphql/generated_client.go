@@ -23,6 +23,7 @@ type StashBoxGraphQLClient interface {
 	QueryTags(ctx context.Context, input TagQueryInput, interceptors ...clientv2.RequestInterceptor) (*QueryTags, error)
 	Me(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*Me, error)
 	GetVersion(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*GetVersion, error)
+	QueryTrendingScenes(ctx context.Context, input SceneQueryInput, interceptors ...clientv2.RequestInterceptor) (*QueryTrendingScenes, error)
 }
 
 type Client struct {
@@ -514,6 +515,73 @@ func (t *SceneFragment) GetFingerprints() []*FingerprintFragment {
 	return t.Fingerprints
 }
 
+type TrendingSceneFragment struct {
+	ID         string                              "json:\"id\" graphql:\"id\""
+	Title      *string                             "json:\"title,omitempty\" graphql:\"title\""
+	Code       *string                             "json:\"code,omitempty\" graphql:\"code\""
+	Duration   *int                                "json:\"duration,omitempty\" graphql:\"duration\""
+	Date       *string                             "json:\"date,omitempty\" graphql:\"date\""
+	Urls       []*TrendingSceneFragment_Urls       "json:\"urls\" graphql:\"urls\""
+	Images     []*TrendingSceneFragment_Images     "json:\"images\" graphql:\"images\""
+	Studio     *TrendingSceneFragment_Studio       "json:\"studio,omitempty\" graphql:\"studio\""
+	Performers []*TrendingSceneFragment_Performers "json:\"performers\" graphql:\"performers\""
+}
+
+func (t *TrendingSceneFragment) GetID() string {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.ID
+}
+func (t *TrendingSceneFragment) GetTitle() *string {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Title
+}
+func (t *TrendingSceneFragment) GetCode() *string {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Code
+}
+func (t *TrendingSceneFragment) GetDuration() *int {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Duration
+}
+func (t *TrendingSceneFragment) GetDate() *string {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Date
+}
+func (t *TrendingSceneFragment) GetUrls() []*TrendingSceneFragment_Urls {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Urls
+}
+func (t *TrendingSceneFragment) GetImages() []*TrendingSceneFragment_Images {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Images
+}
+func (t *TrendingSceneFragment) GetStudio() *TrendingSceneFragment_Studio {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Studio
+}
+func (t *TrendingSceneFragment) GetPerformers() []*TrendingSceneFragment_Performers {
+	if t == nil {
+		t = &TrendingSceneFragment{}
+	}
+	return t.Performers
+}
+
 type StudioFragment_Parent struct {
 	ID   string "json:\"id\" graphql:\"id\""
 	Name string "json:\"name\" graphql:\"name\""
@@ -581,6 +649,61 @@ func (t *SceneFragment_Performers_PerformerAppearanceFragment_Performer_Performe
 		t = &SceneFragment_Performers_PerformerAppearanceFragment_Performer_PerformerFragment_Scenes{}
 	}
 	return t.ID
+}
+
+type TrendingSceneFragment_Urls struct {
+	URL string "json:\"url\" graphql:\"url\""
+}
+
+func (t *TrendingSceneFragment_Urls) GetURL() string {
+	if t == nil {
+		t = &TrendingSceneFragment_Urls{}
+	}
+	return t.URL
+}
+
+type TrendingSceneFragment_Images struct {
+	URL string "json:\"url\" graphql:\"url\""
+}
+
+func (t *TrendingSceneFragment_Images) GetURL() string {
+	if t == nil {
+		t = &TrendingSceneFragment_Images{}
+	}
+	return t.URL
+}
+
+type TrendingSceneFragment_Studio struct {
+	Name string "json:\"name\" graphql:\"name\""
+}
+
+func (t *TrendingSceneFragment_Studio) GetName() string {
+	if t == nil {
+		t = &TrendingSceneFragment_Studio{}
+	}
+	return t.Name
+}
+
+type TrendingSceneFragment_Performers_Performer struct {
+	Name string "json:\"name\" graphql:\"name\""
+}
+
+func (t *TrendingSceneFragment_Performers_Performer) GetName() string {
+	if t == nil {
+		t = &TrendingSceneFragment_Performers_Performer{}
+	}
+	return t.Name
+}
+
+type TrendingSceneFragment_Performers struct {
+	Performer TrendingSceneFragment_Performers_Performer "json:\"performer\" graphql:\"performer\""
+}
+
+func (t *TrendingSceneFragment_Performers) GetPerformer() *TrendingSceneFragment_Performers_Performer {
+	if t == nil {
+		t = &TrendingSceneFragment_Performers{}
+	}
+	return &t.Performer
 }
 
 type FindSceneByFingerprint_FindSceneByFingerprint_SceneFragment_Studio_StudioFragment_Parent struct {
@@ -919,6 +1042,79 @@ func (t *GetVersion_Version) GetVersion() string {
 	return t.Version
 }
 
+type QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Urls struct {
+	URL string "json:\"url\" graphql:\"url\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Urls) GetURL() string {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Urls{}
+	}
+	return t.URL
+}
+
+type QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Images struct {
+	URL string "json:\"url\" graphql:\"url\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Images) GetURL() string {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Images{}
+	}
+	return t.URL
+}
+
+type QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Studio struct {
+	Name string "json:\"name\" graphql:\"name\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Studio) GetName() string {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Studio{}
+	}
+	return t.Name
+}
+
+type QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers_Performer struct {
+	Name string "json:\"name\" graphql:\"name\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers_Performer) GetName() string {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers_Performer{}
+	}
+	return t.Name
+}
+
+type QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers struct {
+	Performer QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers_Performer "json:\"performer\" graphql:\"performer\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers) GetPerformer() *QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers_Performer {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes_Scenes_TrendingSceneFragment_Performers{}
+	}
+	return &t.Performer
+}
+
+type QueryTrendingScenes_QueryScenes struct {
+	Count  int                      "json:\"count\" graphql:\"count\""
+	Scenes []*TrendingSceneFragment "json:\"scenes\" graphql:\"scenes\""
+}
+
+func (t *QueryTrendingScenes_QueryScenes) GetCount() int {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes{}
+	}
+	return t.Count
+}
+func (t *QueryTrendingScenes_QueryScenes) GetScenes() []*TrendingSceneFragment {
+	if t == nil {
+		t = &QueryTrendingScenes_QueryScenes{}
+	}
+	return t.Scenes
+}
+
 type FindSceneByFingerprint struct {
 	FindSceneByFingerprint []*SceneFragment "json:\"findSceneByFingerprint\" graphql:\"findSceneByFingerprint\""
 }
@@ -1071,6 +1267,17 @@ func (t *GetVersion) GetVersion() *GetVersion_Version {
 		t = &GetVersion{}
 	}
 	return &t.Version
+}
+
+type QueryTrendingScenes struct {
+	QueryScenes QueryTrendingScenes_QueryScenes "json:\"queryScenes\" graphql:\"queryScenes\""
+}
+
+func (t *QueryTrendingScenes) GetQueryScenes() *QueryTrendingScenes_QueryScenes {
+	if t == nil {
+		t = &QueryTrendingScenes{}
+	}
+	return &t.QueryScenes
 }
 
 const FindSceneByFingerprintDocument = `query FindSceneByFingerprint ($fingerprint: FingerprintQueryInput!) {
@@ -2327,6 +2534,54 @@ func (c *Client) GetVersion(ctx context.Context, interceptors ...clientv2.Reques
 	return &res, nil
 }
 
+const QueryTrendingScenesDocument = `query QueryTrendingScenes ($input: SceneQueryInput!) {
+	queryScenes(input: $input) {
+		count
+		scenes {
+			... TrendingSceneFragment
+		}
+	}
+}
+fragment TrendingSceneFragment on Scene {
+	id
+	title
+	code
+	duration
+	date
+	urls {
+		url
+	}
+	images {
+		url
+	}
+	studio {
+		name
+	}
+	performers {
+		performer {
+			name
+		}
+	}
+}
+`
+
+func (c *Client) QueryTrendingScenes(ctx context.Context, input SceneQueryInput, interceptors ...clientv2.RequestInterceptor) (*QueryTrendingScenes, error) {
+	vars := map[string]any{
+		"input": input,
+	}
+
+	var res QueryTrendingScenes
+	if err := c.Client.Post(ctx, "QueryTrendingScenes", QueryTrendingScenesDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
+}
+
 var DocumentOperationNames = map[string]string{
 	FindSceneByFingerprintDocument:        "FindSceneByFingerprint",
 	FindScenesByFullFingerprintsDocument:  "FindScenesByFullFingerprints",
@@ -2342,4 +2597,5 @@ var DocumentOperationNames = map[string]string{
 	QueryTagsDocument:                     "QueryTags",
 	MeDocument:                            "Me",
 	GetVersionDocument:                    "GetVersion",
+	QueryTrendingScenesDocument:           "QueryTrendingScenes",
 }

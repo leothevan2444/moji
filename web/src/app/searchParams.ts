@@ -53,7 +53,7 @@ export function serializeTaskSearchParams(state: TaskSearchState): URLSearchPara
 
 export interface PerformerSearchState {
   filter: "all" | "subscribed" | "favorite" | "review" | "error";
-  sort: "name" | "created" | "scene_count" | "last_checked";
+  sort: "name" | "created" | "scene_count" | "activity";
   direction: "asc" | "desc";
   q: string;
   page: number;
@@ -80,7 +80,7 @@ export function parsePerformerSearchParams(params: URLSearchParams): PerformerSe
   const sort = params.get("sort");
   return {
     filter: filter === "subscribed" || filter === "favorite" || filter === "review" || filter === "error" ? filter : "all",
-    sort: sort === "created" || sort === "scene_count" || sort === "last_checked" ? sort : "name",
+    sort: sort === "created" || sort === "scene_count" || sort === "activity" ? sort : "name",
     direction: params.get("direction") === "desc" ? "desc" : "asc",
     q: params.get("q")?.trim() ?? "",
     page: positiveInt(params.get("page"), 1),
@@ -119,6 +119,7 @@ export interface DiscoverSearchState {
   instances: string[];
   run: string;
   ruleGroup?: string;
+  trendingSource?: string;
 }
 
 const STASHBOX_SORTS = new Set(["relevance", "date-desc", "date-asc", "duration-desc", "title-asc"]);
@@ -135,6 +136,7 @@ export function parseDiscoverSearchParams(params: URLSearchParams): DiscoverSear
     page: source === "indexers" ? Math.min(100,positiveInt(params.get("page"), 1)) : positiveInt(params.get("page"), 1),
     instances: [...new Set((params.get("sites") ?? params.get("trackers") ?? "").split(",").map((item) => item.trim()).filter(Boolean).map(id => !params.has("sites") && !id.startsWith("jackett/") ? `jackett/${id}` : id))].sort(),
     run: (params.get("run") ?? "").slice(0,128),
+    trendingSource: params.get("trendingSource") ?? undefined,
     ruleGroup: params.get("ruleGroup") ?? undefined
   };
 }
@@ -148,5 +150,6 @@ export function serializeDiscoverSearchParams(state: DiscoverSearchState): URLSe
   if (state.instances.length) params.set("sites", [...new Set(state.instances)].sort().join(","));
   if (state.run) params.set("run", state.run);
   if (state.ruleGroup) params.set("ruleGroup",state.ruleGroup);
+  if (state.trendingSource) params.set("trendingSource",state.trendingSource);
   return params;
 }

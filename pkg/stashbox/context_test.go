@@ -39,6 +39,13 @@ func TestClientUsesCallerContext(t *testing.T) {
 				return err
 			},
 		},
+		{
+			name: "query trending",
+			call: func(ctx context.Context) error {
+				_, err := client.QueryTrendingScenesPage(ctx, graphql.SceneQueryInput{Page: 1, PerPage: 12})
+				return err
+			},
+		},
 	}
 
 	for _, test := range tests {

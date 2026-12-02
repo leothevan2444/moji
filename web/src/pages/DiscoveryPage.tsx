@@ -1,6 +1,7 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPlus } from "@fortawesome/free-solid-svg-icons";
 import "../styles/loading.scss";
-import { ReviewPreview } from "../components/reviews/ReviewPreview";
-import { FormEvent, useMemo, useRef } from "react";
+import { FormEvent, useMemo, useRef, type ReactNode } from "react";
 import { SegmentedTab } from "../components/common/SegmentedTab";
 import { SearchHistoryDropdown } from "../components/common/SearchHistoryDropdown";
 import { useGlobalSlashShortcut, useRotatingPlaceholder } from "../hooks";
@@ -9,7 +10,6 @@ import {
   SEARCH_PLACEHOLDERS,
   type DiscoveryMode
 } from "../constants";
-import { UpcomingReleases } from "../components/discovery/UpcomingReleases";
 import { useTranslation } from "react-i18next";
 
 interface DiscoveryPageProps {
@@ -28,7 +28,8 @@ interface DiscoveryPageProps {
   onRemoveHistory: (entry: string) => void;
   onClearHistory: () => void;
   onDismissHistory: () => void;
-  onOpenHelp: () => void;
+  onCreateTask: () => void;
+  children: ReactNode;
 }
 
 export function DiscoveryPage({
@@ -47,7 +48,8 @@ export function DiscoveryPage({
   onRemoveHistory,
   onClearHistory,
   onDismissHistory,
-  onOpenHelp
+  onCreateTask,
+  children
 }: DiscoveryPageProps) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,6 +70,7 @@ export function DiscoveryPage({
           <div>
             <h2>{t("discoverUi.search")}</h2>
           </div>
+          <button type="button" className="ghost-button" onClick={onCreateTask}><FontAwesomeIcon icon={faPlus} aria-hidden="true"/> {t("filmCreation.manualEntry")}</button>
         </div>
 
         <form className="discovery-shell" onSubmit={onSubmit}>
@@ -124,25 +127,7 @@ export function DiscoveryPage({
         </form>
       </section>
 
-      <UpcomingReleases />
-      <ReviewPreview />
-      <section className="section-band section-band--preview">
-        <div className="band-head">
-          <div>
-            <h2>{t("discoverUi.recommendation")}</h2>
-          </div>
-          <p className="band-note">{t("discoverUi.recommendationNote")}</p>
-        </div>
-        <div className="preview-panel">
-          <div>
-            <h3>{t("discoverUi.recommendationDisabled")}</h3>
-            <p>{t("discoverUi.recommendationDetail")}</p>
-          </div>
-          <button type="button" className="ghost-button" onClick={onOpenHelp}>
-            {t("discoverUi.viewHelp")}
-          </button>
-        </div>
-      </section>
+      {children}
     </>
   );
 }
