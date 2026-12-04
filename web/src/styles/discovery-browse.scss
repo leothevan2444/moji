@@ -157,8 +157,9 @@
     margin-top: 0;
   }
 }
-.upcoming-browser__toolbar {
-  display: block;
+.workspace-toolbar.upcoming-browser__toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   position: relative;
   margin-bottom: 0;
 }

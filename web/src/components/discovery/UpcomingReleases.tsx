@@ -204,7 +204,7 @@ export function UpcomingReleases({ onClose }: { onClose: () => void }) {
         onClose={onClose}
       >
         <div className="upcoming-browser">
-          <div className="workspace-toolbar upcoming-browser__toolbar">
+          <div className="workspace-toolbar upcoming-browser__toolbar is-single-row">
             <ToolbarRow
               active
               singleRow
