@@ -47,7 +47,7 @@ func TestWaitingTaskAcceptsManualMagnetOrUploadedTorrent(t *testing.T) {
 			if resolved.ID != task.ID || stored.Stage != TaskStageDownloading || stored.StageStatus != TaskStageStatusRunning || stored.SourcingNextCheckAt != nil || stored.SourcingCompletedAt == nil {
 				t.Fatalf("manual resource did not advance original task: %+v", stored)
 			}
-			if *qbt.options.SavePath != "/downloads" || *qbt.options.Category != "moji" || *qbt.options.Tags != "tracked" {
+			if *qbt.options.SavePath != "/downloads" || *qbt.options.Category != "moji" || *qbt.options.Tags != "tracked,moji" {
 				t.Fatal("task download defaults lost")
 			}
 			if _, err := s.ResolveBlockedSourcingTask(ctx, task.ID, req); !errors.Is(err, ErrSourcingUnavailable) {

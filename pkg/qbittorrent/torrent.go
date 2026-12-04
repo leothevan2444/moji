@@ -1184,7 +1184,9 @@ func (c *Client) AddTorrentTags(ctx context.Context, hashes []string, tags []str
 		return err
 	}
 	defer resp.Body.Close()
-
+	if resp.StatusCode != http.StatusOK {
+		return &CommandRejectedError{StatusCode: resp.StatusCode}
+	}
 	return nil
 }
 

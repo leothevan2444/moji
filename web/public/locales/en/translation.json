@@ -857,6 +857,11 @@
     }
   },
   "downloader": {
+    "associationConflict": "Task association conflict",
+    "associationConflictHint": "This torrent is linked to multiple tasks. Removal is disabled. Review and resolve the duplicate bindings.",
+    "managementTagMissing": "Management tag missing",
+    "managementTagMissingHint": "Management tag missing. Add the moji tag in qB to resume management automatically.",
+    "unassociatedHint": "This torrent is not linked to a Moji task and cannot be controlled.",
     "torrentErrorHint": "qB reports an error or missing files. Recheck or start the linked torrent, or select a new source.",
     "title": "Downloader",
     "taskTitle": "Linked torrent",
@@ -1034,6 +1039,7 @@
       "reasons": {
         "REMOVING": "Removing torrent",
         "CONFIRMING": "Confirming cleanup result",
+        "MANAGEMENT_TAG_MISSING": "Management tag missing. Add the moji tag in qB.",
         "NO_CANDIDATES": "No eligible torrents",
         "CONTENT_PATH_UNKNOWN": "Cannot verify whether download files are shared",
         "CONTENT_CHECK_TIMEOUT": "File sharing verification timed out",
@@ -1770,6 +1776,9 @@
   },
   "errorCorrelation": "Correlation ID: {{id}}",
   "errorExtra": {
+    "TORRENT_MANAGEMENT_TAG_MISSING": "Management tag missing. Add the moji tag in qB.",
+    "TORRENT_UNASSOCIATED": "This torrent is not linked to a Moji task and cannot be controlled.",
+    "TORRENT_ASSOCIATION_CONFLICT": "This torrent is linked to multiple tasks and cannot be removed. Review and resolve the duplicate bindings.",
     "DOWNLOADER_PREFERENCES_INVALID": "Enter valid qB seeding and queueing settings.",
     "DOWNLOADER_PREFERENCES_UNAVAILABLE": "Cannot read or change this qB setting. Check the connection and version support.",
     "STASH_DELETE_FAILED": "Stash deletion is incomplete. The Moji task was kept. Check the Stash connection and scene files, then retry.",

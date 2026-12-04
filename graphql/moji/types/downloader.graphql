@@ -39,9 +39,11 @@ type ManagedTorrent {
   name: String!
   state: String!
   present: Boolean!
-  taskIds: [ID!]!
-  taskCodes: [String!]!
-  allCompleted: Boolean!
+  taskId: ID!
+  taskCode: String!
+  taskCompleted: Boolean!
+  associationConflict: Boolean!
+  managementTagMissing: Boolean!
   canDeleteFiles: Boolean!
   progress: Float!
   downloadSpeed: Long!

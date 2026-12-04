@@ -26,7 +26,7 @@ func TestRejectedTorrentSubmissionAdoptsOnlyExactHash(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			q := &rejectedTorrentAdder{}
 			if tc.observedHash != "" {
-				q.torrents = []qbittorrent.Torrent{{Hash: tc.observedHash, Name: "ABCD-123", Progress: .5, State: qbittorrent.TorrentStateDownloading, SavePath: "/existing", ContentPath: "/existing/ABCD-123"}}
+				q.torrents = []qbittorrent.Torrent{{Tags: "moji", Hash: tc.observedHash, Name: "ABCD-123", Progress: .5, State: qbittorrent.TorrentStateDownloading, SavePath: "/existing", ContentPath: "/existing/ABCD-123"}}
 			}
 			store := NewMemoryTaskStore()
 			s, err := NewService(fakeTracker{}, q, store)

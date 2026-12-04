@@ -101,6 +101,9 @@ func (s *Service) writeManaged(ctx context.Context, key string, value any) error
 // removeTorrent persists the intention before invoking qB. An error can mean
 // the response was lost after execution, so it remains UNCERTAIN until observed.
 func (s *Service) removeTorrent(ctx context.Context, hash string, deleteFiles bool, reason string) error {
+	if _, _, err := s.managedTorrent(ctx, hash); err != nil {
+		return errors.Join(ErrManagementUnavailable, err)
+	}
 	if s.manager == nil {
 		if reason == "POLICY" {
 			var c cleanupControl
@@ -243,10 +246,37 @@ func ImportLegacyState(ctx context.Context, m *storage.Manager, records map[stri
 	s := &Service{manager: m, now: time.Now}
 	var snapshot Snapshot
 	if raw := records["snapshot"]; raw != "" {
+		// Offline imports may contain the old observation shape. Ownership is
+		// still rebuilt from core tasks, never inferred from this legacy cache.
+		var legacy struct {
+			Snapshot
+			Torrents []struct {
+				Torrent
+				TaskIDs      []string
+				TaskCodes    []string
+				AllCompleted bool
+			}
+		}
 		decoder := json.NewDecoder(strings.NewReader(raw))
 		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&snapshot); err != nil {
+		if err := decoder.Decode(&legacy); err != nil {
 			return err
+		}
+		snapshot = legacy.Snapshot
+		for _, item := range legacy.Torrents {
+			torrent := item.Torrent
+			if len(item.TaskIDs) > 1 {
+				torrent.TaskID, torrent.TaskCode = "", ""
+				torrent.AssociationConflict = true
+				torrent.TaskCompleted, torrent.CanDeleteFiles = false, false
+			} else if len(item.TaskIDs) == 1 && torrent.TaskID == "" {
+				torrent.TaskID = item.TaskIDs[0]
+				if len(item.TaskCodes) > 0 {
+					torrent.TaskCode = item.TaskCodes[0]
+				}
+				torrent.TaskCompleted = item.AllCompleted
+			}
+			snapshot.Torrents = append(snapshot.Torrents, torrent)
 		}
 	}
 	if err := m.Core.WithWrite(ctx, func(tx *sqlx.Tx) error {

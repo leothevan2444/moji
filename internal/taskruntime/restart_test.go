@@ -297,10 +297,13 @@ type delayedRemovalTorrent struct {
 	checks int
 }
 
-func (q *delayedRemovalTorrent) GetTorrentList(context.Context, *qbittorrent.TorrentListOptions) ([]qbittorrent.Torrent, error) {
+func (q *delayedRemovalTorrent) GetTorrentList(_ context.Context, opts *qbittorrent.TorrentListOptions) ([]qbittorrent.Torrent, error) {
+	if opts != nil {
+		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash"}}, nil
+	}
 	q.checks++
 	if q.checks == 1 {
-		return []qbittorrent.Torrent{{Hash: "old-hash"}}, nil
+		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash"}}, nil
 	}
 	return nil, nil
 }

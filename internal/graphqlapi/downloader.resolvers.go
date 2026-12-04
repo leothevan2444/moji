@@ -12,6 +12,7 @@ import (
 
 	"github.com/leothevan2444/moji/internal/downloader"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -106,6 +107,9 @@ func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int,
 		return out, nil
 	}
 	snap, err := r.Resolver.Downloader.Snapshot(ctx)
+	if taskID != nil && *taskID != "" {
+		snap, err = r.Resolver.Downloader.SnapshotForTask(ctx, *taskID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -117,19 +121,16 @@ func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int,
 	out = &model.DownloaderOverview{CheckedAt: snap.CheckedAt, Connected: snap.Connected, Stale: !snap.Connected || at.IsZero() || time.Since(at) > 15*time.Second, StorageAvailable: snap.StorageAvailable, Cleanup: downloaderCleanupModel(snap.Cleanup), FreeSpace: snap.FreeSpace, DownloadSpeed: snap.DownloadSpeed, UploadSpeed: snap.UploadSpeed, DownloadLimit: snap.DownloadLimit, UploadLimit: snap.UploadLimit, ConnectionStatus: snap.ConnectionStatus, DhtNodes: snap.DHTNodes, CompletedBytes: snap.CompletedBytes, RemainingBytes: snap.RemainingBytes, Torrents: []*model.ManagedTorrent{}, Policy: downloaderPolicyModel(policy)}
 	filtered := []downloader.Torrent{}
 	for _, t := range snap.Torrents {
+		if t.TaskID == "" && !t.AssociationConflict && !taskruntime.HasManagedTorrentTag(t.Tags) {
+			continue
+		}
 		// The downloader list is a qB view. Missing observations belong only
 		// to the task detail view, where they explain a lost download source.
 		if !t.Present && (taskID == nil || *taskID == "") {
 			continue
 		}
 		if taskID != nil && *taskID != "" {
-			found := false
-			for _, id := range t.TaskIDs {
-				if id == *taskID {
-					found = true
-				}
-			}
-			if !found {
+			if t.TaskID != *taskID && !t.AssociationConflict {
 				continue
 			}
 		}
@@ -140,7 +141,7 @@ func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int,
 		if attentionOnly != nil && *attentionOnly && !attention {
 			continue
 		}
-		if search != nil && *search != "" && !strings.Contains(strings.ToLower(t.Name+" "+t.Hash+" "+strings.Join(t.TaskCodes, " ")+" "+t.Category+" "+t.Tags), strings.ToLower(*search)) {
+		if search != nil && *search != "" && !strings.Contains(strings.ToLower(t.Name+" "+t.Hash+" "+t.TaskCode+" "+t.Category+" "+t.Tags), strings.ToLower(*search)) {
 			continue
 		}
 		filtered = append(filtered, t)

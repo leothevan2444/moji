@@ -1040,7 +1040,14 @@ func (f *fakeTaskRuntime) DownloadMediaContext(_ context.Context, req taskruntim
 	return f.downloadTask, nil
 }
 
-func (f *fakeTaskRuntime) FindTask(_ context.Context, _ string) (*taskruntime.Task, error) {
+func (f *fakeTaskRuntime) FindTask(_ context.Context, id string) (*taskruntime.Task, error) {
+	if f.findTask == nil {
+		for _, task := range f.listTasks {
+			if task.ID == id {
+				return task, nil
+			}
+		}
+	}
 	return f.findTask, nil
 }
 

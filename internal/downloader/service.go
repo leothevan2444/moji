@@ -24,12 +24,14 @@ import (
 )
 
 var (
-	ErrObservationPending = errors.New("command accepted; observation pending")
-	ErrInvalidPolicy      = errors.New("invalid cleanup policy")
-	ErrInvalidLimit       = errors.New("invalid speed limit")
-	ErrNotFound           = errors.New("torrent no longer exists")
-	ErrIngestActive       = errors.New("ingest is not complete")
-	ErrUnsafeFiles        = errors.New("independent library copy is not verified")
+	ErrObservationPending  = errors.New("command accepted; observation pending")
+	ErrInvalidPolicy       = errors.New("invalid cleanup policy")
+	ErrInvalidLimit        = errors.New("invalid speed limit")
+	ErrNotFound            = errors.New("torrent no longer exists")
+	ErrIngestActive        = errors.New("ingest is not complete")
+	ErrUnassociatedTorrent = taskruntime.ErrTorrentUnassociated
+	ErrAssociationConflict = errors.New("torrent is bound to multiple tasks")
+	ErrUnsafeFiles         = errors.New("independent library copy is not verified")
 )
 
 type Client interface {
@@ -65,38 +67,40 @@ type Policy struct {
 	CapacityOrder   string
 }
 type Torrent struct {
-	Hash               string
-	Name               string
-	State              string
-	Present            bool
-	TaskIDs            []string
-	TaskCodes          []string
-	AllCompleted       bool
-	CanDeleteFiles     bool
-	Progress           float64
-	DownloadSpeed      int64
-	UploadSpeed        int64
-	Size               int64
-	CompletedBytes     int64
-	Downloaded         int64
-	Uploaded           int64
-	Ratio              float64
-	SeedingSeconds     int64
-	ETA                int64
-	Seeds              int64
-	Peers              int64
-	SeedsTotal         *int64
-	PeersTotal         *int64
-	ActiveSeconds      *int64
-	LastSeenCompleteAt string
-	Availability       float64
-	SavePath           string
-	Category           string
-	Tags               string
-	LastSeenAt         string
-	RemovedAt          string
-	RemovalReason      string
-	CleanupError       bool
+	Hash                 string
+	Name                 string
+	State                string
+	Present              bool
+	TaskID               string
+	TaskCode             string
+	AssociationConflict  bool
+	ManagementTagMissing bool
+	TaskCompleted        bool
+	CanDeleteFiles       bool
+	Progress             float64
+	DownloadSpeed        int64
+	UploadSpeed          int64
+	Size                 int64
+	CompletedBytes       int64
+	Downloaded           int64
+	Uploaded             int64
+	Ratio                float64
+	SeedingSeconds       int64
+	ETA                  int64
+	Seeds                int64
+	Peers                int64
+	SeedsTotal           *int64
+	PeersTotal           *int64
+	ActiveSeconds        *int64
+	LastSeenCompleteAt   string
+	Availability         float64
+	SavePath             string
+	Category             string
+	Tags                 string
+	LastSeenAt           string
+	RemovedAt            string
+	RemovalReason        string
+	CleanupError         bool
 }
 type Snapshot struct {
 	CheckedAt        string
@@ -254,8 +258,6 @@ func cloneSnapshot(v Snapshot) Snapshot {
 			value := *v.Torrents[i].ActiveSeconds
 			v.Torrents[i].ActiveSeconds = &value
 		}
-		v.Torrents[i].TaskIDs = append([]string{}, v.Torrents[i].TaskIDs...)
-		v.Torrents[i].TaskCodes = append([]string{}, v.Torrents[i].TaskCodes...)
 	}
 	if v.FreeSpace != nil {
 		space := *v.FreeSpace
@@ -264,33 +266,59 @@ func cloneSnapshot(v Snapshot) Snapshot {
 	return v
 }
 func taskHash(t *taskruntime.Task) string {
+	if t == nil {
+		return ""
+	}
 	if t.TorrentHash != "" {
 		return strings.ToLower(t.TorrentHash)
 	}
 	return strings.ToLower(t.TorrentIdentityHash)
 }
-func (s *Service) taskGroups(ctx context.Context) (map[string][]*taskruntime.Task, error) {
-	groups := map[string][]*taskruntime.Task{}
-	if s.tasks == nil {
-		return groups, nil
+
+type taskBinding struct {
+	task     *taskruntime.Task
+	conflict bool
+}
+
+func (s *Service) taskBindings(ctx context.Context, hashes []string) (map[string]taskBinding, error) {
+	bindings := map[string]taskBinding{}
+	if s.tasks == nil || len(hashes) == 0 {
+		return bindings, nil
 	}
-	listTasks := s.tasks.ListTasks
+	var tasks []*taskruntime.Task
+	var err error
 	if provider, ok := s.tasks.(interface {
-		ListDownloaderTasks(context.Context) ([]*taskruntime.Task, error)
+		DownloaderTasksByHashes(context.Context, []string) ([]*taskruntime.Task, error)
 	}); ok {
-		listTasks = provider.ListDownloaderTasks
+		tasks, err = provider.DownloaderTasksByHashes(ctx, hashes)
+	} else {
+		tasks, err = s.tasks.ListTasks(ctx)
 	}
-	tasks, err := listTasks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for _, t := range tasks {
-		if h := taskHash(t); h != "" {
-			groups[h] = append(groups[h], t)
+	requested := map[string]bool{}
+	for _, hash := range hashes {
+		requested[strings.ToLower(hash)] = true
+	}
+	for _, task := range tasks {
+		hash := taskHash(task)
+		if !requested[hash] {
+			continue
+		}
+		binding := bindings[hash]
+		if binding.conflict {
+			continue
+		}
+		if binding.task != nil && binding.task.ID != task.ID {
+			bindings[hash] = taskBinding{conflict: true}
+		} else {
+			bindings[hash] = taskBinding{task: task}
 		}
 	}
-	return groups, nil
+	return bindings, nil
 }
+
 func independentDelivery(t *taskruntime.Task) bool {
 	if t.Stage != taskruntime.TaskStageCompleted || t.StageStatus != taskruntime.TaskStageStatusDone || (!strings.EqualFold(t.TransferAction, "copy") && !strings.EqualFold(t.TransferAction, "move")) || t.MojiSourcePath == "" || t.MojiTransferPath == "" {
 		return false
@@ -309,18 +337,19 @@ func within(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
-func attach(t *Torrent, tasks []*taskruntime.Task) {
-	t.TaskIDs = []string{}
-	t.TaskCodes = []string{}
-	t.AllCompleted = len(tasks) > 0
-	t.CanDeleteFiles = len(tasks) > 0
-	for _, task := range tasks {
-		t.TaskIDs = append(t.TaskIDs, task.ID)
-		t.TaskCodes = append(t.TaskCodes, task.Code)
-		t.AllCompleted = t.AllCompleted && task.Stage == taskruntime.TaskStageCompleted && task.StageStatus == taskruntime.TaskStageStatusDone
-		t.CanDeleteFiles = t.CanDeleteFiles && independentDelivery(task)
+func attach(t *Torrent, binding taskBinding) {
+	t.TaskID, t.TaskCode = "", ""
+	t.AssociationConflict = binding.conflict
+	t.TaskCompleted, t.CanDeleteFiles = false, false
+	if binding.conflict || binding.task == nil {
+		return
 	}
+	task := binding.task
+	t.TaskID, t.TaskCode = task.ID, task.Code
+	t.TaskCompleted = task.Stage == taskruntime.TaskStageCompleted && task.StageStatus == taskruntime.TaskStageStatusDone
+	t.CanDeleteFiles = independentDelivery(task)
 }
+
 func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 	previous, err := s.Snapshot(ctx)
 	if err != nil {
@@ -336,7 +365,16 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 	}
 	// Task database work has its own budget and cannot discard a successful qB listing.
 	groupCtx, cancelGroups := context.WithTimeout(ctx, time.Second)
-	groups, groupErr := s.taskGroups(groupCtx)
+	hashes := make([]string, 0, len(torrents)+len(previous.Torrents))
+	for _, t := range torrents {
+		hashes = append(hashes, t.Hash)
+	}
+	for _, t := range previous.Torrents {
+		if t.Present || strings.HasSuffix(t.RemovalReason, "_PENDING") {
+			hashes = append(hashes, t.Hash)
+		}
+	}
+	groups, groupErr := s.taskBindings(groupCtx, hashes)
 	cancelGroups()
 	if groupErr != nil && !s.groupsFailed {
 		logging.Warnf("downloader: task associations unavailable; cleanup suspended: %v", groupErr)
@@ -392,9 +430,12 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 		}
 		attach(&t, groups[hash])
 		if groupErr != nil {
-			t.TaskIDs = append([]string{}, old[hash].TaskIDs...)
-			t.TaskCodes = append([]string{}, old[hash].TaskCodes...)
+			t.TaskID = old[hash].TaskID
+			t.TaskCode = old[hash].TaskCode
+			t.AssociationConflict = old[hash].AssociationConflict
 		}
+		t.ManagementTagMissing = t.TaskID != "" && !taskruntime.HasManagedTorrentTag(raw.Tags)
+		t.CanDeleteFiles = t.CanDeleteFiles && !t.ManagementTagMissing && taskruntime.HasManagedTorrentTag(t.Tags)
 		independentCopy := t.CanDeleteFiles
 		isolated := contentIsolated
 		if independentCopy {
@@ -410,15 +451,18 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 
 		out.Torrents = append(out.Torrents, t)
 	}
-	for hash, tasks := range groups {
+	for hash, binding := range groups {
 		if seen[hash] {
 			continue
 		}
 		t, ok := old[hash]
 		if !ok {
-			t = Torrent{Hash: hash, Name: tasks[0].TorrentName}
+			t = Torrent{Hash: hash}
+			if binding.task != nil {
+				t.Name = binding.task.TorrentName
+			}
 		}
-		attach(&t, tasks)
+		attach(&t, binding)
 		t.Present = false
 		t.DownloadSpeed = 0
 		t.UploadSpeed = 0
@@ -436,22 +480,24 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 		}
 		out.Torrents = append(out.Torrents, t)
 	}
-	if s.manager != nil {
-		// Commands for torrents without Moji tasks also survive runtime cache loss.
-		for hash, saved := range old {
-			if seen[hash] || len(groups[hash]) > 0 || saved.RemovalReason == "" {
-				continue
-			}
-			saved.Present = false
-			saved.DownloadSpeed = 0
-			saved.UploadSpeed = 0
+	// Preserve absent observations without rereading all historical task rows.
+	// Task detail revalidates the binding from core before using this cache.
+	for hash, saved := range old {
+		if seen[hash] || groups[hash].task != nil || groups[hash].conflict || (saved.RemovalReason == "" && saved.TaskID == "" && !saved.AssociationConflict) {
+			continue
+		}
+		saved.Present = false
+		saved.DownloadSpeed, saved.UploadSpeed = 0, 0
+		saved.CanDeleteFiles, saved.ManagementTagMissing = false, false
+		saved.State = "missing"
+		if saved.RemovalReason != "" {
 			saved.State = "removed"
 			saved.RemovalReason = strings.TrimSuffix(saved.RemovalReason, "_PENDING")
 			if saved.RemovedAt == "" {
 				saved.RemovedAt = now
 			}
-			out.Torrents = append(out.Torrents, saved)
 		}
+		out.Torrents = append(out.Torrents, saved)
 	}
 
 	cleanupErr := s.advanceCleanup(ctx, &out, policy, cleanup && groupErr == nil && policyErr == nil, torrents, groupErr != nil || policyErr != nil, isolation)
@@ -563,22 +609,7 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Revalidate presence and task ownership at the time of every operation.
-	torrents, err := s.client.GetTorrentList(ctx, &qbittorrent.TorrentListOptions{Hashes: []string{hash}})
-	if err != nil {
-		return err
-	}
-	found := false
-	var current qbittorrent.Torrent
-	for _, t := range torrents {
-		if strings.EqualFold(t.Hash, hash) {
-			found = true
-			current = t
-		}
-	}
-	if !found {
-		return ErrNotFound
-	}
-	groups, err := s.taskGroups(ctx)
+	current, binding, err := s.managedTorrent(ctx, hash)
 	if err != nil {
 		return err
 	}
@@ -593,8 +624,8 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 		err = s.client.ReannounceTorrents(ctx, []string{hash})
 	case "REMOVE", "REMOVE_FILES":
 		t := Torrent{}
-		attach(&t, groups[hash])
-		if len(t.TaskIDs) > 0 && !t.AllCompleted {
+		attach(&t, binding)
+		if !t.TaskCompleted {
 			return ErrIngestActive
 		}
 		if action == "REMOVE_FILES" {
@@ -602,7 +633,7 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 			if lookupErr != nil {
 				return lookupErr
 			}
-			found = false
+			found := false
 			for _, latest := range all {
 				if !strings.EqualFold(latest.Hash, hash) {
 					continue
@@ -646,7 +677,7 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 			return err
 		}
 		err = s.removeTorrent(ctx, hash, action == "REMOVE_FILES", "MANUAL")
-		if err != nil && s.manager == nil {
+		if err != nil && (s.manager == nil || errors.Is(err, ErrManagementUnavailable)) {
 			for i := range snapshot.Torrents {
 				if snapshot.Torrents[i].Hash == hash {
 					snapshot.Torrents[i].RemovalReason = ""
@@ -687,10 +718,10 @@ func (s *Service) SpeedLimit(ctx context.Context, upload bool, kib int) error {
 // Completed tasks may legitimately lose their download source after cleanup.
 // Keep those observations visible without treating them as operational errors.
 func (t Torrent) NeedsAttention() bool {
-	if t.AllCompleted && (t.State == "missing" || t.State == "missingFiles" || t.State == "removed") {
+	if !t.AssociationConflict && !t.ManagementTagMissing && t.TaskCompleted && (t.State == "missing" || t.State == "missingFiles" || t.State == "removed") {
 		return false
 	}
-	return t.CleanupError || t.State == "error" || (!t.AllCompleted && (t.State == "missingFiles" || t.State == "missing"))
+	return t.AssociationConflict || t.ManagementTagMissing || t.CleanupError || t.State == "error" || (!t.TaskCompleted && (t.State == "missingFiles" || t.State == "missing"))
 }
 
 // PatchPolicy serializes read/merge/write with full policy updates.
@@ -720,4 +751,63 @@ func (s *Service) PatchPolicy(ctx context.Context, enabled, afterIngest, deleteF
 		p.CapacityOrder = *capacityOrder
 	}
 	return p, s.setPolicyLocked(ctx, p)
+}
+
+// SnapshotForTask recovers a missing source from the durable task binding even
+// when runtime observations have been rebuilt. It never queries qB on a page read.
+func (s *Service) SnapshotForTask(ctx context.Context, id string) (Snapshot, error) {
+	snapshot, err := s.Snapshot(ctx)
+	if err != nil {
+		return snapshot, err
+	}
+	var hash string
+	if provider, ok := s.tasks.(interface {
+		DownloaderTaskHash(context.Context, string) (string, error)
+	}); ok {
+		hash, err = provider.DownloaderTaskHash(ctx, id)
+		if err != nil {
+			return snapshot, err
+		}
+		hash = strings.ToLower(hash)
+	} else if finder, ok := s.tasks.(interface {
+		FindTask(context.Context, string) (*taskruntime.Task, error)
+	}); ok {
+		task, findErr := finder.FindTask(ctx, id)
+		if findErr != nil {
+			return snapshot, findErr
+		}
+		hash = taskHash(task)
+	} else {
+		return snapshot, nil
+	}
+
+	if hash == "" {
+		snapshot.Torrents = nil
+		return snapshot, nil
+	}
+	bindings, err := s.taskBindings(ctx, []string{hash})
+	if err != nil {
+		return snapshot, err
+	}
+	for _, t := range snapshot.Torrents {
+		if t.Hash == hash {
+			canDeleteFiles := t.CanDeleteFiles
+			attach(&t, bindings[hash])
+			t.ManagementTagMissing = t.Present && t.TaskID != "" && !taskruntime.HasManagedTorrentTag(t.Tags)
+			t.CanDeleteFiles = t.CanDeleteFiles && canDeleteFiles && !t.ManagementTagMissing
+			snapshot.Torrents = []Torrent{t}
+			return snapshot, nil
+		}
+	}
+	t := Torrent{Hash: hash, State: "missing"}
+	if task := bindings[hash].task; task != nil {
+		t.Name = task.TorrentName
+	}
+	if !snapshot.Connected || snapshot.CheckedAt == "" {
+		t.State = "unknown"
+	}
+	attach(&t, bindings[hash])
+	t.CanDeleteFiles = false
+	snapshot.Torrents = []Torrent{t}
+	return snapshot, nil
 }

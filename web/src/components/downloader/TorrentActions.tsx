@@ -7,11 +7,20 @@ import { useClickOutside } from "../../hooks/useClickOutside";
 import type { Torrent } from "./TorrentDetails";
 type OnAction = (hash: string, action: TorrentAction) => Promise<void>;
 
+export function torrentManagementUnavailableReason(torrent:Torrent):string|undefined {
+  if (!torrent.present) return "torrentCard.actionAbsent";
+  if (torrent.managementTagMissing || !torrent.tags.split(",").some(tag=>tag.trim()==="moji")) return "downloader.managementTagMissingHint";
+  if (torrent.associationConflict) return "downloader.associationConflictHint";
+  if (!torrent.taskId) return "downloader.unassociatedHint";
+  return undefined;
+}
+
 /** Explain the same backend-owned eligibility at the menu and confirmation. */
 export function torrentActionUnavailableReason(torrent:Torrent,action:TorrentAction,unavailable:boolean):string|undefined {
   if (unavailable) return "torrentCard.actionUnavailable";
-  if (!torrent.present) return "torrentCard.actionAbsent";
-  if ([TorrentAction.Remove,TorrentAction.RemoveFiles].includes(action) && torrent.taskIds.length>0 && !torrent.allCompleted) return "torrentCard.actionIngestActive";
+  const reason=torrentManagementUnavailableReason(torrent);
+  if (reason) return reason;
+  if ([TorrentAction.Remove,TorrentAction.RemoveFiles].includes(action) && Boolean(torrent.taskId) && !torrent.taskCompleted) return "torrentCard.actionIngestActive";
   if (action===TorrentAction.RemoveFiles && !torrent.canDeleteFiles) return "torrentCard.actionFilesUnsafe";
   return undefined;
 }
@@ -27,6 +36,7 @@ export function TorrentActions({ torrent, disabled, pending, onAction, onConfirm
   useEffect(() => { if (open) { menuRef.current?.scrollIntoView?.({ block: "nearest" }); menuRef.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus(); } }, [open]);
   const paused = /^(paused|stopped)/u.test(torrent.state);
   const primaryLabel = t(paused ? "downloader.resume" : "downloader.pause");
+  const primaryReason=torrentActionUnavailableReason(torrent,paused?TorrentAction.Resume:TorrentAction.Pause,disabled);
   const removeReason=torrentActionUnavailableReason(torrent,TorrentAction.Remove,disabled);
   const removeFilesReason=torrentActionUnavailableReason(torrent,TorrentAction.RemoveFiles,disabled);
   const reasons=[...new Set([removeReason,removeFilesReason].filter((reason):reason is string=>Boolean(reason)))];
@@ -44,19 +54,19 @@ export function TorrentActions({ torrent, disabled, pending, onAction, onConfirm
     items[next]?.focus();
   };
   if (flat) return <div ref={rootRef} className="torrent-actions torrent-actions--flat">
-    <button type="button" className="ghost-button" data-torrent-action={paused?TorrentAction.Resume:TorrentAction.Pause} disabled={disabled||!torrent.present} aria-busy={pending} onClick={()=>void onAction(torrent.hash,paused?TorrentAction.Resume:TorrentAction.Pause)}>{primaryLabel}</button>
+    <button type="button" className="ghost-button" title={primaryReason?t(primaryReason):undefined} data-torrent-action={paused?TorrentAction.Resume:TorrentAction.Pause} disabled={Boolean(primaryReason)} aria-busy={pending} onClick={()=>void onAction(torrent.hash,paused?TorrentAction.Resume:TorrentAction.Pause)}>{primaryLabel}</button>
     {([{action:TorrentAction.Reannounce,key:"reannounce"},{action:TorrentAction.Recheck,key:"recheck"},{action:TorrentAction.Remove,key:"remove"},{action:TorrentAction.RemoveFiles,key:"removeFiles"}]).map(item=>{
       const reason=torrentActionUnavailableReason(torrent,item.action,disabled);
       return <button key={item.action} type="button" className="ghost-button" data-torrent-action={item.action} disabled={Boolean(reason)} title={reason?t(reason):undefined} onClick={()=>item.action===TorrentAction.Reannounce?void onAction(torrent.hash,item.action):onConfirm(item.action)}>{t(`downloader.${item.key}`)}</button>;
     })}
   </div>;
   return <div ref={rootRef} className="torrent-actions" onKeyDown={keyboard}>
-    <button type="button" className="icon-button" title={primaryLabel} aria-label={primaryLabel} aria-busy={pending} disabled={disabled || !torrent.present} onClick={() => void onAction(torrent.hash, paused ? TorrentAction.Resume : TorrentAction.Pause)}><FontAwesomeIcon icon={paused ? faPlay : faPause} aria-hidden="true" /></button>
+    <button type="button" className="icon-button" title={primaryReason?t(primaryReason):primaryLabel} aria-label={primaryLabel} aria-busy={pending} disabled={Boolean(primaryReason)} onClick={() => void onAction(torrent.hash, paused ? TorrentAction.Resume : TorrentAction.Pause)}><FontAwesomeIcon icon={paused ? faPlay : faPause} aria-hidden="true" /></button>
     <button ref={triggerRef} type="button" className="icon-button" title={t("downloader.moreActions")} aria-label={t("downloader.moreActions")} aria-haspopup="menu" aria-controls={menuId} aria-expanded={open} onClick={() => setOpen(!open)}><FontAwesomeIcon icon={faEllipsisVertical} aria-hidden="true" /></button>
     {open ? <div ref={menuRef} id={menuId} className="torrent-action-menu" role="menu" aria-label={t("downloader.moreActions")}>
       {onDetails ? <button type="button" role="menuitem" onClick={() => run(onDetails)}>{t("downloader.details")}</button> : null}
-      <button type="button" role="menuitem" disabled={disabled || !torrent.present} onClick={() => run(() => void onAction(torrent.hash, TorrentAction.Reannounce))}>{t("downloader.reannounce")}</button>
-      <button type="button" role="menuitem" disabled={disabled || !torrent.present} onClick={() => run(() => onConfirm(TorrentAction.Recheck))}>{t("downloader.recheck")}</button>
+      <button type="button" role="menuitem" disabled={Boolean(torrentActionUnavailableReason(torrent,TorrentAction.Reannounce,disabled))} onClick={() => run(() => void onAction(torrent.hash, TorrentAction.Reannounce))}>{t("downloader.reannounce")}</button>
+      <button type="button" role="menuitem" disabled={Boolean(torrentActionUnavailableReason(torrent,TorrentAction.Recheck,disabled))} onClick={() => run(() => onConfirm(TorrentAction.Recheck))}>{t("downloader.recheck")}</button>
       <button type="button" role="menuitem" title={removeReason?t(removeReason):undefined} disabled={Boolean(removeReason)} onClick={() => run(() => onConfirm(TorrentAction.Remove))}>{t("downloader.remove")}</button>
       <button type="button" role="menuitem" title={removeFilesReason?t(removeFilesReason):undefined} disabled={Boolean(removeFilesReason)} onClick={() => run(() => onConfirm(TorrentAction.RemoveFiles))}>{t("downloader.removeFiles")}</button>
       {reasons.length?<p className="torrent-action-menu__hint">{reasons.map(reason=>t(reason)).join(" ")}</p>:null}

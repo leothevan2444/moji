@@ -126,7 +126,7 @@ func TestDownloadPollingDoesNotAdvanceProgressClock(t *testing.T) {
 	if err := store.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}
-	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "hash", Name: "ABCD-123", Progress: .5, State: qbittorrent.TorrentStateDownloading}}}
+	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: "hash", Name: "ABCD-123", Progress: .5, State: qbittorrent.TorrentStateDownloading}}}
 	service, err := NewService(fakeTracker{}, qbt, store, WithClock(func() time.Time { return clock }))
 	if err != nil {
 		t.Fatal(err)

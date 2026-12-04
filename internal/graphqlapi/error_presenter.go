@@ -146,6 +146,12 @@ func classifyError(err error) string {
 		return "DOWNLOADER_LIMIT_INVALID"
 	case errors.Is(err, downloader.ErrNotFound):
 		return "TORRENT_NOT_FOUND"
+	case errors.Is(err, taskruntime.ErrManagementTagMissing):
+		return "TORRENT_MANAGEMENT_TAG_MISSING"
+	case errors.Is(err, downloader.ErrUnassociatedTorrent):
+		return "TORRENT_UNASSOCIATED"
+	case errors.Is(err, downloader.ErrAssociationConflict):
+		return "TORRENT_ASSOCIATION_CONFLICT"
 	case errors.Is(err, downloader.ErrIngestActive):
 		return "TORRENT_INGEST_ACTIVE"
 	case errors.Is(err, downloader.ErrUnsafeFiles):

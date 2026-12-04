@@ -81,7 +81,7 @@ func fileService(t *testing.T, files []qbittorrent.TorrentContentFile, keep bool
 	if err := store.Create(context.Background(), task); err != nil {
 		t.Fatal(err)
 	}
-	q := &fileTorrent{files: files, fakeTorrentAdder: fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "hash", Progress: 1, State: qbittorrent.TorrentStateUploading, SavePath: "/q/downloads", ContentPath: "/q/downloads/torrent"}}}}
+	q := &fileTorrent{files: files, fakeTorrentAdder: fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: "hash", Progress: 1, State: qbittorrent.TorrentStateUploading, SavePath: "/q/downloads", ContentPath: "/q/downloads/torrent"}}}}
 	cfg := mediaConfig()
 	cfg.KeepSubtitles = keep
 	service, err := NewService(fakeTracker{}, q, store, WithMediaPreparation(func() stashsync.IntegrationConfig { return cfg }, preparer))
@@ -303,7 +303,7 @@ func TestChangingSubtitlePolicyWaitsForNewSelectedFiles(t *testing.T) {
 
 func TestPreparationQueueDoesNotSpawnAdditionalWorkers(t *testing.T) {
 	preparer := &controlledPreparer{started: make(chan struct{}, 2), release: make(chan struct{})}
-	service, store, _ := fileService(t, []qbittorrent.TorrentContentFile{{Index: 0, Name: "OFJE-329.mkv", Size: 100, Progress: 1}}, false, preparer)
+	service, store, q := fileService(t, []qbittorrent.TorrentContentFile{{Index: 0, Name: "OFJE-329.mkv", Size: 100, Progress: 1}}, false, preparer)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	service.SetMediaPreparationContext(ctx)
@@ -320,6 +320,8 @@ func TestPreparationQueueDoesNotSpawnAdditionalWorkers(t *testing.T) {
 	}
 	second, _ := store.Find(context.Background(), "file-task")
 	second.ID, second.Code = "second", "SSIS-618"
+	second.TorrentHash, second.TorrentIdentityHash = "second-hash", "second-hash"
+	q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: "second-hash", Tags: "moji"})
 	setTaskStage(second, TaskStagePendingIngest, TaskStageStatusPending)
 	plan := mediafiles.Classify(second.Code, []mediafiles.File{{Index: 0, Path: "SSIS-618.mkv", Size: 100}}, false)
 	plan.Applied = true

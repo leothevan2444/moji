@@ -632,39 +632,41 @@ type ComplexityRoot struct {
 	}
 
 	ManagedTorrent struct {
-		ActiveSeconds      func(childComplexity int) int
-		AllCompleted       func(childComplexity int) int
-		Availability       func(childComplexity int) int
-		CanDeleteFiles     func(childComplexity int) int
-		Category           func(childComplexity int) int
-		CleanupError       func(childComplexity int) int
-		CompletedBytes     func(childComplexity int) int
-		DownloadSpeed      func(childComplexity int) int
-		Downloaded         func(childComplexity int) int
-		Eta                func(childComplexity int) int
-		Hash               func(childComplexity int) int
-		LastSeenAt         func(childComplexity int) int
-		LastSeenCompleteAt func(childComplexity int) int
-		Name               func(childComplexity int) int
-		NeedsAttention     func(childComplexity int) int
-		Peers              func(childComplexity int) int
-		PeersTotal         func(childComplexity int) int
-		Present            func(childComplexity int) int
-		Progress           func(childComplexity int) int
-		Ratio              func(childComplexity int) int
-		RemovalReason      func(childComplexity int) int
-		RemovedAt          func(childComplexity int) int
-		SavePath           func(childComplexity int) int
-		SeedingSeconds     func(childComplexity int) int
-		Seeds              func(childComplexity int) int
-		SeedsTotal         func(childComplexity int) int
-		Size               func(childComplexity int) int
-		State              func(childComplexity int) int
-		Tags               func(childComplexity int) int
-		TaskCodes          func(childComplexity int) int
-		TaskIds            func(childComplexity int) int
-		UploadSpeed        func(childComplexity int) int
-		Uploaded           func(childComplexity int) int
+		ActiveSeconds        func(childComplexity int) int
+		AssociationConflict  func(childComplexity int) int
+		Availability         func(childComplexity int) int
+		CanDeleteFiles       func(childComplexity int) int
+		Category             func(childComplexity int) int
+		CleanupError         func(childComplexity int) int
+		CompletedBytes       func(childComplexity int) int
+		DownloadSpeed        func(childComplexity int) int
+		Downloaded           func(childComplexity int) int
+		Eta                  func(childComplexity int) int
+		Hash                 func(childComplexity int) int
+		LastSeenAt           func(childComplexity int) int
+		LastSeenCompleteAt   func(childComplexity int) int
+		ManagementTagMissing func(childComplexity int) int
+		Name                 func(childComplexity int) int
+		NeedsAttention       func(childComplexity int) int
+		Peers                func(childComplexity int) int
+		PeersTotal           func(childComplexity int) int
+		Present              func(childComplexity int) int
+		Progress             func(childComplexity int) int
+		Ratio                func(childComplexity int) int
+		RemovalReason        func(childComplexity int) int
+		RemovedAt            func(childComplexity int) int
+		SavePath             func(childComplexity int) int
+		SeedingSeconds       func(childComplexity int) int
+		Seeds                func(childComplexity int) int
+		SeedsTotal           func(childComplexity int) int
+		Size                 func(childComplexity int) int
+		State                func(childComplexity int) int
+		Tags                 func(childComplexity int) int
+		TaskCode             func(childComplexity int) int
+		TaskCompleted        func(childComplexity int) int
+		TaskID               func(childComplexity int) int
+		UploadSpeed          func(childComplexity int) int
+		Uploaded             func(childComplexity int) int
 	}
 
 	MatchedStashBox struct {
@@ -4722,12 +4724,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ManagedTorrent.ActiveSeconds(childComplexity), true
 
-	case "ManagedTorrent.allCompleted":
-		if e.complexity.ManagedTorrent.AllCompleted == nil {
+	case "ManagedTorrent.associationConflict":
+		if e.complexity.ManagedTorrent.AssociationConflict == nil {
 			break
 		}
 
-		return e.complexity.ManagedTorrent.AllCompleted(childComplexity), true
+		return e.complexity.ManagedTorrent.AssociationConflict(childComplexity), true
 
 	case "ManagedTorrent.availability":
 		if e.complexity.ManagedTorrent.Availability == nil {
@@ -4805,6 +4807,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ManagedTorrent.LastSeenCompleteAt(childComplexity), true
+
+	case "ManagedTorrent.managementTagMissing":
+		if e.complexity.ManagedTorrent.ManagementTagMissing == nil {
+			break
+		}
+
+		return e.complexity.ManagedTorrent.ManagementTagMissing(childComplexity), true
 
 	case "ManagedTorrent.name":
 		if e.complexity.ManagedTorrent.Name == nil {
@@ -4918,19 +4927,26 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ManagedTorrent.Tags(childComplexity), true
 
-	case "ManagedTorrent.taskCodes":
-		if e.complexity.ManagedTorrent.TaskCodes == nil {
+	case "ManagedTorrent.taskCode":
+		if e.complexity.ManagedTorrent.TaskCode == nil {
 			break
 		}
 
-		return e.complexity.ManagedTorrent.TaskCodes(childComplexity), true
+		return e.complexity.ManagedTorrent.TaskCode(childComplexity), true
 
-	case "ManagedTorrent.taskIds":
-		if e.complexity.ManagedTorrent.TaskIds == nil {
+	case "ManagedTorrent.taskCompleted":
+		if e.complexity.ManagedTorrent.TaskCompleted == nil {
 			break
 		}
 
-		return e.complexity.ManagedTorrent.TaskIds(childComplexity), true
+		return e.complexity.ManagedTorrent.TaskCompleted(childComplexity), true
+
+	case "ManagedTorrent.taskId":
+		if e.complexity.ManagedTorrent.TaskID == nil {
+			break
+		}
+
+		return e.complexity.ManagedTorrent.TaskID(childComplexity), true
 
 	case "ManagedTorrent.uploadSpeed":
 		if e.complexity.ManagedTorrent.UploadSpeed == nil {
@@ -11089,9 +11105,11 @@ type ManagedTorrent {
   name: String!
   state: String!
   present: Boolean!
-  taskIds: [ID!]!
-  taskCodes: [String!]!
-  allCompleted: Boolean!
+  taskId: ID!
+  taskCode: String!
+  taskCompleted: Boolean!
+  associationConflict: Boolean!
+  managementTagMissing: Boolean!
   canDeleteFiles: Boolean!
   progress: Float!
   downloadSpeed: Long!
@@ -21548,12 +21566,16 @@ func (ec *executionContext) fieldContext_DownloaderOverview_torrents(_ context.C
 				return ec.fieldContext_ManagedTorrent_state(ctx, field)
 			case "present":
 				return ec.fieldContext_ManagedTorrent_present(ctx, field)
-			case "taskIds":
-				return ec.fieldContext_ManagedTorrent_taskIds(ctx, field)
-			case "taskCodes":
-				return ec.fieldContext_ManagedTorrent_taskCodes(ctx, field)
-			case "allCompleted":
-				return ec.fieldContext_ManagedTorrent_allCompleted(ctx, field)
+			case "taskId":
+				return ec.fieldContext_ManagedTorrent_taskId(ctx, field)
+			case "taskCode":
+				return ec.fieldContext_ManagedTorrent_taskCode(ctx, field)
+			case "taskCompleted":
+				return ec.fieldContext_ManagedTorrent_taskCompleted(ctx, field)
+			case "associationConflict":
+				return ec.fieldContext_ManagedTorrent_associationConflict(ctx, field)
+			case "managementTagMissing":
+				return ec.fieldContext_ManagedTorrent_managementTagMissing(ctx, field)
 			case "canDeleteFiles":
 				return ec.fieldContext_ManagedTorrent_canDeleteFiles(ctx, field)
 			case "progress":
@@ -36143,8 +36165,8 @@ func (ec *executionContext) fieldContext_ManagedTorrent_present(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _ManagedTorrent_taskIds(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ManagedTorrent_taskIds(ctx, field)
+func (ec *executionContext) _ManagedTorrent_taskId(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_taskId(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -36157,7 +36179,7 @@ func (ec *executionContext) _ManagedTorrent_taskIds(ctx context.Context, field g
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.TaskIds, nil
+		return obj.TaskID, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -36169,12 +36191,12 @@ func (ec *executionContext) _ManagedTorrent_taskIds(ctx context.Context, field g
 		}
 		return graphql.Null
 	}
-	res := resTmp.([]string)
+	res := resTmp.(string)
 	fc.Result = res
-	return ec.marshalNID2ᚕstringᚄ(ctx, field.Selections, res)
+	return ec.marshalNID2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_ManagedTorrent_taskIds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ManagedTorrent_taskId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ManagedTorrent",
 		Field:      field,
@@ -36187,8 +36209,8 @@ func (ec *executionContext) fieldContext_ManagedTorrent_taskIds(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _ManagedTorrent_taskCodes(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ManagedTorrent_taskCodes(ctx, field)
+func (ec *executionContext) _ManagedTorrent_taskCode(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_taskCode(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -36201,7 +36223,7 @@ func (ec *executionContext) _ManagedTorrent_taskCodes(ctx context.Context, field
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.TaskCodes, nil
+		return obj.TaskCode, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -36213,12 +36235,12 @@ func (ec *executionContext) _ManagedTorrent_taskCodes(ctx context.Context, field
 		}
 		return graphql.Null
 	}
-	res := resTmp.([]string)
+	res := resTmp.(string)
 	fc.Result = res
-	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+	return ec.marshalNString2string(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_ManagedTorrent_taskCodes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ManagedTorrent_taskCode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ManagedTorrent",
 		Field:      field,
@@ -36231,8 +36253,8 @@ func (ec *executionContext) fieldContext_ManagedTorrent_taskCodes(_ context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _ManagedTorrent_allCompleted(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_ManagedTorrent_allCompleted(ctx, field)
+func (ec *executionContext) _ManagedTorrent_taskCompleted(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_taskCompleted(ctx, field)
 	if err != nil {
 		return graphql.Null
 	}
@@ -36245,7 +36267,7 @@ func (ec *executionContext) _ManagedTorrent_allCompleted(ctx context.Context, fi
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return obj.AllCompleted, nil
+		return obj.TaskCompleted, nil
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -36262,7 +36284,95 @@ func (ec *executionContext) _ManagedTorrent_allCompleted(ctx context.Context, fi
 	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
 }
 
-func (ec *executionContext) fieldContext_ManagedTorrent_allCompleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_ManagedTorrent_taskCompleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ManagedTorrent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ManagedTorrent_associationConflict(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_associationConflict(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.AssociationConflict, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ManagedTorrent_associationConflict(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ManagedTorrent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ManagedTorrent_managementTagMissing(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_managementTagMissing(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ManagementTagMissing, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ManagedTorrent_managementTagMissing(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ManagedTorrent",
 		Field:      field,
@@ -87064,18 +87174,28 @@ func (ec *executionContext) _ManagedTorrent(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "taskIds":
-			out.Values[i] = ec._ManagedTorrent_taskIds(ctx, field, obj)
+		case "taskId":
+			out.Values[i] = ec._ManagedTorrent_taskId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "taskCodes":
-			out.Values[i] = ec._ManagedTorrent_taskCodes(ctx, field, obj)
+		case "taskCode":
+			out.Values[i] = ec._ManagedTorrent_taskCode(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "allCompleted":
-			out.Values[i] = ec._ManagedTorrent_allCompleted(ctx, field, obj)
+		case "taskCompleted":
+			out.Values[i] = ec._ManagedTorrent_taskCompleted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "associationConflict":
+			out.Values[i] = ec._ManagedTorrent_associationConflict(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "managementTagMissing":
+			out.Values[i] = ec._ManagedTorrent_managementTagMissing(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

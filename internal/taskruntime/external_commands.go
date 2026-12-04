@@ -50,6 +50,11 @@ type taskCommandJournal interface {
 }
 
 func (s *Service) runTaskCommand(ctx context.Context, task *Task, kind, hash string, payload map[string]any, action func() error) error {
+	if kind == "TASK_ADD" || kind == "TASK_DELETE" || kind == "TASK_RESTART_DELETE" {
+		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+			return err
+		}
+	}
 	if journal, ok := s.store.(taskCommandJournal); ok {
 		return journal.RunTaskCommand(ctx, task, kind, hash, payload, action)
 	}

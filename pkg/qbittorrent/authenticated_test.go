@@ -62,3 +62,22 @@ func TestTorrentCommandsRecoverExpiredSessionsAndRejectFailedLogin(t *testing.T)
 		t.Fatal("retried ambiguous mutation failure")
 	}
 }
+
+func TestAddTorrentTagsReportsHTTPFailure(t *testing.T) {
+	client := NewClient(func() Config { return Config{URL: "http://qbt"} })
+	client.httpClient.Transport = fileSelectionTransport(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path != "/api/v2/torrents/addTags" {
+			t.Fatalf("unexpected request: %s", r.URL.Path)
+		}
+		if err := r.ParseForm(); err != nil {
+			t.Fatal(err)
+		}
+		if r.Form.Get("hashes") != "hash" || r.Form.Get("tags") != "moji" {
+			t.Fatal("wrong tags request")
+		}
+		return &http.Response{StatusCode: 500, Body: io.NopCloser(strings.NewReader("failed")), Header: make(http.Header)}, nil
+	})
+	if err := client.AddTorrentTags(context.Background(), []string{"hash"}, []string{"moji"}); err == nil {
+		t.Fatal("accepted failed tag mutation")
+	}
+}

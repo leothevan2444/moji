@@ -61,7 +61,7 @@ func (s *Service) torrentFiles() (TorrentFileClient, error) {
 	if !ok {
 		return nil, errors.New("qBittorrent file-selection API is unavailable")
 	}
-	return client, nil
+	return managedTorrentFiles{service: s, client: client}, nil
 }
 func (s *Service) updateFilePolicy(p *mediafiles.Plan) {
 	keep := s.mediaConfig().KeepSubtitles
@@ -204,7 +204,11 @@ func (s *Service) ResolveTaskFiles(ctx context.Context, id string, indices []int
 	}
 	if err := s.applyFileSelection(ctx, task, &p); err != nil {
 		task.setFilePlan(p)
-		blockTask(task, TaskStageErrorFileSelection, err.Error(), s.now().UTC())
+		code := TaskStageErrorFileSelection
+		if errors.Is(err, ErrManagementTagMissing) {
+			code = TaskStageErrorManagementTagMissing
+		}
+		blockTask(task, code, err.Error(), s.now().UTC())
 		_ = s.store.Update(ctx, task)
 		return task, err
 	}
@@ -225,6 +229,9 @@ func (s *Service) retryFileDownload(ctx context.Context, task *Task) (*Task, err
 	_, err := s.syncFileSelection(ctx, next)
 	if err != nil {
 		code := TaskStageErrorFileSelection
+		if errors.Is(err, ErrManagementTagMissing) {
+			code = TaskStageErrorManagementTagMissing
+		}
 		if errors.Is(err, mediafiles.ErrReview) {
 			code = TaskStageErrorFileReview
 		}
@@ -236,11 +243,20 @@ func (s *Service) retryFileDownload(ctx context.Context, task *Task) (*Task, err
 	return next, err
 }
 func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task, error) {
+
 	s.mediaMu.Lock()
 	_, active := s.mediaJobs[task.ID]
 	s.mediaMu.Unlock()
 	if active {
 		return task, nil
+	}
+	if hash := taskHashForMonitoring(task); hash != "" {
+		if _, err := s.managedTorrent(ctx, hash, false, task.ID); err != nil {
+			if errors.Is(err, ErrManagementTagMissing) {
+				return task, nil
+			}
+			return task, err
+		}
 	}
 	cfg := s.mediaConfig()
 	if cfg.Transfer.Action != stashsync.TransferActionCopy && cfg.Transfer.Action != stashsync.TransferActionMove {
@@ -347,6 +363,11 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 		unlock = s.lockTask(snapshot.ID)
 		latest, findErr := s.store.Find(context.Background(), snapshot.ID)
 		if findErr != nil || latest.Stage != TaskStageTransferring || latest.Generation != snapshot.Generation {
+			return
+		}
+		if errors.Is(prepErr, ErrManagementTagMissing) {
+			setTaskStage(latest, TaskStageTransferring, TaskStageStatusPending)
+			_ = s.store.Update(workerCtx, latest)
 			return
 		}
 		if prepErr != nil {

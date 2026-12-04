@@ -10,6 +10,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/storage"
+	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -20,8 +21,8 @@ func TestManagedRemovalIntentSurvivesRuntimeLoss(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := &fakeClient{torrents: []qbittorrent.Torrent{{Hash: testHash, Name: "unlinked torrent", Progress: 1, State: qbittorrent.TorrentStateStalledUP}}, errorDelete: errors.New("response lost")}
-	s, err := NewManaged(q, &fakeTasks{}, m, newTestSettings(t))
+	q := &fakeClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: testHash, Name: "unlinked torrent", Progress: 1, State: qbittorrent.TorrentStateStalledUP}}, errorDelete: errors.New("response lost")}
+	s, err := NewManaged(q, &fakeTasks{tasks: []*taskruntime.Task{{ID: "managed", TorrentHash: testHash, Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone}}}, m, newTestSettings(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func TestManagedRemovalNeverCallsQBWithoutDurableIntent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer m.Close()
-	q := &fakeClient{torrents: []qbittorrent.Torrent{{Hash: testHash, Progress: 1, State: qbittorrent.TorrentStateStalledUP}}}
+	q := &fakeClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: testHash, Progress: 1, State: qbittorrent.TorrentStateStalledUP}}}
 	s, err := NewManaged(q, &fakeTasks{}, m, newTestSettings(t))
 	if err != nil {
 		t.Fatal(err)
@@ -268,5 +269,26 @@ func TestCleanupPolicyTableRemovedWithoutImportingConfiguration(t *testing.T) {
 	p, err = service.Policy(ctx)
 	if err != nil || p.MinFreeGB != 77 {
 		t.Fatal("saved YAML setting not observed", p, err)
+	}
+}
+
+func TestOfflineLegacySnapshotImportKeepsRemovalProvenanceAndConflict(t *testing.T) {
+	ctx := context.Background()
+	m, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	raw := `{"Torrents":[{"Hash":"` + testHash + `","TaskIDs":["one","two"],"TaskCodes":["ONE","TWO"],"AllCompleted":true,"CanDeleteFiles":true,"RemovalReason":"POLICY"}]}`
+	if err = ImportLegacyState(ctx, m, map[string]string{"snapshot": raw}); err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{manager: m}
+	var snap Snapshot
+	if err = s.readManaged(ctx, "snapshot", &snap); err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Torrents) != 1 || snap.Torrents[0].RemovalReason != "POLICY" || !snap.Torrents[0].AssociationConflict || snap.Torrents[0].TaskID != "" || snap.Torrents[0].CanDeleteFiles {
+		t.Fatalf("legacy provenance or conflict lost: %+v", snap)
 	}
 }

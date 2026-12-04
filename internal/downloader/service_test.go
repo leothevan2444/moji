@@ -17,6 +17,7 @@ import (
 const testHash = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 
 type fakeClient struct {
+	tagCalls             int
 	torrents             []qbittorrent.Torrent
 	listErr, errorDelete error
 	deleted              int
@@ -68,7 +69,7 @@ type fakeTasks struct{ tasks []*taskruntime.Task }
 func (f *fakeTasks) ListTasks(context.Context) ([]*taskruntime.Task, error) { return f.tasks, nil }
 func newTest(t *testing.T) (*Service, *fakeClient, *fakeTasks, string) {
 	t.Helper()
-	client := &fakeClient{torrents: []qbittorrent.Torrent{{Hash: testHash, Name: "ABCD-123", Progress: 1, State: qbittorrent.TorrentStateStalledUP, Ratio: 2, SeedingTime: 7200, ContentPath: "/downloads/ABCD-123"}}}
+	client := &fakeClient{torrents: []qbittorrent.Torrent{{Hash: testHash, Tags: "moji", Name: "ABCD-123", Progress: 1, State: qbittorrent.TorrentStateStalledUP, Ratio: 2, SeedingTime: 7200, ContentPath: "/downloads/ABCD-123"}}}
 	tasks := &fakeTasks{tasks: []*taskruntime.Task{{ID: "task", Code: "ABCD-123", TorrentHash: testHash, Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone}}}
 	path := filepath.Join(t.TempDir(), "state.db")
 	s, err := New(client, tasks, path, newTestSettings(t))
@@ -175,7 +176,7 @@ func TestFileCleanupRequiresIndependentCopyAndNoCrossSeed(t *testing.T) {
 	tasks.tasks[0].TransferAction = "copy"
 	tasks.tasks[0].MojiSourcePath = source
 	tasks.tasks[0].MojiTransferPath = target
-	q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: strings.Repeat("b", 40), ContentPath: q.torrents[0].ContentPath})
+	q.torrents = append(q.torrents, qbittorrent.Torrent{Tags: "moji", Hash: strings.Repeat("b", 40), ContentPath: q.torrents[0].ContentPath})
 	if err := s.Cycle(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +282,7 @@ func TestImmediateRetentionAndDefaultFilePolicy(t *testing.T) {
 }
 func TestCompletedSourceAbsenceIsNotAnIssue(t *testing.T) {
 	for _, state := range []string{"missing", "missingFiles", "removed"} {
-		if (Torrent{State: state, AllCompleted: true, CleanupError: true}).NeedsAttention() {
+		if (Torrent{State: state, TaskCompleted: true, CleanupError: true}).NeedsAttention() {
 			t.Fatal("completed source cleanup counted as an error", state)
 		}
 	}
@@ -290,7 +291,7 @@ func TestCompletedSourceAbsenceIsNotAnIssue(t *testing.T) {
 			t.Fatal("active download error ignored", state)
 		}
 	}
-	if !(Torrent{State: "error", AllCompleted: true}).NeedsAttention() {
+	if !(Torrent{State: "error", TaskCompleted: true}).NeedsAttention() {
 		t.Fatal("unexpected qB error hidden")
 	}
 }
@@ -346,10 +347,10 @@ func TestFreshQBListingSurvivesTaskDatabaseFailureWithoutCleanup(t *testing.T) {
 	if err != nil || !snap.Connected || snap.Torrents[0].DownloadSpeed != 12345 {
 		t.Fatalf("fresh qB observation lost: %+v %v", snap, err)
 	}
-	if q.deleted != 0 || snap.Torrents[0].CanDeleteFiles || snap.Torrents[0].AllCompleted {
+	if q.deleted != 0 || snap.Torrents[0].CanDeleteFiles || snap.Torrents[0].TaskCompleted {
 		t.Fatal("cleanup allowed without authoritative tasks")
 	}
-	if len(snap.Torrents[0].TaskIDs) != 1 {
+	if snap.Torrents[0].TaskID == "" {
 		t.Fatal("last known associations lost")
 	}
 }
@@ -392,9 +393,9 @@ func TestTaskObserverDoesNotBlockFreshSnapshots(t *testing.T) {
 		t.Fatalf("blocked observer prevented fresh listing: %+v %v", snap, err)
 	}
 	// Responses must not expose mutable cached slices.
-	snap.Torrents[0].TaskIDs[0] = "changed"
+	snap.Torrents[0].TaskID = "changed"
 	next, _ := s.Snapshot(ctx)
-	if next.Torrents[0].TaskIDs[0] == "changed" {
+	if next.Torrents[0].TaskID == "changed" {
 		t.Fatal("snapshot shares mutable state")
 	}
 }
@@ -525,4 +526,9 @@ func newTestSettings(t *testing.T) *config.Store {
 		t.Fatal(err)
 	}
 	return store
+}
+
+func (f *fakeClient) AddTorrentTags(context.Context, []string, []string) error {
+	f.tagCalls++
+	return nil
 }

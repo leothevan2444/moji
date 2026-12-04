@@ -492,8 +492,8 @@ func TestSyncProgressUpdatesTaskFromTorrentList(t *testing.T) {
 
 	qbt := &fakeTorrentAdder{
 		torrents: []qbittorrent.Torrent{
-			{
-				Hash:        "hash-sync",
+			{Tags: "moji",
+				Hash:        "6b387ced110858dcbcda36edb044dc18f91a0894",
 				Name:        "ABCD-123",
 				MagnetURI:   "magnet:?xt=urn:btih:6B387CED110858DCBCDA36EDB044DC18F91A0894",
 				Progress:    0.5,
@@ -523,7 +523,7 @@ func TestSyncProgressUpdatesTaskFromTorrentList(t *testing.T) {
 	if task.Stage != TaskStageDownloading || task.StageStatus != TaskStageStatusRunning {
 		t.Fatalf("expected stage DOWNLOADING/RUNNING, got %s/%s", task.Stage, task.StageStatus)
 	}
-	if task.TorrentHash != "hash-sync" || task.Progress != 0.5 || task.QBittorrentState != string(qbittorrent.TorrentStateDownloading) {
+	if task.TorrentHash != "6b387ced110858dcbcda36edb044dc18f91a0894" || task.Progress != 0.5 || task.QBittorrentState != string(qbittorrent.TorrentStateDownloading) {
 		t.Fatalf("unexpected synced task: %+v", task)
 	}
 }
@@ -544,7 +544,7 @@ func TestSyncProgressMarksCompletedTask(t *testing.T) {
 
 	qbt := &fakeTorrentAdder{
 		torrents: []qbittorrent.Torrent{
-			{
+			{Tags: "moji",
 				Hash:         "hash-complete",
 				Name:         "ABCD-123",
 				Progress:     1,

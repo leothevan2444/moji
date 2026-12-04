@@ -855,6 +855,11 @@
     }
   },
   "downloader": {
+    "associationConflict": "任务关联冲突",
+    "associationConflictHint": "同一种子关联了多个任务，已禁止移除。请检查并解除重复关联。",
+    "managementTagMissing": "管理标签缺失",
+    "managementTagMissingHint": "管理标签缺失。请在 qB 中手动添加 moji 标签，添加后自动恢复管理。",
+    "unassociatedHint": "此种子未关联 Moji 任务，无法操作。",
     "torrentErrorHint": "qB 报告错误或源文件缺失，请在关联种子中重新校验、启动，或重新选种。",
     "title": "下载器",
     "taskTitle": "关联种子",
@@ -1032,6 +1037,7 @@
       "reasons": {
         "REMOVING": "正在移除种子",
         "CONFIRMING": "正在确认清理结果",
+        "MANAGEMENT_TAG_MISSING": "管理标签缺失，请在 qB 中手动添加 moji 标签。",
         "NO_CANDIDATES": "暂无可清理种子",
         "CONTENT_PATH_UNKNOWN": "无法确认下载文件是否共用",
         "CONTENT_CHECK_TIMEOUT": "文件共用情况核验超时",
@@ -1765,6 +1771,9 @@
   },
   "errorCorrelation": "关联 ID：{{id}}",
   "errorExtra": {
+    "TORRENT_MANAGEMENT_TAG_MISSING": "管理标签缺失，请在 qB 中手动添加 moji 标签。",
+    "TORRENT_UNASSOCIATED": "此种子未关联 Moji 任务，无法操作。",
+    "TORRENT_ASSOCIATION_CONFLICT": "同一种子关联了多个任务，无法移除。请检查并解除重复关联。",
     "DOWNLOADER_PREFERENCES_INVALID": "请填写有效的 qB 做种或排队设置。",
     "DOWNLOADER_PREFERENCES_UNAVAILABLE": "无法读取或修改此 qB 设置，请检查连接及版本支持。",
     "STASH_DELETE_FAILED": "Stash 删除未完成，Moji 任务已保留。请检查 Stash 连接及影片文件后重试。",

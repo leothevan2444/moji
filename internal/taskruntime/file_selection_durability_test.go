@@ -8,6 +8,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/mediafiles"
+	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 type durableSelectionTorrent struct {
@@ -41,7 +42,7 @@ func TestFileChoiceIsDurableBeforeExternalPriorityChanges(t *testing.T) {
 	if err := store.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}
-	q := &durableSelectionTorrent{store: store, resumeErr: errors.New("resume response lost")}
+	q := &durableSelectionTorrent{fileTorrent: fileTorrent{fakeTorrentAdder: fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "hash", Tags: "moji"}}}}, store: store, resumeErr: errors.New("resume response lost")}
 	q.beforePause = func(saved *Task) {
 		plan := saved.FilePlan()
 		if len(plan.Files) != 1 || plan.Files[0].Index != 7 || !plan.Confirmed || plan.Applied || saved.StageStatus != TaskStageStatusRunning {

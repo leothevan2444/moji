@@ -100,7 +100,7 @@ func TestSourcingUploadsExactVerifiedTorrentBytesAndIdentity(t *testing.T) {
 			if stored.Stage != TaskStageDownloading || stored.TorrentIdentityHash != metadata.InfoHash || stored.Candidate.InfoHash != metadata.InfoHash || stored.SourcingCompletedAt == nil {
 				t.Fatalf("verified identity was not persisted: %+v", stored)
 			}
-			if *qbt.options.SavePath != "/downloads" || *qbt.options.Category != "moji" || *qbt.options.Tags != "test" {
+			if *qbt.options.SavePath != "/downloads" || *qbt.options.Category != "moji" || *qbt.options.Tags != "test,moji" {
 				t.Fatal("download defaults lost")
 			}
 			if qbt.options.Paused == nil || !*qbt.options.Paused || qbt.options.StopCondition == nil || *qbt.options.StopCondition != "MetadataReceived" {
@@ -310,7 +310,7 @@ func TestSyncRecoversUnstartedFuzzySubmissionsAndKeepsSourcingBlocked(t *testing
 			t.Fatal(err)
 		}
 	}
-	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Name: "OFJE-667", Hash: "wrong", Progress: 0.5}}}
+	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Tags: "moji", Name: "OFJE-667", Hash: "wrong", Progress: 0.5}}}
 	s, _ := NewService(fakeTracker{}, qbt, store)
 	for i := 0; i < 2; i++ {
 		if _, err := s.SyncProgress(ctx); err != nil {

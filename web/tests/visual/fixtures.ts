@@ -35,16 +35,16 @@ export const downloaderSnapshot = {
     total: 2, attentionCount: 0, cleanup:{enabled:false,phase:"IDLE",reason:"",hash:"",name:"",updatedAt:""}, policy: { enabled: false, capacityEnabled: false, minFreeGb: 50, capacityOrder: "DISK_USAGE", deleteFiles: true, afterIngest: false },
     torrents: [
       { hash: "a".repeat(40), name: "MOJI-301 - Completed and seeding", state: "uploading", present: true,
-        taskIds: ["MOJI-301"], taskCodes: ["MOJI-301"], allCompleted: true, canDeleteFiles: true,
+        taskId: "MOJI-301", taskCode: "MOJI-301", associationConflict:false, managementTagMissing:false, taskCompleted: true, canDeleteFiles: true,
         progress: 1, downloadSpeed: 0, uploadSpeed: 2400000, size: 12000000000, completedBytes: 12000000000,
         downloaded: 12000000000, uploaded: 32000000000, ratio: 2.67, seedingSeconds: 90000, eta: 0, seeds: 8, peers: 12,
-        seedsTotal:40,peersTotal:100,activeSeconds:123456,lastSeenCompleteAt:"2026-01-15T11:30:00Z",availability: 3.4, savePath: "/downloads/MOJI-301", category: "moji", tags: "subscription",
+        seedsTotal:40,peersTotal:100,activeSeconds:123456,lastSeenCompleteAt:"2026-01-15T11:30:00Z",availability: 3.4, savePath: "/downloads/MOJI-301", category: "moji", tags: "subscription,moji",
         lastSeenAt: now, removedAt: "", removalReason: "", cleanupError: false, needsAttention: false },
       { hash: "b".repeat(40), name: "An independently added qB torrent", state: "downloading", present: true,
-        taskIds: [], taskCodes: [], allCompleted: false, canDeleteFiles: false,
+        taskId: "", taskCode: "", associationConflict:false, managementTagMissing:false, taskCompleted: false, canDeleteFiles: false,
         progress: .62, downloadSpeed: 12500000, uploadSpeed: 0, size: 12000000000, completedBytes: 7440000000,
         downloaded: 7440000000, uploaded: 2000000000, ratio: .27, seedingSeconds: 0, eta: 0, seeds: 0, peers: 0,
-        seedsTotal:20,peersTotal:35,activeSeconds:7200,lastSeenCompleteAt:null,availability: 0, savePath: "/downloads/MOJI-201", category: "moji", tags: "subscription",
+        seedsTotal:20,peersTotal:35,activeSeconds:7200,lastSeenCompleteAt:null,availability: 0, savePath: "/downloads/MOJI-201", category: "moji", tags: "subscription,moji",
         lastSeenAt: now, removedAt: "", removalReason: "", cleanupError: false, needsAttention: false }
     ]
   };

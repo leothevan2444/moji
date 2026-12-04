@@ -3,7 +3,7 @@ query DownloaderDocument($offset: Int = 0, $limit: Int = 50, $search: String, $t
     checkedAt connected stale storageAvailable cleanup {enabled phase reason} freeSpace downloadSpeed uploadSpeed downloadLimit uploadLimit connectionStatus dhtNodes completedBytes remainingBytes total attentionCount
     policy { enabled deleteFiles afterIngest capacityEnabled minFreeGb capacityOrder }
     torrents {
-      hash name state present taskIds taskCodes allCompleted canDeleteFiles progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
+      hash name state present taskId taskCode associationConflict managementTagMissing taskCompleted canDeleteFiles progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
     }
   }
 }

@@ -190,6 +190,7 @@ function simplifyMessage(message: string) {
 }
 
 export function taskFailureSummary(task: DashboardTask): TaskFailureSummary {
+  if (task.stageErrorCode === "TORRENT_MANAGEMENT_TAG_MISSING") return {title: tr("downloader.managementTagMissing"), detail: tr("downloader.managementTagMissingHint"), tone:"tone-danger"};
   if (task.stageErrorCode === "TORRENT_MISSING") return {title: qbittorrentStateLabel("missing"), detail: tr("downloader.missingHint"), tone: "tone-danger"};
   if (task.stageErrorCode === "TORRENT_ERROR") return {title: qbittorrentStateLabel(normalizeStatus(task.qbittorrentState) === "missingfiles" ? "missingFiles" : "error"), detail: tr("downloader.torrentErrorHint"), tone: "tone-danger"};
   if (task.stageErrorCode === "TASK_RESTART_CLEANUP_PENDING") return { title: tr("taskRestart.cleanup"), detail: tr("taskRestart.cleanupDetail"), tone: "tone-danger" };

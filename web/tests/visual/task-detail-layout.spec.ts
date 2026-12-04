@@ -14,7 +14,7 @@ const waiting = {...running,id:"detail-waiting",stage:"SOURCING",stageStatus:"PE
 const completed = {...running,id:"detail-completed",stage:"COMPLETED",stageStatus:"DONE",progress:1,stashSceneIds:["actual-scene"],stashScanPath:"/library/DEMO-001"};
 const stashFilm = {id:"actual-scene",title:"Actual Stash movie title",code:film.code,date:"2026-01-12",studio:"Actual Stash studio",performers:["Actual Stash performer"],imageUrl:"/test-stash-cover.svg",url:"https://stash.invalid/scenes/actual-scene"};
 const tasks = [running,blocked,waiting,completed];
-test.use({graphqlOverrides:{tasks,taskStashScenes:[stashFilm],task:({id}:{id:string})=>tasks.find(task=>task.id===id),downloader:{...downloaderSnapshot,total:1,torrents:[{...downloaderSnapshot.torrents[0],hash,name:running.torrentName,savePath:running.savePath,taskIds:tasks.map(task=>task.id),taskCodes:[film.code]}]}}});
+test.use({graphqlOverrides:{tasks,taskStashScenes:[stashFilm],task:({id}:{id:string})=>tasks.find(task=>task.id===id),downloader:({taskId}:{taskId:string})=>({...downloaderSnapshot,total:1,torrents:[{...downloaderSnapshot.torrents[0],hash,name:running.torrentName,savePath:running.savePath,taskId,taskCode:film.code}]})}});
 
 for (const locale of ["en","zh-CN"] as const) {
   for (const theme of ["light","dark"] as const) {

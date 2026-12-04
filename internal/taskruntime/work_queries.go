@@ -196,38 +196,6 @@ func (s *EventingTaskStore) TaskWorkPage(ctx context.Context, kind, after string
 	return out, nil
 }
 
-type downloaderTaskProvider interface {
-	ListDownloaderTasks(context.Context) ([]*Task, error)
-}
-
-func (s *RelationalTaskStore) ListDownloaderTasks(ctx context.Context) ([]*Task, error) {
-	var rows []sqliteTaskRow
-	if err := s.core.Reader.SelectContext(ctx, &rows, `SELECT t.id,t.source,t.code,t.stage,t.stage_status,t.created_at,t.updated_at,d.torrent_hash,d.torrent_identity_hash,i.transfer_action,i.moji_source_path,i.moji_transfer_path FROM tasks t JOIN task_downloads d ON d.task_id=t.id JOIN task_ingest i ON i.task_id=t.id WHERE d.torrent_hash<>'' OR d.torrent_identity_hash IS NOT NULL ORDER BY t.id`); err != nil {
-		return nil, err
-	}
-	tasks := make([]*Task, 0, len(rows))
-	for _, row := range rows {
-		task, err := row.toTask()
-		if err != nil {
-			return nil, err
-		}
-		tasks = append(tasks, s.overlay(task))
-	}
-	return tasks, nil
-}
-func (s *EventingTaskStore) ListDownloaderTasks(ctx context.Context) ([]*Task, error) {
-	if provider, ok := s.store.(downloaderTaskProvider); ok {
-		return provider.ListDownloaderTasks(ctx)
-	}
-	return s.store.List(ctx)
-}
-func (s *Service) ListDownloaderTasks(ctx context.Context) ([]*Task, error) {
-	if provider, ok := s.store.(downloaderTaskProvider); ok {
-		return provider.ListDownloaderTasks(ctx)
-	}
-	return s.store.List(ctx)
-}
-
 type reviewTaskProvider interface {
 	ListReviewTasks(context.Context) ([]*Task, error)
 }

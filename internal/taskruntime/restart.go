@@ -75,6 +75,11 @@ func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, sca
 			}
 		}
 	}
+	if hash := restartTorrentHash(task); hash != "" {
+		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+			return task, err
+		}
+	}
 	state := restartState{Version: 1}
 	if task.RestartStateJSON != "" {
 		state.Version = 0
@@ -254,6 +259,9 @@ func (s *Service) planRestartDownloads(ctx context.Context, task *Task) (*mediaf
 	if client, ok := s.qbt.(interface {
 		GetTorrentContents(context.Context, string, []string) ([]qbittorrent.TorrentContentFile, error)
 	}); ok && restartTorrentHash(task) != "" {
+		if _, err := s.managedTorrent(ctx, restartTorrentHash(task), true, task.ID); err != nil {
+			return nil, err
+		}
 		files, err := client.GetTorrentContents(ctx, restartTorrentHash(task), nil)
 		if err != nil {
 			torrents, lookupErr := s.qbt.GetTorrentList(ctx, nil)

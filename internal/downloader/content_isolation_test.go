@@ -42,7 +42,7 @@ func metadataFixture(t *testing.T, n int) (*Service, *metadataClient, []string) 
 	hashes := []string{}
 	for i := 0; i < n; i++ {
 		hash := fmt.Sprintf("%040x", i+100)
-		q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: hash, State: qbittorrent.TorrentStateMetaDL, SavePath: "/downloads"})
+		q.torrents = append(q.torrents, qbittorrent.Torrent{Tags: "moji", Hash: hash, State: qbittorrent.TorrentStateMetaDL, SavePath: "/downloads"})
 		client.files[hash] = []qbittorrent.TorrentContentFile{}
 		hashes = append(hashes, hash)
 	}
@@ -113,7 +113,7 @@ func TestUnknownOrNonemptyTorrentContentStillBlocksDeletion(t *testing.T) {
 }
 func TestKnownSharedContentIsReportedWithoutMetadataRequests(t *testing.T) {
 	s, q, _ := metadataFixture(t, 1)
-	q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: strings.Repeat("e", 40), ContentPath: "/downloads"})
+	q.torrents = append(q.torrents, qbittorrent.Torrent{Tags: "moji", Hash: strings.Repeat("e", 40), ContentPath: "/downloads"})
 	if err := s.Cycle(context.Background()); err != nil {
 		t.Fatal(err)
 	}

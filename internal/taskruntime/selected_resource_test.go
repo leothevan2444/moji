@@ -175,8 +175,8 @@ func TestFailedSelectedCandidateRetainsItsChoiceAndAcquisitionForExplicitRetry(t
 	}
 	_, _ = service.RetryTask(ctx, task.ID, nil)
 	_ = service.processQueuedSourcing(ctx, task.ID)
-	if source.fetches != 1 || source.searches != 0 || len(adder.options.Torrents) != 1 || len(adder.options.URLs) != 0 {
-		t.Fatal("retry grabbed/replaced invalid selected bytes or submitted them")
+	if source.fetches != 1 || source.searches != 0 || len(adder.options.Torrents) != 0 || len(adder.options.URLs) != 0 {
+		t.Fatal("unavailable downloader was mutated or retained source was replaced")
 	}
 }
 func TestSelectionPinsRollBackWithAdmissionAndDisappearWithTaskDeletion(t *testing.T) {

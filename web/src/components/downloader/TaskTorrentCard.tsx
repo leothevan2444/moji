@@ -6,7 +6,7 @@ import { TorrentAction } from "../../graphql/generated/graphql";
 import { formatBytes, formatBytesRate, formatDurationSeconds } from "../../utils/formatters";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import type { DashboardTask } from "../../utils";
-import { TorrentActions, torrentActionUnavailableReason } from "./TorrentActions";
+import { TorrentActions, torrentActionUnavailableReason, torrentManagementUnavailableReason } from "./TorrentActions";
 import { TorrentNotice, type Torrent } from "./TorrentDetails";
 import { TorrentIdentity, TorrentInformation, type CopyTorrentValue } from "./TorrentInformation";
 
@@ -53,7 +53,7 @@ export function TaskTorrentCard({torrent,task,onCopy,disabled,pending,onAction,e
         <Metric label={t("torrentCard.peers")} value={count(torrent.peers,torrent.peersTotal)} hint={t("torrentCard.peersHint")} />
       </>:null}
     </div>
-    <TorrentPieces key={torrent.hash} hash={torrent.hash} observedAt={torrent.lastSeenAt} enabled={torrent.present&&(observationAvailable??!disabled)}/>
+    <TorrentPieces key={torrent.hash} hash={torrent.hash} observedAt={torrent.lastSeenAt} enabled={!torrentManagementUnavailableReason(torrent)&&(observationAvailable??!disabled)}/>
     <div className="task-torrent-actions" ref={actionsRef}><TorrentActions flat torrent={torrent} disabled={disabled} pending={pending} onAction={onAction} onConfirm={setConfirm} />{pending?<LoadingIndicator label={t("common.loading")} inline />:null}</div>
     {confirm ? <div ref={confirmRef} className="image-cache-confirm" role="group" aria-label={t("downloader.confirmTitle")}>
       <p>{t(confirm===TorrentAction.Recheck?"downloader.confirmRecheck":confirm===TorrentAction.RemoveFiles?"downloader.confirmRemoveFiles":"downloader.confirmRemove")}</p>

@@ -142,3 +142,23 @@ for (const locale of ["en","zh-CN"] as const) {
   });
  }
 }
+
+test.describe("management tag boundary",()=>{
+ let tagged=false;
+ test.use({graphqlOverrides:{downloader:()=>({...downloaderSnapshot,total:1,torrents:[{...downloaderSnapshot.torrents[0],tags:tagged?"subscription,moji":"subscription",managementTagMissing:!tagged,needsAttention:!tagged}]})}});
+ test("missing management label blocks controls until manual restoration",async({page})=>{
+  tagged=false;
+  await page.goto("/");
+  await page.getByRole("button",{name:"View torrents",exact:true}).click();
+  const dialog=page.getByRole("dialog");
+  await expect(dialog.getByText("Management tag missing",{exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Pause",exact:true})).toBeDisabled();
+  await dialog.getByRole("button",{name:"More actions",exact:true}).click();
+  await expect(dialog.getByRole("menuitem",{name:"Remove torrent",exact:true})).toBeDisabled();
+  await dialog.getByRole("button",{name:"More actions",exact:true}).click();
+  tagged=true;
+  await dialog.getByRole("button",{name:"Refresh qB status",exact:true}).click();
+  await expect(dialog.getByText("Management tag missing",{exact:true})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Pause",exact:true})).toBeEnabled();
+ });
+});

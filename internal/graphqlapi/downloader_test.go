@@ -35,7 +35,7 @@ func (c *apiDownloadClient) PauseTorrents(_ context.Context, hashes []string) er
 func TestDownloaderGraphQLFilteringPolicyAndCommands(t *testing.T) {
 	ctx := context.Background()
 	hash := strings.Repeat("a", 40)
-	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Hash: hash, Name: "ABCD-123", Progress: 1, State: qbittorrent.TorrentStateUploading, Ratio: 2.5, SeedingTime: 7200}}}
+	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: hash, Name: "ABCD-123", Progress: 1, State: qbittorrent.TorrentStateUploading, Ratio: 2.5, SeedingTime: 7200}}}
 	tasks := &fakeTaskRuntime{listTasks: []*taskruntime.Task{{ID: "linked", Code: "ABCD-123", TorrentHash: hash, Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone}, {ID: "missing", Code: "EFGH-456", TorrentHash: strings.Repeat("b", 40), Stage: taskruntime.TaskStageDownloading}}}
 	service, err := downloader.New(q, tasks, filepath.Join(t.TempDir(), "test.db"), newDownloaderSettings(t))
 	if err != nil {
@@ -55,12 +55,12 @@ func TestDownloaderGraphQLFilteringPolicyAndCommands(t *testing.T) {
 		}
 		Errors []struct{ Message string }
 	}
-	executeGraphQLInto(t, resolver, `query {downloader(taskId:"linked") {total attentionCount stale freeSpace torrents {hash taskIds ratio seedingSeconds present} policy {enabled}}}`, &response)
+	executeGraphQLInto(t, resolver, `query {downloader(taskId:"linked") {total attentionCount stale freeSpace torrents {hash taskId ratio seedingSeconds present} policy {enabled}}}`, &response)
 	v := response.Data.Downloader
 	if len(response.Errors) > 0 || v.Total != 1 || v.AttentionCount != 0 || v.Stale || v.FreeSpace == nil || len(v.Torrents) != 1 || v.Torrents[0].Ratio != 2.5 || v.Torrents[0].SeedingSeconds != 7200 {
 		t.Fatalf("wrong contract: %+v", response)
 	}
-	executeGraphQLInto(t, resolver, `query {downloader(attentionOnly:true) {total torrents {state taskIds}}}`, &response)
+	executeGraphQLInto(t, resolver, `query {downloader(attentionOnly:true) {total torrents {state taskId}}}`, &response)
 	if response.Data.Downloader.Total != 0 || response.Data.Downloader.AttentionCount != 0 {
 		t.Fatalf("wrong issue filtering: %+v", response)
 	}
@@ -80,7 +80,7 @@ func TestDownloaderGraphQLFilteringPolicyAndCommands(t *testing.T) {
 func TestDownloaderCompletedMissingSourcesAreExcludedFromAttention(t *testing.T) {
 	ctx := context.Background()
 	done, active := strings.Repeat("c", 40), strings.Repeat("d", 40)
-	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Hash: done, Name: "ABCD-123", State: qbittorrent.TorrentStateMissingFiles}}}
+	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: done, Name: "ABCD-123", State: qbittorrent.TorrentStateMissingFiles}}}
 	tasks := &fakeTaskRuntime{listTasks: []*taskruntime.Task{{ID: "done", TorrentHash: done, Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone}, {ID: "active", TorrentHash: active, Stage: taskruntime.TaskStageDownloading}}}
 	service, err := downloader.New(q, tasks, filepath.Join(t.TempDir(), "test.db"), newDownloaderSettings(t))
 	if err != nil {
@@ -96,7 +96,7 @@ func TestDownloaderCompletedMissingSourcesAreExcludedFromAttention(t *testing.T)
 		Data   struct{ Downloader model.DownloaderOverview }
 		Errors []struct{ Message string }
 	}
-	executeGraphQLInto(t, r, `{downloader(taskId:"done"){attentionCount total torrents {state needsAttention allCompleted} policy {deleteFiles}}}`, &result)
+	executeGraphQLInto(t, r, `{downloader(taskId:"done"){attentionCount total torrents {state needsAttention taskCompleted} policy {deleteFiles}}}`, &result)
 	v := result.Data.Downloader
 	if len(result.Errors) > 0 || v.AttentionCount != 0 || v.Total != 1 || v.Torrents[0].NeedsAttention || !v.Policy.DeleteFiles {
 		t.Fatalf("completed source classified incorrectly: %+v", result)
@@ -105,12 +105,12 @@ func TestDownloaderCompletedMissingSourcesAreExcludedFromAttention(t *testing.T)
 	if err := service.Refresh(ctx); err != nil {
 		t.Fatal(err)
 	}
-	executeGraphQLInto(t, r, `{downloader(attentionOnly:true){attentionCount total torrents {taskIds state needsAttention}}}`, &result)
+	executeGraphQLInto(t, r, `{downloader(attentionOnly:true){attentionCount total torrents {taskId state needsAttention}}}`, &result)
 	v = result.Data.Downloader
 	if v.AttentionCount != 0 || v.Total != 0 {
 		t.Fatalf("missing task observations leaked into torrent list: %+v", result)
 	}
-	executeGraphQLInto(t, r, `{downloader(taskId:"active"){attentionCount total torrents {taskIds state needsAttention}}}`, &result)
+	executeGraphQLInto(t, r, `{downloader(taskId:"active"){attentionCount total torrents {taskId state needsAttention}}}`, &result)
 	v = result.Data.Downloader
 	if v.AttentionCount != 1 || v.Total != 1 || v.Torrents[0].State != "missing" {
 		t.Fatalf("task detail lost its missing source: %+v", result)
@@ -120,7 +120,7 @@ func TestDownloaderCompletedMissingSourcesAreExcludedFromAttention(t *testing.T)
 func TestDownloaderListUsesCurrentQBTorrentsBeforeFilteringAndPagination(t *testing.T) {
 	ctx := context.Background()
 	matched, orphan, unlinked := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)
-	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Hash: matched, Name: "Matched seed", State: qbittorrent.TorrentStateDownloading}, {Hash: unlinked, Name: "Independent seed", State: qbittorrent.TorrentStateError}}}
+	q := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: matched, Name: "Matched seed", State: qbittorrent.TorrentStateDownloading}, {Tags: "moji", Hash: unlinked, Name: "Independent seed", State: qbittorrent.TorrentStateError}}}
 	tasks := &fakeTaskRuntime{listTasks: []*taskruntime.Task{{ID: "match", Code: "ABCD-123", TorrentHash: matched, Stage: taskruntime.TaskStageDownloading}, {ID: "orphan", Code: "EFGH-456", TorrentHash: orphan, Stage: taskruntime.TaskStageDownloading}}}
 	service, err := downloader.New(q, tasks, filepath.Join(t.TempDir(), "test.db"), newDownloaderSettings(t))
 	if err != nil {
@@ -136,12 +136,12 @@ func TestDownloaderListUsesCurrentQBTorrentsBeforeFilteringAndPagination(t *test
 		Data   struct{ Downloader model.DownloaderOverview }
 		Errors []struct{ Message string }
 	}
-	executeGraphQLInto(t, resolver, `{downloader {total attentionCount torrents {hash taskIds taskCodes present}}}`, &result)
+	executeGraphQLInto(t, resolver, `{downloader {total attentionCount torrents {hash taskId taskCode present}}}`, &result)
 	v := result.Data.Downloader
-	if len(result.Errors) > 0 || v.Total != 2 || v.AttentionCount != 1 || len(v.Torrents) != 2 || v.Torrents[0].TaskIds[0] != "match" || len(v.Torrents[1].TaskIds) != 0 {
+	if len(result.Errors) > 0 || v.Total != 2 || v.AttentionCount != 1 || len(v.Torrents) != 2 || v.Torrents[0].TaskID != "match" || v.Torrents[1].TaskID != "" {
 		t.Fatalf("qB list and task association diverged: %+v", result)
 	}
-	executeGraphQLInto(t, resolver, `{downloader(offset:1,limit:1){total torrents {hash taskIds}}}`, &result)
+	executeGraphQLInto(t, resolver, `{downloader(offset:1,limit:1){total torrents {hash taskId}}}`, &result)
 	if result.Data.Downloader.Total != 2 || result.Data.Downloader.Torrents[0].Hash != unlinked {
 		t.Fatalf("pagination included missing task: %+v", result)
 	}
@@ -232,8 +232,8 @@ func (c *apiDownloadClient) GetTorrentPiecesStates(context.Context, string) ([]i
 func TestTorrentPiecesGraphQLUsesRealStatesAndFreshPresence(t *testing.T) {
 	ctx := context.Background()
 	hash := strings.Repeat("a", 40)
-	client := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Hash: hash, NumComplete: 17, NumIncomplete: -1, TimeActive: 3600, SeenComplete: 1700000000}}}
-	tasks := &fakeTaskRuntime{}
+	client := &apiDownloadClient{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: hash, NumComplete: 17, NumIncomplete: -1, TimeActive: 3600, SeenComplete: 1700000000}}}
+	tasks := &fakeTaskRuntime{listTasks: []*taskruntime.Task{{ID: "pieces-task", TorrentHash: hash}}}
 	service, err := downloader.New(client, tasks, filepath.Join(t.TempDir(), "test.db"), newDownloaderSettings(t))
 	if err != nil {
 		t.Fatal(err)
@@ -267,3 +267,5 @@ func TestTorrentPiecesGraphQLUsesRealStatesAndFreshPresence(t *testing.T) {
 		t.Fatal("unstable public error")
 	}
 }
+
+func (c *apiDownloadClient) AddTorrentTags(context.Context, []string, []string) error { return nil }

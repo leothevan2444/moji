@@ -35,6 +35,13 @@ func (c *DefaultingTorrentClient) GetTorrentList(ctx context.Context, options *q
 	return c.client.GetTorrentList(ctx, options)
 }
 
+func (c *DefaultingTorrentClient) DefaultTorrentTags() string {
+	if c.defaultsProvider == nil {
+		return ""
+	}
+	return c.defaultsProvider().Tags
+}
+
 func (c *DefaultingTorrentClient) AddNewTorrent(ctx context.Context, opts qbittorrent.AddTorrentOptions) error {
 	if c.defaultsProvider != nil {
 		defaults := c.defaultsProvider()

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -326,7 +327,11 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 
 	for _, raw := range candidates {
 		t := observed[strings.ToLower(raw.Hash)]
-		if t == nil || !t.Present || !t.AllCompleted {
+		if t != nil && t.ManagementTagMissing {
+			reason = "MANAGEMENT_TAG_MISSING"
+			continue
+		}
+		if t == nil || !t.Present || !t.TaskCompleted || !taskruntime.HasManagedTorrentTag(raw.Tags) {
 			continue
 		}
 		if !removableState(t.State) && !(p.AfterIngest && raw.State == qbittorrent.TorrentStateMissingFiles) {
@@ -349,10 +354,10 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 			markCleanup(v, "IDLE", "")
 			return nil
 		}
-		groups, err := s.taskGroups(ctx)
+		groups, err := s.taskBindings(ctx, []string{t.Hash})
 		verified := Torrent{}
 		attach(&verified, groups[t.Hash])
-		if err != nil || !verified.AllCompleted {
+		if err != nil || !verified.TaskCompleted {
 			markCleanup(v, "WARNING", "STATE_UNAVAILABLE")
 			return nil
 		}
@@ -406,6 +411,21 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 		c.Reason = "CONFIRMING"
 		if err != nil {
 			t.CleanupError = true
+			if errors.Is(err, ErrManagementUnavailable) {
+				t.RemovalReason = ""
+				resetOperation(&c)
+				if e := persist(); e != nil {
+					return e
+				}
+				reason := "STATE_UNAVAILABLE"
+				if errors.Is(err, taskruntime.ErrManagementTagMissing) {
+					reason = "MANAGEMENT_TAG_MISSING"
+					t.ManagementTagMissing = true
+					t.CanDeleteFiles = false
+				}
+				markCleanup(v, "WARNING", reason)
+				return nil
+			}
 			var rejected *qbittorrent.CommandRejectedError
 			if errors.Is(err, ErrCleanupPersistence) {
 				return abortPreparation(err)

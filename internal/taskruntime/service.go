@@ -406,13 +406,18 @@ func (s *Service) DeleteTaskWithOptions(ctx context.Context, id string, options 
 	if task.RestartStateJSON != "" {
 		return task, ErrRestartCleanup
 	}
+	if s.taskDeletePolicy != nil {
+		policy = config.NormalizeTaskDeletePolicy(string(s.taskDeletePolicy()))
+	}
+	if hash := strings.TrimSpace(task.TorrentHash); hash != "" && policy != config.TaskDeletePolicyKeepOnly {
+		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+			return nil, err
+		}
+	}
 	if options.DeleteStashScene {
 		if err := s.deleteTaskStashScenes(ctx, task, stash); err != nil {
 			return nil, fmt.Errorf("%w: %w", ErrStashTaskDeletion, err)
 		}
-	}
-	if s.taskDeletePolicy != nil {
-		policy = config.NormalizeTaskDeletePolicy(string(s.taskDeletePolicy()))
 	}
 
 	if hash := strings.TrimSpace(task.TorrentHash); hash != "" && policy != config.TaskDeletePolicyKeepOnly {
@@ -645,6 +650,8 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 		problem = "TORRENT_MISSING"
 	} else if torrent.State == qbittorrent.TorrentStateError || torrent.State == qbittorrent.TorrentStateMissingFiles {
 		problem = "TORRENT_ERROR"
+	} else if !HasManagedTorrentTag(torrent.Tags) {
+		problem = TaskStageErrorManagementTagMissing
 	}
 	if problem != "" {
 		state := "missing"
@@ -657,7 +664,7 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 		next := cloneTask(task)
 		next.QBittorrentState = state
 		// Preserve file-review and other independent blockers.
-		if task.StageStatus != TaskStageStatusBlocked || task.StageErrorCode == "TORRENT_MISSING" || task.StageErrorCode == "TORRENT_ERROR" {
+		if task.StageStatus != TaskStageStatusBlocked || task.StageErrorCode == "TORRENT_MISSING" || task.StageErrorCode == "TORRENT_ERROR" || task.StageErrorCode == TaskStageErrorManagementTagMissing {
 			blockTask(next, problem, problem, s.now().UTC())
 		}
 		if err := s.store.Update(ctx, next); err != nil {
@@ -670,7 +677,7 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 	prevStage := next.Stage
 	prevStageStatus := next.StageStatus
 	prevProgress := next.Progress
-	if next.StageErrorCode == "TORRENT_MISSING" || next.StageErrorCode == "TORRENT_ERROR" {
+	if next.StageErrorCode == "TORRENT_MISSING" || next.StageErrorCode == "TORRENT_ERROR" || next.StageErrorCode == TaskStageErrorManagementTagMissing {
 		clearTaskStageError(next)
 	}
 	applyTorrentProgress(next, torrent, s.now().UTC())
@@ -687,6 +694,9 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 			setTaskStage(next, TaskStageDownloading, TaskStageStatusRunning)
 			next.DownloadCompletedAt = nil
 			code := TaskStageErrorFileSelection
+			if errors.Is(fileErr, ErrManagementTagMissing) {
+				code = TaskStageErrorManagementTagMissing
+			}
 			if errors.Is(fileErr, mediafiles.ErrReview) {
 				code = TaskStageErrorFileReview
 			}
@@ -1021,9 +1031,14 @@ func (s *Service) submitPreparedTaskTorrent(ctx context.Context, task *Task, tor
 	if category != "" {
 		addOptions.Category = &category
 	}
-	if tags != "" {
-		addOptions.Tags = &tags
+	if strings.TrimSpace(tags) == "" {
+		if defaults, ok := s.qbt.(interface{ DefaultTorrentTags() string }); ok {
+			tags = defaults.DefaultTorrentTags()
+		}
 	}
+	tags = managedTorrentTags(tags)
+	task.Tags = tags
+	addOptions.Tags = &tags
 	if paused != nil {
 		addOptions.Paused = paused
 	}
@@ -1041,7 +1056,11 @@ func (s *Service) submitPreparedTaskTorrent(ctx context.Context, task *Task, tor
 	}
 	if err := s.runTaskCommand(ctx, task, "TASK_ADD", task.TorrentIdentityHash, map[string]any{"torrent_url": torrentURL}, func() error { return s.qbt.AddNewTorrent(ctx, addOptions) }); err != nil && !s.adoptExistingTorrent(ctx, task) {
 		setTaskStage(task, TaskStageDownloading, TaskStageStatusBlocked)
-		blockTask(task, TaskStageErrorTorrentSubmit, err.Error(), s.now().UTC())
+		code := TaskStageErrorTorrentSubmit
+		if errors.Is(err, ErrManagementTagMissing) {
+			code = TaskStageErrorManagementTagMissing
+		}
+		blockTask(task, code, err.Error(), s.now().UTC())
 		_ = s.store.Update(ctx, task)
 		logging.Errorf("taskruntime: add torrent failed for task %s: %v", task.ID, err)
 		return fmt.Errorf("add torrent: %w", err)
@@ -1068,26 +1087,18 @@ func (s *Service) adoptExistingTorrent(ctx context.Context, task *Task) bool {
 	if hash == "" || ctx.Err() != nil {
 		return false
 	}
-	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	torrents, err := s.qbt.GetTorrentList(lookupCtx, &qbittorrent.TorrentListOptions{Hashes: []string{hash}})
+	torrent, err := s.managedTorrent(ctx, hash, false, task.ID)
 	if err != nil {
 		return false
 	}
-	for _, torrent := range torrents {
-		if normalizeInfoHash(torrent.Hash) != hash {
-			continue
-		}
-		task.TorrentHash = strings.ToLower(torrent.Hash)
-		task.TorrentName = torrent.Name
-		task.Progress = torrent.Progress
-		task.QBittorrentState = string(torrent.State)
-		task.ContentPath = torrent.ContentPath
-		task.SavePath = torrent.SavePath
-		logging.Infof("taskruntime: reconciled existing qB torrent for task %s", task.ID)
-		return true
-	}
-	return false
+	task.TorrentHash = strings.ToLower(torrent.Hash)
+	task.TorrentName = torrent.Name
+	task.Progress = torrent.Progress
+	task.QBittorrentState = string(torrent.State)
+	task.ContentPath = torrent.ContentPath
+	task.SavePath = torrent.SavePath
+	logging.Infof("taskruntime: reconciled existing qB torrent for task %s", task.ID)
+	return true
 }
 
 func preferredTorrentURL(result indexer.SelectionCandidate) string {
@@ -1153,35 +1164,17 @@ func infoHashFromMagnet(torrentURL string) string {
 }
 
 func matchTaskTorrent(task *Task, torrents []qbittorrent.Torrent) (qbittorrent.Torrent, bool) {
-	if task.TorrentHash != "" {
-		for _, torrent := range torrents {
-			if strings.EqualFold(torrent.Hash, task.TorrentHash) {
-				return torrent, true
-			}
-		}
+	// A recorded binding is authoritative. Older tasks may recover an exact
+	// hash from their validated candidate or magnet, never from a display name.
+	hash := normalizeInfoHash(firstNonEmpty([]string{task.TorrentHash, task.TorrentIdentityHash, task.Candidate.InfoHash, infoHashFromMagnet(task.TorrentURL)}))
+	if hash == "" {
 		return qbittorrent.Torrent{}, false
 	}
-	if task.TorrentIdentityHash != "" {
-		for _, torrent := range torrents {
-			if strings.EqualFold(torrent.Hash, task.TorrentIdentityHash) {
-				return torrent, true
-			}
-		}
-	}
-
-	needle := normalizeMagnetURI(task.TorrentURL)
 	for _, torrent := range torrents {
-		if needle != "" && normalizeMagnetURI(torrent.MagnetURI) == needle {
-			return torrent, true
-		}
-		if task.Candidate.Title != "" && torrent.Name == task.Candidate.Title {
-			return torrent, true
-		}
-		if task.Candidate.InfoHash != "" && strings.EqualFold(torrent.Hash, task.Candidate.InfoHash) {
+		if normalizeInfoHash(torrent.Hash) == hash {
 			return torrent, true
 		}
 	}
-
 	return qbittorrent.Torrent{}, false
 }
 

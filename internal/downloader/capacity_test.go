@@ -68,7 +68,7 @@ func capacityFixture(t *testing.T) (*Service, *capacityClient, *fakeTasks) {
 			t.Fatal(err)
 		}
 		tasks.tasks = append(tasks.tasks, &taskruntime.Task{ID: hash, TorrentHash: hash, Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone, TransferAction: "copy", MojiSourcePath: source, MojiTransferPath: target})
-		q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: hash, SavePath: "/downloads", ContentPath: "/downloads/" + hash, Progress: 1, State: qbittorrent.TorrentStateStalledUP, Completed: int64(3-i) * 1e9, Ratio: float64(i), SeedingTime: int64(2 - i)})
+		q.torrents = append(q.torrents, qbittorrent.Torrent{Tags: "moji", Hash: hash, SavePath: "/downloads", ContentPath: "/downloads/" + hash, Progress: 1, State: qbittorrent.TorrentStateStalledUP, Completed: int64(3-i) * 1e9, Ratio: float64(i), SeedingTime: int64(2 - i)})
 	}
 	s.client = f
 	p := DefaultPolicy()
@@ -129,7 +129,7 @@ func TestCapacitySafetyAndUnknownState(t *testing.T) {
 			case "unlinked":
 				tasks.tasks = nil
 			case "shared source":
-				q.torrents = append(q.torrents, qbittorrent.Torrent{Hash: strings.Repeat("d", 40)})
+				q.torrents = append(q.torrents, qbittorrent.Torrent{Tags: "moji", Hash: strings.Repeat("d", 40)})
 			case "checking":
 				for i := range q.torrents {
 					q.torrents[i].State = qbittorrent.TorrentStateCheckingUP

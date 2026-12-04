@@ -9,7 +9,9 @@ export function TorrentNotice({ torrent }: { torrent: Torrent }) {
   useAppTimezone();
   const { t } = useTranslation();
   return <>
-    {torrent.state === "missing" || torrent.state === "missingFiles" ? <p className={torrent.needsAttention ? "settings-feedback tone-danger" : "home-muted"}>{t(torrent.allCompleted ? "downloader.completedSourceGone" : "downloader.missingHint")}</p> : null}
+    {torrent.associationConflict ? <p className="settings-feedback tone-danger">{t("downloader.associationConflictHint")}</p> : null}
+    {torrent.managementTagMissing ? <p className="settings-feedback tone-danger">{t("downloader.managementTagMissingHint")}</p> : null}
+    {torrent.state === "missing" || torrent.state === "missingFiles" ? <p className={torrent.needsAttention ? "settings-feedback tone-danger" : "home-muted"}>{t(torrent.taskCompleted ? "downloader.completedSourceGone" : "downloader.missingHint")}</p> : null}
     {torrent.cleanupError && torrent.needsAttention ? <p role="alert" className="tone-danger">{t("downloader.cleanupError")}</p> : null}
     {torrent.removedAt ? <p>{t("downloader.removed", { time: formatDateTime(torrent.removedAt), reason: t(`downloader.reasons.${torrent.removalReason}`) })}</p> : null}
   </>;

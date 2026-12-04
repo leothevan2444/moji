@@ -3,6 +3,7 @@ package taskruntime
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ func TestMonitoringKeepsCompletedStageAndRecoversDownloadErrors(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	q := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "complete", Progress: 1, State: qbittorrent.TorrentStateUploading}}}
+	q := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Tags: "moji", Hash: "complete", Progress: 1, State: qbittorrent.TorrentStateUploading}}}
 	s, err := NewService(fakeTracker{}, q, store)
 	if err != nil {
 		t.Fatal(err)
@@ -36,7 +37,7 @@ func TestMonitoringKeepsCompletedStageAndRecoversDownloadErrors(t *testing.T) {
 	if active.StageStatus != TaskStageStatusBlocked || active.StageErrorCode != "TORRENT_MISSING" {
 		t.Fatal("missing torrent not blocked")
 	}
-	q.torrents = []qbittorrent.Torrent{{Hash: "active", Progress: .5, State: qbittorrent.TorrentStateError}}
+	q.torrents = []qbittorrent.Torrent{{Tags: "moji", Hash: "active", Progress: .5, State: qbittorrent.TorrentStateError}}
 	if _, err := s.SyncProgress(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,7 @@ func TestMonitoringKeepsCompletedStageAndRecoversDownloadErrors(t *testing.T) {
 		t.Fatal("outage marked missing")
 	}
 	q.err = nil
-	q.torrents = []qbittorrent.Torrent{{Hash: "active", Progress: .7, State: qbittorrent.TorrentStateDownloading}}
+	q.torrents = []qbittorrent.Torrent{{Tags: "moji", Hash: "active", Progress: .7, State: qbittorrent.TorrentStateDownloading}}
 	if _, err := s.SyncProgress(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +68,7 @@ func TestMonitoringKeepsCompletedStageAndRecoversDownloadErrors(t *testing.T) {
 	}
 }
 func TestBoundTorrentNeverFallsBackToMatchingName(t *testing.T) {
-	_, ok := matchTaskTorrent(&Task{TorrentHash: "original", Candidate: Candidate{Title: "ABCD-123"}}, []qbittorrent.Torrent{{Hash: "unrelated", Name: "ABCD-123"}})
+	_, ok := matchTaskTorrent(&Task{TorrentHash: "original", Candidate: Candidate{Title: "ABCD-123"}}, []qbittorrent.Torrent{{Tags: "moji", Hash: "unrelated", Name: "ABCD-123"}})
 	if ok {
 		t.Fatal("bound torrent reattached by name")
 	}
@@ -98,7 +99,7 @@ func TestMonitorObservationsUpdateAllTaskStatesWithoutAdvancingIngest(t *testing
 	if active.StageErrorCode != "TORRENT_MISSING" || review.StageErrorCode != TaskStageErrorFileReview {
 		t.Fatal("monitor failed to preserve independent blockers")
 	}
-	if err := service.ObserveTorrentStates(ctx, []qbittorrent.Torrent{{Hash: "download", Progress: 1, State: qbittorrent.TorrentStateUploading}, {Hash: "complete", State: qbittorrent.TorrentStateMissingFiles}}); err != nil {
+	if err := service.ObserveTorrentStates(ctx, []qbittorrent.Torrent{{Tags: "moji", Hash: "download", Progress: 1, State: qbittorrent.TorrentStateUploading}, {Tags: "moji", Hash: "complete", State: qbittorrent.TorrentStateMissingFiles}}); err != nil {
 		t.Fatal(err)
 	}
 	completed, _ = store.Find(ctx, "complete")
@@ -108,5 +109,29 @@ func TestMonitorObservationsUpdateAllTaskStatesWithoutAdvancingIngest(t *testing
 	}
 	if active.Progress != 1 || active.Stage != TaskStageDownloading || active.StageStatus != TaskStageStatusRunning || active.StageErrorCode != "" {
 		t.Fatal("monitor must recover progress without starting ingest")
+	}
+}
+
+func TestUnboundTorrentRequiresExactHash(t *testing.T) {
+	const hash = "A9993E364706816ABA3E25717850C26C9CD0D89D"
+	magnet := "magnet:?xt=urn:btih:" + hash
+	for _, tc := range []struct {
+		name string
+		task Task
+		want bool
+	}{
+		{"name only", Task{Candidate: Candidate{Title: "same"}}, false},
+		{"identity", Task{TorrentIdentityHash: hash}, true},
+		{"candidate", Task{Candidate: Candidate{InfoHash: hash}}, true},
+		{"magnet hash", Task{TorrentURL: magnet}, true},
+		{"identity mismatch cannot fall back", Task{TorrentIdentityHash: "different", TorrentURL: magnet, Candidate: Candidate{InfoHash: hash, Title: "same"}}, false},
+		{"recorded binding cannot fall back", Task{TorrentHash: "different", TorrentIdentityHash: hash}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, got := matchTaskTorrent(&tc.task, []qbittorrent.Torrent{{Tags: "moji", Hash: strings.ToLower(hash), Name: "same", MagnetURI: magnet}})
+			if got != tc.want {
+				t.Fatalf("matched = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

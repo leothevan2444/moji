@@ -19,7 +19,7 @@ import { TaskFiles } from "../tasks/TaskFiles";
 import type { DashboardTask } from "../../utils";
 import type { Torrent } from "./TorrentDetails";
 import { DownloadManager } from "./DownloadManager";
-const torrent:Torrent = { hash: "a".repeat(40), name: "ABCD-123", state: "stoppedUP", present: true, taskIds: ["task"], taskCodes: ["ABCD-123"], allCompleted: true, canDeleteFiles: true, progress: 1, downloadSpeed: 0, uploadSpeed: 0, size: 1024, completedBytes: 1024, downloaded: 1024, uploaded: 2048, ratio: 2, seedingSeconds: 7200, eta: 0, seeds: 1, peers: 2, seedsTotal:5,peersTotal:9,activeSeconds:10800,lastSeenCompleteAt:"2026-10-25T23:00:00Z",availability: 1, savePath: "/downloads", category: "moji", tags: "", lastSeenAt: "2026-10-26T00:00:00Z", removedAt: "", removalReason: "", cleanupError: false, needsAttention: false };
+const torrent:Torrent = { hash: "a".repeat(40), name: "ABCD-123", state: "stoppedUP", present: true, taskId: "task", taskCode: "ABCD-123", associationConflict:false, managementTagMissing:false, taskCompleted: true, canDeleteFiles: true, progress: 1, downloadSpeed: 0, uploadSpeed: 0, size: 1024, completedBytes: 1024, downloaded: 1024, uploaded: 2048, ratio: 2, seedingSeconds: 7200, eta: 0, seeds: 1, peers: 2, seedsTotal:5,peersTotal:9,activeSeconds:10800,lastSeenCompleteAt:"2026-10-25T23:00:00Z",availability: 1, savePath: "/downloads", category: "moji", tags: "moji", lastSeenAt: "2026-10-26T00:00:00Z", removedAt: "", removalReason: "", cleanupError: false, needsAttention: false };
 function setup(taskId?: string, onCountChange?: (count:number)=>void) { return render(<MemoryRouter><DownloadManager taskId={taskId} onCountChange={onCountChange} /></MemoryRouter>); }
 beforeEach(async () => {
   vi.clearAllMocks();mocks.queryError=undefined;mocks.dataAvailable=true; await i18n.changeLanguage("en"); mocks.command.mockResolvedValue({ data: { controlTorrent: true } });
@@ -96,7 +96,7 @@ describe("download management", () => {
   });
   it("protects unfinished ingest and displays missing torrents without transfer controls", async () => {
     const snap = mocks.snapshot.current as { torrents: Array<typeof torrent> };
-    snap.torrents = [{ ...torrent, allCompleted: false, canDeleteFiles: false, present: false, state: "missing", needsAttention: true }];
+    snap.torrents = [{ ...torrent, taskCompleted: false, canDeleteFiles: false, present: false, state: "missing", needsAttention: true }];
     setup("task");
     expect(await screen.findByText(/absent from qB/u)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Remove torrent" }) as HTMLButtonElement).disabled).toBe(true);
@@ -196,7 +196,7 @@ describe("download management", () => {
   });
 
   it("explains ingest protection without enabling removal",()=>{
-    (mocks.snapshot.current as {torrents:Array<typeof torrent>}).torrents=[{...torrent,allCompleted:false,canDeleteFiles:false}];
+    (mocks.snapshot.current as {torrents:Array<typeof torrent>}).torrents=[{...torrent,taskCompleted:false,canDeleteFiles:false}];
     setup("task");
     const menu=screen.getByRole("button",{name:"Remove torrent"}).closest(".torrent-actions")! as HTMLElement;
     expect(within(menu).queryByText(/Linked tasks have not all finished ingest/)).toBeNull();
@@ -234,7 +234,7 @@ describe("download management", () => {
 
   it("uses separate torrent and linked-task columns and excludes absent sources",()=>{
     const snap=mocks.snapshot.current as {torrents:Array<typeof torrent>};
-    snap.torrents=[{...torrent},{...torrent,hash:"b".repeat(40),name:"Independent",taskIds:[],taskCodes:[]},{...torrent,hash:"c".repeat(40),name:"Absent",present:false}];
+    snap.torrents=[{...torrent},{...torrent,hash:"b".repeat(40),name:"Independent",taskId:"",taskCode:""},{...torrent,hash:"c".repeat(40),name:"Absent",present:false}];
     setup();
     expect(screen.getByRole("columnheader",{name:/^Torrent$/})).toBeTruthy();
     expect(screen.getByRole("columnheader",{name:/^Linked tasks$/})).toBeTruthy();
@@ -268,4 +268,33 @@ describe("download management", () => {
     expect(count).toHaveBeenLastCalledWith(31);
   });
 
+});
+
+it("shows a binding conflict and prevents either removal",()=>{
+  (mocks.snapshot.current as {torrents:Torrent[]}).torrents=[{...torrent,taskId:"",taskCode:"",associationConflict:true,taskCompleted:false,canDeleteFiles:false,needsAttention:true}];
+  setup();
+  expect(screen.getByText("Task association conflict")).toBeTruthy();
+  expect(screen.queryByRole("link",{name:"ABCD-123"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"More actions"}));
+  expect(screen.getByRole("menuitem",{name:"Remove torrent"}).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("menuitem",{name:"Remove torrent and download files"}).hasAttribute("disabled")).toBe(true);
+});
+
+it("shows a missing management tag without replacing real torrent status",()=>{
+  (mocks.snapshot.current as {torrents:Torrent[]}).torrents=[{...torrent,managementTagMissing:true,needsAttention:true}];
+  setup("task");
+  expect(screen.getByText("Management tag missing. Add the moji tag in qB to resume management automatically.")).toBeTruthy();
+  expect(screen.getByText("Completed")).toBeTruthy();
+});
+
+it("disables all torrent actions without a management tag and restores them after tagging",()=>{
+ const snap=mocks.snapshot.current as {torrents:Torrent[]};
+ snap.torrents=[{...torrent,tags:"personal",managementTagMissing:true,needsAttention:true}];
+ const view=setup("task");
+ for(const button of view.container.querySelectorAll<HTMLButtonElement>("[data-torrent-action]")) expect(button.disabled).toBe(true);
+ expect(screen.getByText("Management tag missing. Add the moji tag in qB to resume management automatically.")).toBeTruthy();
+ snap.torrents=[{...torrent,tags:"personal,moji",managementTagMissing:false}];
+ view.rerender(<MemoryRouter><DownloadManager taskId="task" /></MemoryRouter>);
+ expect(screen.queryByText("Management tag missing. Add the moji tag in qB to resume management automatically.")).toBeNull();
+ expect(view.container.querySelector<HTMLButtonElement>("[data-torrent-action]")?.disabled).toBe(false);
 });

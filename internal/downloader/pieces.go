@@ -39,6 +39,8 @@ func completeTime(value int64) string {
 // Pieces reads only a currently observed torrent. It never synthesizes a map
 // from the overall percentage and never joins the global monitoring loop.
 func (s *Service) Pieces(ctx context.Context, hash string) (PieceMap, error) {
+	ctx, cancelBudget := context.WithTimeout(ctx, 3*time.Second)
+	defer cancelBudget()
 	hash = strings.ToLower(strings.TrimSpace(hash))
 	if !validHash(hash) {
 		return PieceMap{}, ErrNotFound
@@ -54,6 +56,7 @@ func (s *Service) Pieces(ctx context.Context, hash string) (PieceMap, error) {
 	found := false
 	for _, t := range snapshot.Torrents {
 		if t.Hash == hash && t.Present {
+
 			found = true
 			break
 		}
@@ -61,12 +64,13 @@ func (s *Service) Pieces(ctx context.Context, hash string) (PieceMap, error) {
 	if !found {
 		return PieceMap{}, ErrNotFound
 	}
+	if _, _, err := s.managedTorrent(ctx, hash); err != nil {
+		return PieceMap{}, err
+	}
 	reader, ok := s.client.(pieceReader)
 	if !ok {
 		return PieceMap{}, ErrPiecesUnavailable
 	}
-	work, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
 	s.stateMu.Lock()
 	if s.pieceSlots == nil {
 		s.pieceSlots = make(chan struct{}, 2)
@@ -76,11 +80,11 @@ func (s *Service) Pieces(ctx context.Context, hash string) (PieceMap, error) {
 	select {
 	case slots <- struct{}{}:
 		defer func() { <-slots }()
-	case <-work.Done():
-		return PieceMap{}, work.Err()
+	case <-ctx.Done():
+		return PieceMap{}, ctx.Err()
 	}
-	states, readErr := reader.GetTorrentPiecesStates(work, hash)
-	if err = work.Err(); err != nil {
+	states, readErr := reader.GetTorrentPiecesStates(ctx, hash)
+	if err = ctx.Err(); err != nil {
 		return PieceMap{}, err
 	}
 	if readErr != nil {

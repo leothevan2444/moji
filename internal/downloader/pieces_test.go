@@ -39,7 +39,7 @@ func pieceTestService(t *testing.T) (*Service, *pieceTestClient) {
 	s, base, _, _ := newTest(t)
 	c := &pieceTestClient{fakeClient: base, states: []int{0, 1, 2, 2}}
 	s.client = c
-	s.snapshot = Snapshot{CheckedAt: time.Now().UTC().Format(time.RFC3339), Connected: true, Torrents: []Torrent{{Hash: testHash, Present: true}}}
+	s.snapshot = Snapshot{CheckedAt: time.Now().UTC().Format(time.RFC3339), Connected: true, Torrents: []Torrent{{Hash: testHash, Present: true, TaskID: "task", Tags: "moji"}}}
 	return s, c
 }
 func TestPieceAggregationPreservesCountsAndBounds(t *testing.T) {
