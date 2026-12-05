@@ -37,6 +37,9 @@ type DiscoveredScene {
   key: ID!
   taskId: ID
   inLibrary: Boolean
+  stashSceneUrl: String
+  upcomingState: String
+  reviewStatus: String
   sceneId: ID!
   stashBoxEndpoint: String!
   stashBoxName: String!

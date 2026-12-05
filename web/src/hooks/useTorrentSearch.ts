@@ -11,10 +11,10 @@ import { useTorrentSearchEvents } from "./useTorrentSearchEvents";
 import i18n from "../i18n/i18n";
 
 // Mounting/reconnecting reads an existing run. Only start() admits new work.
-export function useTorrentSearch(id: string | null, offset = 0, limit = 100, sortBy = TorrentSearchSort.Relevance, instanceId = "", candidateQuery = "") {
-  const [read, requery] = useQuery({ query: TorrentSearchDocument, variables: { id: id ?? "", offset, limit, sortBy, instanceId: instanceId || undefined, candidateQuery: candidateQuery || undefined }, pause: !id, requestPolicy: "network-only" });
+export function useTorrentSearch(id: string | null, offset = 0, limit = 100, sortBy = TorrentSearchSort.Relevance, instanceId = "", candidateQuery = "", instanceIds: string[] = []) {
+  const [read, requery] = useQuery({ query: TorrentSearchDocument, variables: { id: id ?? "", offset, limit, sortBy, instanceId: instanceId || undefined, candidateQuery: candidateQuery || undefined, instanceIds: instanceIds.length ? instanceIds : undefined }, pause: !id, requestPolicy: "network-only" });
   const raw = read.data ? useFragment(TorrentSearchFieldsFragmentDoc, read.data.torrentSearch) : null;
-  const snapshot = raw?.id === id && raw.offset === offset && raw.limit === limit && (raw.filterInstanceId ?? "") === instanceId && (raw.candidateQuery ?? "") === candidateQuery.trim() ? raw : null;
+  const snapshot = raw?.id === id && raw.offset === offset && raw.limit === limit && (raw.filterInstanceId ?? "") === instanceId && (raw.candidateQuery ?? "") === candidateQuery.trim() && (!!instanceId || [...(raw.filterInstanceIds??[])].sort().join("\0") === [...instanceIds].sort().join("\0")) ? raw : null;
   const running = !snapshot || snapshot.state === TorrentSearchState.Queued || snapshot.state === TorrentSearchState.Running;
   const refresh = useCallback(() => { if (id) requery({ requestPolicy: "network-only", silent: true }); }, [id, requery]);
   const events = useTorrentSearchEvents(id, refresh, running);

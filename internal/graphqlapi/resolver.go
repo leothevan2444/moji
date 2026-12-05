@@ -33,7 +33,7 @@ type TorrentClient interface {
 }
 
 type SceneLibraryReader interface {
-	ScenesInLibrary(context.Context, string, []string) (map[string]bool, error)
+	SceneLibraryIDs(context.Context, string, []string) (map[string]string, error)
 }
 
 type StashService interface {

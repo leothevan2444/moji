@@ -1,5 +1,5 @@
 extend type Query {
-  torrentSearch(id: ID!, offset: Int = 0, limit: Int = 100, sortBy: TorrentSearchSort = RELEVANCE, instanceId: ID, candidateQuery: String): TorrentSearch!
+  torrentSearch(id: ID!, offset: Int = 0, limit: Int = 100, sortBy: TorrentSearchSort = RELEVANCE, instanceId: ID, candidateQuery: String, instanceIds: [ID!]): TorrentSearch!
 }
 extend type Mutation {
   startTorrentSearch(input: StartTorrentSearchInput!): TorrentSearch!
@@ -28,6 +28,7 @@ input StartTorrentSearchInput {
 
 "A persisted, bounded search snapshot. Events invalidate this snapshot."
 type TorrentSearch {
+  filterInstanceIds: [ID!]!
   filterInstanceId: ID
   candidateQuery: String!
   id: ID!
@@ -85,6 +86,7 @@ type TorrentSearchEvent { streamId: String!, sequence: Long!, searchId: ID! }
 
 extend type Mutation { previewTorrentSelection(input: PreviewTorrentSelectionInput!): TorrentSelectionPreview! }
 input PreviewTorrentSelectionInput {
+ instanceIds: [ID!]
  groupID: ID
  searchId: ID!
  candidateIds: [ID!]

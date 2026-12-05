@@ -64,9 +64,6 @@
       "SIZE": "Total torrent size (bytes)",
       "SEEDERS": "Seeders"
     },
-    "chooseTarget": "Choose a film to preview rules",
-    "changeTarget": "Change film",
-    "target": "Target film: {{code}}",
     "preview": "Preview selection",
     "statuses": {
       "ACCEPTABLE": "Meets selection conditions",
@@ -208,21 +205,30 @@
     "failed": "Trending scenes could not be loaded. Retry or choose another source.",
     "empty": "No trending scenes are available from this source."
   },
+  "discoveryWorkspace": {
+    "searchControls": "Search scope and actions",
+    "selectedSites": "{{count}} sites selected",
+    "previewToggle": "Rule preview",
+    "enablePreview": "Enable rule preview",
+    "disablePreview": "Disable rule preview",
+    "chooseFilmFirst": "Choose a preview film first",
+    "chooseFilm": "Choose film",
+    "changeFilm": "Change film",
+    "targetTitle": "Choose preview film",
+    "previewOnly": "Search StashBox and choose a film for resource rule preview. This does not create a task.",
+    "rulePreview": "Resource rule preview"
+  },
   "filmCreation": {
-    "byFilm": "By film",
-    "byResource": "Use a resource",
-    "mode": "Creation method",
+    "resourceEntry": "Create from resource link",
     "startFilm": "Search by code or title, then choose the film to download.",
     "startResource": "Paste a magnet or torrent download link, then match and confirm the film.",
     "automaticSourcing": "Moji will find a download resource after creation.",
     "selectedResource": "This task will use your chosen download resource.",
-    "resource": "Selected resource",
-    "providedLink": "User-provided download link",
     "specifiedResource": "User-selected resource",
     "automatic": "Automatic sourcing",
     "resourceMismatch": "The resource name does not contain the full film code. Check the association before confirming.",
     "title": "Create task",
-    "resourceUrl": "Magnet or torrent URL (optional)",
+    "resourceUrl": "Magnet or torrent URL",
     "match": "Match film",
     "keywords": "Film keywords",
     "noSources": "No sources are available.",
@@ -230,10 +236,8 @@
     "search": "Search films",
     "loading": "Loading film…",
     "noResults": "No films found. Search by keywords or change the source.",
-    "confirmResource": "I confirm that this resource contains the selected film. I will select the video files if needed.",
     "create": "Create task",
-    "chooseAnother": "Choose another film",
-    "manualEntry": "Create task"
+    "chooseAnother": "Choose another film"
   },
   "performerActivity": {
     "help": "About activity levels and values",
@@ -561,7 +565,6 @@
     },
     "cached": "Cached results",
     "preview": "Apply preview",
-    "clearPreview": "Clear preview",
     "fileCost": "File previews may download torrents, within the configured inspection budget.",
     "inspection": "Inspected {{count}}; this request allows up to {{limit}}",
     "noMatching": "No results match the current rules.",

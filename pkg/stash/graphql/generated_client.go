@@ -2623,9 +2623,16 @@ func (t *SceneLibraryIdentities_FindScenes_Scenes_StashIds) GetStashID() string 
 }
 
 type SceneLibraryIdentities_FindScenes_Scenes struct {
+	ID       string                                               "json:\"id\" graphql:\"id\""
 	StashIds []*SceneLibraryIdentities_FindScenes_Scenes_StashIds "json:\"stash_ids\" graphql:\"stash_ids\""
 }
 
+func (t *SceneLibraryIdentities_FindScenes_Scenes) GetID() string {
+	if t == nil {
+		t = &SceneLibraryIdentities_FindScenes_Scenes{}
+	}
+	return t.ID
+}
 func (t *SceneLibraryIdentities_FindScenes_Scenes) GetStashIds() []*SceneLibraryIdentities_FindScenes_Scenes_StashIds {
 	if t == nil {
 		t = &SceneLibraryIdentities_FindScenes_Scenes{}
@@ -4174,6 +4181,7 @@ const SceneLibraryIdentitiesDocument = `query SceneLibraryIdentities ($scene_fil
 	findScenes(scene_filter: $scene_filter, filter: $filter) {
 		count
 		scenes {
+			id
 			stash_ids {
 				endpoint
 				stash_id

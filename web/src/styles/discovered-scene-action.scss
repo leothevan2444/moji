@@ -1,0 +1,55 @@
+.scene-library-action {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  transition: width 220ms ease;
+  .scene-library-action__toggle {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+    padding: 0;
+    min-height: 28px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transition:
+      transform 220ms ease,
+      opacity 220ms ease;
+  }
+  .scene-library-action__play {
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(0.75);
+    font-size: 14px;
+    transition:
+      opacity 220ms ease,
+      transform 220ms ease,
+      visibility 220ms;
+  }
+  &.is-expanded {
+    width: 44px;
+    .scene-library-action__toggle {
+      transform: translateX(-16px) rotate(-360deg);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .scene-library-action__play {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: scale(1);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-library-action,
+  .scene-library-action .scene-library-action__toggle,
+  .scene-library-action .scene-library-action__play {
+    transition: none;
+  }
+}

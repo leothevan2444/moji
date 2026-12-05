@@ -127,7 +127,9 @@ func (s Selection) Project(ranked []indexer.SelectionCandidate, page Page) ([]Ca
 			return nil, 0, indexer.ErrReference
 		}
 		delete(byID, rank.GUID)
-		out = append(out, original.Candidate)
+		if page.includesInstance(original.Candidate.InstanceID) {
+			out = append(out, original.Candidate)
+		}
 	}
 	switch page.Sort {
 	case "SIZE_DESC":

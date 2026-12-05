@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-// ScenesInLibrary resolves exact source identities with a bounded, lightweight
+// SceneLibraryIDs resolves exact source identities with a bounded, lightweight
 // query. Stash uses EQUALS as an OR across the supplied stash_ids.
 // It does not infer availability from Moji task state or similar titles.
-func (c *Client) ScenesInLibrary(ctx context.Context, endpoint string, ids []string) (map[string]bool, error) {
-	matches := make(map[string]bool)
+func (c *Client) SceneLibraryIDs(ctx context.Context, endpoint string, ids []string) (map[string]string, error) {
+	matches := make(map[string]string)
 	wanted := make(map[string]bool, len(ids))
 	var remoteIDs []*string
 	for _, id := range ids {
@@ -36,7 +36,9 @@ func (c *Client) ScenesInLibrary(ctx context.Context, endpoint string, ids []str
 			}
 			for _, identity := range scene.StashIds {
 				if identity != nil && strings.EqualFold(strings.TrimSpace(identity.Endpoint), strings.TrimSpace(endpoint)) && wanted[identity.StashID] {
-					matches[identity.StashID] = true
+					if matches[identity.StashID] == "" {
+						matches[identity.StashID] = scene.ID
+					}
 				}
 			}
 		}

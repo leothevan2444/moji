@@ -70,7 +70,7 @@ export function DiscoveryPage({
           <div>
             <h2>{t("discoverUi.search")}</h2>
           </div>
-          <button type="button" className="ghost-button" onClick={onCreateTask}><FontAwesomeIcon icon={faPlus} aria-hidden="true"/> {t("filmCreation.manualEntry")}</button>
+          <button type="button" className="ghost-button" onClick={onCreateTask}><FontAwesomeIcon icon={faPlus} aria-hidden="true"/> {t("filmCreation.resourceEntry")}</button>
         </div>
 
         <form className="discovery-shell" onSubmit={onSubmit}>

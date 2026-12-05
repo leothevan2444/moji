@@ -1,18 +1,13 @@
+import { DiscoveredSceneAction } from "./DiscoveredSceneAction";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   useTrendingScenes,
   type TrendingScene,
 } from "../../hooks/useTrendingScenes";
-import { useSearchParams, Link } from "react-router";
+import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faDownload,
-  faChevronDown,
-  faArrowRight,
-  faVideo,
-  faCircleCheck,
-} from "@fortawesome/free-solid-svg-icons";
+import { faChevronDown, faVideo } from "@fortawesome/free-solid-svg-icons";
 import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { TaskFilmSourcesDocument } from "../../graphql/generated/graphql";
 import { formatDurationSeconds } from "../../utils/formatters";
@@ -179,36 +174,10 @@ function TrendingScenesContent({
                 <SceneArtwork src={scene.imageUrl} alt="" />
               </div>
               <div className="trending-card__corner">
-                {scene.inLibrary ? (
-                  <span
-                    className="trending-card__state"
-                    role="img"
-                    aria-label={t("performerUi.inLibrary")}
-                    title={t("performerUi.sceneInLibrary")}
-                  >
-                    <FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" />
-                  </span>
-                ) : scene.taskId ? (
-                  <Link
-                    className="trending-card__action"
-                    to={`/tasks/${encodeURIComponent(scene.taskId)}`}
-                    aria-label={t("trending.viewTask")}
-                    title={t("trending.viewTask")}
-                  >
-                    <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    className="trending-card__action"
-                    disabled={!scene.code}
-                    aria-label={t("trending.download")}
-                    title={t("trending.download")}
-                    onClick={() => onDownload(scene)}
-                  >
-                    <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
-                  </button>
-                )}
+                <DiscoveredSceneAction
+                  scene={scene}
+                  onDownload={() => onDownload(scene)}
+                />
               </div>
               <div className="trending-card__copy">
                 <p className="trending-card__title" title={scene.title}>

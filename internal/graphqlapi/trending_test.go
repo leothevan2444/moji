@@ -60,12 +60,16 @@ type trendingLibraryStub struct {
 	err    error
 }
 
-func (s *trendingLibraryStub) ScenesInLibrary(_ context.Context, endpoint string, ids []string) (map[string]bool, error) {
+func (s *trendingLibraryStub) SceneLibraryIDs(_ context.Context, endpoint string, ids []string) (map[string]string, error) {
 	s.calls++
 	if endpoint != "https://source.example/graphql" || len(ids) != 1 || ids[0] != "scene" {
 		return nil, fmt.Errorf("wrong library identities")
 	}
-	return map[string]bool{"scene": s.exists}, s.err
+	id := ""
+	if s.exists {
+		id = "local-scene"
+	}
+	return map[string]string{"scene": id}, s.err
 }
 func TestTrendingLibraryStatusIsReadAgainWithoutUsingTaskCompletion(t *testing.T) {
 	library := &trendingLibraryStub{}
@@ -82,5 +86,55 @@ func TestTrendingLibraryStatusIsReadAgainWithoutUsingTaskCompletion(t *testing.T
 	library.err = errors.New("stash unavailable")
 	if _, err = resolver.Query().TrendingScenes(context.Background(), model.TrendingScenesInput{}); err == nil {
 		t.Fatal("lookup failure reported as absent")
+	}
+}
+
+type discoveryActionSourceStub struct{ DiscoveryService }
+
+func (s *discoveryActionSourceStub) Search(context.Context, string, int, discovery.Sort) (discovery.Page, error) {
+	return discovery.Page{Items: []discovery.Scene{{Key: "stashbox-search:source:scene", SceneID: "scene", StashBoxEndpoint: "https://source.example/graphql"}}}, nil
+}
+
+func TestSearchProjectsCurrentTaskAndRealStashSceneLink(t *testing.T) {
+	resolver := &Resolver{Discovery: &discoveryActionSourceStub{}, TaskFlow: &trendingTasksStub{reads: 1}, SceneLibrary: &trendingLibraryStub{exists: true}, RuntimeSettings: &SettingsSnapshot{Stash: StashSettingsSnapshot{URL: "https://user:secret@stash.example/base?apikey=private"}}}
+	result, err := resolver.Query().DiscoverScenes(context.Background(), model.DiscoverScenesInput{Query: "film"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	item := result.Items[0]
+	if item.TaskID == nil || *item.TaskID != "new-task" || item.InLibrary == nil || !*item.InLibrary || item.StashSceneURL == nil || *item.StashSceneURL != "https://stash.example/base/scenes/local-scene" {
+		t.Fatalf("incorrect scene actions: %+v", item)
+	}
+	resolver.SceneLibrary = &trendingLibraryStub{err: errors.New("stash unavailable")}
+	if _, err = resolver.Query().DiscoverScenes(context.Background(), model.DiscoverScenesInput{Query: "film"}); err == nil {
+		t.Fatal("library failure was treated as absence")
+	}
+}
+
+type discoveryReleaseStateStub struct {
+	SubscriptionService
+	upcomingKeys []string
+	reviewKeys   []string
+}
+
+func (s *discoveryReleaseStateStub) UpcomingReleaseStates(_ context.Context, keys []string) (map[string]string, error) {
+	s.upcomingKeys = keys
+	return map[string]string{keys[0]: "WAITING"}, nil
+}
+func (s *discoveryReleaseStateStub) ReviewReleaseStates(_ context.Context, films []film.Snapshot) (map[string]string, error) {
+	for _, f := range films {
+		s.reviewKeys = append(s.reviewKeys, f.Key())
+	}
+	return map[string]string{films[0].Key(): "PENDING"}, nil
+}
+func TestDiscoveryReleaseActionsUseCanonicalIdentities(t *testing.T) {
+	reader := &discoveryReleaseStateStub{}
+	resolver := &Resolver{PerformerSubscription: reader}
+	item := &model.DiscoveredScene{Key: "stashbox-search:source:scene", StashBoxEndpoint: "https://source.example/graphql", SceneID: "scene"}
+	if err := resolver.attachDiscoveredSceneActions(context.Background(), []*model.DiscoveredScene{item}); err != nil {
+		t.Fatal(err)
+	}
+	if len(reader.upcomingKeys) != 1 || reader.upcomingKeys[0] != "stashbox:source:scene" || len(reader.reviewKeys) != 1 || reader.reviewKeys[0] != (film.Snapshot{Endpoint: item.StashBoxEndpoint, SceneID: item.SceneID}).Key() || item.UpcomingState == nil || *item.UpcomingState != "WAITING" || item.ReviewStatus == nil || *item.ReviewStatus != "PENDING" {
+		t.Fatalf("wrong release projection: %+v / %+v", item, reader)
 	}
 }

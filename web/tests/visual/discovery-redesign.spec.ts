@@ -7,6 +7,9 @@ const films = Array.from({ length: 18 }, (_, i) => ({
   key: `trending-${i}`,
   taskId: i === 2 ? "existing-task" : i === 1 ? "library-task" : null,
   inLibrary: i === 1,
+  stashSceneUrl: i === 1 ? "https://stash.example/scenes/local-one" : null,
+  upcomingState: i === 3 ? "WAITING" : null,
+  reviewStatus: i === 4 ? "PENDING" : null,
   sceneId: `scene-${i}`,
   stashBoxEndpoint: endpoint,
   stashBoxName: "Primary source",
@@ -60,12 +63,21 @@ const trendingResult = ({ input }: any) => ({
 
 test.use({
   graphqlOverrides: {
-    discoverScenes: {
-      items: [films[0]],
+    discoverScenes: ({ input }: any) => ({
+      items:
+        input.query === "STATE-TEST"
+          ? [
+              films[1],
+              films[2],
+              { ...films[3], upcomingState: "WAITING" },
+              { ...films[4], reviewStatus: "PENDING" },
+              films[0],
+            ]
+          : [films[0]],
       usedStashBox: null,
       fallbackCount: 0,
       searchedQuery: "DEMO-101",
-    },
+    }),
     taskFilmSources: [
       { name: "Primary source", endpoint },
       { name: "Other source", endpoint: "https://other.example/graphql" },
@@ -166,7 +178,7 @@ test("discovery focuses on trending and carries film identity into creation", as
     page
       .locator(".trending-card")
       .nth(1)
-      .getByRole("img", { name: "In library", exact: true }),
+      .getByRole("button", { name: "In library", exact: true }),
   ).toBeVisible();
   await expect(
     page.locator('.trending-card__action[href="/tasks/library-task"]'),
@@ -216,7 +228,7 @@ test("discovery focuses on trending and carries film identity into creation", as
   expect(creation).not.toHaveProperty("resourceUrl");
 });
 
-test("source selection is explicit and new-task modes have distinct initial states", async ({
+test("source selection is explicit and the header accepts resource links only", async ({
   page,
 }) => {
   await page.goto("/discover");
@@ -227,20 +239,17 @@ test("source selection is explicit and new-task modes have distinct initial stat
   await expect(page).toHaveURL(/trendingSource=/);
   await expectTwoRows(page);
   await page
-    .getByRole("button", { name: "Create task", exact: true })
+    .getByRole("button", { name: "Create from resource link", exact: true })
     .first()
     .click();
-  const dialog = page.getByRole("dialog", { name: "Create task", exact: true });
-  await expect(
-    dialog.getByText(
-      "Search by code or title, then choose the film to download.",
-      { exact: true },
-    ),
-  ).toBeVisible();
-  await expect(dialog.getByLabel(/Magnet or torrent URL/)).toHaveCount(0);
-  await dialog
-    .getByRole("tab", { name: "Use a resource", exact: true })
-    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Create from resource link",
+    exact: true,
+  });
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
+  await expect(dialog.getByLabel("Film keywords", { exact: true })).toHaveCount(
+    0,
+  );
   await expect(dialog.getByLabel(/Magnet or torrent URL/)).toBeVisible();
   await expect(
     dialog.getByText(
@@ -337,7 +346,7 @@ test("a searched film uses the same confirmation without creating early", async 
   });
   await page.goto("/discover?q=DEMO-101");
   await page
-    .locator(".candidate-card--stashbox")
+    .locator(".discovery-film")
     .getByRole("button", { name: "Create task", exact: true })
     .click();
   const dialog = page.getByRole("dialog", { name: "Create task", exact: true });
@@ -402,7 +411,7 @@ test("trending sizes cards before changing columns and keeps exactly two rows", 
               const bounds = card.getBoundingClientRect();
               const action = card
                 .querySelector<HTMLElement>(
-                  ".trending-card__action, .trending-card__state",
+                  ".trending-card__state, .trending-card__action:not(.scene-library-action__play)",
                 )!
                 .getBoundingClientRect();
               return (
@@ -658,7 +667,7 @@ test("covers keep their own aspect ratios and actions stay at the upper right", 
             const bounds = card.getBoundingClientRect();
             const action = card
               .querySelector<HTMLElement>(
-                ".trending-card__action,.trending-card__state",
+                ".trending-card__state, .trending-card__action:not(.scene-library-action__play)",
               )!
               .getBoundingClientRect();
             return (
@@ -761,4 +770,116 @@ test.describe("no configured trending sources", () => {
     await expect(section.getByRole("combobox")).toHaveCount(0);
     expect(operations).not.toContain("TrendingScenes");
   });
+});
+
+test("library actions expand left to the actual Stash scene on hover, focus and tap", async ({
+  page,
+}, info) => {
+  await page.goto("/discover");
+  const card = page.locator(".trending-card").nth(1);
+  const toggle = card.getByRole("button", { name: "In library", exact: true });
+  const play = card.locator(".scene-library-action__play");
+  const original = await toggle.boundingBox();
+  await expect(play).toHaveAttribute(
+    "href",
+    "https://stash.example/scenes/local-one",
+  );
+  await expect(play).toBeHidden();
+  if (info.project.name === "mobile") await toggle.tap();
+  else await toggle.hover();
+  await expect
+    .poll(async () => (await play.boundingBox())?.width ?? 0)
+    .toBe(28);
+  const bounds = await toggle.boundingBox();
+  const linkBounds = await play.boundingBox();
+  expect(Math.abs(linkBounds!.x - original!.x)).toBeLessThan(1);
+  expect(Math.abs(bounds!.x - (original!.x - 16))).toBeLessThan(1);
+  await expect(toggle).toHaveCSS("opacity", "0");
+  await expect(play.locator("svg")).toHaveAttribute("data-icon", "circle-play");
+  await page.mouse.move(0, 0);
+  await toggle.focus();
+  await expect
+    .poll(async () => (await play.boundingBox())?.width ?? 0)
+    .toBe(28);
+  await expect(
+    card.getByRole("button", { name: "Download", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("StashBox search actions reflect library, task, release and review state", async ({
+  page,
+}) => {
+  await page.goto("/discover?q=STATE-TEST");
+  const cards = page.locator(".discovery-film");
+  await expect(cards).toHaveCount(5);
+  await expect(
+    cards.nth(0).getByText("In library", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    cards.nth(1).getByRole("link", { name: "View task", exact: true }),
+  ).toHaveAttribute("href", "/tasks/existing-task");
+  await expect(
+    cards.nth(2).getByRole("button", { name: "Download", exact: true }),
+  ).toHaveCount(0);
+  await expect(cards.nth(3).locator('a[href*="review=1"]')).toBeVisible();
+  await expect(
+    cards.nth(4).getByRole("button", { name: "Create task", exact: true }),
+  ).toBeVisible();
+});
+
+test("Chinese search cards use labelled actions and fit light and dark layouts", async ({
+  page,
+}, info) => {
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((theme) => {
+      localStorage.setItem("moji:theme", theme);
+      localStorage.setItem("moji:locale", "zh-CN");
+    }, theme);
+    await page.goto("/discover?q=STATE-TEST");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".discovery-film")).toHaveCount(5);
+    await expect(
+      dialog
+        .locator(".discovery-film")
+        .last()
+        .getByRole("button", { name: "创建任务", exact: true }),
+    ).toBeVisible();
+    await expect(dialog.locator(".trending-card__action")).toHaveCount(0);
+    expect(
+      await dialog.evaluate(
+        (element) => element.scrollWidth <= element.clientWidth,
+      ),
+    ).toBe(true);
+    await preview(page, `stashbox-${theme}`, info.project.name);
+  }
+});
+
+test("Chinese resource entry uses a wider form and keeps resource-only boundaries", async ({
+  page,
+}, info) => {
+  await page.goto("/discover");
+  await page
+    .getByRole("button", { name: "从资源链接创建任务", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "从资源链接创建任务",
+    exact: true,
+  });
+  await expect(
+    dialog.getByLabel("磁力或种子链接", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "匹配影片", exact: true }),
+  ).toBeDisabled();
+  await expect(dialog.getByLabel("影片关键词", { exact: true })).toHaveCount(0);
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.width).toBeGreaterThan(
+    info.project.name === "desktop" ? 600 : 300,
+  );
+  expect(
+    await dialog.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  await preview(page, "resource-entry", info.project.name);
 });

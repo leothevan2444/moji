@@ -1,23 +1,92 @@
 import { ResourceEvaluationDetails } from "../tasks/ResourceEvaluationDetails";
-import type { PreviewTorrentSelectionMutation } from "../../graphql/generated/graphql";
+import type {
+  PreviewTorrentSelectionMutation,
+  TorrentSearchFieldsFragment,
+} from "../../graphql/generated/graphql";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { PreparedTorrentDownloadActions } from "../tasks/PreparedTorrentDownloadActions";
 import { useTranslation } from "react-i18next";
-import { CandidateSeeders, candidateURL } from "../tasks/TorrentCandidateLinks";
+import {
+  CandidateSeeders,
+  TorrentCandidateLinks,
+  candidateURL,
+} from "../tasks/TorrentCandidateLinks";
 import { formatBytes, formatPublishDate } from "../../utils";
-import type { TorrentSearchFieldsFragment } from "../../graphql/generated/graphql";
 
 type Candidate = TorrentSearchFieldsFragment["candidates"][number];
-export function TorrentSearchResults({ searchId, candidates, keywords, pending, onQueue, evaluations }: { searchId: string; candidates: Candidate[]; keywords: string; pending: boolean; evaluations?: PreviewTorrentSelectionMutation["previewTorrentSelection"]["evaluations"]; onQueue: (id: string, code: string) => Promise<boolean> }) {
+export function TorrentSearchResults({
+  searchId,
+  candidates,
+  pending,
+  onQueue,
+  evaluations,
+}: {
+  searchId: string;
+  candidates: Candidate[];
+  pending: boolean;
+  evaluations?: PreviewTorrentSelectionMutation["previewTorrentSelection"]["evaluations"];
+  onQueue: (id: string, code: string) => Promise<boolean>;
+}) {
   useAppTimezone();
   const { t } = useTranslation();
-  return <div className="discovery-results">{candidates.map(candidate => <article key={candidate.id} className="candidate-card candidate-card--indexer"><div className="candidate-card__content">
-    <div className="candidate-card__head"><div><h3 title={candidate.title}>{candidate.title}</h3><p>{candidate.instanceName} · {candidate.size != null ? formatBytes(Number(candidate.size)) : t("torrentSearch.unknownSize")} · <CandidateSeeders seeders={candidate.seeders}/></p></div><span className="torrent-search__kind">{candidate.kind === "BUILTIN" ? t("torrentSearch.builtin") : "Jackett"}</span></div>
-    {evaluations?.find(e=>e.candidateId===candidate.id)?<ResourceEvaluationDetails evaluation={evaluations.find(e=>e.candidateId===candidate.id)!}/>:null}
-    <div className="candidate-card__foot"><span>{formatPublishDate(candidate.publishedAt ?? "")}</span><div className="inline-actions">
-      {candidateURL(candidate.detailsUrl) ? <a href={candidate.detailsUrl!} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer">{t("sourcingManual.details")}</a> : null}
-      <PreparedTorrentDownloadActions searchId={searchId} candidateId={candidate.id} disabled={pending}/><button type="button" disabled={pending} onClick={() => { void onQueue(candidate.id, ""); }}>{t("discoverUi.result.create")}</button>
-    </div></div>
-
-  </div></article>)}</div>;
+  const byCandidate = new Map(
+    evaluations?.map((value) => [value.candidateId, value]),
+  );
+  return (
+    <ul className="discovery-resource-list">
+      {candidates.map((candidate) => (
+        <li
+          key={candidate.id}
+          className="sourcing-candidate discovery-resource"
+        >
+          <div className="sourcing-candidate__copy">
+            <strong title={candidate.title}>{candidate.title}</strong>
+            <div className="sourcing-candidate__meta">
+              <span
+                className="sourcing-candidate__tracker"
+                title={candidate.instanceName}
+              >
+                {candidate.instanceName}
+              </span>
+              <span>
+                {candidate.size != null
+                  ? formatBytes(Number(candidate.size))
+                  : t("torrentSearch.unknownSize")}
+              </span>
+              <CandidateSeeders seeders={candidate.seeders} />
+              {candidate.publishedAt ? (
+                <time>{formatPublishDate(candidate.publishedAt)}</time>
+              ) : null}
+            </div>
+            <div className="sourcing-candidate__links">
+              {candidateURL(candidate.detailsUrl) ? (
+                <TorrentCandidateLinks
+                  candidate={{ details: candidate.detailsUrl! }}
+                />
+              ) : null}
+              <PreparedTorrentDownloadActions
+                compact
+                searchId={searchId}
+                candidateId={candidate.id}
+                disabled={pending}
+              />
+            </div>
+            {byCandidate.has(candidate.id) ? (
+              <ResourceEvaluationDetails
+                evaluation={byCandidate.get(candidate.id)!}
+              />
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="ghost-button task-primary-action"
+            disabled={pending}
+            onClick={() => void onQueue(candidate.id, "")}
+          >
+            {t("discoverUi.result.create")}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }

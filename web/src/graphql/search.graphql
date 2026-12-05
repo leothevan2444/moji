@@ -2,6 +2,11 @@ query DiscoverScenesDocument($input: DiscoverScenesInput!) {
   discoverScenes(input: $input) {
     items {
       key
+      taskId
+      inLibrary
+      stashSceneUrl
+      upcomingState
+      reviewStatus
       sceneId
       stashBoxEndpoint
       stashBoxName

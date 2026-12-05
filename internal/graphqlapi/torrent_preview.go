@@ -34,6 +34,7 @@ func previewPage(offset, limit *int, sortBy *model.TorrentSearchSort) (torrentse
 }
 func (r *Resolver) previewTorrentSelection(ctx context.Context, input model.PreviewTorrentSelectionInput) (*model.TorrentSelectionPreview, error) {
 	page, err := previewPage(input.Offset, input.Limit, input.SortBy)
+	page.InstanceIDs = input.InstanceIds
 	if err != nil {
 		return nil, err
 	}

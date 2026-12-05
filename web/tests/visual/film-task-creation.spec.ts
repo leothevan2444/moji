@@ -61,7 +61,7 @@ test("resource selection waits for film confirmation, preserves the resource, an
   });
   await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
   await page.goto(url);
-  const card = page.locator(".candidate-card--indexer");
+  const card = page.locator(".discovery-resource");
   await expect(card).toHaveCount(1);
   await card.getByRole("button").last().click();
   const dialog = page.getByRole("dialog", { name: "Create task", exact: true });
@@ -80,10 +80,10 @@ test("resource selection waits for film confirmation, preserves the resource, an
     name: "Create task",
     exact: true,
   });
-  await expect(create).toBeDisabled();
+  await expect(create).toBeEnabled();
   expect(creations).toHaveLength(0);
   await expect(dialog).toContainText("does not contain the full film code");
-  await dialog.getByRole("checkbox").check();
+  await expect(dialog.getByRole("checkbox")).toHaveCount(0);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -125,21 +125,17 @@ test("cancelling a resource confirmation returns to search without creating a ta
   });
   await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
   await page.goto(url);
-  await page
-    .locator(".candidate-card--indexer")
-    .getByRole("button")
-    .last()
-    .click();
+  await page.locator(".discovery-resource").getByRole("button").last().click();
   await expect(page.getByRole("dialog", { name: "Create task" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Create task" })).toHaveCount(
     0,
   );
-  await expect(page.locator(".candidate-card--indexer")).toBeVisible();
+  await expect(page.locator(".discovery-resource")).toBeVisible();
   expect(creations).toBe(0);
 });
 
-test("manual resource users can change keywords and choose another configured source", async ({
+test("resource-only entry matches links using the selected source without keyword search", async ({
   page,
 }) => {
   const searches: Array<Record<string, unknown>> = [];
@@ -152,11 +148,14 @@ test("manual resource users can change keywords and choose another configured so
   });
   await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
   await page.goto("/discover");
-  await page.getByRole("button", { name: "Create task" }).click();
-  const dialog = page.getByRole("dialog", { name: "Create task" });
-  await dialog
-    .getByRole("tab", { name: "Use a resource", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Create from resource link" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Create from resource link",
+  });
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
+  await expect(dialog.getByLabel("Film keywords", { exact: true })).toHaveCount(
+    0,
+  );
   await dialog
     .getByLabel(/Magnet or torrent URL/)
     .fill(
@@ -167,15 +166,15 @@ test("manual resource users can change keywords and choose another configured so
     dialog.getByRole("button", { name: /300MIUM-1437/ }),
   ).toBeVisible();
   await dialog
-    .getByLabel("Film keywords", { exact: true })
-    .fill("alternate title");
-  await dialog
     .getByRole("combobox")
     .selectOption("https://other.example/graphql");
-  await dialog
-    .getByRole("button", { name: "Search films", exact: true })
-    .click();
-  await expect.poll(() => searches.at(-1)?.keywords).toBe("alternate title");
+  await dialog.getByRole("button", { name: "Match film", exact: true }).click();
+  await expect
+    .poll(() => searches.at(-1)?.endpoint)
+    .toBe("https://other.example/graphql");
+  expect(searches.every((input) => !input.keywords && input.resourceUrl)).toBe(
+    true,
+  );
   expect(searches.at(-1)?.endpoint).toBe("https://other.example/graphql");
 });
 
@@ -201,11 +200,7 @@ test("automatic resource matching waits for the first configured source", async 
   });
   await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
   await page.goto(url);
-  await page
-    .locator(".candidate-card--indexer")
-    .getByRole("button")
-    .last()
-    .click();
+  await page.locator(".discovery-resource").getByRole("button").last().click();
   const dialog = page.getByRole("dialog", { name: "Create task", exact: true });
   await expect(dialog.getByRole("combobox")).toBeDisabled();
   expect(searches).toHaveLength(0);

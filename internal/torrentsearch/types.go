@@ -3,6 +3,7 @@ package torrentsearch
 
 import (
 	"errors"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +40,7 @@ type Site struct {
 	CandidateCount   int
 }
 type Snapshot struct {
+	FilterInstanceIDs                           []string
 	FilterInstanceID, CandidateQuery            string
 	ID, State, TaskID, ErrorCode, CorrelationID string
 	Revision                                    int64
@@ -55,12 +57,32 @@ type Input struct {
 	TaskID string
 }
 type Page struct {
+	InstanceIDs                []string
 	Offset, Limit              int
 	Sort                       string
 	InstanceID, CandidateQuery string
 }
 
 func (p Page) normalized() (Page, error) {
+	ids := append([]string{}, p.InstanceIDs...)
+	if p.InstanceID != "" {
+		ids = append(ids, p.InstanceID)
+	}
+	if len(ids) > 256 {
+		return p, ErrInvalid
+	}
+	seen := map[string]bool{}
+	p.InstanceIDs = []string{}
+	for _, id := range ids {
+		if id == "" || len(id) > 128 {
+			return p, ErrInvalid
+		}
+		if !seen[id] {
+			seen[id] = true
+			p.InstanceIDs = append(p.InstanceIDs, id)
+		}
+	}
+	sort.Strings(p.InstanceIDs)
 	p.CandidateQuery = strings.TrimSpace(p.CandidateQuery)
 	if len(p.InstanceID) > 128 || !utf8.ValidString(p.CandidateQuery) || utf8.RuneCountInString(p.CandidateQuery) > 512 {
 		return p, ErrInvalid
@@ -83,3 +105,15 @@ func (p Page) normalized() (Page, error) {
 }
 func terminal(state string) bool { return state != "QUEUED" && state != "RUNNING" }
 func instant(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
+
+func (p Page) includesInstance(id string) bool {
+	if len(p.InstanceIDs) == 0 {
+		return true
+	}
+	for _, value := range p.InstanceIDs {
+		if value == id {
+			return true
+		}
+	}
+	return false
+}

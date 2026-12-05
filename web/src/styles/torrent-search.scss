@@ -1,8 +1,4 @@
 .torrent-search__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
-.torrent-search__queue { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; border-top: 1px solid var(--line); padding-block-start: 12px; margin-block-start: 12px;
- label { display: grid; gap: 4px; flex: 1; min-inline-size: 120px; } input { inline-size: 100%; min-inline-size: 0; } }
-.candidate-card--indexer .candidate-card__head h3 { overflow-wrap: anywhere; }
-
 .torrent-search__kind { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
 .torrent-search-progress {
@@ -73,3 +69,30 @@
 .candidate-pagination button { min-inline-size: 32px; min-block-size: 32px; padding: 4px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; }
 .candidate-pagination button[aria-current="page"] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
 .candidate-pagination__gap { color: var(--muted); }
+
+.sourcing-candidate {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  &__rank { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  &__copy { min-width: 0; display: grid; gap: 7px; }
+  strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+  &__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 11px; }
+  &__tracker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+  .has-seeders { color: var(--accent-2); font-weight: 600; }
+  > button { font-size: 12px; white-space: nowrap; }
+}
+
+@media (max-width: 640px) {
+  .sourcing-candidate { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 10px; }
+  .sourcing-candidate__rank { display: none; }
+}
+
+.discovery-resource-list { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
+.sourcing-candidate.discovery-resource { grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+.discovery-resource > button { align-self: center; }

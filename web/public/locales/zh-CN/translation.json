@@ -64,9 +64,6 @@
       "SIZE": "种子总大小（字节）",
       "SEEDERS": "做种人数"
     },
-    "chooseTarget": "选择目标影片以预览规则",
-    "changeTarget": "更换影片",
-    "target": "目标影片：{{code}}",
     "preview": "预览选择",
     "statuses": {
       "ACCEPTABLE": "符合选择条件",
@@ -208,21 +205,30 @@
     "failed": "暂时无法读取此来源的热门影片，请重试或切换来源。",
     "empty": "该来源暂无热门影片。"
   },
+  "discoveryWorkspace": {
+    "searchControls": "搜索范围与操作",
+    "selectedSites": "已选 {{count}} 个站点",
+    "previewToggle": "规则预览",
+    "enablePreview": "启用规则预览",
+    "disablePreview": "关闭规则预览",
+    "chooseFilmFirst": "请先选择预览影片",
+    "chooseFilm": "选择影片",
+    "changeFilm": "更换影片",
+    "targetTitle": "选择预览影片",
+    "previewOnly": "从 StashBox 搜索并选择影片，仅用于资源规则预览，不会创建任务。",
+    "rulePreview": "资源规则预览"
+  },
   "filmCreation": {
-    "byFilm": "按影片",
-    "byResource": "使用指定资源",
-    "mode": "创建方式",
+    "resourceEntry": "从资源链接创建任务",
     "startFilm": "搜索番号或片名，然后选择要下载的影片。",
     "startResource": "粘贴磁力或种子下载链接，匹配并确认对应影片。",
     "automaticSourcing": "创建后自动寻找下载资源。",
     "selectedResource": "本次任务使用你指定的下载资源。",
-    "resource": "选定资源",
-    "providedLink": "手动提供的下载链接",
     "specifiedResource": "用户指定资源",
     "automatic": "自动寻源",
     "resourceMismatch": "资源名称未包含完整影片番号，请核对后再确认。",
     "title": "创建任务",
-    "resourceUrl": "磁力或种子链接（可选）",
+    "resourceUrl": "磁力或种子链接",
     "match": "匹配影片",
     "keywords": "影片关键词",
     "noSources": "暂无可用数据源。",
@@ -230,10 +236,8 @@
     "search": "搜索影片",
     "loading": "正在读取影片…",
     "noResults": "未找到影片，请输入关键词搜索或切换来源。",
-    "confirmResource": "我确认选定资源对应此影片；无法确定主影片时，由我选择下载文件。",
     "create": "创建任务",
-    "chooseAnother": "选择其他影片",
-    "manualEntry": "创建任务"
+    "chooseAnother": "选择其他影片"
   },
   "performerActivity": {
     "help": "查看活跃度与活跃值说明",
@@ -559,7 +563,6 @@
     },
     "cached": "缓存结果",
     "preview": "应用预览",
-    "clearPreview": "清除预览",
     "fileCost": "文件预览可能下载种子，按已配置的检查预算执行。",
     "inspection": "已检查 {{count}} 项，本次上限 {{limit}} 项",
     "noMatching": "没有符合当前规则的结果。",

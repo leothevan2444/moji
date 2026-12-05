@@ -41,23 +41,23 @@ func TestSceneLibraryIdentitiesBatchExactSourceMatchesAcrossPages(t *testing.T) 
 		scenes := []any{}
 		if calls == 1 {
 			for range 100 {
-				scenes = append(scenes, map[string]any{"stash_ids": []any{map[string]string{"endpoint": endpoint, "stash_id": "one"}}})
+				scenes = append(scenes, map[string]any{"id": "local", "stash_ids": []any{map[string]string{"endpoint": endpoint, "stash_id": "one"}}})
 			}
 		} else {
-			scenes = []any{map[string]any{"stash_ids": []any{map[string]string{"endpoint": endpoint, "stash_id": "two"}}}, map[string]any{"stash_ids": []any{map[string]string{"endpoint": "https://other.example/graphql", "stash_id": "absent"}}}}
+			scenes = []any{map[string]any{"id": "local", "stash_ids": []any{map[string]string{"endpoint": endpoint, "stash_id": "two"}}}, map[string]any{"id": "local", "stash_ids": []any{map[string]string{"endpoint": "https://other.example/graphql", "stash_id": "absent"}}}}
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"findScenes": map[string]any{"count": 102, "scenes": scenes}}})
 	}))
 	defer server.Close()
 	client := NewClient(func() Config { return Config{URL: server.URL} })
-	got, err := client.ScenesInLibrary(context.Background(), endpoint, []string{"one", "two", "absent", "one"})
-	if err != nil || calls != 2 || !got["one"] || !got["two"] || got["absent"] {
+	got, err := client.SceneLibraryIDs(context.Background(), endpoint, []string{"one", "two", "absent", "one"})
+	if err != nil || calls != 2 || got["one"] != "local" || got["two"] != "local" || got["absent"] != "" {
 		t.Fatal("incorrect library matches", got, err, calls)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err = client.ScenesInLibrary(ctx, endpoint, []string{"one"}); !errors.Is(err, context.Canceled) {
+	if _, err = client.SceneLibraryIDs(ctx, endpoint, []string{"one"}); !errors.Is(err, context.Canceled) {
 		t.Fatal("caller cancellation ignored", err)
 	}
 	if calls != 2 {

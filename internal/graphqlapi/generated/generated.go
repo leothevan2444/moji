@@ -132,13 +132,16 @@ type ComplexityRoot struct {
 		InLibrary        func(childComplexity int) int
 		Key              func(childComplexity int) int
 		PerformerNames   func(childComplexity int) int
+		ReviewStatus     func(childComplexity int) int
 		SceneID          func(childComplexity int) int
 		StashBoxEndpoint func(childComplexity int) int
 		StashBoxName     func(childComplexity int) int
+		StashSceneURL    func(childComplexity int) int
 		StudioName       func(childComplexity int) int
 		TaskID           func(childComplexity int) int
 		Title            func(childComplexity int) int
 		URL              func(childComplexity int) int
+		UpcomingState    func(childComplexity int) int
 	}
 
 	DownloadCandidate struct {
@@ -924,7 +927,7 @@ type ComplexityRoot struct {
 		TaskSummaries                 func(childComplexity int, ids []string) int
 		Tasks                         func(childComplexity int) int
 		TorrentPieces                 func(childComplexity int, hash string) int
-		TorrentSearch                 func(childComplexity int, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string) int
+		TorrentSearch                 func(childComplexity int, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string, instanceIds []string) int
 		TrendingScenes                func(childComplexity int, input model.TrendingScenesInput) int
 		UpcomingReleases              func(childComplexity int, input model.UpcomingReleaseQueryInput) int
 		Version                       func(childComplexity int) int
@@ -1601,27 +1604,28 @@ type ComplexityRoot struct {
 	}
 
 	TorrentSearch struct {
-		CancelRequested  func(childComplexity int) int
-		CandidateQuery   func(childComplexity int) int
-		Candidates       func(childComplexity int) int
-		CorrelationID    func(childComplexity int) int
-		CreatedAt        func(childComplexity int) int
-		ErrorCode        func(childComplexity int) int
-		ExpiresAt        func(childComplexity int) int
-		FilterInstanceID func(childComplexity int) int
-		FinishedAt       func(childComplexity int) int
-		ID               func(childComplexity int) int
-		Keywords         func(childComplexity int) int
-		Limit            func(childComplexity int) int
-		Offset           func(childComplexity int) int
-		Partial          func(childComplexity int) int
-		Revision         func(childComplexity int) int
-		Sites            func(childComplexity int) int
-		State            func(childComplexity int) int
-		TaskID           func(childComplexity int) int
-		Total            func(childComplexity int) int
-		Truncated        func(childComplexity int) int
-		UpdatedAt        func(childComplexity int) int
+		CancelRequested   func(childComplexity int) int
+		CandidateQuery    func(childComplexity int) int
+		Candidates        func(childComplexity int) int
+		CorrelationID     func(childComplexity int) int
+		CreatedAt         func(childComplexity int) int
+		ErrorCode         func(childComplexity int) int
+		ExpiresAt         func(childComplexity int) int
+		FilterInstanceID  func(childComplexity int) int
+		FilterInstanceIds func(childComplexity int) int
+		FinishedAt        func(childComplexity int) int
+		ID                func(childComplexity int) int
+		Keywords          func(childComplexity int) int
+		Limit             func(childComplexity int) int
+		Offset            func(childComplexity int) int
+		Partial           func(childComplexity int) int
+		Revision          func(childComplexity int) int
+		Sites             func(childComplexity int) int
+		State             func(childComplexity int) int
+		TaskID            func(childComplexity int) int
+		Total             func(childComplexity int) int
+		Truncated         func(childComplexity int) int
+		UpdatedAt         func(childComplexity int) int
 	}
 
 	TorrentSearchCandidate struct {
@@ -1848,7 +1852,7 @@ type QueryResolver interface {
 	TaskSummaries(ctx context.Context, ids []string) ([]*model.TaskSummary, error)
 	TaskAttentionQueue(ctx context.Context) (*model.TaskAttentionQueue, error)
 	HomeTaskSnapshot(ctx context.Context) (*model.HomeTaskSnapshot, error)
-	TorrentSearch(ctx context.Context, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string) (*model.TorrentSearch, error)
+	TorrentSearch(ctx context.Context, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string, instanceIds []string) (*model.TorrentSearch, error)
 	UpcomingReleases(ctx context.Context, input model.UpcomingReleaseQueryInput) (*model.UpcomingReleaseConnection, error)
 }
 type SubscriptionResolver interface {
@@ -2288,6 +2292,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.DiscoveredScene.PerformerNames(childComplexity), true
 
+	case "DiscoveredScene.reviewStatus":
+		if e.complexity.DiscoveredScene.ReviewStatus == nil {
+			break
+		}
+
+		return e.complexity.DiscoveredScene.ReviewStatus(childComplexity), true
+
 	case "DiscoveredScene.sceneId":
 		if e.complexity.DiscoveredScene.SceneID == nil {
 			break
@@ -2308,6 +2319,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DiscoveredScene.StashBoxName(childComplexity), true
+
+	case "DiscoveredScene.stashSceneUrl":
+		if e.complexity.DiscoveredScene.StashSceneURL == nil {
+			break
+		}
+
+		return e.complexity.DiscoveredScene.StashSceneURL(childComplexity), true
 
 	case "DiscoveredScene.studioName":
 		if e.complexity.DiscoveredScene.StudioName == nil {
@@ -2336,6 +2354,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DiscoveredScene.URL(childComplexity), true
+
+	case "DiscoveredScene.upcomingState":
+		if e.complexity.DiscoveredScene.UpcomingState == nil {
+			break
+		}
+
+		return e.complexity.DiscoveredScene.UpcomingState(childComplexity), true
 
 	case "DownloadCandidate.infoHash":
 		if e.complexity.DownloadCandidate.InfoHash == nil {
@@ -6812,7 +6837,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Query.TorrentSearch(childComplexity, args["id"].(string), args["offset"].(*int), args["limit"].(*int), args["sortBy"].(*model.TorrentSearchSort), args["instanceId"].(*string), args["candidateQuery"].(*string)), true
+		return e.complexity.Query.TorrentSearch(childComplexity, args["id"].(string), args["offset"].(*int), args["limit"].(*int), args["sortBy"].(*model.TorrentSearchSort), args["instanceId"].(*string), args["candidateQuery"].(*string), args["instanceIds"].([]string)), true
 
 	case "Query.trendingScenes":
 		if e.complexity.Query.TrendingScenes == nil {
@@ -10278,6 +10303,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.TorrentSearch.FilterInstanceID(childComplexity), true
 
+	case "TorrentSearch.filterInstanceIds":
+		if e.complexity.TorrentSearch.FilterInstanceIds == nil {
+			break
+		}
+
+		return e.complexity.TorrentSearch.FilterInstanceIds(childComplexity), true
+
 	case "TorrentSearch.finishedAt":
 		if e.complexity.TorrentSearch.FinishedAt == nil {
 			break
@@ -11925,6 +11957,9 @@ type DiscoveredScene {
   key: ID!
   taskId: ID
   inLibrary: Boolean
+  stashSceneUrl: String
+  upcomingState: String
+  reviewStatus: String
   sceneId: ID!
   stashBoxEndpoint: String!
   stashBoxName: String!
@@ -13405,7 +13440,7 @@ extend type Query {
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/torrent_search.graphql", Input: `extend type Query {
-  torrentSearch(id: ID!, offset: Int = 0, limit: Int = 100, sortBy: TorrentSearchSort = RELEVANCE, instanceId: ID, candidateQuery: String): TorrentSearch!
+  torrentSearch(id: ID!, offset: Int = 0, limit: Int = 100, sortBy: TorrentSearchSort = RELEVANCE, instanceId: ID, candidateQuery: String, instanceIds: [ID!]): TorrentSearch!
 }
 extend type Mutation {
   startTorrentSearch(input: StartTorrentSearchInput!): TorrentSearch!
@@ -13434,6 +13469,7 @@ input StartTorrentSearchInput {
 
 "A persisted, bounded search snapshot. Events invalidate this snapshot."
 type TorrentSearch {
+  filterInstanceIds: [ID!]!
   filterInstanceId: ID
   candidateQuery: String!
   id: ID!
@@ -13491,6 +13527,7 @@ type TorrentSearchEvent { streamId: String!, sequence: Long!, searchId: ID! }
 
 extend type Mutation { previewTorrentSelection(input: PreviewTorrentSelectionInput!): TorrentSelectionPreview! }
 input PreviewTorrentSelectionInput {
+ instanceIds: [ID!]
  groupID: ID
  searchId: ID!
  candidateIds: [ID!]
@@ -16839,6 +16876,11 @@ func (ec *executionContext) field_Query_torrentSearch_args(ctx context.Context, 
 		return nil, err
 	}
 	args["candidateQuery"] = arg5
+	arg6, err := ec.field_Query_torrentSearch_argsInstanceIds(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["instanceIds"] = arg6
 	return args, nil
 }
 func (ec *executionContext) field_Query_torrentSearch_argsID(
@@ -16946,6 +16988,24 @@ func (ec *executionContext) field_Query_torrentSearch_argsCandidateQuery(
 	}
 
 	var zeroVal *string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Query_torrentSearch_argsInstanceIds(
+	ctx context.Context,
+	rawArgs map[string]any,
+) ([]string, error) {
+	if _, ok := rawArgs["instanceIds"]; !ok {
+		var zeroVal []string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("instanceIds"))
+	if tmp, ok := rawArgs["instanceIds"]; ok {
+		return ec.unmarshalOID2ᚕstringᚄ(ctx, tmp)
+	}
+
+	var zeroVal []string
 	return zeroVal, nil
 }
 
@@ -19382,6 +19442,12 @@ func (ec *executionContext) fieldContext_DiscoverSceneConnection_items(_ context
 				return ec.fieldContext_DiscoveredScene_taskId(ctx, field)
 			case "inLibrary":
 				return ec.fieldContext_DiscoveredScene_inLibrary(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_DiscoveredScene_stashSceneUrl(ctx, field)
+			case "upcomingState":
+				return ec.fieldContext_DiscoveredScene_upcomingState(ctx, field)
+			case "reviewStatus":
+				return ec.fieldContext_DiscoveredScene_reviewStatus(ctx, field)
 			case "sceneId":
 				return ec.fieldContext_DiscoveredScene_sceneId(ctx, field)
 			case "stashBoxEndpoint":
@@ -19673,6 +19739,129 @@ func (ec *executionContext) fieldContext_DiscoveredScene_inLibrary(_ context.Con
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiscoveredScene_stashSceneUrl(ctx context.Context, field graphql.CollectedField, obj *model.DiscoveredScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiscoveredScene_stashSceneUrl(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashSceneURL, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiscoveredScene_stashSceneUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiscoveredScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiscoveredScene_upcomingState(ctx context.Context, field graphql.CollectedField, obj *model.DiscoveredScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiscoveredScene_upcomingState(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UpcomingState, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiscoveredScene_upcomingState(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiscoveredScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DiscoveredScene_reviewStatus(ctx context.Context, field graphql.CollectedField, obj *model.DiscoveredScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DiscoveredScene_reviewStatus(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewStatus, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DiscoveredScene_reviewStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DiscoveredScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -42948,6 +43137,8 @@ func (ec *executionContext) fieldContext_Mutation_startTorrentSearch(ctx context
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "filterInstanceIds":
+				return ec.fieldContext_TorrentSearch_filterInstanceIds(ctx, field)
 			case "filterInstanceId":
 				return ec.fieldContext_TorrentSearch_filterInstanceId(ctx, field)
 			case "candidateQuery":
@@ -43047,6 +43238,8 @@ func (ec *executionContext) fieldContext_Mutation_cancelTorrentSearch(ctx contex
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "filterInstanceIds":
+				return ec.fieldContext_TorrentSearch_filterInstanceIds(ctx, field)
 			case "filterInstanceId":
 				return ec.fieldContext_TorrentSearch_filterInstanceId(ctx, field)
 			case "candidateQuery":
@@ -50508,7 +50701,7 @@ func (ec *executionContext) _Query_torrentSearch(ctx context.Context, field grap
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Query().TorrentSearch(rctx, fc.Args["id"].(string), fc.Args["offset"].(*int), fc.Args["limit"].(*int), fc.Args["sortBy"].(*model.TorrentSearchSort), fc.Args["instanceId"].(*string), fc.Args["candidateQuery"].(*string))
+		return ec.resolvers.Query().TorrentSearch(rctx, fc.Args["id"].(string), fc.Args["offset"].(*int), fc.Args["limit"].(*int), fc.Args["sortBy"].(*model.TorrentSearchSort), fc.Args["instanceId"].(*string), fc.Args["candidateQuery"].(*string), fc.Args["instanceIds"].([]string))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -50533,6 +50726,8 @@ func (ec *executionContext) fieldContext_Query_torrentSearch(ctx context.Context
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "filterInstanceIds":
+				return ec.fieldContext_TorrentSearch_filterInstanceIds(ctx, field)
 			case "filterInstanceId":
 				return ec.fieldContext_TorrentSearch_filterInstanceId(ctx, field)
 			case "candidateQuery":
@@ -73304,6 +73499,50 @@ func (ec *executionContext) fieldContext_TorrentPieceMap_buckets(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _TorrentSearch_filterInstanceIds(ctx context.Context, field graphql.CollectedField, obj *model.TorrentSearch) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentSearch_filterInstanceIds(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FilterInstanceIds, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNID2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentSearch_filterInstanceIds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentSearch",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TorrentSearch_filterInstanceId(ctx context.Context, field graphql.CollectedField, obj *model.TorrentSearch) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_TorrentSearch_filterInstanceId(ctx, field)
 	if err != nil {
@@ -76246,6 +76485,12 @@ func (ec *executionContext) fieldContext_TrendingSceneConnection_items(_ context
 				return ec.fieldContext_DiscoveredScene_taskId(ctx, field)
 			case "inLibrary":
 				return ec.fieldContext_DiscoveredScene_inLibrary(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_DiscoveredScene_stashSceneUrl(ctx, field)
+			case "upcomingState":
+				return ec.fieldContext_DiscoveredScene_upcomingState(ctx, field)
+			case "reviewStatus":
+				return ec.fieldContext_DiscoveredScene_reviewStatus(ctx, field)
 			case "sceneId":
 				return ec.fieldContext_DiscoveredScene_sceneId(ctx, field)
 			case "stashBoxEndpoint":
@@ -80868,13 +81113,20 @@ func (ec *executionContext) unmarshalInputPreviewTorrentSelectionInput(ctx conte
 		asMap["sortBy"] = "RELEVANCE"
 	}
 
-	fieldsInOrder := [...]string{"groupID", "searchId", "candidateIds", "taskId", "endpoint", "sceneId", "confirmationDigest", "offset", "limit", "sortBy"}
+	fieldsInOrder := [...]string{"instanceIds", "groupID", "searchId", "candidateIds", "taskId", "endpoint", "sceneId", "confirmationDigest", "offset", "limit", "sortBy"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "instanceIds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("instanceIds"))
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.InstanceIds = data
 		case "groupID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("groupID"))
 			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
@@ -83819,6 +84071,12 @@ func (ec *executionContext) _DiscoveredScene(ctx context.Context, sel ast.Select
 			out.Values[i] = ec._DiscoveredScene_taskId(ctx, field, obj)
 		case "inLibrary":
 			out.Values[i] = ec._DiscoveredScene_inLibrary(ctx, field, obj)
+		case "stashSceneUrl":
+			out.Values[i] = ec._DiscoveredScene_stashSceneUrl(ctx, field, obj)
+		case "upcomingState":
+			out.Values[i] = ec._DiscoveredScene_upcomingState(ctx, field, obj)
+		case "reviewStatus":
+			out.Values[i] = ec._DiscoveredScene_reviewStatus(ctx, field, obj)
 		case "sceneId":
 			out.Values[i] = ec._DiscoveredScene_sceneId(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -94129,6 +94387,11 @@ func (ec *executionContext) _TorrentSearch(ctx context.Context, sel ast.Selectio
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("TorrentSearch")
+		case "filterInstanceIds":
+			out.Values[i] = ec._TorrentSearch_filterInstanceIds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "filterInstanceId":
 			out.Values[i] = ec._TorrentSearch_filterInstanceId(ctx, field, obj)
 		case "candidateQuery":

@@ -483,3 +483,52 @@ func TestTaskSearchAdmissionReusesExistingRunAcrossRefreshPolicyAndConcurrentMou
 		t.Fatal("search leaked across task ownership", err)
 	}
 }
+
+func TestMultiSiteFilteringPagesExistingResultsAndPreviewWithoutSearchingAgain(t *testing.T) {
+	service, _ := fixture(t, completedSource(0))
+	ctx := context.Background()
+	now := time.Now()
+	id, err := service.store.create(ctx, Input{Query: indexer.Query{Keywords: "film"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = service.store.claim(ctx, id, now); err != nil {
+		t.Fatal(err)
+	}
+	sources := []indexer.SearchSource{{ID: "one", Name: "One", Kind: indexer.Builtin}, {ID: "two", Name: "Two", Kind: indexer.Builtin}, {ID: "three", Name: "Three", Kind: indexer.Builtin}}
+	if err = service.store.progress(ctx, id, indexer.SearchProgress{Phase: "READY", Sources: sources}, now); err != nil {
+		t.Fatal(err)
+	}
+	for index, site := range sources {
+		batch := indexer.Batch{InstanceID: site.ID}
+		for j := 0; j < 2; j++ {
+			size := int64(index*10 + j)
+			batch.Releases = append(batch.Releases, indexer.Release{Title: fmt.Sprintf("film %s %d", site.ID, j), InstanceID: site.ID, InstanceName: site.Name, Kind: indexer.Builtin, Size: &size, Resource: indexer.ResourceRef{ID: fmt.Sprintf("%s-%d", site.ID, j)}})
+		}
+		if _, err = service.store.appendBatch(ctx, id, batch, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = service.store.finish(ctx, id, "COMPLETED", "", false, false, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, keywords := range []string{"", "film"} {
+		result, err := service.Get(ctx, id, Page{InstanceIDs: []string{"three", "one", "one"}, CandidateQuery: keywords, Offset: 1, Limit: 2, Sort: "SIZE_DESC"})
+		if err != nil || result.Total != 4 || len(result.Candidates) != 2 || *result.Candidates[0].Size != 20 || *result.Candidates[1].Size != 1 {
+			t.Fatalf("incorrect multi-site page: %+v %v", result, err)
+		}
+		for _, site := range result.Sites {
+			if site.CandidateCount != 2 {
+				t.Fatal("site counts changed", result.Sites)
+			}
+		}
+	}
+	selection, err := service.Selection(ctx, id, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, total, err := selection.Project(selection.RankingCandidates(), Page{InstanceIDs: []string{"three", "one"}, Offset: 1, Limit: 2, Sort: "SIZE_DESC"})
+	if err != nil || total != 4 || len(rows) != 2 || *rows[0].Size != 20 || *rows[1].Size != 1 {
+		t.Fatal("preview site filter applied after pagination", rows, total, err)
+	}
+}

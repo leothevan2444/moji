@@ -1,10 +1,11 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faChevronRight, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { useTranslation } from "react-i18next";
 import { Drawer } from "../layout/Drawer";
-import { SegmentedTab } from "../common/SegmentedTab";
 import { SceneArtwork } from "../common/SceneArtwork";
 import { useFragment } from "../../graphql/generated/fragment-masking";
 import {
@@ -19,6 +20,7 @@ import { describeQueryError } from "../../services/queryError";
 import "../../styles/film-confirmation.scss";
 
 export type ResourceChoice = {
+  resourceOnly?: boolean;
   searchId?: string;
   candidateId?: string;
   title?: string;
@@ -38,9 +40,6 @@ export function FilmTaskConfirmation({
 }) {
   const { t } = useTranslation();
   const client = useClient();
-  const [mode, setMode] = useState<"film" | "resource">(
-    resource.searchId || resource.resourceUrl ? "resource" : "film",
-  );
   const [keywords, setKeywords] = useState("");
   const [selectedEndpoint, setEndpoint] = useState(resource.endpoint ?? "");
   const [sourceQuery, refreshSources] = useFreshQuery({
@@ -58,13 +57,12 @@ export function FilmTaskConfirmation({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [attempted, setAttempted] = useState(false);
-  const [acknowledged, setAcknowledged] = useState(false);
   const generation = useRef(0);
   const initialLookup = useRef(false);
   const submitting = useRef(false);
   const fixedFilm = Boolean(resource.endpoint && resource.sceneId),
     fixedResource = Boolean(resource.searchId);
-  const isResource = mode === "resource";
+  const isResource = !fixedFilm;
   useEffect(
     () => () => {
       generation.current++;
@@ -77,7 +75,6 @@ export function FilmTaskConfirmation({
     setSelected(null);
     setAttempted(false);
     setError(null);
-    setAcknowledged(false);
   };
   const search = async (automatic = false) => {
     if (!endpoint || sourceQuery.fetching) return;
@@ -87,7 +84,6 @@ export function FilmTaskConfirmation({
     setSelected(null);
     setItems([]);
     setAttempted(true);
-    setAcknowledged(false);
     try {
       const response = await client
         .query(
@@ -123,7 +119,6 @@ export function FilmTaskConfirmation({
     setBusy(true);
     setError(null);
     setSelected(null);
-    setAcknowledged(false);
     try {
       const response = await client
         .query(
@@ -159,13 +154,7 @@ export function FilmTaskConfirmation({
     }
   }, [endpoint, sourceQuery.fetching]);
   const confirm = async () => {
-    if (
-      !selected ||
-      busy ||
-      submitting.current ||
-      (isResource && !acknowledged)
-    )
-      return;
+    if (!selected || busy || submitting.current) return;
     submitting.current = true;
     const version = generation.current;
     setBusy(true);
@@ -183,7 +172,7 @@ export function FilmTaskConfirmation({
               isResource && !fixedResource
                 ? resourceUrl || undefined
                 : undefined,
-            resourceConfirmed: isResource && acknowledged,
+            resourceConfirmed: isResource,
           },
         })
         .toPromise();
@@ -200,101 +189,127 @@ export function FilmTaskConfirmation({
   return (
     <Drawer
       visibleDrawer="confirm"
+      className="drawer--film-creation"
       closing={false}
-      title={t("filmCreation.title")}
+      title={t(
+        resource.resourceOnly
+          ? "filmCreation.resourceEntry"
+          : "filmCreation.title",
+      )}
       onClose={() => {
         if (!submitting.current) onClose();
       }}
       closeDisabled={submitting.current}
+      footer={
+        selected ? (
+          <div className="film-confirmation__actions">
+            <button
+              type="button"
+              className="ghost-button"
+              disabled={busy}
+              onClick={() => {
+                setSelected(null);
+              }}
+            >
+              {t("filmCreation.chooseAnother")}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void confirm()}
+            >
+              <FontAwesomeIcon icon={faPlus} />
+              {t("filmCreation.create")}
+            </button>
+          </div>
+        ) : null
+      }
     >
       <div className="film-confirmation">
-        {!selected && !fixedFilm && !fixedResource ? (
-          <fieldset disabled={busy} className="film-confirmation__mode">
-            <SegmentedTab
-              value={mode}
-              options={[
-                { value: "film", label: t("filmCreation.byFilm") },
-                { value: "resource", label: t("filmCreation.byResource") },
-              ]}
-              onChange={(value) => {
-                if (busy) return;
-                setMode(value);
-                reset();
-              }}
-              ariaLabel={t("filmCreation.mode")}
-            />
-          </fieldset>
-        ) : null}
         {!selected && resource.title ? (
           <p className="film-confirmation__resource">{resource.title}</p>
         ) : null}
-        {!selected && isResource && !fixedResource ? (
-          <label>
-            {t("filmCreation.resourceUrl")}
-            <div className="film-confirmation__link">
-              <input
-                value={resourceUrl}
-                disabled={busy}
-                onChange={(e) => {
-                  setResourceUrl(e.target.value);
-                  reset();
-                }}
-              />
-              <button
-                type="button"
-                className="ghost-button"
-                disabled={
-                  busy ||
-                  !resourceUrl.trim() ||
-                  !endpoint ||
-                  sourceQuery.fetching
-                }
-                onClick={() => void search(true)}
-              >
-                {t("filmCreation.match")}
-              </button>
-            </div>
-          </label>
-        ) : null}
         {!selected && !(fixedFilm && busy) ? (
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void search();
+            className="film-confirmation__entry"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void search(resource.resourceOnly);
             }}
           >
-            <label>
-              {t("filmCreation.keywords")}
-              <input
-                value={keywords}
-                disabled={busy}
-                onChange={(e) => setKeywords(e.target.value)}
-              />
-            </label>
+            {isResource && !fixedResource ? (
+              <label>
+                {t("filmCreation.resourceUrl")}
+                <input
+                  value={resourceUrl}
+                  disabled={busy}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => {
+                    setResourceUrl(event.target.value);
+                    reset();
+                  }}
+                />
+              </label>
+            ) : null}
+            {!resource.resourceOnly ? (
+              <label>
+                {t("filmCreation.keywords")}
+                <input
+                  value={keywords}
+                  disabled={busy}
+                  onChange={(event) => setKeywords(event.target.value)}
+                />
+              </label>
+            ) : null}
             <div className="film-confirmation__search-row">
-              <select
-                aria-label={t("filmCreation.source")}
-                value={endpoint}
-                disabled={busy || sourceQuery.fetching || !sources.length}
-                onChange={(e) => {
-                  setEndpoint(e.target.value);
-                  reset();
-                }}
-              >
-                {sources.map((source) => (
-                  <option key={source.endpoint} value={source.endpoint}>
-                    {source.name || new URL(source.endpoint).host}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="submit"
-                disabled={
-                  busy || !keywords.trim() || !endpoint || sourceQuery.fetching
-                }
-              >
-                {t("filmCreation.search")}
-              </button>
+              <label>
+                {t("filmCreation.source")}
+                <select
+                  aria-label={t("filmCreation.source")}
+                  value={endpoint}
+                  disabled={busy || sourceQuery.fetching || !sources.length}
+                  onChange={(event) => {
+                    setEndpoint(event.target.value);
+                    reset();
+                  }}
+                >
+                  {sources.map((source) => (
+                    <option key={source.endpoint} value={source.endpoint}>
+                      {source.name || new URL(source.endpoint).host}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {isResource && !fixedResource ? (
+                <button
+                  type={resource.resourceOnly ? "submit" : "button"}
+                  disabled={
+                    busy ||
+                    !resourceUrl.trim() ||
+                    !endpoint ||
+                    sourceQuery.fetching
+                  }
+                  onClick={
+                    resource.resourceOnly ? undefined : () => void search(true)
+                  }
+                >
+                  {t("filmCreation.match")}
+                </button>
+              ) : null}
+              {!resource.resourceOnly ? (
+                <button
+                  type="submit"
+                  disabled={
+                    busy ||
+                    !keywords.trim() ||
+                    !endpoint ||
+                    sourceQuery.fetching
+                  }
+                >
+                  {t("filmCreation.search")}
+                </button>
+              ) : null}
             </div>
           </form>
         ) : null}
@@ -353,6 +368,10 @@ export function FilmTaskConfirmation({
                 <strong>
                   {item.code} · {item.title}
                 </strong>
+                <FontAwesomeIcon
+                  className="film-confirmation__candidate-arrow"
+                  icon={faChevronRight}
+                />
                 <span>
                   {item.date} · {item.studio} · {item.performers.join(" / ")}
                 </span>
@@ -383,22 +402,18 @@ export function FilmTaskConfirmation({
                   )?.name || new URL(selected.endpoint).host}
                 </p>
                 <p className="film-confirmation__hint">
-                  {t(
-                    isResource
-                      ? "filmCreation.selectedResource"
-                      : "filmCreation.automaticSourcing",
-                  )}
+                  {isResource
+                    ? resource.title || t("filmCreation.selectedResource")
+                    : t("filmCreation.automaticSourcing")}
                 </p>
+                {isResource && !fixedResource && resourceUrl ? (
+                  <div className="film-confirmation__provided-link">
+                    <span>{t("filmCreation.resourceUrl")}</span>
+                    <code title={resourceUrl}>{resourceUrl}</code>
+                  </div>
+                ) : null}
               </div>
             </div>
-            {isResource ? (
-              <p className="film-confirmation__resource">
-                <strong>{t("filmCreation.resource")}</strong>
-                <br />
-                {resource.title || t("filmCreation.providedLink")}
-                {resource.sourceName ? ` · ${resource.sourceName}` : ""}
-              </p>
-            ) : null}
             {isResource &&
             resource.title &&
             !resource.title
@@ -408,35 +423,6 @@ export function FilmTaskConfirmation({
                 {t("filmCreation.resourceMismatch")}
               </p>
             ) : null}
-            {isResource ? (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={acknowledged}
-                  onChange={(e) => setAcknowledged(e.target.checked)}
-                />
-                {t("filmCreation.confirmResource")}
-              </label>
-            ) : null}
-            <div className="inline-actions">
-              <button
-                type="button"
-                disabled={isResource && !acknowledged}
-                onClick={() => void confirm()}
-              >
-                {t("filmCreation.create")}
-              </button>
-              <button
-                type="button"
-                className="ghost-button"
-                onClick={() => {
-                  setSelected(null);
-                  setAcknowledged(false);
-                }}
-              >
-                {t("filmCreation.chooseAnother")}
-              </button>
-            </div>
           </article>
         ) : null}
       </div>

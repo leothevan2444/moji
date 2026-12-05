@@ -1,5 +1,4 @@
 import { LoadingIndicator } from "../common/LoadingIndicator";
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 interface SortOption<V extends string> {
@@ -17,7 +16,6 @@ interface SortAndPaginationProps<V extends string> {
   onPrevPage: () => void;
   onNextPage: () => void;
   label?: string;
-  extraContent?: ReactNode;
   loading?: boolean;
 }
 
@@ -34,8 +32,7 @@ export function SortAndPagination<V extends string>({
   onPrevPage,
   onNextPage,
   label,
-  extraContent,
-  loading = false
+  loading = false,
 }: SortAndPaginationProps<V>) {
   const { t } = useTranslation();
   const hasResults = total > 0;
@@ -44,7 +41,6 @@ export function SortAndPagination<V extends string>({
   return (
     <div className="discovery-toolbar" aria-busy={loading}>
       <div className="discovery-toolbar__sort">
-        <span>{t("discoverUi.toolbar.sort")}</span>
         <select
           value={sortValue}
           disabled={loading}
@@ -59,14 +55,19 @@ export function SortAndPagination<V extends string>({
         </select>
       </div>
 
-      {extraContent ? <div className="discovery-toolbar__extra">{extraContent}</div> : null}
-
-      <div className="discovery-toolbar__spacer" />
-
       {(loading || hasResults) && (
         <div className="discovery-toolbar__page">
           <span className="discovery-toolbar__page-summary">
-            {loading ? <LoadingIndicator label={t("common.loading")} inline /> : t("discoverUi.toolbar.summary", { label: label ?? t("discoverUi.toolbar.results"), page, pages: safeTotalPages, total })}
+            {loading ? (
+              <LoadingIndicator label={t("common.loading")} inline />
+            ) : (
+              t("discoverUi.toolbar.summary", {
+                label: label ?? t("discoverUi.toolbar.results"),
+                page,
+                pages: safeTotalPages,
+                total,
+              })
+            )}
           </span>
           <button
             type="button"

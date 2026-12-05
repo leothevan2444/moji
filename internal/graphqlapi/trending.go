@@ -3,6 +3,7 @@ package graphqlapi
 import (
 	"context"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/discovery"
@@ -24,35 +25,85 @@ func (r *Resolver) trendingScenes(ctx context.Context, input model.TrendingScene
 		return nil, err
 	}
 	result := &model.TrendingSceneConnection{BatchID: page.BatchID, Items: []*model.DiscoveredScene{}, Source: discoveredSourceToModel(page.Source), Page: page.Page, PageSize: page.PageSize, TotalCount: page.TotalCount, TotalPages: int(math.Ceil(float64(page.TotalCount) / float64(page.PageSize)))}
-	films := make([]film.Snapshot, 0, len(page.Items))
 	for _, item := range page.Items {
 		result.Items = append(result.Items, discoveredSceneToModel(item))
-		films = append(films, film.Snapshot{Endpoint: item.StashBoxEndpoint, SceneID: item.SceneID})
+	}
+	if err := r.attachDiscoveredSceneActions(ctx, result.Items); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// Project current local state separately from the cached remote catalog.
+func (r *Resolver) attachDiscoveredSceneActions(ctx context.Context, items []*model.DiscoveredScene) error {
+	films := make([]film.Snapshot, len(items))
+	byEndpoint := map[string][]string{}
+	for i, item := range items {
+		films[i] = film.Snapshot{Endpoint: item.StashBoxEndpoint, SceneID: item.SceneID}
+		byEndpoint[item.StashBoxEndpoint] = append(byEndpoint[item.StashBoxEndpoint], item.SceneID)
+	}
+	if len(items) == 0 {
+		return nil
 	}
 	if tasks, ok := r.TaskFlow.(interface {
 		FilmTaskIDs(context.Context, []film.Snapshot) (map[string]string, error)
 	}); ok {
 		links, err := tasks.FilmTaskIDs(ctx, films)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		for i, item := range result.Items {
+		for i, item := range items {
 			item.TaskID = nilIfEmpty(links[films[i].Key()])
 		}
 	}
-	if r.SceneLibrary != nil && len(films) > 0 {
-		ids := make([]string, len(films))
-		for i, film := range films {
-			ids[i] = film.SceneID
-		}
-		matches, err := r.SceneLibrary.ScenesInLibrary(ctx, films[0].Endpoint, ids)
-		if err != nil {
-			return nil, err
-		}
-		for i, item := range result.Items {
-			inLibrary := matches[films[i].SceneID]
-			item.InLibrary = &inLibrary
+	settings := r.RuntimeSettings
+	if r.SettingsEditor != nil {
+		settings = r.SettingsEditor.Snapshot()
+	}
+	if r.SceneLibrary != nil {
+		for endpoint, ids := range byEndpoint {
+			matches, err := r.SceneLibrary.SceneLibraryIDs(ctx, endpoint, ids)
+			if err != nil {
+				return err
+			}
+			for _, item := range items {
+				if item.StashBoxEndpoint != endpoint {
+					continue
+				}
+				id := matches[item.SceneID]
+				exists := id != ""
+				item.InLibrary = &exists
+				if exists && settings != nil {
+					item.StashSceneURL = stashTaskSceneURL(settings.Stash.URL, id)
+				}
+			}
 		}
 	}
-	return result, nil
+	if reader, ok := r.PerformerSubscription.(interface {
+		UpcomingReleaseStates(context.Context, []string) (map[string]string, error)
+	}); ok {
+		keys := make([]string, len(items))
+		for i, item := range items {
+			keys[i] = strings.Replace(item.Key, "stashbox-search:", "stashbox:", 1)
+		}
+		states, err := reader.UpcomingReleaseStates(ctx, keys)
+		if err != nil {
+			return err
+		}
+		for _, item := range items {
+			item.UpcomingState = nilIfEmpty(states[strings.Replace(item.Key, "stashbox-search:", "stashbox:", 1)])
+		}
+	}
+	if reader, ok := r.PerformerSubscription.(interface {
+		ReviewReleaseStates(context.Context, []film.Snapshot) (map[string]string, error)
+	}); ok {
+		states, err := reader.ReviewReleaseStates(ctx, films)
+		if err != nil {
+			return err
+		}
+		for i, item := range items {
+			item.ReviewStatus = nilIfEmpty(states[films[i].Key()])
+		}
+	}
+	return nil
 }

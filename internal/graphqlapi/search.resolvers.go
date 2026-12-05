@@ -50,7 +50,11 @@ func (r *queryResolver) DiscoverScenes(ctx context.Context, input model.Discover
 	if err != nil {
 		return nil, err
 	}
-	return discoveredScenePageToModel(page), nil
+	result := discoveredScenePageToModel(page)
+	if err := r.attachDiscoveredSceneActions(ctx, result.Items); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // TrendingScenes is the resolver for the trendingScenes field.

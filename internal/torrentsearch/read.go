@@ -49,7 +49,7 @@ func (s *Store) Get(ctx context.Context, id string, page Page, now time.Time) (S
 	if row.Version != 1 {
 		return Snapshot{}, ErrInvalid
 	}
-	out := Snapshot{FilterInstanceID: page.InstanceID, CandidateQuery: page.CandidateQuery, ID: id, State: row.State, TaskID: row.TaskID, Revision: row.Revision, CancelRequested: row.CancelRequested, Partial: row.Partial, Truncated: row.Truncated, ErrorCode: row.ErrorCode, CorrelationID: row.CorrelationID, Offset: page.Offset, Limit: page.Limit, Sites: []Site{}, Candidates: []Candidate{}}
+	out := Snapshot{FilterInstanceIDs: page.InstanceIDs, FilterInstanceID: page.InstanceID, CandidateQuery: page.CandidateQuery, ID: id, State: row.State, TaskID: row.TaskID, Revision: row.Revision, CancelRequested: row.CancelRequested, Partial: row.Partial, Truncated: row.Truncated, ErrorCode: row.ErrorCode, CorrelationID: row.CorrelationID, Offset: page.Offset, Limit: page.Limit, Sites: []Site{}, Candidates: []Candidate{}}
 	if err = json.Unmarshal([]byte(row.Query), &out.Query); err != nil {
 		return Snapshot{}, ErrInvalid
 	}
@@ -119,15 +119,17 @@ func (s *Store) Get(ctx context.Context, id string, page Page, now time.Time) (S
 		}
 		for _, facet := range facets {
 			counts[facet.InstanceID] = facet.Count
-			if page.InstanceID == "" || facet.InstanceID == page.InstanceID {
+			if page.includesInstance(facet.InstanceID) {
 				out.Total += facet.Count
 			}
 		}
 		where := "search_id=?"
 		args := []any{id}
-		if page.InstanceID != "" {
-			where += " AND instance_id=?"
-			args = append(args, page.InstanceID)
+		if len(page.InstanceIDs) > 0 {
+			where, args, err = sqlx.In(where+" AND instance_id IN (?)", id, page.InstanceIDs)
+			if err != nil {
+				return Snapshot{}, err
+			}
 		}
 		args = append(args, page.Limit, page.Offset)
 		err = tx.SelectContext(ctx, &candidates, `SELECT payload_version,payload_json FROM torrent_search_candidates WHERE `+where+` ORDER BY `+order+` LIMIT ? OFFSET ?`, args...)
@@ -159,7 +161,7 @@ func (s *Store) Get(ctx context.Context, id string, page Page, now time.Time) (S
 			continue
 		}
 		counts[candidate.InstanceID]++
-		if page.InstanceID == "" || candidate.InstanceID == page.InstanceID {
+		if page.includesInstance(candidate.InstanceID) {
 			matched = append(matched, candidate)
 		}
 	}

@@ -58,11 +58,11 @@ for (const locale of ["en", "zh-CN"] as const) {
 test("discovery uses server candidates and keeps detail links and seeder counts", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("moji:locale", "en"));
   await page.goto("/discover?source=indexers&q=MOJI-102&run=search-one&fastRules=0&fileRules=0");
-  const card = page.locator(".candidate-card--indexer");
+  const card = page.locator(".discovery-resource");
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("23 seeders");
   await expect(card.getByRole("link")).toHaveCount(1);
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
-  expect(await card.evaluate(el => el.querySelector(".candidate-card__head")!.getBoundingClientRect().bottom <= el.querySelector(".candidate-card__foot")!.getBoundingClientRect().top)).toBe(true);
+  expect(await card.evaluate(el => el.querySelector(".sourcing-candidate__copy")!.getBoundingClientRect().right <= el.querySelector(":scope > button")!.getBoundingClientRect().left)).toBe(true);
   await expect(card).toHaveScreenshot("discovery-candidate.png");
 });

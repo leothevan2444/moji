@@ -65,7 +65,7 @@ export const indexerInstances = {
   ]
 };
 export const searchCandidate = { id:"candidate-one",instanceId:"builtin-one",instanceName:"Sukebei",kind:"BUILTIN",title:"MOJI-102 Long resource title with release and encoding information",detailsUrl:"https://example.test/details?id=1",infoHash:null,size:null,seeders:null,peers:null,publishedAt:null,categories:[] };
-export const torrentSearchSnapshot = {filterInstanceId:null,candidateQuery:"",id:"search-one",state:"COMPLETED",revision:1,keywords:"MOJI-102",taskId:null,createdAt:now,updatedAt:now,expiresAt:"2099-01-15T12:00:00Z",finishedAt:now,cancelRequested:false,partial:false,truncated:false,errorCode:null,correlationId:"search-correlation",total:1,offset:0,limit:10,
+export const torrentSearchSnapshot = {filterInstanceIds:[] as string[],filterInstanceId:null,candidateQuery:"",id:"search-one",state:"COMPLETED",revision:1,keywords:"MOJI-102",taskId:null,createdAt:now,updatedAt:now,expiresAt:"2099-01-15T12:00:00Z",finishedAt:now,cancelRequested:false,partial:false,truncated:false,errorCode:null,correlationId:"search-correlation",total:1,offset:0,limit:10,
  sites:[{instanceId:"builtin-one",name:"Sukebei",kind:"BUILTIN",state:"COMPLETED",candidateCount:1,results:1,cacheHit:true,fetchedAt:now,elapsedMs:20,partial:false,truncated:false,errorCode:null,correlationId:null,retryAt:null}],candidates:[searchCandidate]};
 const rootValue = {
   indexerCheckActivity: [],
@@ -74,7 +74,7 @@ const rootValue = {
   indexerDefinitionPolicy: {revision:"config-one",source:"prowlarr",schemaVersion:11,checkIntervalHours:24,autoUpdate:false},
   updateIndexerDefinitionPolicy: ({input}:{input:{checkIntervalHours?:number;autoUpdate?:boolean}})=>({revision:"config-two",source:"prowlarr",schemaVersion:11,checkIntervalHours:input.checkIntervalHours??24,autoUpdate:input.autoUpdate??false}),
   prepareTorrentDownload: ()=>({kind:"TORRENT",downloadUrl:"/api/indexers/downloads/"+"d".repeat(64),expiresAt:new Date(Date.now()+300000).toISOString()}),
-  torrentSearch: ({id,offset=0,limit=100}:{id:string;offset:number;limit:number})=>({...torrentSearchSnapshot,id,offset,limit,taskId:id.startsWith("task-search-")?id.slice(12):null}),
+  torrentSearch: ({id,offset=0,limit=100,instanceIds=[]}:{id:string;offset:number;limit:number;instanceIds?:string[]})=>({...torrentSearchSnapshot,id,offset,limit,filterInstanceIds:instanceIds,taskId:id.startsWith("task-search-")?id.slice(12):null}),
   startTorrentSearch: ({input}:{input:{keywords:string;taskId?:string}})=>({...torrentSearchSnapshot,id:input.taskId?`task-search-${input.taskId}`:"search-one",taskId:input.taskId??null,keywords:input.keywords,state:"QUEUED",total:0,candidates:[]}),
   resolveTaskSourcingCandidate: ({input}:{input:{taskId:string;expectedRevision:number}})=>homeTask(input.taskId,"SOURCING","PENDING",{revision:input.expectedRevision+1,sourcingNextCheckAt:null}),
   cancelTorrentSearch: ({id}:{id:string})=>({...torrentSearchSnapshot,id,state:"CANCELLED",cancelRequested:true}),
