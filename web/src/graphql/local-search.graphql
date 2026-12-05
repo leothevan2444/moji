@@ -1,0 +1,36 @@
+query LocalSearch(
+  $query: String!
+  $source: LocalSearchSource!
+  $page: Int!
+  $pageSize: Int!
+) {
+  localSearch(
+    query: $query
+    source: $source
+    page: $page
+    pageSize: $pageSize
+  ) {
+    total
+    page
+    pageSize
+    items {
+      id
+      title
+      detail
+      image
+      href
+      external
+      state
+      progress
+      task {
+        id
+        version
+        revision
+        stage
+        stageStatus
+        sourcingNextCheckAt
+        stashIngestPhase
+      }
+    }
+  }
+}

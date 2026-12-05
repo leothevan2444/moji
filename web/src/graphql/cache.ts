@@ -172,6 +172,9 @@ function applyTaskBatch(cache: Cache, payload: any, deleting = false) {
 const singleton = () => "singleton";
 
 export const graphcacheKeys: KeyingConfig = {
+  // IDs from different local sources may overlap; each search page owns its rows.
+  LocalSearchPage: () => null,
+  LocalSearchItem: () => null,
   // Each paged search snapshot owns its revision and candidate page.
   TorrentSearch: () => null,
   TorrentSearchSite: () => null,

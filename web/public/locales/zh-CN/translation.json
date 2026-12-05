@@ -1,4 +1,28 @@
 {
+  "aggregateSearch": {
+    "windowSearch": "结果窗口搜索",
+    "editQuery": "搜索关键词",
+    "pagination": "聚合搜索分页",
+    "pages": "第 {{page}} / {{pages}} 页",
+    "partialPages": "第 {{page}} 页（已知 {{pages}} 页）",
+    "finished": "本分区已浏览完",
+    "label": "聚合搜索",
+    "placeholder": "搜索任务、下载、Stash 影片或演员",
+    "title": "搜索 · {{query}}",
+    "liveResults": "实时搜索结果",
+    "allResults": "查看全部搜索结果",
+    "empty": "没有匹配结果",
+    "unavailable": "暂时无法读取结果",
+    "openStash": "在 Stash 中打开",
+    "stashbox": "在 StashBox 中搜索",
+    "indexers": "在索引器中搜索",
+    "sources": {
+      "TASKS": "Moji 任务",
+      "DOWNLOADS": "qB 下载",
+      "SCENES": "Stash 影片",
+      "PERFORMERS": "Stash 演员"
+    }
+  },
   "sortControls": {
     "asc": "升序",
     "desc": "降序",
@@ -1339,10 +1363,7 @@
       "STASH_IDENTIFY_SOURCES_MISSING": "请配置 Stash 识别来源"
     },
     "offline": "连接中断，正在自动重连。",
-    "searchLabel": "搜索影片或资源",
     "findMovie": "找影片",
-    "findResource": "找资源",
-    "searchPlaceholder": "输入番号或关键词…",
     "search": "搜索",
     "overview": "任务概况",
     "attention": "需要处理",
@@ -1715,6 +1736,7 @@
     "withId": "请求失败，请稍后重试。关联 ID：{{id}}",
     "network": "网络请求失败：{{message}}",
     "backend": {
+      "LOCAL_SEARCH_UNAVAILABLE": "此来源暂时无法搜索，请重试或检查服务连接。",
       "DUPLICATE_TORRENT_TASK": "同一个 torrent 或 magnet 已存在对应的 Moji 任务。",
       "DUPLICATE_CODE_TASK": "同一个番号已经存在 Moji 任务，当前请求被严格去重拦截。",
       "DUPLICATE_LIBRARY_CODE": "Stash 库中已存在相同番号的影片，当前请求被拦截。",

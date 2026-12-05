@@ -423,6 +423,8 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		resolver.Performer = performerService
 		resolver.Discovery = discovery.NewService(metadataService, taskFlowService, stashBoxImage)
 		resolver.SceneLibrary = stashClient
+		resolver.LibrarySearch = stashClient
+		resolver.LibrarySearchImage = stashImage
 	}
 	if subscriptionService != nil {
 		resolver.PerformerSubscription = subscriptionService

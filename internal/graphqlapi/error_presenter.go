@@ -111,6 +111,10 @@ func ErrorPresenter(ctx context.Context, err error) *gqlerror.Error {
 }
 
 func classifyError(err error) string {
+	var searchFailure *localSearchError
+	if errors.As(err, &searchFailure) {
+		return "LOCAL_SEARCH_UNAVAILABLE"
+	}
 	for _, known := range []error{film.ErrRequired, film.ErrChanged, film.ErrResourceConfirmation} {
 		if errors.Is(err, known) {
 			return known.Error()

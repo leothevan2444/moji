@@ -1,0 +1,32 @@
+enum LocalSearchSource {
+  TASKS
+  DOWNLOADS
+  SCENES
+  PERFORMERS
+}
+type LocalSearchItem {
+  id: ID!
+  title: String!
+  detail: String!
+  image: String
+  href: String!
+  external: Boolean!
+  state: String
+  progress: Float
+  task: TaskSummary
+}
+type LocalSearchPage {
+  items: [LocalSearchItem!]!
+  total: Int!
+  page: Int!
+  pageSize: Int!
+}
+extend type Query {
+  "Bounded, read-only search. DOWNLOADS includes only present torrents tagged moji."
+  localSearch(
+    query: String!
+    source: LocalSearchSource!
+    page: Int = 1
+    pageSize: Int = 12
+  ): LocalSearchPage
+}

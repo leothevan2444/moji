@@ -9,19 +9,19 @@ import { TorrentDetails, type Torrent } from "./TorrentDetails";
 import "../../styles/settings-shell.scss";
 
 type OnAction = (hash: string, action: TorrentAction) => Promise<void>;
-export function TorrentTable({ torrents, disabled, pending, onAction }: { torrents: Torrent[]; disabled: boolean; pending: string | null; onAction: OnAction }) {
+export function TorrentTable({ initialExpandedHash, torrents, disabled, pending, onAction }: { initialExpandedHash?: string; torrents: Torrent[]; disabled: boolean; pending: string | null; onAction: OnAction }) {
   const { t } = useTranslation();
   const columns = ["torrent", "linkedTasks", "stateProgress", "transferSpeeds", "ratio", "seedTime", "actions"];
   return <table className="torrent-table" aria-label={t("downloader.torrentList")}>
     <colgroup>{columns.map(key => <col key={key} className={`torrent-col--${key}`} />)}</colgroup>
     <thead><tr>{columns.map(key => <th scope="col" key={key}>{t(`downloader.${key}`)}</th>)}</tr></thead>
-    <tbody>{torrents.map(torrent => <TorrentRow key={torrent.hash} torrent={torrent} disabled={disabled} pending={pending === torrent.hash} onAction={onAction} />)}</tbody>
+    <tbody>{torrents.map(torrent => <TorrentRow initiallyExpanded={initialExpandedHash === torrent.hash} key={torrent.hash} torrent={torrent} disabled={disabled} pending={pending === torrent.hash} onAction={onAction} />)}</tbody>
   </table>;
 }
-function TorrentRow({ torrent, disabled, pending, onAction }: { torrent: Torrent; disabled: boolean; pending: boolean; onAction: OnAction }) {
+function TorrentRow({ initiallyExpanded, torrent, disabled, pending, onAction }: { initiallyExpanded: boolean; torrent: Torrent; disabled: boolean; pending: boolean; onAction: OnAction }) {
   const { t } = useTranslation();
   const detailId = useId();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const [confirm, setConfirm] = useState<TorrentAction | null>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
   const progress = Math.round(Math.max(0, Math.min(1, torrent.progress)) * 100);

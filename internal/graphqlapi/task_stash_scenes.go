@@ -85,5 +85,7 @@ func stashTaskSceneURL(base, id string) *string {
 		return nil
 	}
 	parsed.User, parsed.RawQuery, parsed.Fragment = nil, "", ""
+	parsed.Path = strings.TrimSuffix(strings.TrimRight(parsed.Path, "/"), "/graphql")
+	parsed.RawPath = ""
 	return nilIfEmpty(parsed.JoinPath("scenes", url.PathEscape(id)).String())
 }

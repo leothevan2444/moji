@@ -1,4 +1,28 @@
 {
+  "aggregateSearch": {
+    "windowSearch": "Search within results window",
+    "editQuery": "Search keywords",
+    "pagination": "Search results pagination",
+    "pages": "Page {{page}} / {{pages}}",
+    "partialPages": "Page {{page}} ({{pages}} known pages)",
+    "finished": "All results in this section have been viewed",
+    "label": "Search everything",
+    "placeholder": "Search tasks, downloads, Stash scenes or performers",
+    "title": "Search · {{query}}",
+    "liveResults": "Live search results",
+    "allResults": "View all search results",
+    "empty": "No matching results",
+    "unavailable": "Results are currently unavailable",
+    "openStash": "Open in Stash",
+    "stashbox": "Search in StashBox",
+    "indexers": "Search in indexers",
+    "sources": {
+      "TASKS": "Moji tasks",
+      "DOWNLOADS": "qB downloads",
+      "SCENES": "Stash scenes",
+      "PERFORMERS": "Stash performers"
+    }
+  },
   "sortControls": {
     "asc": "Ascending",
     "desc": "Descending",
@@ -1341,10 +1365,7 @@
       "STASH_IDENTIFY_SOURCES_MISSING": "Configure Stash identification sources"
     },
     "offline": "Connection lost. Reconnecting automatically.",
-    "searchLabel": "Search movies or resources",
     "findMovie": "Find movies",
-    "findResource": "Find resources",
-    "searchPlaceholder": "Enter a release code or keyword…",
     "search": "Search",
     "overview": "Task overview",
     "attention": "Needs attention",
@@ -1720,6 +1741,7 @@
     "withId": "The request failed. Try again later. Correlation ID: {{id}}",
     "network": "Network request failed: {{message}}",
     "backend": {
+      "LOCAL_SEARCH_UNAVAILABLE": "This source could not be searched. Retry or check the service connection.",
       "DUPLICATE_TORRENT_TASK": "Another Moji task already uses this torrent or magnet.",
       "DUPLICATE_CODE_TASK": "Another Moji task already uses this code, so strict deduplication rejected the request.",
       "DUPLICATE_LIBRARY_CODE": "A scene with this code already exists in the Stash library.",

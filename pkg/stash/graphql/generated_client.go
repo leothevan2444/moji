@@ -42,6 +42,8 @@ type StashGraphQLClient interface {
 	CreateIngestTag(ctx context.Context, input TagCreateInput, interceptors ...clientv2.RequestInterceptor) (*CreateIngestTag, error)
 	SaveIngestScene(ctx context.Context, input SceneUpdateInput, interceptors ...clientv2.RequestInterceptor) (*SaveIngestScene, error)
 	SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFilterType, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SceneLibraryIdentities, error)
+	SearchLibraryScenes(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error)
+	SearchLibraryPerformers(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryPerformers, error)
 }
 
 type Client struct {
@@ -2658,6 +2660,135 @@ func (t *SceneLibraryIdentities_FindScenes) GetScenes() []*SceneLibraryIdentitie
 	return t.Scenes
 }
 
+type SearchLibraryScenes_FindScenes_Scenes_Paths struct {
+	Screenshot *string "json:\"screenshot,omitempty\" graphql:\"screenshot\""
+}
+
+func (t *SearchLibraryScenes_FindScenes_Scenes_Paths) GetScreenshot() *string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes_Paths{}
+	}
+	return t.Screenshot
+}
+
+type SearchLibraryScenes_FindScenes_Scenes_Performers struct {
+	Name string "json:\"name\" graphql:\"name\""
+}
+
+func (t *SearchLibraryScenes_FindScenes_Scenes_Performers) GetName() string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes_Performers{}
+	}
+	return t.Name
+}
+
+type SearchLibraryScenes_FindScenes_Scenes struct {
+	Code       *string                                             "json:\"code,omitempty\" graphql:\"code\""
+	Date       *string                                             "json:\"date,omitempty\" graphql:\"date\""
+	ID         string                                              "json:\"id\" graphql:\"id\""
+	Paths      SearchLibraryScenes_FindScenes_Scenes_Paths         "json:\"paths\" graphql:\"paths\""
+	Performers []*SearchLibraryScenes_FindScenes_Scenes_Performers "json:\"performers\" graphql:\"performers\""
+	Title      *string                                             "json:\"title,omitempty\" graphql:\"title\""
+}
+
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetCode() *string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.Code
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetDate() *string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.Date
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetID() string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.ID
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetPaths() *SearchLibraryScenes_FindScenes_Scenes_Paths {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return &t.Paths
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetPerformers() []*SearchLibraryScenes_FindScenes_Scenes_Performers {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.Performers
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetTitle() *string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.Title
+}
+
+type SearchLibraryScenes_FindScenes struct {
+	Count  int                                      "json:\"count\" graphql:\"count\""
+	Scenes []*SearchLibraryScenes_FindScenes_Scenes "json:\"scenes\" graphql:\"scenes\""
+}
+
+func (t *SearchLibraryScenes_FindScenes) GetCount() int {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes{}
+	}
+	return t.Count
+}
+func (t *SearchLibraryScenes_FindScenes) GetScenes() []*SearchLibraryScenes_FindScenes_Scenes {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes{}
+	}
+	return t.Scenes
+}
+
+type SearchLibraryPerformers_FindPerformers_Performers struct {
+	ID        string  "json:\"id\" graphql:\"id\""
+	ImagePath *string "json:\"image_path,omitempty\" graphql:\"image_path\""
+	Name      string  "json:\"name\" graphql:\"name\""
+}
+
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetID() string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.ID
+}
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetImagePath() *string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.ImagePath
+}
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetName() string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.Name
+}
+
+type SearchLibraryPerformers_FindPerformers struct {
+	Count      int                                                  "json:\"count\" graphql:\"count\""
+	Performers []*SearchLibraryPerformers_FindPerformers_Performers "json:\"performers\" graphql:\"performers\""
+}
+
+func (t *SearchLibraryPerformers_FindPerformers) GetCount() int {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers{}
+	}
+	return t.Count
+}
+func (t *SearchLibraryPerformers_FindPerformers) GetPerformers() []*SearchLibraryPerformers_FindPerformers_Performers {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers{}
+	}
+	return t.Performers
+}
+
 type PerformerList struct {
 	AllPerformers []*PerformerListFragment "json:\"allPerformers\" graphql:\"allPerformers\""
 }
@@ -3008,6 +3139,28 @@ func (t *SceneLibraryIdentities) GetFindScenes() *SceneLibraryIdentities_FindSce
 		t = &SceneLibraryIdentities{}
 	}
 	return &t.FindScenes
+}
+
+type SearchLibraryScenes struct {
+	FindScenes SearchLibraryScenes_FindScenes "json:\"findScenes\" graphql:\"findScenes\""
+}
+
+func (t *SearchLibraryScenes) GetFindScenes() *SearchLibraryScenes_FindScenes {
+	if t == nil {
+		t = &SearchLibraryScenes{}
+	}
+	return &t.FindScenes
+}
+
+type SearchLibraryPerformers struct {
+	FindPerformers SearchLibraryPerformers_FindPerformers "json:\"findPerformers\" graphql:\"findPerformers\""
+}
+
+func (t *SearchLibraryPerformers) GetFindPerformers() *SearchLibraryPerformers_FindPerformers {
+	if t == nil {
+		t = &SearchLibraryPerformers{}
+	}
+	return &t.FindPerformers
 }
 
 const PerformerListDocument = `query PerformerList {
@@ -4209,6 +4362,71 @@ func (c *Client) SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFi
 	return &res, nil
 }
 
+const SearchLibraryScenesDocument = `query SearchLibraryScenes ($filter: FindFilterType!) {
+	findScenes(filter: $filter) {
+		count
+		scenes {
+			id
+			title
+			code
+			date
+			paths {
+				screenshot
+			}
+			performers {
+				name
+			}
+		}
+	}
+}
+`
+
+func (c *Client) SearchLibraryScenes(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error) {
+	vars := map[string]any{
+		"filter": filter,
+	}
+
+	var res SearchLibraryScenes
+	if err := c.Client.Post(ctx, "SearchLibraryScenes", SearchLibraryScenesDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
+}
+
+const SearchLibraryPerformersDocument = `query SearchLibraryPerformers ($filter: FindFilterType!) {
+	findPerformers(filter: $filter) {
+		count
+		performers {
+			id
+			name
+			image_path
+		}
+	}
+}
+`
+
+func (c *Client) SearchLibraryPerformers(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryPerformers, error) {
+	vars := map[string]any{
+		"filter": filter,
+	}
+
+	var res SearchLibraryPerformers
+	if err := c.Client.Post(ctx, "SearchLibraryPerformers", SearchLibraryPerformersDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
+}
+
 var DocumentOperationNames = map[string]string{
 	PerformerListDocument:               "PerformerList",
 	PerformerSubscriptionFlagsDocument:  "PerformerSubscriptionFlags",
@@ -4242,4 +4460,6 @@ var DocumentOperationNames = map[string]string{
 	CreateIngestTagDocument:             "CreateIngestTag",
 	SaveIngestSceneDocument:             "SaveIngestScene",
 	SceneLibraryIdentitiesDocument:      "SceneLibraryIdentities",
+	SearchLibraryScenesDocument:         "SearchLibraryScenes",
+	SearchLibraryPerformersDocument:     "SearchLibraryPerformers",
 }

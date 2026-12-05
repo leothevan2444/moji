@@ -114,15 +114,16 @@ test("home opens file confirmation directly and restores focus after Escape", as
   await expect(confirm).toBeFocused();
 });
 
-test("home search preserves query and source when returning", async ({ page }) => {
+test("home aggregate search preserves its draft after closing results", async ({ page }) => {
   await page.goto("/");
-  await page.locator(".home-search").getByRole("combobox").selectOption("indexers");
-  await page.getByRole("textbox", { name: "Search movies or resources" }).fill("MOJI-101");
+  const input = page.getByRole("textbox", { name: "Search everything" });
+  await input.fill("MOJI-101");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page).toHaveURL(/discover\?q=MOJI-101&source=indexers/);
-  await page.goBack();
-  await expect(page.getByRole("textbox", { name: "Search movies or resources" })).toHaveValue("MOJI-101");
-  await expect(page.locator(".home-search").getByRole("combobox")).toHaveValue("indexers");
+  await expect(page).toHaveURL(/search=MOJI-101/);
+  await expect(page.getByRole("dialog", { name: "Search · MOJI-101" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(input).toHaveValue("MOJI-101");
 });
 
 test.describe("review queue", () => {
@@ -134,7 +135,7 @@ test.describe("review queue", () => {
     await expect(page.getByRole("heading", { name: "MOJI-101", exact: true })).toBeVisible();
     await expect(page.getByText("0 handled · 3 remaining")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("search", { name: "Search movies or resources" })).toBeVisible();
+    await expect(page.getByRole("search", { name: "Search everything" })).toBeVisible();
     await expect(page).toHaveURL("/");
   });
 });

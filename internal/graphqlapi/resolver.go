@@ -24,6 +24,7 @@ import (
 	"github.com/leothevan2444/moji/internal/taskflow"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
+	stashgql "github.com/leothevan2444/moji/pkg/stash/graphql"
 )
 
 type TorrentClient interface {
@@ -34,6 +35,11 @@ type TorrentClient interface {
 
 type SceneLibraryReader interface {
 	SceneLibraryIDs(context.Context, string, []string) (map[string]string, error)
+}
+
+type LibrarySearchReader interface {
+	SearchLibraryScenes(context.Context, stashgql.FindFilterType) (*stashgql.SearchLibraryScenes, error)
+	SearchLibraryPerformers(context.Context, stashgql.FindFilterType) (*stashgql.SearchLibraryPerformers, error)
 }
 
 type StashService interface {
@@ -360,6 +366,8 @@ type Resolver struct {
 	Performer                        PerformerService
 	Discovery                        DiscoveryService
 	SceneLibrary                     SceneLibraryReader
+	LibrarySearch                    LibrarySearchReader
+	LibrarySearchImage               func(context.Context, string) string
 	PerformerSubscription            SubscriptionService
 	TaskEventSource                  taskruntime.TaskEventSource
 	ServiceStatusEventSource         stats.ServiceStatusEventSource

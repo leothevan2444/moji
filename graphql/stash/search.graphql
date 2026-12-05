@@ -1,0 +1,28 @@
+query SearchLibraryScenes($filter: FindFilterType!) {
+  findScenes(filter: $filter) {
+    count
+    scenes {
+      id
+      title
+      code
+      date
+      paths {
+        screenshot
+      }
+      performers {
+        name
+      }
+    }
+  }
+}
+
+query SearchLibraryPerformers($filter: FindFilterType!) {
+  findPerformers(filter: $filter) {
+    count
+    performers {
+      id
+      name
+      image_path
+    }
+  }
+}

@@ -1,11 +1,11 @@
 import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { reviewHref } from "../components/reviews/reviewLocation";
 import { useAppTimezone } from "../hooks/useAppTimezone";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowRight, faCheck, faCircleExclamation, faMagnifyingGlass, faRotate, faArrowUpRightFromSquare, faBolt } from "@fortawesome/free-solid-svg-icons";
+import { faMagnifyingGlass, faArrowRight, faCheck, faCircleExclamation, faRotate, faArrowUpRightFromSquare, faBolt } from "@fortawesome/free-solid-svg-icons";
 import { HomeSubscriptions, type HomeChecksView } from "../components/home/HomeSubscriptions";
 import { HomeStash } from "../components/home/HomeStash";
 import { TaskPrimaryAction } from "../components/tasks/TaskPrimaryAction";
@@ -13,7 +13,6 @@ import { formatDateTime, formatRelative, taskFailureSummary, taskPresentation, t
 import type { GraphQLConnectionStatus } from "../graphql/client";
 import type { SettingsTab } from "../types";
 import type { HomePageDocumentQuery, HomeServiceStatusQuery, HomeSubscriptionSummaryQuery } from "../graphql/generated/graphql";
-import { useGlobalSlashShortcut } from "../hooks/useGlobalSlashShortcut";
 
 const settingsForService = (service: string): SettingsTab => service === "qbittorrent" ? "downloader" : "stash";
 
@@ -26,7 +25,6 @@ export interface HomePageProps {
   checksError?: string | null;
   onRefreshChecks?: () => void;
   onOpenCheck?: (id: string) => void;
-  interactionOpen?: boolean;
   overview: (Omit<HomePageDocumentQuery["homeOverview"], "attentionTasks" | "activeTasks" | "recentTasks" | "sequence" | "streamId"> & { attentionTasks: DashboardTask[]; activeTasks: DashboardTask[]; recentTasks: DashboardTask[] }) | null;
   runtimeSettings: HomePageDocumentQuery["settings"] | null;
   runtimeStatus: HomeServiceStatusQuery["settingsStatus"] | null;
@@ -41,7 +39,7 @@ export interface HomePageProps {
   onRefresh: () => void;
   onRefreshStatus: () => void;
   onRefreshSubscription: () => void;
-  onSearch: (query: string, source: "stashbox" | "indexers") => void;
+  search?: ReactNode;
   onOpenTask: (id: string) => void;
   onConfirmFiles: (id: string) => void;
   onRetryTask: (id: string) => void;
@@ -52,13 +50,10 @@ export interface HomePageProps {
 
 export function HomePage(props: HomePageProps) {
   const location = useLocation();
+  const searchRoot = useRef<HTMLDivElement>(null);
   useAppTimezone();
   const { t } = useTranslation();
   const { overview, runtimeSettings: settings, runtimeStatus: status } = props;
-  const [query, setQuery] = useState(() => readSession("moji:home-search"));
-  const [source, setSource] = useState<"stashbox" | "indexers">(() => ["jackett", "indexers"].includes(readSession("moji:home-source")) ? "indexers" : "stashbox");
-  const input = useRef<HTMLInputElement>(null);
-  useGlobalSlashShortcut(input, !props.interactionOpen);
   const metrics = [
     { key: "attention", count: overview?.attention, to: "/tasks?status=failed", tone: "attention" },
     { key: "active", count: overview?.active, to: "/tasks?status=active", tone: "active" },
@@ -75,7 +70,6 @@ export function HomePage(props: HomePageProps) {
     if (props.connectionStatus === "connected") setConnectionInterrupted(false);
     else if (["disconnected", "error"].includes(props.connectionStatus)) setConnectionInterrupted(true);
   }, [props.connectionStatus]);
-  const submit = (event: FormEvent) => { event.preventDefault(); if (query.trim()) props.onSearch(query.trim(), source); };
   const error = (message: string | null, retry: () => void, hasData = false) => message ? <div className="home-module-error" role="status">{hasData ? <strong>{t("workbench.refreshFailed")}</strong> : null}<p>{message}</p><button type="button" className="ghost-button" onClick={retry}>{t("common.retry")}</button></div> : null;
   const loading = <LoadingIndicator variant="section" label={t("common.loading")} />;
 
@@ -86,14 +80,7 @@ export function HomePage(props: HomePageProps) {
         <div><strong>{t("workbench.offline")}</strong></div>
         <button type="button" className="ghost-button" disabled={props.fetching} onClick={props.onRefresh}>{t("common.retry")}</button>
       </aside> : null}
-      <form className="home-search" onSubmit={submit} role="search" aria-label={t("workbench.searchLabel")}>
-        <div className="home-search__query">
-          <label className="home-search-mode"><span className="sr-only">{t("discoverUi.searchMode")}</span><select value={source} onChange={event => { setSource(event.target.value as typeof source); writeSession("moji:home-source", event.target.value); }}><option value="stashbox">{t("workbench.findMovie")}</option><option value="indexers">{t("workbench.findResource")}</option></select></label>
-          <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
-          <input ref={input} value={query} onChange={event => { setQuery(event.target.value); writeSession("moji:home-search", event.target.value); }} aria-label={t("workbench.searchLabel")} placeholder={t("workbench.searchPlaceholder")} />
-        </div>
-        <button type="submit" disabled={!query.trim()}>{t("workbench.search")}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button>
-      </form>
+      <div ref={searchRoot}>{props.search}</div>
       <div className="home-metrics" aria-label={t("workbench.overview")}>
         {metrics.map(metric => <Link key={metric.key} to={metric.to} className={`home-metric home-metric--${metric.tone}`} title={metric.key==="review"||metric.key==="upcoming"?props.releaseSummaryError??(metric.key==="upcoming"&&metric.count==null?t("releaseReview.unknownUpcoming"):undefined):undefined}><span>{metric.key==="review"?t("releaseReview.title"):metric.key==="upcoming"?t("upcoming.title"):t(`workbench.metrics.${metric.key}`)}</span><strong>{metric.count ?? "—"}</strong><FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link>)}
       </div>
@@ -113,7 +100,7 @@ export function HomePage(props: HomePageProps) {
 
       <section className="home-panel home-active" aria-labelledby="home-active-title">
         <div className="home-panel-heading"><h2 id="home-active-title">{t("workbench.active")}</h2><Link to="/tasks?status=active">{t("workbench.allTasks")} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link></div>
-        {!overview ? !props.overviewError && loading : overview.activeTasks.length ? <div className="home-task-list">{overview.activeTasks.map(task => <HomeTaskRow key={task.id} task={task} {...props} />)}</div> : <div className="home-empty"><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" /><strong>{t(overview.waiting ? "workbench.waitingTitle" : "workbench.emptyTitle")}</strong><p>{t(overview.waiting ? "workbench.waitingDetail" : "workbench.emptyDetail")}</p><button type="button" className="ghost-button" onClick={() => input.current?.focus()}>{t("workbench.findMovie")} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button></div>}
+        {!overview ? !props.overviewError && loading : overview.activeTasks.length ? <div className="home-task-list">{overview.activeTasks.map(task => <HomeTaskRow key={task.id} task={task} {...props} />)}</div> : <div className="home-empty"><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" /><strong>{t(overview.waiting ? "workbench.waitingTitle" : "workbench.emptyTitle")}</strong><p>{t(overview.waiting ? "workbench.waitingDetail" : "workbench.emptyDetail")}</p><button type="button" className="ghost-button" onClick={() => searchRoot.current?.querySelector("input")?.focus()}>{t("workbench.findMovie")} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button></div>}
       </section>
 
       <section className="home-panel home-recent" aria-labelledby="home-recent-title">
@@ -147,11 +134,4 @@ function HomeTaskRow({ task, attention = false, onOpenTask, onConfirmFiles, onRe
     <div className="home-task-copy"><button type="button" data-task-id={task.id} className="home-task-title" onClick={() => onOpenTask(task.id)}>{taskSummary(task)}</button><span className="home-muted">{attention ? failure : presentation.label}</span>{!attention && presentation.showDownloadProgress ? <div className="home-progress" role="progressbar" aria-label={t("taskModel.states.downloading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={presentation.progressPercent}><span style={{ width: `${presentation.progressPercent}%` }} /></div> : null}</div>
     {attention ? <TaskPrimaryAction task={task} pendingRetry={pendingTaskRetryId === task.id} onResolve={onResolveTask} onFiles={onConfirmFiles} onRetry={onRetryTask} /> : presentation.showDownloadProgress ? <span className="home-progress-value">{presentation.progressPercent}%</span> : <button className="home-inline-button" type="button" aria-label={t("taskUi.card.aria", { task: taskSummary(task), status: presentation.label })} onClick={() => onOpenTask(task.id)}><FontAwesomeIcon icon={faArrowRight} /></button>}
   </div>;
-}
-
-function readSession(key: string) {
-  try { return sessionStorage.getItem(key) ?? ""; } catch { return ""; }
-}
-function writeSession(key: string, value: string) {
-  try { sessionStorage.setItem(key, value); } catch { /* Search remains usable when storage is unavailable. */ }
 }

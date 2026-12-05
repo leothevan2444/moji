@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ import type { DashboardTask } from "../utils";
 const baseTask = { id: "task-1", source: "MANUAL", code: "DEMO-101", stage: "DOWNLOADING", stageStatus: "RUNNING", progress: .62, files: [], stashSceneIds: [], createdAt: "2026-10-22T12:00:00Z", updatedAt: "2026-10-22T12:00:00Z" } as unknown as DashboardTask;
 const overview = { total: 8, attention: 0, active: 1, waiting: 4, completedLast24Hours: 3, attentionTasks: [], activeTasks: [baseTask], recentTasks: [] };
 function setup(overrides: Partial<HomePageProps> = {}) {
-  const props: HomePageProps = { overview, runtimeSettings: null, runtimeStatus: null, subscription: null, overviewError: null, statusError: null, subscriptionError: null, fetching: false, connectionStatus: "connected", pendingTaskRetryId: null, onRefresh: vi.fn(), onRefreshStatus: vi.fn(), onRefreshSubscription: vi.fn(), onSearch: vi.fn(), onOpenTask: vi.fn(), onConfirmFiles: vi.fn(), onRetryTask: vi.fn(), onResolveTask: vi.fn(), onOpenQueue: vi.fn(), onOpenSettings: vi.fn(), ...overrides };
+  const props: HomePageProps = { overview, runtimeSettings: null, runtimeStatus: null, subscription: null, overviewError: null, statusError: null, subscriptionError: null, fetching: false, connectionStatus: "connected", pendingTaskRetryId: null, onRefresh: vi.fn(), onRefreshStatus: vi.fn(), onRefreshSubscription: vi.fn(), onOpenTask: vi.fn(), onConfirmFiles: vi.fn(), onRetryTask: vi.fn(), onResolveTask: vi.fn(), onOpenQueue: vi.fn(), onOpenSettings: vi.fn(), ...overrides };
   const view = render(<MemoryRouter><HomePage {...props} /></MemoryRouter>);
   return { ...props, ...view };
 }
@@ -44,27 +44,6 @@ describe("Home workspace", () => {
     expect(links.map(link => link.getAttribute("href"))).toEqual(["/tasks?status=failed", "/tasks?status=active", "/tasks?status=waiting", "/tasks?status=completed&completedWithin=24h", "/?review=1", "/?upcoming=1"]);
     expect(within(screen.getByRole("region", { name: "Needs attention" })).getByText(/Nothing needs/)).toBeTruthy();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("62");
-  });
-
-  it.each(["jackett", "indexers"])("restores saved %s resource mode as unified indexers", async stored => {
-    sessionStorage.setItem("moji:home-source", stored);
-    const props = setup();
-    const user = userEvent.setup();
-    expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("indexers");
-    await user.type(screen.getByRole("textbox", { name: "Search movies or resources" }), "DEMO-101");
-    await user.click(screen.getByRole("button", { name: "Search" }));
-    expect(props.onSearch).toHaveBeenCalledWith("DEMO-101", "indexers");
-  });
-
-  it("preserves search drafts and sends the selected source without silently creating a task", async () => {
-    const props = setup();
-    const user = userEvent.setup();
-    await user.type(screen.getByRole("textbox", { name: "Search movies or resources" }), "  DEMO-101  ");
-    await user.selectOptions(screen.getByRole("combobox"), "indexers");
-    await user.click(screen.getByRole("button", { name: "Search" }));
-    expect(props.onSearch).toHaveBeenCalledWith("DEMO-101", "indexers");
-    expect(sessionStorage.getItem("moji:home-search")).toBe("  DEMO-101  ");
-    expect(props.onRetryTask).not.toHaveBeenCalled();
   });
 
   it("gives file confirmation and source selection their own direct actions", async () => {
@@ -116,11 +95,7 @@ describe("Home workspace", () => {
     expect(screen.getByText("Unavailable")).toBeTruthy();
   });
 
-  it("keeps the slash shortcut out of open task dialogs", () => {
-    setup({ interactionOpen: true });
-    fireEvent.keyDown(window, { key: "/" });
-    expect(document.activeElement).not.toBe(screen.getByRole("textbox"));
-  });
+
 });
 
 describe("Home release checks", () => {

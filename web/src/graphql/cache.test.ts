@@ -3,6 +3,33 @@ import { graphcacheKeys, graphcacheUpdates } from "./cache";
 import { createClient, fetchExchange, gql } from "@urql/core";
 import { cacheExchange } from "@urql/exchange-graphcache";
 
+it("keeps overlapping aggregate search IDs isolated across sources and queries", async () => {
+  const query = gql`query SearchCache($query: String!, $source: LocalSearchSource!) {
+    localSearch(query: $query, source: $source) { total page pageSize items { id title href } }
+  }`;
+  const client = createClient({
+    url: "http://moji.test/graphql",
+    preferGetMethod: false,
+    exchanges: [cacheExchange({ keys: graphcacheKeys }), fetchExchange],
+    fetch: vi.fn(async (_url, options) => {
+      const { variables } = JSON.parse(options!.body as string);
+      return new Response(JSON.stringify({ data: { localSearch: {
+        __typename: "LocalSearchPage", total: 1, page: 1, pageSize: 12,
+        items: [{ __typename: "LocalSearchItem", id: "1", title: `${variables.source}:${variables.query}`, href: `/${variables.source}/1` }],
+      } } }), { headers: { "Content-Type": "application/json" } });
+    }),
+  });
+  for (const source of ["SCENES", "PERFORMERS"]) {
+    const response = await client.query(query, { source, query: "Demo" }).toPromise();
+    expect(response.error).toBeUndefined();
+  }
+  await client.query(query, { source: "SCENES", query: "Other" }).toPromise();
+  for (const source of ["SCENES", "PERFORMERS"]) {
+    const result = await client.query(query, { source, query: "Demo" }, { requestPolicy: "cache-only" }).toPromise();
+    expect(result.data.localSearch.items[0].title).toBe(`${source}:Demo`);
+  }
+});
+
 it.each(["single", "batch"])("preserves the %s deletion receipt while removing the task from cached reads", async (mode) => {
   const task = { __typename: "Task", id: "deleted", code: "DEMO-123" };
   const client = createClient({

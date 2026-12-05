@@ -1,4 +1,5 @@
 import { LoadingIndicator } from "../components/common/LoadingIndicator";
+import { createPortal } from "react-dom";
 import { closeReviewParams } from "../components/reviews/reviewLocation";
 import { Provider } from "urql";
 import { settingsClient } from "../graphql/client";
@@ -82,7 +83,7 @@ export function AppLayout() {
           </Suspense>
         </Drawer>
       ) : null}
-      {params.get("review") === "1" ? <Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><LoadingIndicator label={t("common.loading")} /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense> : null}
+      {params.get("review") === "1" ? createPortal(<Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><LoadingIndicator label={t("common.loading")} /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense>, document.body) : null}
     </div>
   );
 }

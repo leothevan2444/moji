@@ -753,6 +753,25 @@ type LibraryRootsPatchInput struct {
 	StashRoot *string `json:"stash_root,omitempty"`
 }
 
+type LocalSearchItem struct {
+	ID       string       `json:"id"`
+	Title    string       `json:"title"`
+	Detail   string       `json:"detail"`
+	Image    *string      `json:"image,omitempty"`
+	Href     string       `json:"href"`
+	External bool         `json:"external"`
+	State    *string      `json:"state,omitempty"`
+	Progress *float64     `json:"progress,omitempty"`
+	Task     *TaskSummary `json:"task,omitempty"`
+}
+
+type LocalSearchPage struct {
+	Items    []*LocalSearchItem `json:"items"`
+	Total    int                `json:"total"`
+	Page     int                `json:"page"`
+	PageSize int                `json:"pageSize"`
+}
+
 type LogEntry struct {
 	Sequence int      `json:"sequence"`
 	Time     string   `json:"time"`
@@ -3026,6 +3045,65 @@ func (e *LibraryFilter) UnmarshalJSON(b []byte) error {
 }
 
 func (e LibraryFilter) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type LocalSearchSource string
+
+const (
+	LocalSearchSourceTasks      LocalSearchSource = "TASKS"
+	LocalSearchSourceDownloads  LocalSearchSource = "DOWNLOADS"
+	LocalSearchSourceScenes     LocalSearchSource = "SCENES"
+	LocalSearchSourcePerformers LocalSearchSource = "PERFORMERS"
+)
+
+var AllLocalSearchSource = []LocalSearchSource{
+	LocalSearchSourceTasks,
+	LocalSearchSourceDownloads,
+	LocalSearchSourceScenes,
+	LocalSearchSourcePerformers,
+}
+
+func (e LocalSearchSource) IsValid() bool {
+	switch e {
+	case LocalSearchSourceTasks, LocalSearchSourceDownloads, LocalSearchSourceScenes, LocalSearchSourcePerformers:
+		return true
+	}
+	return false
+}
+
+func (e LocalSearchSource) String() string {
+	return string(e)
+}
+
+func (e *LocalSearchSource) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = LocalSearchSource(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid LocalSearchSource", str)
+	}
+	return nil
+}
+
+func (e LocalSearchSource) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *LocalSearchSource) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e LocalSearchSource) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

@@ -69,6 +69,7 @@ export function DiscoveredSceneAction({
         <Link
           className="status-chip performer-scene-card__business-state tone-info"
           to={`/tasks/${encodeURIComponent(scene.taskId)}`}
+          state={{ backgroundLocation: location }}
         >
           <FontAwesomeIcon icon={faArrowRight} />
           {t("trending.viewTask")}
@@ -164,6 +165,7 @@ export function DiscoveredSceneAction({
       <Link
         className="trending-card__action"
         to={`/tasks/${encodeURIComponent(scene.taskId)}`}
+        state={{ backgroundLocation: location }}
         aria-label={t("trending.viewTask")}
         title={t("trending.viewTask")}
       >
