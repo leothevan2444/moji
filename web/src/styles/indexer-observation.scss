@@ -27,6 +27,3 @@
 }
 
 .indexer-history-drawer .drawer__footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-
-// Move the scrollport to the panel edge; preserve the shared drawer's content inset.
-.indexer-history-drawer .drawer-body { margin-inline: -18px; padding-inline: 18px; }

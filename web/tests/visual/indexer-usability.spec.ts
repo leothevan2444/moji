@@ -11,7 +11,7 @@ const definitions = [
 ];
 const catalog = { revision: "a".repeat(40), totalCount: 30, offset: 0, limit: 30, items: definitions };
 async function openCatalog(page: Page) {
-  await page.locator(".settings-subpanel:not([hidden]) .settings-card-actions > button").first().click();
+  await page.locator(".settings-subpanel:not([hidden]) .settings-card-actions > button").filter({has:page.locator('svg[data-icon="plus"]')}).click();
   return page.getByRole("dialog");
 }
 
@@ -34,12 +34,12 @@ test.describe("site catalog usability", () => {
       await expect(dialog.locator(".drawer__head")).toBeInViewport({ ratio: 1 });
       await page.evaluate(() => document.fonts.ready);
       await expect(page).toHaveScreenshot(`${scenario.locale}-${scenario.theme}-site-catalog.png`, { fullPage: true });
-      await dialog.locator(".drawer-body").evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await dialog.locator(".drawer__viewport").evaluate(element => { element.scrollTop = element.scrollHeight; });
       await expect(dialog.locator(".drawer__head")).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator(".settings-subpanel:not([hidden]) .settings-card-actions > button").first()).toBeFocused();
+      await expect(page.locator(".settings-subpanel:not([hidden]) .settings-card-actions > button").filter({has:page.locator('svg[data-icon="plus"]')})).toBeFocused();
     });
   }
 

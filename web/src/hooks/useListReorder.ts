@@ -2,7 +2,7 @@ import { useRef, useState, type HTMLAttributes } from "react";
 
 // Shared desktop drag, touch/pen capture and keyboard move semantics.
 export function useListReorder<T extends HTMLElement>(order: string[], onMove: (from: number, to: number) => void, disabled = false,
-  { attribute = "data-reorder-id", scrollSelector = ".drawer-body", horizontal = false }: { attribute?: string; scrollSelector?: string; horizontal?: boolean } = {}) {
+  { attribute = "data-reorder-id", scrollSelector = ".drawer__viewport", horizontal = false }: { attribute?: string; scrollSelector?: string; horizontal?: boolean } = {}) {
   const list = useRef<T>(null);
   const touch = useRef<{ id: string; target: string } | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);

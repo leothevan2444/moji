@@ -60,7 +60,7 @@ export function TaskProcessingQueueDrawer({ tasks, onClose, onCopy, onNotify, au
   }, [busy, liveTasks, remaining, remove]);
 
   useEffect(() => {
-    const body = heading.current?.closest(".drawer-body");
+    const body = heading.current?.closest(".drawer__viewport");
     if (body) body.scrollTop = 0;
     heading.current?.focus({ preventScroll: true });
   }, [item?.id, handled]);

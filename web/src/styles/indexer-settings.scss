@@ -26,9 +26,8 @@
 .indexer-external-sites h4 { margin: 0 0 6px; font-size: 13px; }
 .indexer-external-sites p { margin: 0; line-height: 1.7; }
 .indexer-external-sites a { flex-shrink: 0; font-size: 13px; }
-.drawer.indexer-catalog { padding: 0; }
+.drawer.indexer-catalog { --drawer-content-padding: 0px; }
 .indexer-catalog > .drawer__head { margin: 0; padding: 18px; flex-shrink: 0; }
-.indexer-catalog > .drawer-body { padding: 0; }
 .indexer-catalog .indexer-filters { padding: 14px 18px; margin: 0; border-block-end: 1px solid var(--line); gap: 8px; }
 .indexer-catalog .indexer-filters label { gap: 4px; font-size: 12px; }
 .indexer-catalog-list > .indexer-row { padding-inline: 18px; }
