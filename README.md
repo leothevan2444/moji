@@ -12,41 +12,52 @@ it never writes directly to the Stash database.
 
 ## Current features
 
+- Performer subscriptions, with automatic checks scheduled from recent release
+  activity, manual checks, and check history.
+- Release policies for solo, group, compilation and VR movies. Movies requiring
+  a decision go to Download review; future releases are tracked separately and
+  rechecked when due.
 - Built-in torrent search using a runtime-downloaded Cardigann v11 definition
-  library. Definitions can be updated independently of Moji; Jackett is optional.
-- Performer subscriptions and movie tasks confirmed against a StashBox film,
-  with persisted progress, retries, and operator intervention in the web UI.
+  library, with optional [Jackett](https://github.com/Jackett/Jackett), shared
+  site ordering, proxy/FlareSolverr settings, and reusable resource-selection rules.
+- Movie tasks confirmed against a configured StashBox source, with duplicate
+  checks, persisted progress, retries, manual source selection and file confirmation.
 - Torrent file selection that excludes recognized advertisements, samples,
   screenshots, and other extras. Ambiguous videos wait for manual selection.
 - Complete release-code matching, ordered movie-part assembly, and removal of
-  byte-identical duplicate video files. Codes are not shortened or zero-normalized.
-- Single movies are delivered unchanged as `CODE/CODE.ext`. Compatible parts
-  are joined into `CODE/CODE.mkv` without re-encoding; incompatible parts block
-  delivery for review.
-- Optional retention of existing subtitles in every language, including time
-  shifting and merging supported text subtitles for movie parts. Retention is
-  off by default. Moji does not generate or translate subtitles.
-- Stash scan, generation, and identification after file delivery. Metadata
-  completeness depends on the identification sources configured in Stash.
-- A web UI in Simplified Chinese and English, with task updates, service status,
-  logs, and runtime settings.
+  byte-identical duplicate video files. Single movies retain their original
+  bytes and extension; compatible parts are joined without re-encoding.
+- Optional retention and merging of existing subtitles, including time shifting
+  for movie parts. Moji does not generate or translate subtitles.
+- Stash scanning, resource generation, identification and verification after file
+  delivery. Metadata completeness depends on the sources configured in Stash.
+- qBittorrent monitoring and controls, torrent details, transfer settings and
+  optional cleanup after library ingest or when disk space is low.
+- A responsive web UI in Simplified Chinese and English, with aggregate search,
+  StashBox discovery and trending movies, light/dark themes, a browser-local NSFW
+  image-blur switch, service status, logs and runtime settings.
 
 Display task counts in Homepage with the built-in Custom API widget; see
 [Homepage widget setup](docs/homepage-widget.md).
 
-See [task creation](docs/task-creation.md) for film confirmation and specified
-resources, and [media delivery](docs/media-delivery.md) for classification, merging,
-subtitle handling, and recovery behavior.
+## Services and setup
 
-## Database storage
+Moji connects existing services rather than replacing them:
 
-Moji defaults to `.storage/database` under its working directory; use `-data-dir`
-to choose another root. The root contains a plain text `CURRENT` pointer and
-isolated generation directories at the same level. New instances initialize this
-structure. Incomplete existing instances stop for explicit recovery; flat database
-layouts and the old JSON pointer are not supported at startup.
-See [database operations](docs/database-operations.md) for migration, backup and recovery.
-In Docker the default resolves to `/data/.storage/database`, inside the data volume.
+| Service | Used for |
+| --- | --- |
+| Stash | Performer records, subscription markers, library state, scanning and identification |
+| StashBox sources configured in Stash | Confirmed movie identities, performer releases, discovery and trending lists |
+| qBittorrent | Torrent metadata, file downloading and seeding |
+| Built-in indexers and/or Jackett | Finding download resources |
+
+StashBox sources and their credentials are configured in Stash; their priority
+can be adjusted in Moji. Movie tasks require a confirmed StashBox movie and a
+complete release code, including when the user supplies a resource link.
+
+Moji can start without all integrations configured, but the corresponding
+features remain unavailable. An initial qBittorrent login failure does not stop
+Moji from starting; it reconnects in the background.
 
 ## Docker quick start
 
@@ -93,6 +104,13 @@ For an existing Jackett installation, configure its URL and API key under
 **External Jackett** and enable it. Built-in and external sites can share the
 search order. See [indexer setup and recovery](docs/indexers.md).
 
+In Stash, configure the StashBox sources needed for movie lookup and identification.
+In Moji, review **Settings → Tasks & subscriptions → Release policy** and
+**Resource selection** before enabling subscriptions. The example configuration
+routes solo, group, compilation and VR movies to manual review. Without an active
+resource rule group, Moji applies no additional user filtering; movie identity
+and duplicate checks still apply.
+
 Use the wrapper for subsequent Compose commands so the image version is always
 derived from the checked-out Git revision:
 
@@ -101,6 +119,47 @@ derived from the checked-out Git revision:
 ./docker/compose.sh logs -f moji
 ./docker/compose.sh down
 ```
+
+## Using Moji
+
+| Page or window | Main actions |
+| --- | --- |
+| Home | Search across services, inspect task and subscription progress, open Download review, Upcoming releases, and the downloader list |
+| Tasks | Filter and sort tasks, inspect progress and failures, retry, choose resources or files, and perform batch actions |
+| Performers | Browse Stash performers, manage subscriptions, inspect release activity and check history, and select movies for download |
+| Discover | Search configured StashBox sources or indexers, browse trending movies, and create a task from a magnet or torrent link |
+| Settings | Configure service connections, indexers, resource rules, release and cleanup policies, paths, language and timezone |
+
+Home search combines saved Moji movie/task records, Moji-tagged qB torrents,
+and Stash movies and performers. Typing shows live results; Enter or Search opens
+three result columns with shared pagination. Linked tasks and torrents appear
+together. StashBox and indexers are searched only when explicitly requested from
+the result window.
+
+To create a task, select a StashBox movie from Discover or a performer's movies,
+or supply a magnet/torrent link and confirm its corresponding movie. Searching
+alone does not create tasks. See [task creation](docs/task-creation.md).
+
+Tasks show persisted progress through sourcing, downloading, file preparation and
+Stash ingest. Download completion alone is not library completion. Tasks that
+need a resource choice, file selection or error resolution remain available for
+manual action; retries continue through the same task workflow.
+
+Download review is a separate window accessible from Home and performer views.
+Users can approve, decline or reconsider movies and explicitly retry approved
+movies whose task creation failed. Browse Upcoming releases from Home; these
+movies are rechecked before proceeding under the current release policy.
+
+The downloader list provides search, filters, controls and expandable details.
+Opening it from a search result prefills the target Hash and expands its details;
+clear the search to browse other torrents. Closing the window returns to the
+original search. Movies already in the Stash library open in Stash.
+
+Subscribed-performer checks run automatically on activity-based schedules;
+manual checks are also available. Background updates preserve the current view,
+while user-requested reads show loading feedback. Theme and NSFW image-blur
+preferences stay in the browser; language, timezone and other application
+settings are saved in the selected configuration file.
 
 ## Configuration and directory mapping
 
@@ -149,6 +208,37 @@ Moji container.
 See [Docker packaging](docs/docker.md) for all Compose options, image inspection,
 permissions, and detailed path mapping.
 
+Set the application timezone under **Settings → System**, or set `TZ` in
+`docker/.env` when using the default `system.timezone: auto`. The Compose default
+is UTC. This timezone governs release-date decisions as well as displayed times.
+Most settings save automatically; failed saves retain the pending edits for retry.
+qBittorrent transfer limits and queueing settings are saved in qBittorrent itself.
+
+Cleanup, subtitle retention and video transcoding are off by default in the
+example configuration; file delivery uses COPY. Moji manages a torrent only when
+it has the `moji` tag and a unique task association. Tagged torrents without a
+task can be inspected but not controlled; missing tags are not restored automatically.
+See [downloader management](docs/downloader.md) for controls and cleanup protection.
+
+## Database storage
+
+Application configuration is stored in the selected `config.yaml`. Moji defaults
+to `.storage/database` under its working directory; use `-data-dir` to choose
+another root. In Docker this resolves to `/data/.storage/database`, inside the
+data volume.
+
+The database root contains a plain-text `CURRENT` pointer and isolated generation
+directories. Each generation holds core task/release decisions, runtime observations
+and search state, and a separate StashBox cache. New instances initialize this
+layout. Incomplete existing layouts stop for explicit recovery; old flat database
+layouts and JSON pointers are not accepted at startup.
+
+Moji takes an initial core backup and then hourly backups, including configuration
+and available delivery receipts. The default location is `data-dir/backups`;
+`-backup-dir` selects another directory. These backups do not include movie files,
+Stash's database or its subscription markers. See [database operations](docs/database-operations.md)
+for backup verification, supported upgrades, restore and offline repair.
+
 ## Versions and upgrades
 
 Git tags are the only release version source; there is no `VERSION` file to
@@ -196,9 +286,10 @@ source revision, then rebuild and recreate the container with the same mounts:
 ```
 
 Container replacement preserves data in the host-mounted directories.
-Existing Jackett settings remain enabled during the built-in indexer upgrade;
-the next settings save writes configuration v4. Removed fields and unsupported
-formats require an explicit, validated manual conversion; see [settings](docs/settings.md).
+Configuration currently uses `config_version: 4`. Supported schema upgrades are
+handled by the storage manager; unsupported layouts or removed configuration
+fields require explicit conversion or recovery. Consult [settings](docs/settings.md)
+and [database operations](docs/database-operations.md) before upgrading an older installation.
 To downgrade, stop Moji and
 restore the matching pre-upgrade configuration and database backup before
 starting the old version. Changing only the program or image does not reverse
@@ -208,7 +299,9 @@ configuration or database migrations; older programs reject newer formats.
 
 Native execution is supported. Use Go as specified in [go.mod](go.mod), Node.js
 22 and npm. Joining multiple movie parts requires FFmpeg with ffprobe in `PATH`;
-single-file delivery does not require either tool.
+single-file delivery does not require either tool. Python 3 is used by the
+repository documentation and release-verification scripts; Docker is required for
+the pinned browser checks and container smoke tests.
 
 Create `config.yaml` from [the example](docker/config.example.yaml), replacing
 container service URLs and `/data`, `/downloads`, and `/library` paths with your
@@ -225,7 +318,9 @@ make moji
 For frontend development, run `make web-dev` in another terminal. Vite serves
 the UI on port 5173 and proxies API requests to the backend on port 10000 by
 default. Override the config path with `-config` or `MOJI_CONFIG`; the backend
-listen address can be changed with `-addr`.
+listen address can be changed with `-addr`. Set `MOJI_WEB_DIST` when serving a
+frontend build outside the default `web/dist` directory. `-data-dir` and
+`-backup-dir` select the database and backup roots independently of the config path.
 
 Run the relevant checks from the repository root:
 
@@ -292,6 +387,18 @@ GraphQL UI errors use `extensions.code`, `params`, and `correlationId`. Translat
 the stable error code instead of displaying raw server diagnostics; unknown codes
 use a generic localized message, with the correlation ID available for log lookup.
 
-Settings layout, resource rules and current configuration are documented in [Settings](docs/settings.md).
+## Further documentation
 
-Performer activity scoring and durable automatic-check schedules are documented in [演员活跃度与自动作品检查](docs/performer-activity.md).
+| Topic | Guide |
+| --- | --- |
+| Configuration and settings ownership | [Settings](docs/settings.md) |
+| Site definitions, connections and recovery | [Indexers](docs/indexers.md) |
+| Rule library, groups and search previews | [Resource selection](docs/resource-selection.md) |
+| Movie confirmation and supplied resources | [Task creation](docs/task-creation.md) |
+| Activity scoring and automatic check schedules | [Performer activity](docs/performer-activity.md) |
+| Manual release decisions and retries | [Download review](docs/release-review-design.md) |
+| File selection, merging, subtitles and ingest | [Media delivery](docs/media-delivery.md) |
+| Torrent controls and cleanup | [Downloader management](docs/downloader.md) |
+| Backups, restore and maintenance | [Database operations](docs/database-operations.md) |
+| Compose options and path mapping | [Docker packaging](docs/docker.md) |
+| Home status and external dashboard integration | [Home workspace](docs/home-workspace.md), [Homepage widget](docs/homepage-widget.md) |
