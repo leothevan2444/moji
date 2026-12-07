@@ -16,6 +16,7 @@ import (
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/metadata"
 	"github.com/leothevan2444/moji/internal/performer"
+	localsearch "github.com/leothevan2444/moji/internal/search"
 	"github.com/leothevan2444/moji/internal/stashboxcache"
 	"github.com/leothevan2444/moji/internal/stashsync"
 	"github.com/leothevan2444/moji/internal/stats"
@@ -38,7 +39,7 @@ type SceneLibraryReader interface {
 }
 
 type LibrarySearchReader interface {
-	SearchLibraryScenes(context.Context, stashgql.FindFilterType) (*stashgql.SearchLibraryScenes, error)
+	SearchLibraryScenes(context.Context, stashgql.FindFilterType, []string) (*stashgql.SearchLibraryScenes, error)
 	SearchLibraryPerformers(context.Context, stashgql.FindFilterType) (*stashgql.SearchLibraryPerformers, error)
 }
 
@@ -366,7 +367,9 @@ type Resolver struct {
 	Performer                        PerformerService
 	Discovery                        DiscoveryService
 	SceneLibrary                     SceneLibraryReader
+	LocalSearchReader                *localsearch.Reader
 	LibrarySearch                    LibrarySearchReader
+	SearchFilmImage                  func(context.Context, string, string) string
 	LibrarySearchImage               func(context.Context, string) string
 	PerformerSubscription            SubscriptionService
 	TaskEventSource                  taskruntime.TaskEventSource

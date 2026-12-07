@@ -1,4 +1,6 @@
 enum LocalSearchSource {
+  FILMS
+  WORK
   TASKS
   DOWNLOADS
   SCENES
@@ -6,6 +8,20 @@ enum LocalSearchSource {
 }
 type LocalSearchItem {
   id: ID!
+  identities: [String!]!
+  code: String
+  date: String
+  performers: [String!]!
+  taskHref: String
+  torrentName: String
+  associationConflict: Boolean!
+  torrentHref: String
+  stashHref: String
+  reviewKey: String
+  reviewStatus: String
+  upcomingKey: String
+  upcomingState: String
+  subscribed: Boolean
   title: String!
   detail: String!
   image: String
@@ -17,6 +33,7 @@ type LocalSearchItem {
 }
 type LocalSearchPage {
   items: [LocalSearchItem!]!
+  issues: [String!]!
   total: Int!
   page: Int!
   pageSize: Int!

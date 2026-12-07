@@ -29,6 +29,7 @@ import (
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/metadata"
 	"github.com/leothevan2444/moji/internal/performer"
+	localsearch "github.com/leothevan2444/moji/internal/search"
 	"github.com/leothevan2444/moji/internal/stashboxcache"
 	"github.com/leothevan2444/moji/internal/stashsync"
 	"github.com/leothevan2444/moji/internal/stats"
@@ -389,6 +390,9 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 			logging.Fatalf("configure downloader: %v", err)
 		}
 	}
+	if manager != nil {
+		resolver.LocalSearchReader = &localsearch.Reader{DB: manager.Core.Reader}
+	}
 	resolver.TaskFlow = taskFlowService
 	if metadataService != nil {
 		stashImage := func(ctx context.Context, raw string) string {
@@ -425,6 +429,7 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		resolver.SceneLibrary = stashClient
 		resolver.LibrarySearch = stashClient
 		resolver.LibrarySearchImage = stashImage
+		resolver.SearchFilmImage = stashBoxImage
 	}
 	if subscriptionService != nil {
 		resolver.PerformerSubscription = subscriptionService

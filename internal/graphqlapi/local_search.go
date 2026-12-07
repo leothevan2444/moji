@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	stashgql "github.com/leothevan2444/moji/pkg/stash/graphql"
@@ -33,14 +34,21 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 	if p < 1 || p > 10000 || n < 1 || n > 50 {
 		return nil, errors.New("invalid search page")
 	}
-	out := &model.LocalSearchPage{Items: []*model.LocalSearchItem{}, Page: p, PageSize: n}
+	out := &model.LocalSearchPage{Items: []*model.LocalSearchItem{}, Issues: []string{}, Page: p, PageSize: n}
 	if query == "" {
 		return out, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
 	switch source {
+	case model.LocalSearchSourceWork:
+		return r.searchedWork(ctx, query, p, n)
+	case model.LocalSearchSourceFilms:
+		return r.localFilms(ctx, query, p, n)
 	case model.LocalSearchSourceTasks:
+		if r.LocalSearchReader != nil {
+			return r.searchedTasks(ctx, query, p, n)
+		}
 		runtime, err := r.workspaceRuntime()
 		if err != nil {
 			return nil, err
@@ -54,7 +62,7 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 		}
 		out.Total = result.TotalCount
 		for _, t := range taskSummaryModels(result.Items) {
-			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.ID, Title: t.Code, Href: "/tasks/" + url.PathEscape(t.ID), Task: t})
+			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.ID, Title: t.Code, Href: "/tasks/" + url.PathEscape(t.ID), Task: t, TaskHref: nilIfEmpty("/tasks/" + url.PathEscape(t.ID))})
 		}
 	case model.LocalSearchSourceDownloads:
 		if r.Resolver.Downloader == nil {
@@ -77,7 +85,12 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 			if position < (p-1)*n || position >= p*n {
 				continue
 			}
-			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.Hash, Title: t.Name, Detail: t.TaskCode, Href: "/?" + url.Values{"torrent": {t.Hash}}.Encode(), State: &t.State, Progress: &t.Progress})
+			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.Hash, Title: t.Name, Detail: t.TaskCode, Href: "/?" + url.Values{"torrent": {t.Hash}}.Encode(), TorrentHref: nilIfEmpty("/?" + url.Values{"torrent": {t.Hash}}.Encode()), TaskHref: func() *string {
+				if t.TaskID == "" {
+					return nil
+				}
+				return nilIfEmpty("/tasks/" + url.PathEscape(t.TaskID))
+			}(), State: &t.State, Progress: &t.Progress})
 		}
 	case model.LocalSearchSourceScenes, model.LocalSearchSourcePerformers:
 		if r.LibrarySearch == nil {
@@ -85,11 +98,22 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 		}
 		filter := stashgql.FindFilterType{Q: &query, Page: &p, PerPage: &n, Sort: searchString("id"), Direction: searchDirection()}
 		if source == model.LocalSearchSourceScenes {
-			result, err := r.LibrarySearch.SearchLibraryScenes(ctx, filter)
+			actors, actorErr := r.searchActors(ctx, query)
+			if actorErr != nil {
+				out.Issues = append(out.Issues, "PERFORMERS")
+			}
+			actorIDs := []string{}
+			for _, actor := range actors {
+				if actor.LocalID != "" {
+					actorIDs = append(actorIDs, actor.LocalID)
+				}
+			}
+			result, err := r.LibrarySearch.SearchLibraryScenes(ctx, filter, actorIDs)
 			if err != nil {
 				return nil, err
 			}
 			out.Total = result.FindScenes.Count
+			targets := []film.Snapshot{}
 			for _, s := range result.FindScenes.Scenes {
 				title := searchValue(s.Title)
 				if title == "" {
@@ -111,8 +135,24 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 				if err != nil {
 					return nil, err
 				}
-				out.Items = append(out.Items, &model.LocalSearchItem{ID: s.ID, Title: title, Detail: strings.Join(details, " · "), Image: r.searchImage(ctx, s.Paths.Screenshot), Href: href, External: true})
+				identities := []string{"stash:" + s.ID}
+				names := []string{}
+				for _, ref := range s.StashIds {
+					if ref != nil {
+						target := film.Snapshot{Endpoint: film.Endpoint(ref.Endpoint), SceneID: strings.TrimSpace(ref.StashID)}
+						if target.Endpoint == "" || target.SceneID == "" {
+							continue
+						}
+						identities = append(identities, target.Key())
+						targets = append(targets, target)
+					}
+				}
+				for _, a := range s.Performers {
+					names = append(names, a.Name)
+				}
+				out.Items = append(out.Items, &model.LocalSearchItem{ID: "stash:" + s.ID, Identities: identities, Code: s.Code, Date: s.Date, Performers: names, Title: title, Detail: strings.Join(details, " · "), Image: r.searchImage(ctx, s.Paths.Screenshot), Href: href, StashHref: &href, External: true})
 			}
+			out.Issues = append(out.Issues, r.enrichSearchFilms(ctx, out.Items, targets, false)...)
 		} else {
 			result, err := r.LibrarySearch.SearchLibraryPerformers(ctx, filter)
 			if err != nil {
@@ -120,12 +160,21 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 			}
 			out.Total = result.FindPerformers.Count
 			for _, a := range result.FindPerformers.Performers {
-				out.Items = append(out.Items, &model.LocalSearchItem{ID: a.ID, Title: a.Name, Image: r.searchImage(ctx, a.ImagePath), Href: "/performers/" + url.PathEscape(a.ID)})
+				out.Items = append(out.Items, &model.LocalSearchItem{ID: a.ID, Title: a.Name, Detail: strings.Join(a.AliasList, " / "), Subscribed: actorSubscribed(a.CustomFields), Image: r.searchImage(ctx, a.ImagePath), Href: "/performers/" + url.PathEscape(a.ID)})
 			}
 		}
 	default:
 		return nil, errors.New("invalid search source")
 	}
+	for _, item := range out.Items {
+		if item.Identities == nil {
+			item.Identities = []string{}
+		}
+		if item.Performers == nil {
+			item.Performers = []string{}
+		}
+	}
+	rankSearchItems(out.Items, query)
 	return out, nil
 }
 

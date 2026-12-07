@@ -754,19 +754,34 @@ type LibraryRootsPatchInput struct {
 }
 
 type LocalSearchItem struct {
-	ID       string       `json:"id"`
-	Title    string       `json:"title"`
-	Detail   string       `json:"detail"`
-	Image    *string      `json:"image,omitempty"`
-	Href     string       `json:"href"`
-	External bool         `json:"external"`
-	State    *string      `json:"state,omitempty"`
-	Progress *float64     `json:"progress,omitempty"`
-	Task     *TaskSummary `json:"task,omitempty"`
+	ID                  string       `json:"id"`
+	Identities          []string     `json:"identities"`
+	Code                *string      `json:"code,omitempty"`
+	Date                *string      `json:"date,omitempty"`
+	Performers          []string     `json:"performers"`
+	TaskHref            *string      `json:"taskHref,omitempty"`
+	TorrentName         *string      `json:"torrentName,omitempty"`
+	AssociationConflict bool         `json:"associationConflict"`
+	TorrentHref         *string      `json:"torrentHref,omitempty"`
+	StashHref           *string      `json:"stashHref,omitempty"`
+	ReviewKey           *string      `json:"reviewKey,omitempty"`
+	ReviewStatus        *string      `json:"reviewStatus,omitempty"`
+	UpcomingKey         *string      `json:"upcomingKey,omitempty"`
+	UpcomingState       *string      `json:"upcomingState,omitempty"`
+	Subscribed          *bool        `json:"subscribed,omitempty"`
+	Title               string       `json:"title"`
+	Detail              string       `json:"detail"`
+	Image               *string      `json:"image,omitempty"`
+	Href                string       `json:"href"`
+	External            bool         `json:"external"`
+	State               *string      `json:"state,omitempty"`
+	Progress            *float64     `json:"progress,omitempty"`
+	Task                *TaskSummary `json:"task,omitempty"`
 }
 
 type LocalSearchPage struct {
 	Items    []*LocalSearchItem `json:"items"`
+	Issues   []string           `json:"issues"`
 	Total    int                `json:"total"`
 	Page     int                `json:"page"`
 	PageSize int                `json:"pageSize"`
@@ -3053,6 +3068,8 @@ func (e LibraryFilter) MarshalJSON() ([]byte, error) {
 type LocalSearchSource string
 
 const (
+	LocalSearchSourceFilms      LocalSearchSource = "FILMS"
+	LocalSearchSourceWork       LocalSearchSource = "WORK"
 	LocalSearchSourceTasks      LocalSearchSource = "TASKS"
 	LocalSearchSourceDownloads  LocalSearchSource = "DOWNLOADS"
 	LocalSearchSourceScenes     LocalSearchSource = "SCENES"
@@ -3060,6 +3077,8 @@ const (
 )
 
 var AllLocalSearchSource = []LocalSearchSource{
+	LocalSearchSourceFilms,
+	LocalSearchSourceWork,
 	LocalSearchSourceTasks,
 	LocalSearchSourceDownloads,
 	LocalSearchSourceScenes,
@@ -3068,7 +3087,7 @@ var AllLocalSearchSource = []LocalSearchSource{
 
 func (e LocalSearchSource) IsValid() bool {
 	switch e {
-	case LocalSearchSourceTasks, LocalSearchSourceDownloads, LocalSearchSourceScenes, LocalSearchSourcePerformers:
+	case LocalSearchSourceFilms, LocalSearchSourceWork, LocalSearchSourceTasks, LocalSearchSourceDownloads, LocalSearchSourceScenes, LocalSearchSourcePerformers:
 		return true
 	}
 	return false

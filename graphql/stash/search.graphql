@@ -1,11 +1,12 @@
-query SearchLibraryScenes($filter: FindFilterType!) {
-  findScenes(filter: $filter) {
+query SearchLibraryScenes($filter: FindFilterType!, $sceneFilter: SceneFilterType) {
+  findScenes(filter: $filter, scene_filter: $sceneFilter) {
     count
     scenes {
       id
       title
       code
       date
+      stash_ids { endpoint stash_id }
       paths {
         screenshot
       }
@@ -23,6 +24,9 @@ query SearchLibraryPerformers($filter: FindFilterType!) {
       id
       name
       image_path
+      alias_list
+      stash_ids { endpoint stash_id }
+      custom_fields
     }
   }
 }

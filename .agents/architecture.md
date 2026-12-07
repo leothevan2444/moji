@@ -48,6 +48,7 @@ flowchart TD
 | `internal/torrentsearch`、`internal/indexerdownloads` | 交互搜索持久接收、逐站进度、候选分页/归属、取消与重启中断；应用 worker 复用统一索引服务 | [索引器](modules/indexers.md) |
 | `internal/torrentmeta` | 有界纯 torrent 元数据与 magnet 解析；原始字节、文件路径与哈希，供索引获取缓存和任务验证共用 | [索引器](modules/indexers.md) |
 | `internal/subscription` | 订阅动作、检查 reservation、待发行生命周期、发行策略和持久复核 | [订阅](modules/subscriptions.md) |
+| `internal/search` | 聚合搜索所需的既有任务、待发行、复核只读投影，不保存统一影片状态 | [Web](modules/web.md) |
 | `internal/performer`、`internal/discovery` | 演员读取、选片资格、发现与创建入口 | [目录](modules/catalog.md) |
 | `internal/metadata`、`internal/stashboxcache` | 已配置 endpoint、演员映射和可重建目录缓存 | [目录](modules/catalog.md) |
 | `internal/mediafiles`、`internal/stashsync` | 媒体产物、路径映射与 Stash 操作 | [媒体](modules/media.md) |

@@ -11,10 +11,25 @@ query LocalSearch(
     pageSize: $pageSize
   ) {
     total
+    issues
     page
     pageSize
     items {
       id
+      identities
+      code
+      date
+      performers
+      taskHref
+      torrentHref
+      torrentName
+      associationConflict
+      stashHref
+      reviewKey
+      reviewStatus
+      upcomingKey
+      upcomingState
+      subscribed
       title
       detail
       image

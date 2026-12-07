@@ -42,7 +42,7 @@ type StashGraphQLClient interface {
 	CreateIngestTag(ctx context.Context, input TagCreateInput, interceptors ...clientv2.RequestInterceptor) (*CreateIngestTag, error)
 	SaveIngestScene(ctx context.Context, input SceneUpdateInput, interceptors ...clientv2.RequestInterceptor) (*SaveIngestScene, error)
 	SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFilterType, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SceneLibraryIdentities, error)
-	SearchLibraryScenes(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error)
+	SearchLibraryScenes(ctx context.Context, filter FindFilterType, sceneFilter *SceneFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error)
 	SearchLibraryPerformers(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryPerformers, error)
 }
 
@@ -2660,6 +2660,24 @@ func (t *SceneLibraryIdentities_FindScenes) GetScenes() []*SceneLibraryIdentitie
 	return t.Scenes
 }
 
+type SearchLibraryScenes_FindScenes_Scenes_StashIds struct {
+	Endpoint string "json:\"endpoint\" graphql:\"endpoint\""
+	StashID  string "json:\"stash_id\" graphql:\"stash_id\""
+}
+
+func (t *SearchLibraryScenes_FindScenes_Scenes_StashIds) GetEndpoint() string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes_StashIds{}
+	}
+	return t.Endpoint
+}
+func (t *SearchLibraryScenes_FindScenes_Scenes_StashIds) GetStashID() string {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes_StashIds{}
+	}
+	return t.StashID
+}
+
 type SearchLibraryScenes_FindScenes_Scenes_Paths struct {
 	Screenshot *string "json:\"screenshot,omitempty\" graphql:\"screenshot\""
 }
@@ -2688,6 +2706,7 @@ type SearchLibraryScenes_FindScenes_Scenes struct {
 	ID         string                                              "json:\"id\" graphql:\"id\""
 	Paths      SearchLibraryScenes_FindScenes_Scenes_Paths         "json:\"paths\" graphql:\"paths\""
 	Performers []*SearchLibraryScenes_FindScenes_Scenes_Performers "json:\"performers\" graphql:\"performers\""
+	StashIds   []*SearchLibraryScenes_FindScenes_Scenes_StashIds   "json:\"stash_ids\" graphql:\"stash_ids\""
 	Title      *string                                             "json:\"title,omitempty\" graphql:\"title\""
 }
 
@@ -2721,6 +2740,12 @@ func (t *SearchLibraryScenes_FindScenes_Scenes) GetPerformers() []*SearchLibrary
 	}
 	return t.Performers
 }
+func (t *SearchLibraryScenes_FindScenes_Scenes) GetStashIds() []*SearchLibraryScenes_FindScenes_Scenes_StashIds {
+	if t == nil {
+		t = &SearchLibraryScenes_FindScenes_Scenes{}
+	}
+	return t.StashIds
+}
 func (t *SearchLibraryScenes_FindScenes_Scenes) GetTitle() *string {
 	if t == nil {
 		t = &SearchLibraryScenes_FindScenes_Scenes{}
@@ -2746,12 +2771,45 @@ func (t *SearchLibraryScenes_FindScenes) GetScenes() []*SearchLibraryScenes_Find
 	return t.Scenes
 }
 
-type SearchLibraryPerformers_FindPerformers_Performers struct {
-	ID        string  "json:\"id\" graphql:\"id\""
-	ImagePath *string "json:\"image_path,omitempty\" graphql:\"image_path\""
-	Name      string  "json:\"name\" graphql:\"name\""
+type SearchLibraryPerformers_FindPerformers_Performers_StashIds struct {
+	Endpoint string "json:\"endpoint\" graphql:\"endpoint\""
+	StashID  string "json:\"stash_id\" graphql:\"stash_id\""
 }
 
+func (t *SearchLibraryPerformers_FindPerformers_Performers_StashIds) GetEndpoint() string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers_StashIds{}
+	}
+	return t.Endpoint
+}
+func (t *SearchLibraryPerformers_FindPerformers_Performers_StashIds) GetStashID() string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers_StashIds{}
+	}
+	return t.StashID
+}
+
+type SearchLibraryPerformers_FindPerformers_Performers struct {
+	AliasList    []string                                                      "json:\"alias_list\" graphql:\"alias_list\""
+	CustomFields map[string]any                                                "json:\"custom_fields\" graphql:\"custom_fields\""
+	ID           string                                                        "json:\"id\" graphql:\"id\""
+	ImagePath    *string                                                       "json:\"image_path,omitempty\" graphql:\"image_path\""
+	Name         string                                                        "json:\"name\" graphql:\"name\""
+	StashIds     []*SearchLibraryPerformers_FindPerformers_Performers_StashIds "json:\"stash_ids\" graphql:\"stash_ids\""
+}
+
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetAliasList() []string {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.AliasList
+}
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetCustomFields() map[string]any {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.CustomFields
+}
 func (t *SearchLibraryPerformers_FindPerformers_Performers) GetID() string {
 	if t == nil {
 		t = &SearchLibraryPerformers_FindPerformers_Performers{}
@@ -2769,6 +2827,12 @@ func (t *SearchLibraryPerformers_FindPerformers_Performers) GetName() string {
 		t = &SearchLibraryPerformers_FindPerformers_Performers{}
 	}
 	return t.Name
+}
+func (t *SearchLibraryPerformers_FindPerformers_Performers) GetStashIds() []*SearchLibraryPerformers_FindPerformers_Performers_StashIds {
+	if t == nil {
+		t = &SearchLibraryPerformers_FindPerformers_Performers{}
+	}
+	return t.StashIds
 }
 
 type SearchLibraryPerformers_FindPerformers struct {
@@ -4362,14 +4426,18 @@ func (c *Client) SceneLibraryIdentities(ctx context.Context, sceneFilter SceneFi
 	return &res, nil
 }
 
-const SearchLibraryScenesDocument = `query SearchLibraryScenes ($filter: FindFilterType!) {
-	findScenes(filter: $filter) {
+const SearchLibraryScenesDocument = `query SearchLibraryScenes ($filter: FindFilterType!, $sceneFilter: SceneFilterType) {
+	findScenes(filter: $filter, scene_filter: $sceneFilter) {
 		count
 		scenes {
 			id
 			title
 			code
 			date
+			stash_ids {
+				endpoint
+				stash_id
+			}
 			paths {
 				screenshot
 			}
@@ -4381,9 +4449,10 @@ const SearchLibraryScenesDocument = `query SearchLibraryScenes ($filter: FindFil
 }
 `
 
-func (c *Client) SearchLibraryScenes(ctx context.Context, filter FindFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error) {
+func (c *Client) SearchLibraryScenes(ctx context.Context, filter FindFilterType, sceneFilter *SceneFilterType, interceptors ...clientv2.RequestInterceptor) (*SearchLibraryScenes, error) {
 	vars := map[string]any{
-		"filter": filter,
+		"filter":      filter,
+		"sceneFilter": sceneFilter,
 	}
 
 	var res SearchLibraryScenes
@@ -4405,6 +4474,12 @@ const SearchLibraryPerformersDocument = `query SearchLibraryPerformers ($filter:
 			id
 			name
 			image_path
+			alias_list
+			stash_ids {
+				endpoint
+				stash_id
+			}
+			custom_fields
 		}
 	}
 }

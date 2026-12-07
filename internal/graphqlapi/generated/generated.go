@@ -623,18 +623,33 @@ type ComplexityRoot struct {
 	}
 
 	LocalSearchItem struct {
-		Detail   func(childComplexity int) int
-		External func(childComplexity int) int
-		Href     func(childComplexity int) int
-		ID       func(childComplexity int) int
-		Image    func(childComplexity int) int
-		Progress func(childComplexity int) int
-		State    func(childComplexity int) int
-		Task     func(childComplexity int) int
-		Title    func(childComplexity int) int
+		AssociationConflict func(childComplexity int) int
+		Code                func(childComplexity int) int
+		Date                func(childComplexity int) int
+		Detail              func(childComplexity int) int
+		External            func(childComplexity int) int
+		Href                func(childComplexity int) int
+		ID                  func(childComplexity int) int
+		Identities          func(childComplexity int) int
+		Image               func(childComplexity int) int
+		Performers          func(childComplexity int) int
+		Progress            func(childComplexity int) int
+		ReviewKey           func(childComplexity int) int
+		ReviewStatus        func(childComplexity int) int
+		StashHref           func(childComplexity int) int
+		State               func(childComplexity int) int
+		Subscribed          func(childComplexity int) int
+		Task                func(childComplexity int) int
+		TaskHref            func(childComplexity int) int
+		Title               func(childComplexity int) int
+		TorrentHref         func(childComplexity int) int
+		TorrentName         func(childComplexity int) int
+		UpcomingKey         func(childComplexity int) int
+		UpcomingState       func(childComplexity int) int
 	}
 
 	LocalSearchPage struct {
+		Issues   func(childComplexity int) int
 		Items    func(childComplexity int) int
 		Page     func(childComplexity int) int
 		PageSize func(childComplexity int) int
@@ -4721,6 +4736,27 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.LibraryIngestSettings.StashRoot(childComplexity), true
 
+	case "LocalSearchItem.associationConflict":
+		if e.complexity.LocalSearchItem.AssociationConflict == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.AssociationConflict(childComplexity), true
+
+	case "LocalSearchItem.code":
+		if e.complexity.LocalSearchItem.Code == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.Code(childComplexity), true
+
+	case "LocalSearchItem.date":
+		if e.complexity.LocalSearchItem.Date == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.Date(childComplexity), true
+
 	case "LocalSearchItem.detail":
 		if e.complexity.LocalSearchItem.Detail == nil {
 			break
@@ -4749,12 +4785,26 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.LocalSearchItem.ID(childComplexity), true
 
+	case "LocalSearchItem.identities":
+		if e.complexity.LocalSearchItem.Identities == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.Identities(childComplexity), true
+
 	case "LocalSearchItem.image":
 		if e.complexity.LocalSearchItem.Image == nil {
 			break
 		}
 
 		return e.complexity.LocalSearchItem.Image(childComplexity), true
+
+	case "LocalSearchItem.performers":
+		if e.complexity.LocalSearchItem.Performers == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.Performers(childComplexity), true
 
 	case "LocalSearchItem.progress":
 		if e.complexity.LocalSearchItem.Progress == nil {
@@ -4763,12 +4813,40 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.LocalSearchItem.Progress(childComplexity), true
 
+	case "LocalSearchItem.reviewKey":
+		if e.complexity.LocalSearchItem.ReviewKey == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.ReviewKey(childComplexity), true
+
+	case "LocalSearchItem.reviewStatus":
+		if e.complexity.LocalSearchItem.ReviewStatus == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.ReviewStatus(childComplexity), true
+
+	case "LocalSearchItem.stashHref":
+		if e.complexity.LocalSearchItem.StashHref == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.StashHref(childComplexity), true
+
 	case "LocalSearchItem.state":
 		if e.complexity.LocalSearchItem.State == nil {
 			break
 		}
 
 		return e.complexity.LocalSearchItem.State(childComplexity), true
+
+	case "LocalSearchItem.subscribed":
+		if e.complexity.LocalSearchItem.Subscribed == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.Subscribed(childComplexity), true
 
 	case "LocalSearchItem.task":
 		if e.complexity.LocalSearchItem.Task == nil {
@@ -4777,12 +4855,54 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.LocalSearchItem.Task(childComplexity), true
 
+	case "LocalSearchItem.taskHref":
+		if e.complexity.LocalSearchItem.TaskHref == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.TaskHref(childComplexity), true
+
 	case "LocalSearchItem.title":
 		if e.complexity.LocalSearchItem.Title == nil {
 			break
 		}
 
 		return e.complexity.LocalSearchItem.Title(childComplexity), true
+
+	case "LocalSearchItem.torrentHref":
+		if e.complexity.LocalSearchItem.TorrentHref == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.TorrentHref(childComplexity), true
+
+	case "LocalSearchItem.torrentName":
+		if e.complexity.LocalSearchItem.TorrentName == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.TorrentName(childComplexity), true
+
+	case "LocalSearchItem.upcomingKey":
+		if e.complexity.LocalSearchItem.UpcomingKey == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.UpcomingKey(childComplexity), true
+
+	case "LocalSearchItem.upcomingState":
+		if e.complexity.LocalSearchItem.UpcomingState == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchItem.UpcomingState(childComplexity), true
+
+	case "LocalSearchPage.issues":
+		if e.complexity.LocalSearchPage.Issues == nil {
+			break
+		}
+
+		return e.complexity.LocalSearchPage.Issues(childComplexity), true
 
 	case "LocalSearchPage.items":
 		if e.complexity.LocalSearchPage.Items == nil {
@@ -11873,9 +11993,30 @@ type IndexerNetworkSettings {
  flareSolverrUrl: String!
 }
 `, BuiltIn: false},
-	{Name: "../../../graphql/moji/types/local_search.graphql", Input: `enum LocalSearchSource { TASKS DOWNLOADS SCENES PERFORMERS }
+	{Name: "../../../graphql/moji/types/local_search.graphql", Input: `enum LocalSearchSource {
+  FILMS
+  WORK
+  TASKS
+  DOWNLOADS
+  SCENES
+  PERFORMERS
+}
 type LocalSearchItem {
   id: ID!
+  identities: [String!]!
+  code: String
+  date: String
+  performers: [String!]!
+  taskHref: String
+  torrentName: String
+  associationConflict: Boolean!
+  torrentHref: String
+  stashHref: String
+  reviewKey: String
+  reviewStatus: String
+  upcomingKey: String
+  upcomingState: String
+  subscribed: Boolean
   title: String!
   detail: String!
   image: String
@@ -11887,13 +12028,19 @@ type LocalSearchItem {
 }
 type LocalSearchPage {
   items: [LocalSearchItem!]!
+  issues: [String!]!
   total: Int!
   page: Int!
   pageSize: Int!
 }
 extend type Query {
   "Bounded, read-only search. DOWNLOADS includes only present torrents tagged moji."
-  localSearch(query: String!, source: LocalSearchSource!, page: Int = 1, pageSize: Int = 12): LocalSearchPage
+  localSearch(
+    query: String!
+    source: LocalSearchSource!
+    page: Int = 1
+    pageSize: Int = 12
+  ): LocalSearchPage
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/logging.graphql", Input: `extend type Query {
@@ -36192,6 +36339,589 @@ func (ec *executionContext) fieldContext_LocalSearchItem_id(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _LocalSearchItem_identities(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_identities(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Identities, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_identities(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_code(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_code(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Code, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_code(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_date(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_date(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Date, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_date(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_performers(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_performers(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Performers, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_performers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_taskHref(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_taskHref(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TaskHref, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_taskHref(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_torrentName(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_torrentName(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TorrentName, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_torrentName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_associationConflict(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_associationConflict(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.AssociationConflict, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_associationConflict(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_torrentHref(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_torrentHref(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TorrentHref, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_torrentHref(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_stashHref(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_stashHref(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashHref, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_stashHref(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_reviewKey(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_reviewKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewKey, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_reviewKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_reviewStatus(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_reviewStatus(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReviewStatus, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_reviewStatus(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_upcomingKey(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_upcomingKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UpcomingKey, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_upcomingKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_upcomingState(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_upcomingState(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UpcomingState, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_upcomingState(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchItem_subscribed(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchItem_subscribed(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Subscribed, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchItem_subscribed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchItem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _LocalSearchItem_title(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchItem) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_LocalSearchItem_title(ctx, field)
 	if err != nil {
@@ -36625,6 +37355,34 @@ func (ec *executionContext) fieldContext_LocalSearchPage_items(_ context.Context
 			switch field.Name {
 			case "id":
 				return ec.fieldContext_LocalSearchItem_id(ctx, field)
+			case "identities":
+				return ec.fieldContext_LocalSearchItem_identities(ctx, field)
+			case "code":
+				return ec.fieldContext_LocalSearchItem_code(ctx, field)
+			case "date":
+				return ec.fieldContext_LocalSearchItem_date(ctx, field)
+			case "performers":
+				return ec.fieldContext_LocalSearchItem_performers(ctx, field)
+			case "taskHref":
+				return ec.fieldContext_LocalSearchItem_taskHref(ctx, field)
+			case "torrentName":
+				return ec.fieldContext_LocalSearchItem_torrentName(ctx, field)
+			case "associationConflict":
+				return ec.fieldContext_LocalSearchItem_associationConflict(ctx, field)
+			case "torrentHref":
+				return ec.fieldContext_LocalSearchItem_torrentHref(ctx, field)
+			case "stashHref":
+				return ec.fieldContext_LocalSearchItem_stashHref(ctx, field)
+			case "reviewKey":
+				return ec.fieldContext_LocalSearchItem_reviewKey(ctx, field)
+			case "reviewStatus":
+				return ec.fieldContext_LocalSearchItem_reviewStatus(ctx, field)
+			case "upcomingKey":
+				return ec.fieldContext_LocalSearchItem_upcomingKey(ctx, field)
+			case "upcomingState":
+				return ec.fieldContext_LocalSearchItem_upcomingState(ctx, field)
+			case "subscribed":
+				return ec.fieldContext_LocalSearchItem_subscribed(ctx, field)
 			case "title":
 				return ec.fieldContext_LocalSearchItem_title(ctx, field)
 			case "detail":
@@ -36643,6 +37401,50 @@ func (ec *executionContext) fieldContext_LocalSearchPage_items(_ context.Context
 				return ec.fieldContext_LocalSearchItem_task(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type LocalSearchItem", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _LocalSearchPage_issues(ctx context.Context, field graphql.CollectedField, obj *model.LocalSearchPage) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_LocalSearchPage_issues(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Issues, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_LocalSearchPage_issues(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "LocalSearchPage",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -49471,6 +50273,8 @@ func (ec *executionContext) fieldContext_Query_localSearch(ctx context.Context, 
 			switch field.Name {
 			case "items":
 				return ec.fieldContext_LocalSearchPage_items(ctx, field)
+			case "issues":
+				return ec.fieldContext_LocalSearchPage_issues(ctx, field)
 			case "total":
 				return ec.fieldContext_LocalSearchPage_total(ctx, field)
 			case "page":
@@ -88257,6 +89061,43 @@ func (ec *executionContext) _LocalSearchItem(ctx context.Context, sel ast.Select
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "identities":
+			out.Values[i] = ec._LocalSearchItem_identities(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "code":
+			out.Values[i] = ec._LocalSearchItem_code(ctx, field, obj)
+		case "date":
+			out.Values[i] = ec._LocalSearchItem_date(ctx, field, obj)
+		case "performers":
+			out.Values[i] = ec._LocalSearchItem_performers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "taskHref":
+			out.Values[i] = ec._LocalSearchItem_taskHref(ctx, field, obj)
+		case "torrentName":
+			out.Values[i] = ec._LocalSearchItem_torrentName(ctx, field, obj)
+		case "associationConflict":
+			out.Values[i] = ec._LocalSearchItem_associationConflict(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "torrentHref":
+			out.Values[i] = ec._LocalSearchItem_torrentHref(ctx, field, obj)
+		case "stashHref":
+			out.Values[i] = ec._LocalSearchItem_stashHref(ctx, field, obj)
+		case "reviewKey":
+			out.Values[i] = ec._LocalSearchItem_reviewKey(ctx, field, obj)
+		case "reviewStatus":
+			out.Values[i] = ec._LocalSearchItem_reviewStatus(ctx, field, obj)
+		case "upcomingKey":
+			out.Values[i] = ec._LocalSearchItem_upcomingKey(ctx, field, obj)
+		case "upcomingState":
+			out.Values[i] = ec._LocalSearchItem_upcomingState(ctx, field, obj)
+		case "subscribed":
+			out.Values[i] = ec._LocalSearchItem_subscribed(ctx, field, obj)
 		case "title":
 			out.Values[i] = ec._LocalSearchItem_title(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -88321,6 +89162,11 @@ func (ec *executionContext) _LocalSearchPage(ctx context.Context, sel ast.Select
 			out.Values[i] = graphql.MarshalString("LocalSearchPage")
 		case "items":
 			out.Values[i] = ec._LocalSearchPage_items(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "issues":
+			out.Values[i] = ec._LocalSearchPage_issues(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

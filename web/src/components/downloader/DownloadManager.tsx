@@ -41,7 +41,7 @@ function Manager({ initialHash, taskId, onCountChange, embedded, task, onCopy }:
   const [confirmed,setConfirmed]=useState<Overview|null>(null);
   useEffect(()=>{if(data?.downloader && !error && !fetching) setConfirmed(data.downloader);},[data,error,fetching]);
   const snapshot = fetching ? null : (error ? confirmed : data?.downloader) ?? confirmed;
-  const torrents = snapshot?.torrents.filter(torrent => initialHash ? torrent.present && torrent.hash === initialHash : taskId || torrent.present) ?? [];
+  const torrents = snapshot?.torrents.filter(torrent => taskId || torrent.present) ?? [];
   useEffect(() => { if (!fetching && snapshot && offset > 0 && offset >= snapshot.total) setOffset(Math.max(0, Math.floor((snapshot.total - 1) / 30) * 30)); }, [fetching, snapshot, offset]);
   useEffect(() => { if (!taskId && snapshot) onCountChange?.(snapshot.total); }, [onCountChange, snapshot?.total, taskId]);
   const observationAvailable=Boolean(snapshot && snapshot.connected && !snapshot.stale && !error);
@@ -65,7 +65,7 @@ function Manager({ initialHash, taskId, onCountChange, embedded, task, onCopy }:
   const refreshButton = <button type="button" className={`icon-button${pending === "refresh" ? " data-loading" : ""}`} title={t("downloader.refresh")} aria-label={t("downloader.refresh")} aria-busy={pending === "refresh"} disabled={Boolean(pending) || fetching} onClick={() => void refresh()}><FontAwesomeIcon icon={faRotate} aria-hidden="true" /></button>;
   const savedInformation=embedded?<><TorrentIdentity task={task} onCopy={onCopy}/><TorrentInformation task={task} onCopy={onCopy}/></>:null;
   return <section className={`download-manager${embedded ? " download-manager--embedded" : ""}`} aria-label={t(taskId ? "downloader.taskTitle" : "downloader.title")}>
-    {initialHash ? <div className="download-manager__toolbar">{refreshButton}</div> : taskId ? <div className="download-manager__toolbar task-torrent-heading">{embedded?<h3>{t("fileList.title")}</h3>:<h4>{t("downloader.taskTitle")}</h4>}{embedded && torrents.length===1?<span className={`status-chip ${torrents[0].needsAttention?"tone-danger":"tone-neutral"}`}>{qbittorrentStateLabel(torrents[0].state,t)}</span>:null}{refreshButton}</div> : <div className="download-manager__toolbar download-manager__filters">
+    {taskId ? <div className="download-manager__toolbar task-torrent-heading">{embedded?<h3>{t("fileList.title")}</h3>:<h4>{t("downloader.taskTitle")}</h4>}{embedded && torrents.length===1?<span className={`status-chip ${torrents[0].needsAttention?"tone-danger":"tone-neutral"}`}>{qbittorrentStateLabel(torrents[0].state,t)}</span>:null}{refreshButton}</div> : <div className="download-manager__toolbar download-manager__filters">
       <input type="search" aria-label={t("downloader.search")} placeholder={t("downloader.search")} value={search} onChange={event => { setSearch(event.target.value); setOffset(0); }} />
       <label><input type="checkbox" checked={attentionOnly} onChange={event => { setAttentionOnly(event.target.checked); setOffset(0); }} />{t("downloader.attention", { count: snapshot?.attentionCount ?? 0 })}</label>
       {refreshButton}
