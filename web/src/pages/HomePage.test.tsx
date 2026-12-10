@@ -5,7 +5,6 @@ import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n/i18n";
 import { HomePage, type HomePageProps } from "./HomePage";
-import { TaskDeletePolicy } from "../graphql/generated/graphql";
 import type { DashboardTask } from "../utils";
 
 const baseTask = { id: "task-1", source: "MANUAL", code: "DEMO-101", stage: "DOWNLOADING", stageStatus: "RUNNING", progress: .62, files: [], stashSceneIds: [], createdAt: "2026-10-22T12:00:00Z", updatedAt: "2026-10-22T12:00:00Z" } as unknown as DashboardTask;
@@ -195,7 +194,7 @@ it("shows latest actor check issues beside the subscription total", () => {
 
 describe("Home Stash overview", () => {
   const status = { stash: { configured: true, ready: true }, qbittorrent: { configured: true, ready: true }, ingest: { configured: true }, stashStats: { version: "0.28.0", sceneCount: 1234, pendingMojiScanCount: 2, okAt: "2026-11-14T00:00:00Z", lastError: null } } satisfies NonNullable<HomePageProps["runtimeStatus"]>;
-  const settings = { system: { taskDeletePolicy: TaskDeletePolicy.KeepOnly }, stash: { url: "http://stash.invalid" } } satisfies NonNullable<HomePageProps["runtimeSettings"]>;
+  const settings = { stash: { url: "http://stash.invalid" } } satisfies NonNullable<HomePageProps["runtimeSettings"]>;
 
   it("shows only Stash metrics with connection settings and a safe external link", () => {
     setup({ runtimeStatus: status, runtimeSettings: settings });

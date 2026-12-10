@@ -64,9 +64,12 @@ actor controls share visibility-aware polling, every two seconds while checks
 are active and every ten seconds while idle. Actor controls query scoped
 reservations rather than Home history.
 
-Home task details use the `task` URL parameter, with `resolve=1` for manual source
-selection and `files=1` for direct file confirmation. The drawer keeps Home
-mounted. The task-center `workbench=1` entry
+Task details use the same application-level window on every page, with the
+`task` URL parameter, `resolve=1` for manual source selection and `files=1` for
+direct file confirmation. Retry, torrent reselection, deletion confirmation and
+file operations have the same availability from Home and all other entry points.
+The window keeps the source page mounted; closing it preserves the original
+filters and search state. The task-center `workbench=1` entry
 waits for its task snapshot before constructing a review session and pauses on
 successful results until the user continues. Closing a Home-origin review
 returns to Home. The completion metric links to the task list with

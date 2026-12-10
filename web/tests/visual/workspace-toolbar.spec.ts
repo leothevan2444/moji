@@ -106,3 +106,22 @@ for (const path of ["/tasks", "/performers", "/performers/toolbar-actor"]) {
     }
   });
 }
+
+for (const path of ["/tasks", "/performers", "/performers/toolbar-actor"]) {
+  test(`${path} preserves IME composition until committed`, async ({ page }) => {
+    await page.goto(path);
+    const search = page.locator('.workspace-toolbar__panel.is-active .workspace-toolbar__row').first().getByRole("searchbox");
+    await expect(search).toBeVisible();
+    await search.dispatchEvent("compositionstart", { data: "" });
+    await search.fill("zhong ");
+    await expect(search).toHaveValue("zhong ");
+    expect(new URL(page.url()).searchParams.has(path.includes("toolbar-actor") ? "sceneQ" : "q")).toBe(false);
+    await search.fill("中文");
+    await search.dispatchEvent("compositionend", { data: "中文" });
+    await expect(search).toHaveValue("中文");
+    await expect.poll(() => new URL(page.url()).searchParams.get(path.includes("toolbar-actor") ? "sceneQ" : "q")).toBe("中文");
+    await expect(search).toBeFocused();
+    await search.fill("");
+    await expect.poll(() => new URL(page.url()).searchParams.has(path.includes("toolbar-actor") ? "sceneQ" : "q")).toBe(false);
+  });
+}

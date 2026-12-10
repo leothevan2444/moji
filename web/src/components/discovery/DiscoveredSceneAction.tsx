@@ -1,3 +1,4 @@
+import { taskHref } from "../tasks/taskLocation";
 import { useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -68,8 +69,8 @@ export function DiscoveredSceneAction({
       return (
         <Link
           className="status-chip performer-scene-card__business-state tone-info"
-          to={`/tasks/${encodeURIComponent(scene.taskId)}`}
-          state={{ backgroundLocation: location }}
+          to={taskHref(location, scene.taskId)}
+          preventScrollReset
         >
           <FontAwesomeIcon icon={faArrowRight} />
           {t("trending.viewTask")}
@@ -164,8 +165,8 @@ export function DiscoveredSceneAction({
     return (
       <Link
         className="trending-card__action"
-        to={`/tasks/${encodeURIComponent(scene.taskId)}`}
-        state={{ backgroundLocation: location }}
+        to={taskHref(location, scene.taskId)}
+          preventScrollReset
         aria-label={t("trending.viewTask")}
         title={t("trending.viewTask")}
       >

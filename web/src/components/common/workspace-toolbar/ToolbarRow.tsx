@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActionControl, FilterControl } from "./ToolbarControls";
+import { ToolbarSearch } from "./ToolbarSearch";
 import { ToolbarOverflow } from "./ToolbarOverflow";
 import type { ToolbarContent } from "./types";
 
@@ -98,7 +99,9 @@ export function ToolbarRow({ search, filters = [], actions, summary, active, onH
     const hidden = (kind: "action" | "filter", control: string) => !measuring && plan[kind === "action" ? "actions" : "filters"].includes(control);
     return <>
       {summary ? <span data-kind="summary" className="workspace-toolbar__summary" role={measuring ? undefined : "status"} title={measuring ? undefined : summary}>{summary}</span> : null}
-      {search ? <input type="search" data-kind="search" className="workspace-toolbar__search" aria-label={measuring ? undefined : search.label} placeholder={search.label} value={search.value} disabled={measuring} onChange={measuring ? undefined : event => search.onChange(event.target.value)} /> : null}
+      {search ? measuring
+        ? <input type="search" data-kind="search" className="workspace-toolbar__search" placeholder={search.label} value={search.value} disabled readOnly />
+        : <ToolbarSearch {...search} /> : null}
       {filters.map(filter => <span key={filter.id} className={`workspace-toolbar__filter-slot${filter.accessory ? " workspace-toolbar__filter-slot--compound" : ""}`} data-kind="filter" data-control={filter.id} style={{ display: hidden("filter", filter.id) ? "none" : undefined }}><FilterControl filter={filter} measuring={measuring} /></span>)}
       {actions.map(action => <span key={action.id} data-kind="action" data-control={action.id} data-priority={action.primary ? "1" : "0"} style={{ display: hidden("action", action.id) ? "none" : undefined }}><ActionControl action={action} measuring={measuring} /></span>)}
       {measuring ? <span data-kind="more" className="ghost-button workspace-toolbar__more workspace-toolbar__action"><FontAwesomeIcon icon={workspaceToolbarIcons.more} /></span> : overflowing ? <button ref={more} type="button" data-kind="more" className="ghost-button workspace-toolbar__more workspace-toolbar__action" aria-label={t("workspaceToolbar.more")} title={t("workspaceToolbar.more")} aria-expanded={open} aria-haspopup="dialog" aria-controls={open ? id : undefined} onClick={() => setOpen(value => !value)}><FontAwesomeIcon icon={workspaceToolbarIcons.more} aria-hidden="true" /></button> : null}

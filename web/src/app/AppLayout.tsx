@@ -7,7 +7,7 @@ import { useLocale } from "../i18n/LocaleProvider";
 import type { LocalePreference } from "../i18n/locales";
 import { useInterfaceSettings } from "../hooks/useInterfaceSettings";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Outlet, useLocation, useSearchParams } from "react-router";
+import { Outlet, useLocation, useSearchParams, useNavigate } from "react-router";
 import { Drawer } from "../components/layout/Drawer";
 import { Header } from "../components/layout/Header";
 import { ToastStack } from "../components/layout/ToastStack";
@@ -16,6 +16,9 @@ import { useToast } from "../hooks/useToast";
 import type { HelpTopicId } from "../help/types";
 import { useTranslation } from "react-i18next";
 import { TaskEventBridge } from "../components/events/TaskEventBridge";
+
+import { readTaskWindow, taskHref, closeTaskHref } from "../components/tasks/taskLocation";
+const TaskDetailWindow = lazy(() => import("../components/tasks/TaskDetailWindow").then(module => ({ default: module.TaskDetailWindow })));
 
 const ReleaseReviewWorkbench = lazy(() => import("../components/reviews/ReleaseReviewWorkbench").then(module => ({ default: module.ReleaseReviewWorkbench })));
 
@@ -36,6 +39,9 @@ export interface AppOutletContext {
 
 export function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const taskWindow = readTaskWindow(location);
+  const closeTask = () => navigate(closeTaskHref(location), { replace: true, preventScrollReset: true });
   const [params, setParams] = useSearchParams();
   const closeReview = () => setParams(current => closeReviewParams(current), { replace: true, preventScrollReset: true });
   const { t, i18n } = useTranslation();
@@ -84,6 +90,10 @@ export function AppLayout() {
         </Drawer>
       ) : null}
       {params.get("review") === "1" ? createPortal(<Suspense fallback={<Drawer visibleDrawer="discovery" closing={false} title={t("releaseReview.title")} onClose={closeReview}><LoadingIndicator label={t("common.loading")} /></Drawer>}><ReleaseReviewWorkbench pushToast={pushToast} onClose={closeReview} /></Suspense>, document.body) : null}
+      {taskWindow ? <Suspense fallback={createPortal(<Drawer visibleDrawer="task" closing={false} title={t("taskRoute.details")} onClose={closeTask}><LoadingIndicator label={t("common.loading")} /></Drawer>, document.body)}>
+        <TaskDetailWindow key={taskWindow.id} {...taskWindow} pushToast={pushToast} copyText={copyText}
+          onClose={closeTask} onModeChange={mode => navigate(taskHref(location, taskWindow.id, mode), { replace: true, preventScrollReset: true })} />
+      </Suspense> : null}
     </div>
   );
 }

@@ -93,7 +93,7 @@ test("resource selection waits for film confirmation, preserves the resource, an
     path: info.outputPath("film-resource-confirmation.png"),
   });
   await create.click();
-  await expect(page).toHaveURL(/\/tasks\/confirmed-task/);
+  await expect(page).toHaveURL(/[?&]task=confirmed-task(?:&|$)/);
   expect(creations).toHaveLength(1);
   expect(creations[0]).toMatchObject({
     endpoint: film.endpoint,

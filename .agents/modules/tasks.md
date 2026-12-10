@@ -22,6 +22,8 @@
 
 新任务不能改变已有任务的影片身份。番号、影片关联和种子身份最终校验归 runtime 与核心库；调用方预检不能代替提交校验。GraphQL 可以直接读取和操作已有任务，但不能绕过 taskflow 创建。
 
+常规任务详情统一使用全局 TaskDetailWindow，在任意入口原地查看和执行相同操作；窗口、URL 及交互契约见 [Web 模块](web.md#home-与任务交互)。任务处理台仍保留专用顺序处理流程，不替换为普通详情。
+
 ## 执行与恢复
 
 阶段为 `SOURCING → DOWNLOADING → PENDING_INGEST → TRANSFERRING → SCANNING → COMPLETED`，配合 `PENDING/RUNNING/BLOCKED/DONE`；SCANNING 包含生成、识别与验证。下载 100% 不表示入库完成。

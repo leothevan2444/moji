@@ -241,7 +241,7 @@ describe("download management", () => {
     const row=screen.getByRole("row",{name:/ABCD-123/});
     const cells=within(row).getAllByRole("cell");
     expect(within(cells[0]).queryByRole("link")).toBeNull();
-    expect(within(cells[1]).getByRole("link").getAttribute("href")).toBe("/tasks/task");
+    expect(within(cells[1]).getByRole("link").getAttribute("href")).toBe("/?task=task");
     expect(screen.getByRole("row",{name:/Independent/})).toBeTruthy();
     expect(screen.queryByText("Absent")).toBeNull();
   });

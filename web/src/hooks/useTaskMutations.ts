@@ -15,13 +15,8 @@ import {
   type RetryTasksDocumentMutationVariables,
 } from "../graphql/generated/graphql";
 
-/**
- * Hook bundling all dashboard-level queries and the mutations that mutate
- * task state (add torrent, sync downloads and advance ingest).
- */
+/** Task mutations shared by detail windows and list/batch actions. */
 export function useTaskMutations() {
-
-
   const [{ fetching: deletingTask }, deleteTask] = useMutation<
     DeleteTaskDocumentMutation,
     DeleteTaskDocumentMutationVariables
@@ -36,7 +31,6 @@ export function useTaskMutations() {
 
   const [{ fetching: retryingTasks }, retryTasks] = useMutation<RetryTasksDocumentMutation, RetryTasksDocumentMutationVariables>(RetryTasksDocumentDocument);
   const [{ fetching: deletingTasks }, deleteTasks] = useMutation<DeleteTasksDocumentMutation, DeleteTasksDocumentMutationVariables>(DeleteTasksDocumentDocument);
-
 
   return {
     deleteTask,

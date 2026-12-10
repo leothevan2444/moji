@@ -145,7 +145,9 @@ alone does not create tasks. See [task creation](docs/task-creation.md).
 Tasks show persisted progress through sourcing, downloading, file preparation and
 Stash ingest. Download completion alone is not library completion. Tasks that
 need a resource choice, file selection or error resolution remain available for
-manual action; retries continue through the same task workflow.
+manual action; retries continue through the same task workflow. All task entry
+points open the same detail window, with the same state-dependent operations;
+viewing or managing a task does not require switching to the task center.
 
 Download review is a separate window accessible from Home and performer views.
 Users can approve, decline or reconsider movies and explicitly retry approved

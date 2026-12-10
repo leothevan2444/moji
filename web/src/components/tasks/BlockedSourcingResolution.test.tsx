@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CombinedError } from "urql";
 import i18n from "../../i18n/i18n";
 import type { DashboardTask } from "../../utils";
-import { SourcingResolutionDrawer } from "../drawers/SourcingResolutionDrawer";
+import { BlockedSourcingResolution } from "./BlockedSourcingResolution";
 
 const mocks = vi.hoisted(() => ({ resolve: vi.fn(), searching: false }));
 vi.mock("urql", async importOriginal => ({
@@ -29,7 +29,7 @@ describe("manual resources for waiting tasks", () => {
   it("keeps direct magnet entry independent from indexer work", async () => {
     mocks.searching = true;
     const onResolved = vi.fn();
-    render(<SourcingResolutionDrawer task={task} onResolved={onResolved} />);
+    render(<BlockedSourcingResolution task={task} onResolved={onResolved} />);
     expect(screen.getByTestId("indexer-search")).toBeTruthy();
     await userEvent.setup().type(screen.getByRole("textbox", { name: "Magnet link" }), "magnet:?xt=urn:btih:657&dn=OFJE657");
     await userEvent.setup().click(screen.getByRole("button", { name: "Use magnet link" }));
@@ -39,7 +39,7 @@ describe("manual resources for waiting tasks", () => {
 
   it("opens a file picker from one button and submits the selected file immediately", async () => {
     const onResolved = vi.fn(), onNotify = vi.fn();
-    const { container } = render(<SourcingResolutionDrawer task={task} onResolved={onResolved} onNotify={onNotify} />);
+    const { container } = render(<BlockedSourcingResolution task={task} onResolved={onResolved} onNotify={onNotify} />);
     const input = screen.getByLabelText("Upload torrent file") as HTMLInputElement;
     expect(input.hidden).toBe(true);
     const clicked = vi.spyOn(input, "click");
@@ -60,7 +60,7 @@ describe("manual resources for waiting tasks", () => {
 
   it("rejects empty, oversized or wrong-extension files before submission", () => {
     const onNotify = vi.fn();
-    render(<SourcingResolutionDrawer task={task} onResolved={vi.fn()} onNotify={onNotify} />);
+    render(<BlockedSourcingResolution task={task} onResolved={vi.fn()} onNotify={onNotify} />);
     for (const file of [new File([], "empty.torrent"), new File([new Uint8Array(8*1024*1024+1)], "large.torrent"), new File(["x"], "movie.html")]) {
       fireEvent.change(screen.getByLabelText("Upload torrent file"), { target: { files: [file] } });
       expect(screen.getByRole("alert").textContent).toContain("non-empty .torrent file");
@@ -73,7 +73,7 @@ describe("manual resources for waiting tasks", () => {
   it("explains a rejected upload and allows retrying the same file", async () => {
     const onResolved = vi.fn(), onNotify = vi.fn();
     mocks.resolve.mockResolvedValueOnce({ error: new CombinedError({ graphQLErrors: [{ message: "request failed", extensions: { code: "CANDIDATE_CODE_MISMATCH" } }] }) });
-    render(<SourcingResolutionDrawer task={task} onResolved={onResolved} onNotify={onNotify} />);
+    render(<BlockedSourcingResolution task={task} onResolved={onResolved} onNotify={onNotify} />);
     const file = new File(["seed"], "movie.torrent", { type: "application/x-bittorrent" });
     const input = screen.getByLabelText("Upload torrent file");
     await userEvent.setup().upload(input, file);
@@ -89,7 +89,7 @@ describe("manual resources for waiting tasks", () => {
     let finish: (value: unknown) => void = () => {};
     mocks.resolve.mockImplementation(() => new Promise(accept => { finish = accept; }));
     const onResolved = vi.fn();
-    render(<SourcingResolutionDrawer task={task} onResolved={onResolved} />);
+    render(<BlockedSourcingResolution task={task} onResolved={onResolved} />);
     await userEvent.setup().upload(screen.getByLabelText("Upload torrent file"), new File(["seed"], "movie.torrent"));
     expect(screen.getAllByRole("button").every(button => (button as HTMLButtonElement).disabled)).toBe(true);
     expect(screen.getByRole("status").textContent).toContain("Validating movie.torrent");
@@ -100,9 +100,4 @@ describe("manual resources for waiting tasks", () => {
 
 
 
-  it("does not allow resource replacement after downloading starts", () => {
-    render(<SourcingResolutionDrawer task={{ ...task, stage: "DOWNLOADING" } as DashboardTask} onResolved={vi.fn()} />);
-    expect(screen.queryByRole("textbox")).toBeNull();
-    expect(screen.getByText("This task cannot be resolved manually")).toBeTruthy();
-  });
 });

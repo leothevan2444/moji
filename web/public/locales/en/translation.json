@@ -1460,7 +1460,6 @@
     "configure": "Configure",
     "setupTitle": "Finish setup to start processing",
     "setupDetail": "Connect the three services and configure delivery paths to advance tasks automatically.",
-    "openTaskCenter": "View in task center",
     "recentFilter": "Completed in the last 24 hours",
     "clearRecentFilter": "Show all time",
     "refreshFailed": "Sync failed. Showing the last available data",
@@ -2045,8 +2044,6 @@
     }
   },
   "taskUi": {
-    "noneSelected": "No task selected",
-    "noneSelectedDetail": "Select a task card to see its details and actions here.",
     "cannotResolve": "This task cannot be resolved manually",
     "cannotResolveDetail": "The task may have left resource waiting or blocked sourcing. Close this panel and refresh the list.",
     "resolution": {

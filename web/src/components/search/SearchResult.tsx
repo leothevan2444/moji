@@ -1,3 +1,4 @@
+import { taskHref } from "../tasks/taskLocation";
 import {
   useRef,
   type ReactNode,
@@ -267,21 +268,8 @@ function SearchDestination({
   children: ReactNode;
 }) {
   const location = useLocation();
-  // Home already owns a task drawer. Keep its search window and page mounted
-  // instead of navigating to the task workbench beneath the drawer.
-  const task =
-    !external && location.pathname === "/"
-      ? /^\/tasks\/([^/?#]+)$/.exec(href)
-      : null;
-  let destination = href;
-  if (task) {
-    const params = new URLSearchParams(location.search);
-    params.set("task", decodeURIComponent(task[1]));
-    params.delete("check");
-    params.delete("resolve");
-    params.delete("files");
-    destination = `${location.pathname}?${params}`;
-  }
+  const task = !external ? /^\/tasks\/([^/?#]+)$/.exec(href) : null;
+  const destination = task ? taskHref(location, decodeURIComponent(task[1])) : href;
   return (
     <Link
       data-search-action

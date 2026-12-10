@@ -1,6 +1,7 @@
+import { taskHref } from "../tasks/taskLocation";
 import { TorrentActions, torrentActionUnavailableReason } from "./TorrentActions";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { TorrentAction } from "../../graphql/generated/graphql";
 import { formatBytesRate } from "../../utils/formatters";
@@ -21,6 +22,7 @@ export function TorrentTable({ initialExpandedHash, torrents, disabled, pending,
 function TorrentRow({ initiallyExpanded, torrent, disabled, pending, onAction }: { initiallyExpanded: boolean; torrent: Torrent; disabled: boolean; pending: boolean; onAction: OnAction }) {
   const { t } = useTranslation();
   const detailId = useId();
+  const location = useLocation();
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [confirm, setConfirm] = useState<TorrentAction | null>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
@@ -30,7 +32,7 @@ function TorrentRow({ initiallyExpanded, torrent, disabled, pending, onAction }:
   return <Fragment>
     <tr className={`torrent-row${torrent.needsAttention ? " torrent-row--attention" : ""}`}>
       <td className="torrent-cell--name" data-label={t("downloader.torrent")}><button type="button" className="home-task-title torrent-name" title={torrent.name || torrent.hash} aria-expanded={expanded} aria-controls={detailId} onClick={() => setExpanded(!expanded)}>{torrent.name || torrent.hash}</button></td>
-      <td className="torrent-cell--tasks" data-label={t("downloader.linkedTasks")}>{torrent.associationConflict ? <span className="tone-danger">{t("downloader.associationConflict")}</span> : torrent.taskId ? <Link to={`/tasks/${encodeURIComponent(torrent.taskId)}`}>{torrent.taskCode || torrent.taskId}</Link> : <span className="home-muted" title={t("downloader.unmanaged")}>—</span>}</td>
+      <td className="torrent-cell--tasks" data-label={t("downloader.linkedTasks")}>{torrent.associationConflict ? <span className="tone-danger">{t("downloader.associationConflict")}</span> : torrent.taskId ? <Link to={taskHref(location, torrent.taskId)} preventScrollReset>{torrent.taskCode || torrent.taskId}</Link> : <span className="home-muted" title={t("downloader.unmanaged")}>—</span>}</td>
       <td className="torrent-cell--state" data-label={t("downloader.stateProgress")}>{torrent.managementTagMissing ? <span className="tone-danger" title={t("downloader.managementTagMissingHint")}>{t("downloader.managementTagMissing")}</span> : null}<div className="torrent-state"><span className={torrent.needsAttention ? "tone-danger" : "home-muted"} title={stateLabel}>{stateLabel}</span><span>{progress}%</span></div><div className="home-progress" role="progressbar" aria-label={t("downloader.progress")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><span style={{width: `${progress}%`}} /></div></td>
       <td className="torrent-cell--speed" data-label={t("downloader.transferSpeeds")}><span title={t("downloader.download")}><span aria-hidden="true">↓ </span><span className="sr-only">{t("downloader.download")} </span>{formatBytesRate(torrent.downloadSpeed)}</span><span title={t("downloader.upload")}><span aria-hidden="true">↑ </span><span className="sr-only">{t("downloader.upload")} </span>{formatBytesRate(torrent.uploadSpeed)}</span></td>
       <td className="torrent-cell--ratio" data-label={t("downloader.ratio")}>{torrent.ratio.toFixed(2)}</td>

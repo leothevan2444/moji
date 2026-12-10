@@ -125,7 +125,7 @@ for (const [name, url] of [
       await confirm
         .getByRole("button", { name: "Create task", exact: true })
         .click();
-      await expect(page).toHaveURL(/tasks\/confirmed-task/);
+      await expect(page).toHaveURL(/[?&]task=confirmed-task(?:&|$)/);
       expect(creations).toBe(1);
       await page
         .getByRole("dialog", { name: film.code, exact: true })
@@ -189,7 +189,7 @@ test("an existing task in remote results returns to the same Home overlay", asyn
     .nth(1)
     .getByRole("link", { name: "View task" })
     .click();
-  await expect(page).toHaveURL(/tasks\/MOJI-101/);
+  await expect(page).toHaveURL(/[?&]task=MOJI-101(?:&|$)/);
   const task = page.getByRole("dialog", { name: "MOJI-101", exact: true });
   await task.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(

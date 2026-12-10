@@ -181,7 +181,7 @@ test("discovery focuses on trending and carries film identity into creation", as
       .getByRole("button", { name: "In library", exact: true }),
   ).toBeVisible();
   await expect(
-    page.locator('.trending-card__action[href="/tasks/library-task"]'),
+    page.locator('.trending-card__action[href*="task=library-task"]'),
   ).toHaveCount(0);
   expect(
     requests.some((r) =>
@@ -189,7 +189,7 @@ test("discovery focuses on trending and carries film identity into creation", as
     ),
   ).toBe(false);
   await expect(
-    page.locator('.trending-card__action[href="/tasks/existing-task"]'),
+    page.locator('.trending-card__action[href*="task=existing-task"]'),
   ).toBeVisible();
   expect(
     await page.evaluate(
@@ -217,7 +217,7 @@ test("discovery focuses on trending and carries film identity into creation", as
   await dialog
     .getByRole("button", { name: "Create task", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tasks\/trending-task/);
+  await expect(page).toHaveURL(/[?&]task=trending-task(?:&|$)/);
   const creation = requests.find((r) => r.operationName === "CreateFilmTask")
     .variables.input;
   expect(creation).toMatchObject({
@@ -355,7 +355,7 @@ test("a searched film uses the same confirmation without creating early", async 
   await dialog
     .getByRole("button", { name: "Create task", exact: true })
     .click();
-  await expect(page).toHaveURL(/\/tasks\/trending-task/);
+  await expect(page).toHaveURL(/[?&]task=trending-task(?:&|$)/);
   expect(mutations).toEqual(["CreateFilmTask"]);
 });
 
@@ -817,7 +817,7 @@ test("StashBox search actions reflect library, task, release and review state", 
   ).toBeVisible();
   await expect(
     cards.nth(1).getByRole("link", { name: "View task", exact: true }),
-  ).toHaveAttribute("href", "/tasks/existing-task");
+  ).toHaveAttribute("href", "/discover?q=STATE-TEST&task=existing-task");
   await expect(
     cards.nth(2).getByRole("button", { name: "Download", exact: true }),
   ).toHaveCount(0);

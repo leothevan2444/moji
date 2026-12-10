@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { matchRoutes } from "react-router";
 import { appRoutes } from "./routeConfig";
-import { taskCloseTarget } from "./routes/TasksRoute";
+import { queueCloseTarget } from "./routes/TasksRoute";
 
 describe("SPA route boundaries", () => {
   it("declares every business surface as a lazy child route", () => {
@@ -13,9 +13,9 @@ describe("SPA route boundaries", () => {
     expect(children.every((route) => typeof route.lazy === "function")).toBe(true);
   });
 
-  it("returns to the background URL when closing a deep-linked task drawer", () => {
-    expect(taskCloseTarget({ backgroundLocation: { pathname: "/discover", search: "?q=abc" } }, new URLSearchParams())).toBe("/discover?q=abc");
-    expect(taskCloseTarget(null, new URLSearchParams("status=failed"))).toBe("/tasks?status=failed");
+  it("returns to the background URL when closing the task processing queue", () => {
+    expect(queueCloseTarget({ backgroundLocation: { pathname: "/discover", search: "?q=abc" } }, new URLSearchParams())).toBe("/discover?q=abc");
+    expect(queueCloseTarget(null, new URLSearchParams("status=failed"))).toBe("/tasks?status=failed");
   });
 
   it.each([

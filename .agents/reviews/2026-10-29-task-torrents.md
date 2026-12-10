@@ -11,7 +11,7 @@ U-003/U-004 已完成：所有手动选种候选入口提供用途明确的链�
 - [共享候选展示](../../web/src/components/tasks/TorrentCandidateLinks.tsx)用于任务寻源处理（独立抽屉及处理台）和发现页。magnetUri 为磁力，link 为下载地址（兼容返回 magnet），details 为站点详情；只展示对应协议的原始地址，不从下载地址猜测详情地址。无可用链接明确提示，并禁止选用没有下载/磁力地址的候选。
 - HTTP(S) 链接按用户点击打开新页，使用 noopener/noreferrer 和 no-referrer，不预取、不展开原始下载 URL。拒绝相对地址、脚本协议和带 userinfo 的 URL。上游下载 URL 仍可能携带 Jackett API key 或站点 passkey，保持已有 GraphQL 的授权边界，不声称这些地址已匿名化；磁力使用本机协议处理程序。链接和提交按钮是独立交互元素。
 - [Jackett 解码](../../pkg/jackett/client.go)将未提供、null 或负数做种数统一为 -1，保留真实 0；沿用整数 API，两个手动入口均将负数显示为未知。此为索引器报告值，不是实时 qB 做种连接数。既有历史记录没有的观测无法追溯补造。
-- [TaskDetail](../../web/src/components/tasks/TaskDetail.tsx)将唯一的 DownloadManager 通过 TaskFiles 插槽置于静态种子信息与文件组之间，[TaskDrawer](../../web/src/components/drawers/TaskDrawer.tsx)不再额外渲染。内嵌模式不再套第二层卡片或回链当前任务；保留真实 qB 名称、官方状态、进度、刷新、详情、失联/缺失提示和危险操作确认。仍使用原有一组下载器查询与可见性轮询，独立文件选择抽屉不增加下载器查询。
+- [TaskDetail](../../web/src/components/tasks/TaskDetail.tsx)将唯一的 DownloadManager 通过 TaskFiles 插槽置于静态种子信息与文件组之间，[TaskDetailWindow](../../web/src/components/tasks/TaskDetailWindow.tsx)不再额外渲染。内嵌模式不再套第二层卡片或回链当前任务；保留真实 qB 名称、官方状态、进度、刷新、详情、失联/缺失提示和危险操作确认。仍使用原有一组下载器查询与可见性轮询，独立文件选择抽屉不增加下载器查询。
 - 发现页 Jackett 卡片改用自然高度及正常流的底部操作区；长标题两行截断并保留 title，避免原固定高度和绝对定位在移动端裁切、重叠新增链接。
 
 ## 验证

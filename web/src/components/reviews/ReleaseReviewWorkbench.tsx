@@ -1,3 +1,4 @@
+import { taskHref } from "../tasks/taskLocation";
 import { LoadingContent } from "../common/LoadingContent";
 import { useReviewSearchParams } from "./reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
@@ -253,18 +254,7 @@ export function ReleaseReviewWorkbench({
       running.current = false;
     }
   };
-  const openTask = (id: string) => {
-    const next = new URLSearchParams(location.search);
-    next.delete("review.film");
-    navigate(`/tasks/${encodeURIComponent(id)}`, {
-      state: {
-        backgroundLocation: {
-          ...location,
-          search: next.size ? `?${next}` : "",
-        },
-      },
-    });
-  };
+  const openTask = (id: string) => navigate(taskHref(location, id), { preventScrollReset: true });
   const pageControl = (position: "top" | "bottom") => (
     <Pagination
       label={t("releaseReview.title")}

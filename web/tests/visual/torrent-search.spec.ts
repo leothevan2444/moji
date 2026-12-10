@@ -184,7 +184,7 @@ test("candidate admission sends confirmed film and server identities only", asyn
   await dialog
     .getByRole("button", { name: "Create task", exact: true })
     .click();
-  await expect(page).toHaveURL(/tasks\/queued-candidate/);
+  await expect(page).toHaveURL(/[?&]task=queued-candidate(?:&|$)/);
   expect(queued).toHaveLength(1);
   expect(queued[0]).toMatchObject({
     endpoint: film.endpoint,

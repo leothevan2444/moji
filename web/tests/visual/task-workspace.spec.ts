@@ -36,7 +36,7 @@ test("bounds cards, preserves cross-page selection and keeps detail navigation o
   await expect(page.locator(".workspace-toolbar.is-selecting")).toContainText("25");
   await page.getByRole("button",{name:"Exit multi-select mode",exact:true}).click();
   await page.locator(".task-card__open").first().click();
-  await expect(page).toHaveURL(/\/tasks\/task-\d+\?page=2/);
+  await expect(page).toHaveURL(/\/tasks\?page=2&task=task-\d+/);
   await expect(page.locator(".task-detail-overview")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/tasks\?page=2/);

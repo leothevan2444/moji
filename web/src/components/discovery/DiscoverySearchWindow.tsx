@@ -1,3 +1,4 @@
+import { taskHref } from "../tasks/taskLocation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faRotateRight,
@@ -335,9 +336,7 @@ export function DiscoverySearchWindow({
           onClose={() => setConfirmResource(null)}
           onCreated={(id) => {
             setConfirmResource(null);
-            navigate(`/tasks/${encodeURIComponent(id)}`, {
-              state: { backgroundLocation: location },
-            });
+            navigate(taskHref(location, id), { preventScrollReset: true });
           }}
         />
       ) : null}

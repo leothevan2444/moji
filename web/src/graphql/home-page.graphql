@@ -1,6 +1,5 @@
 query HomePageDocument {
   settings {
-    system { taskDeletePolicy }
     stash {
       url
     }

@@ -22,15 +22,16 @@ interface TaskDetailProps {
   onDeleteTask: (taskId: string) => void;
   onRestartTask?: (taskId: string) => void;
   pendingRestart?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }
 
 export function TaskDetail({ task, pendingRetry, pendingDelete,
-  onCopy, onResolveTask, onRetryTask, onDeleteTask, onRestartTask, pendingRestart
+  onCopy, onResolveTask, onRetryTask, onDeleteTask, onRestartTask, pendingRestart, onBusyChange
 }: TaskDetailProps) {
   const { t } = useTranslation();
   const filesRef = useRef<HTMLDivElement>(null);
   const files = <div ref={filesRef} tabIndex={-1} className="task-detail-files">
-    <TaskFiles key={task.id} task={task} onCopy={onCopy}
+    <TaskFiles key={task.id} task={task} onCopy={onCopy} onBusyChange={onBusyChange}
       torrentControls={task.torrentHash?.trim() ? <DownloadManager key={task.id} taskId={task.id} task={task} onCopy={onCopy} embedded /> : undefined} />
   </div>;
 

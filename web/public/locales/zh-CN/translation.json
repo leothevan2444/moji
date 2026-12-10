@@ -1458,7 +1458,6 @@
     "configure": "去配置",
     "setupTitle": "完善设置，开始自动处理",
     "setupDetail": "连接三个依赖服务并配置入库路径。配置完成后，任务会自动推进。",
-    "openTaskCenter": "在任务中心查看",
     "recentFilter": "仅显示近 24 小时完成",
     "clearRecentFilter": "查看全部时间",
     "refreshFailed": "同步失败，正在显示上次的数据",
@@ -2040,8 +2039,6 @@
     }
   },
   "taskUi": {
-    "noneSelected": "还没有选中任务",
-    "noneSelectedDetail": "点击任务卡片后，这里会显示详细信息和操作。",
     "cannotResolve": "任务当前无法人工处理",
     "cannotResolveDetail": "任务可能已经离开等待资源或选种受阻阶段，请关闭后刷新任务列表。",
     "resolution": {

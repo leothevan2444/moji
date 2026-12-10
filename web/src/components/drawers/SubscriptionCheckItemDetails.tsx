@@ -1,3 +1,4 @@
+import { taskHref } from "../tasks/taskLocation";
 import { reviewHref } from "../reviews/reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { Link, useLocation } from "react-router";
@@ -46,7 +47,7 @@ export function SubscriptionCheckItemDetails({ item }: { item: Item }) {
         {result.errorCode ? <p>{t(`checkDetails.errors.${result.errorCode}`, { defaultValue: result.errorCode })}</p> : null}
         {result.error ? <details><summary>{t("checkDetails.technicalError")}</summary><p className="check-item-details__error">{result.error}</p><code>{result.errorCode}</code></details> : null}
         {result.nextRetryAt ? <p>{t("checkDetails.nextRetry", { time: formatDateTime(result.nextRetryAt) })}</p> : null}
-        {result.taskId ? <Link to={`/tasks/${encodeURIComponent(result.taskId)}`}>{t("checkDetails.openTask")}</Link> : result.reasonCode.endsWith("_review") ? <Link to={reviewHref(location, {film:result.key})}>{t("checkDetails.openFilm")}</Link> : null}
+        {result.taskId ? <Link to={taskHref(location, result.taskId)} preventScrollReset>{t("checkDetails.openTask")}</Link> : result.reasonCode.endsWith("_review") ? <Link to={reviewHref(location, {film:result.key})}>{t("checkDetails.openFilm")}</Link> : null}
       </li>)}</ul>
       {d.omittedResults ? <p>{t("checkDetails.omitted", { count: d.omittedResults })}</p> : null}
     </details> : null}
