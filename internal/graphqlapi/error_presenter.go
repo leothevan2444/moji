@@ -16,6 +16,7 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+	"github.com/leothevan2444/moji/internal/access"
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/downloader"
 	"github.com/leothevan2444/moji/internal/film"
@@ -58,11 +59,23 @@ func ConfigureGraphQLServer(server *handler.Server) {
 	server.SetErrorPresenter(ErrorPresenter)
 }
 
-func NewGraphQLServer(schema graphql.ExecutableSchema) *handler.Server {
+func NewGraphQLServer(schema graphql.ExecutableSchema, guards ...*access.Service) *handler.Server {
 	server := handler.New(schema)
+	checkOrigin := SameOriginWebSocketRequest
+	var init transport.WebsocketInitFunc
+	if len(guards) > 0 && guards[0] != nil {
+		guard := guards[0]
+		checkOrigin = guard.OriginAllowed
+		init = func(ctx context.Context, payload transport.InitPayload) (context.Context, *transport.InitPayload, error) {
+			next, err := guard.WebSocketContext(ctx, payload)
+			return next, nil, err
+		}
+	}
 	server.AddTransport(transport.Websocket{
+		InitFunc:              init,
+		InitTimeout:           10 * time.Second,
 		KeepAlivePingInterval: 10 * time.Second,
-		Upgrader:              websocket.Upgrader{CheckOrigin: SameOriginWebSocketRequest},
+		Upgrader:              websocket.Upgrader{CheckOrigin: checkOrigin},
 		ErrorFunc: func(_ context.Context, err error) {
 			slog.Warn("graphql websocket transport error", "error", err)
 		},
@@ -134,6 +147,8 @@ func classifyError(err error) string {
 		return code
 	}
 	switch {
+	case errors.Is(err, access.ErrKeyNotFound):
+		return "API_KEY_NOT_FOUND"
 	case errors.Is(err, config.ErrInvalidSettings):
 		return "SETTINGS_INVALID"
 	case errors.Is(err, downloader.ErrObservationPending):

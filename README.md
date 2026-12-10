@@ -12,6 +12,8 @@ it never writes directly to the Stash database.
 
 ## Current features
 
+- Optional account login and named external API keys, with configurable browser
+  origins for HTTP and WebSocket integrations. See [access settings](docs/settings.md#access-and-authentication).
 - Performer subscriptions, with automatic checks scheduled from recent release
   activity, manual checks, and check history.
 - Release policies for solo, group, compilation and VR movies. Movies requiring

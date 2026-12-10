@@ -41,9 +41,11 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        "/graphql": { target: apiTarget, ws: true },
-        "/healthz": apiTarget,
-        "/api": apiTarget
+        // Preserve the browser Host for Moji's same-origin account/session
+        // checks. Vite's string shorthand enables changeOrigin implicitly.
+        "/graphql": { target: apiTarget, ws: true, changeOrigin: false },
+        "/healthz": { target: apiTarget, changeOrigin: false },
+        "/api": { target: apiTarget, changeOrigin: false }
       }
     }
   };

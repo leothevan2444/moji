@@ -146,6 +146,25 @@ func (r *mutationResolver) RefreshStashPerformerScenes(ctx context.Context, id s
 	return performerScenePageToModel(page), nil
 }
 
+// PerformerSubscriptionStates is the resolver for the performerSubscriptionStates field.
+func (r *queryResolver) PerformerSubscriptionStates(ctx context.Context, ids []string) ([]*model.PerformerSubscriptionState, error) {
+	source, ok := r.PerformerSubscription.(interface {
+		PerformerSubscriptionStates(context.Context, []string) ([]subscription.PerformerSubscriptionState, error)
+	})
+	if !ok {
+		return nil, errors.New("subscription state service is not configured")
+	}
+	items, err := source.PerformerSubscriptionStates(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*model.PerformerSubscriptionState, 0, len(items))
+	for _, item := range items {
+		out = append(out, &model.PerformerSubscriptionState{PerformerID: item.PerformerID, Exists: item.Exists, Subscribed: item.Subscribed, LastCheckedAt: formatTimePointer(item.LastCheckedAt), NextCheckAt: formatTimePointer(item.NextCheckAt), PendingReviewCount: item.PendingReviewCount, Activity: activityToModel(item.Activity, item.PerformerID)})
+	}
+	return out, nil
+}
+
 // StashPerformers is the resolver for the stashPerformers field.
 func (r *queryResolver) StashPerformers(ctx context.Context, search *string, page *int, pageSize *int) (*model.StashPerformerConnection, error) {
 	if r.Performer == nil {

@@ -326,6 +326,8 @@ func (s *Store) WithRevision(ctx context.Context, revision string, commit func()
 
 func cloneConfig(cfg *Config) *Config {
 	copy := *cfg
+	copy.System.Access.APIKeys = append([]APIKeyConfig(nil), cfg.System.Access.APIKeys...)
+	copy.System.Access.AllowedOrigins = append([]string(nil), cfg.System.Access.AllowedOrigins...)
 	copy.Indexers = cfg.Indexers.Clone()
 	return &copy
 }

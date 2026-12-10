@@ -1,0 +1,18 @@
+@use "tokens" as *;
+
+.auth-page { min-height: 100dvh; display: grid; place-items: center; padding: $space-6 $space-4; }
+.auth-card { width: min(100%, 25rem); padding: calc(2 * $space-4); border: 1px solid var(--line); border-radius: $radius-2xl; background: var(--surface-strong); box-shadow: var(--shadow-soft); }
+.auth-brand { display: flex; align-items: center; gap: $space-3; margin-bottom: $space-6; font-size: 21px; font-weight: 600; letter-spacing: -.4px; }
+.auth-card h1 { margin: 0 0 $space-6; font-size: 24px; font-weight: 600; line-height: 1.3; }
+.auth-form { display: grid; gap: $space-5; }
+.auth-form .settings-field { display: grid; min-width: 0; gap: $space-2; }
+.auth-form label { font-size: 13px; font-weight: 500; }
+.auth-form input { width: 100%; min-width: 0; min-height: 44px; font: inherit; font-size: 14px; }
+.auth-form [aria-invalid="true"] { border-color: var(--danger); }
+.auth-form .secret-input { min-width: 0; }
+.auth-form .secret-input__toggle { min-height: 44px; transform: none; }
+.auth-submit { color: var(--bg); background: var(--accent); border-color: transparent; width: 100%; min-height: 44px; font-size: 14px; font-weight: 600; transform: none; }
+.auth-error { margin: 0; padding: $space-3; border-radius: $radius-lg; color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface-strong)); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.auth-caps-lock { color: var(--warning); font-size: 12px; }
+.auth-retry { display: grid; gap: $space-4; }
+@media (max-width: 480px) { .auth-card { padding: $space-6; } }

@@ -1,4 +1,6 @@
 extend type Query {
+  "Current membership and saved check state for at most 100 input Stash performer IDs; deduplicated in input order. Empty input returns []. Missing actors have exists=false."
+  performerSubscriptionStates(ids: [ID!]!): [PerformerSubscriptionState!]!
   "List Stash performers with current Moji subscription state"
   stashPerformers(search: String, page: Int = 1, pageSize: Int = 24): StashPerformerConnection!
 
@@ -16,6 +18,17 @@ extend type Query {
 
   "List performers currently subscribed by Moji"
   subscribedPerformers: [SubscribedPerformer!]!
+}
+
+type PerformerSubscriptionState {
+  performerId: ID!
+  exists: Boolean!
+  subscribed: Boolean!
+  lastCheckedAt: String
+  nextCheckAt: String
+  "Null when pending review counts could not be read."
+  pendingReviewCount: Int
+  activity: PerformerActivity!
 }
 
 enum PerformerListFilter {

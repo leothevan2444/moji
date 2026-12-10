@@ -2,9 +2,13 @@
 
 核对日期：2026-11-20（本轮主页与任务详情）；代码基线：`c792c67` 及本轮工作树；状态：当前源码契约。跨页面体验要求统一见[产品规范](../standards/product.md)，这里定位已有能力与数据边界。
 
+设置工作区同时匹配 `.settings-workspace.section-band`，以覆盖通用 section-band 的上内边距/边框，不依赖 CSS chunk 加载顺序；侧栏从全局顶栏下沿开始，内部上内边距是导航排版。
+
 主要源码：[路由](../../web/src/app/routeConfig.tsx)、[providers](../../web/src/app/AppProviders.tsx)、[客户端](../../web/src/graphql/client.ts)、[缓存](../../web/src/graphql/cache.ts)、[布局](../../web/src/app/AppLayout.tsx)。React/Router、urql、graphql-ws 与 i18next 沿现有体系使用，不引入第二套状态或界面框架。
 
 ## 路由与共享入口
+
+应用业务界面在 [AuthGate](../../web/src/components/auth/AuthGate.tsx) 完成 `/api/auth/session` 核对后挂载；账户登录使用 HttpOnly Cookie，不把密码或 Key 存入浏览器 storage。HTTP 401 与 WS 断线后的会话核对可退回登录，保留原 URL。系统设置 access 子页只展示账户状态及配置按钮，账户在独立 Drawer 中显式保存，关闭账户用 ConfirmationDialog；Origin 单独沿用自动保存。Key 按名称/掩码/创建日期/最近使用日期列出，日期按 Moji 时区显示到天；创建/重命名使用独立 Drawer，删除逐项确认。账户和 Key 弹窗按内容自适应高度，以视口高度限制并保留内部滚动。登录复用 SecretInput，区分密码错误、Origin 拒绝、连接故障和限流；Vite 的 /api、/graphql 均显式保留浏览器 Host，避免字符串代理默认改写 Host 导致开发登录 403。所有 UI 凭据与跨域行为见[访问说明](../../docs/settings.md#access-and-authentication)。
 
 | URL / 入口 | 职责 |
 | --- | --- |

@@ -256,6 +256,9 @@ func decanonicalizeConfigNode(top *yaml.Node) {
 }
 
 func validateSystemCalendar(system SystemConfig) error {
+	if err := system.Access.Validate(); err != nil {
+		return err
+	}
 	if _, err := time.LoadLocation(system.TimezoneMode()); system.TimezoneMode() != "auto" && err != nil {
 		return fmt.Errorf("invalid timezone: %w", err)
 	}

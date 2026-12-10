@@ -49,6 +49,21 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	AccessAPIKey struct {
+		CreatedAt  func(childComplexity int) int
+		ID         func(childComplexity int) int
+		LastUsedAt func(childComplexity int) int
+		MaskedKey  func(childComplexity int) int
+		Name       func(childComplexity int) int
+	}
+
+	AccessSettings struct {
+		APIKeys               func(childComplexity int) int
+		AllowedOrigins        func(childComplexity int) int
+		AuthenticationEnabled func(childComplexity int) int
+		Username              func(childComplexity int) int
+	}
+
 	AutomationSettings struct {
 		SourcingRetryIntervalHours func(childComplexity int) int
 		StashBoxEndpoints          func(childComplexity int) int
@@ -65,6 +80,11 @@ type ComplexityRoot struct {
 	BuiltinIndexerResult struct {
 		Instance func(childComplexity int) int
 		Revision func(childComplexity int) int
+	}
+
+	CreatedAccessAPIKey struct {
+		APIKey func(childComplexity int) int
+		Key    func(childComplexity int) int
 	}
 
 	DashboardStats struct {
@@ -725,7 +745,9 @@ type ComplexityRoot struct {
 		ClearIndexerSearchCache             func(childComplexity int, instanceID *string) int
 		ClearStashBoxDataCache              func(childComplexity int) int
 		ControlTorrent                      func(childComplexity int, hash string, action model.TorrentAction) int
+		CreateAPIKey                        func(childComplexity int, name string) int
 		CreateFilmTask                      func(childComplexity int, input model.CreateFilmTaskInput) int
+		DeleteAPIKey                        func(childComplexity int, id string) int
 		DeleteTask                          func(childComplexity int, id string, deleteStashScene bool) int
 		DeleteTasks                         func(childComplexity int, ids []string, deleteStashScene bool) int
 		InstallIndexerDefinitions           func(childComplexity int, input model.IndexerDefinitionChangeInput) int
@@ -746,6 +768,7 @@ type ComplexityRoot struct {
 		RefreshTrendingScenes               func(childComplexity int, input model.TrendingScenesInput) int
 		RefreshUpcomingRelease              func(childComplexity int, key string) int
 		RemoveBuiltinIndexer                func(childComplexity int, id string, expectedRevision string) int
+		RenameAPIKey                        func(childComplexity int, id string, name string) int
 		ReorderIndexers                     func(childComplexity int, expectedRevision string, ids []string) int
 		RepairIndexerDefinitions            func(childComplexity int, input model.IndexerDefinitionChangeInput) int
 		ResolveBlockedSourcingTask          func(childComplexity int, id string, input model.ResolveBlockedSourcingTaskInput) int
@@ -769,6 +792,8 @@ type ComplexityRoot struct {
 		TriggerTaskStashScan                func(childComplexity int, id string) int
 		UnsubscribePerformer                func(childComplexity int, stashPerformerID string) int
 		UnsubscribePerformers               func(childComplexity int, ids []string) int
+		UpdateAccessOrigins                 func(childComplexity int, origins []string) int
+		UpdateAccountCredentials            func(childComplexity int, input model.UpdateAccountCredentialsInput) int
 		UpdateAutomationSettings            func(childComplexity int, input model.UpdateAutomationSettingsInput) int
 		UpdateBuiltinIndexer                func(childComplexity int, id string, expectedRevision string, input model.BuiltinIndexerPatchInput) int
 		UpdateDownloaderPolicy              func(childComplexity int, input model.DownloaderPolicyInput) int
@@ -864,6 +889,16 @@ type ComplexityRoot struct {
 		Type        func(childComplexity int) int
 	}
 
+	PerformerSubscriptionState struct {
+		Activity           func(childComplexity int) int
+		Exists             func(childComplexity int) int
+		LastCheckedAt      func(childComplexity int) int
+		NextCheckAt        func(childComplexity int) int
+		PendingReviewCount func(childComplexity int) int
+		PerformerID        func(childComplexity int) int
+		Subscribed         func(childComplexity int) int
+	}
+
 	PerformerWorkspaceSnapshot struct {
 		Activities           func(childComplexity int) int
 		FilterCounts         func(childComplexity int) int
@@ -914,6 +949,7 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
+		AccessSettings                func(childComplexity int) int
 		DashboardStats                func(childComplexity int) int
 		DiscoverScenes                func(childComplexity int, input model.DiscoverScenesInput) int
 		Downloader                    func(childComplexity int, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool) int
@@ -936,6 +972,7 @@ type ComplexityRoot struct {
 		LocalSearch                   func(childComplexity int, query string, source model.LocalSearchSource, page *int, pageSize *int) int
 		Logs                          func(childComplexity int, limit *int, minLevel *model.LogLevel) int
 		PerformerActivity             func(childComplexity int, id string) int
+		PerformerSubscriptionStates   func(childComplexity int, ids []string) int
 		PerformerWorkspace            func(childComplexity int, search *string, page *int, pageSize *int, options *model.PerformerListOptions) int
 		QbittorrentTorrents           func(childComplexity int, limit *int) int
 		ReleaseReviews                func(childComplexity int, input model.ReleaseReviewQueryInput) int
@@ -1777,6 +1814,11 @@ type MutationResolver interface {
 	RetryTasks(ctx context.Context, ids []string) (*model.TaskBatchPayload, error)
 	ProcessTaskIngest(ctx context.Context, ids []string) (*model.TaskBatchPayload, error)
 	DeleteTasks(ctx context.Context, ids []string, deleteStashScene bool) (*model.TaskBatchPayload, error)
+	UpdateAccountCredentials(ctx context.Context, input model.UpdateAccountCredentialsInput) (*model.AccessSettings, error)
+	UpdateAccessOrigins(ctx context.Context, origins []string) (*model.AccessSettings, error)
+	CreateAPIKey(ctx context.Context, name string) (*model.CreatedAccessAPIKey, error)
+	RenameAPIKey(ctx context.Context, id string, name string) (*model.AccessAPIKey, error)
+	DeleteAPIKey(ctx context.Context, id string) (bool, error)
 	UpdateDownloaderTransferPreferences(ctx context.Context, input model.DownloaderTransferPreferencesInput) (*model.DownloaderTransferPreferences, error)
 	RefreshDownloader(ctx context.Context) (bool, error)
 	UpdateDownloaderPolicy(ctx context.Context, input model.DownloaderPolicyInput) (*model.DownloaderPolicy, error)
@@ -1840,6 +1882,7 @@ type MutationResolver interface {
 type QueryResolver interface {
 	Health(ctx context.Context) (*model.Health, error)
 	Version(ctx context.Context) (string, error)
+	AccessSettings(ctx context.Context) (*model.AccessSettings, error)
 	TorrentPieces(ctx context.Context, hash string) (*model.TorrentPieceMap, error)
 	DownloaderTransferPreferences(ctx context.Context) (*model.DownloaderTransferPreferences, error)
 	Downloader(ctx context.Context, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool) (*model.DownloaderOverview, error)
@@ -1869,6 +1912,7 @@ type QueryResolver interface {
 	SettingsStatus(ctx context.Context) (*model.SettingsStatus, error)
 	StashJob(ctx context.Context, id string) (*model.StashJob, error)
 	DashboardStats(ctx context.Context) (*model.DashboardStats, error)
+	PerformerSubscriptionStates(ctx context.Context, ids []string) ([]*model.PerformerSubscriptionState, error)
 	StashPerformers(ctx context.Context, search *string, page *int, pageSize *int) (*model.StashPerformerConnection, error)
 	PerformerWorkspace(ctx context.Context, search *string, page *int, pageSize *int, options *model.PerformerListOptions) (*model.PerformerWorkspaceSnapshot, error)
 	StashPerformerProfile(ctx context.Context, id string) (*model.StashPerformerProfile, error)
@@ -1921,6 +1965,69 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := executionContext{nil, e, 0, 0, nil}
 	_ = ec
 	switch typeName + "." + field {
+
+	case "AccessAPIKey.createdAt":
+		if e.complexity.AccessAPIKey.CreatedAt == nil {
+			break
+		}
+
+		return e.complexity.AccessAPIKey.CreatedAt(childComplexity), true
+
+	case "AccessAPIKey.id":
+		if e.complexity.AccessAPIKey.ID == nil {
+			break
+		}
+
+		return e.complexity.AccessAPIKey.ID(childComplexity), true
+
+	case "AccessAPIKey.lastUsedAt":
+		if e.complexity.AccessAPIKey.LastUsedAt == nil {
+			break
+		}
+
+		return e.complexity.AccessAPIKey.LastUsedAt(childComplexity), true
+
+	case "AccessAPIKey.maskedKey":
+		if e.complexity.AccessAPIKey.MaskedKey == nil {
+			break
+		}
+
+		return e.complexity.AccessAPIKey.MaskedKey(childComplexity), true
+
+	case "AccessAPIKey.name":
+		if e.complexity.AccessAPIKey.Name == nil {
+			break
+		}
+
+		return e.complexity.AccessAPIKey.Name(childComplexity), true
+
+	case "AccessSettings.apiKeys":
+		if e.complexity.AccessSettings.APIKeys == nil {
+			break
+		}
+
+		return e.complexity.AccessSettings.APIKeys(childComplexity), true
+
+	case "AccessSettings.allowedOrigins":
+		if e.complexity.AccessSettings.AllowedOrigins == nil {
+			break
+		}
+
+		return e.complexity.AccessSettings.AllowedOrigins(childComplexity), true
+
+	case "AccessSettings.authenticationEnabled":
+		if e.complexity.AccessSettings.AuthenticationEnabled == nil {
+			break
+		}
+
+		return e.complexity.AccessSettings.AuthenticationEnabled(childComplexity), true
+
+	case "AccessSettings.username":
+		if e.complexity.AccessSettings.Username == nil {
+			break
+		}
+
+		return e.complexity.AccessSettings.Username(childComplexity), true
 
 	case "AutomationSettings.sourcingRetryIntervalHours":
 		if e.complexity.AutomationSettings.SourcingRetryIntervalHours == nil {
@@ -1984,6 +2091,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.BuiltinIndexerResult.Revision(childComplexity), true
+
+	case "CreatedAccessAPIKey.apiKey":
+		if e.complexity.CreatedAccessAPIKey.APIKey == nil {
+			break
+		}
+
+		return e.complexity.CreatedAccessAPIKey.APIKey(childComplexity), true
+
+	case "CreatedAccessAPIKey.key":
+		if e.complexity.CreatedAccessAPIKey.Key == nil {
+			break
+		}
+
+		return e.complexity.CreatedAccessAPIKey.Key(childComplexity), true
 
 	case "DashboardStats.active":
 		if e.complexity.DashboardStats.Active == nil {
@@ -5364,6 +5485,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Mutation.ControlTorrent(childComplexity, args["hash"].(string), args["action"].(model.TorrentAction)), true
 
+	case "Mutation.createAPIKey":
+		if e.complexity.Mutation.CreateAPIKey == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_createAPIKey_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.CreateAPIKey(childComplexity, args["name"].(string)), true
+
 	case "Mutation.createFilmTask":
 		if e.complexity.Mutation.CreateFilmTask == nil {
 			break
@@ -5375,6 +5508,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.CreateFilmTask(childComplexity, args["input"].(model.CreateFilmTaskInput)), true
+
+	case "Mutation.deleteAPIKey":
+		if e.complexity.Mutation.DeleteAPIKey == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_deleteAPIKey_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.DeleteAPIKey(childComplexity, args["id"].(string)), true
 
 	case "Mutation.deleteTask":
 		if e.complexity.Mutation.DeleteTask == nil {
@@ -5595,6 +5740,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.RemoveBuiltinIndexer(childComplexity, args["id"].(string), args["expectedRevision"].(string)), true
+
+	case "Mutation.renameAPIKey":
+		if e.complexity.Mutation.RenameAPIKey == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_renameAPIKey_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.RenameAPIKey(childComplexity, args["id"].(string), args["name"].(string)), true
 
 	case "Mutation.reorderIndexers":
 		if e.complexity.Mutation.ReorderIndexers == nil {
@@ -5861,6 +6018,30 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.UnsubscribePerformers(childComplexity, args["ids"].([]string)), true
+
+	case "Mutation.updateAccessOrigins":
+		if e.complexity.Mutation.UpdateAccessOrigins == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateAccessOrigins_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.UpdateAccessOrigins(childComplexity, args["origins"].([]string)), true
+
+	case "Mutation.updateAccountCredentials":
+		if e.complexity.Mutation.UpdateAccountCredentials == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_updateAccountCredentials_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.UpdateAccountCredentials(childComplexity, args["input"].(model.UpdateAccountCredentialsInput)), true
 
 	case "Mutation.updateAutomationSettings":
 		if e.complexity.Mutation.UpdateAutomationSettings == nil {
@@ -6357,6 +6538,55 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PerformerSubscriptionEvent.Type(childComplexity), true
 
+	case "PerformerSubscriptionState.activity":
+		if e.complexity.PerformerSubscriptionState.Activity == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.Activity(childComplexity), true
+
+	case "PerformerSubscriptionState.exists":
+		if e.complexity.PerformerSubscriptionState.Exists == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.Exists(childComplexity), true
+
+	case "PerformerSubscriptionState.lastCheckedAt":
+		if e.complexity.PerformerSubscriptionState.LastCheckedAt == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.LastCheckedAt(childComplexity), true
+
+	case "PerformerSubscriptionState.nextCheckAt":
+		if e.complexity.PerformerSubscriptionState.NextCheckAt == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.NextCheckAt(childComplexity), true
+
+	case "PerformerSubscriptionState.pendingReviewCount":
+		if e.complexity.PerformerSubscriptionState.PendingReviewCount == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.PendingReviewCount(childComplexity), true
+
+	case "PerformerSubscriptionState.performerId":
+		if e.complexity.PerformerSubscriptionState.PerformerID == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.PerformerID(childComplexity), true
+
+	case "PerformerSubscriptionState.subscribed":
+		if e.complexity.PerformerSubscriptionState.Subscribed == nil {
+			break
+		}
+
+		return e.complexity.PerformerSubscriptionState.Subscribed(childComplexity), true
+
 	case "PerformerWorkspaceSnapshot.activities":
 		if e.complexity.PerformerWorkspaceSnapshot.Activities == nil {
 			break
@@ -6595,6 +6825,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.QBittorrentStats.UploadSpeed(childComplexity), true
 
+	case "Query.accessSettings":
+		if e.complexity.Query.AccessSettings == nil {
+			break
+		}
+
+		return e.complexity.Query.AccessSettings(childComplexity), true
+
 	case "Query.dashboardStats":
 		if e.complexity.Query.DashboardStats == nil {
 			break
@@ -6798,6 +7035,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.PerformerActivity(childComplexity, args["id"].(string)), true
+
+	case "Query.performerSubscriptionStates":
+		if e.complexity.Query.PerformerSubscriptionStates == nil {
+			break
+		}
+
+		args, err := ec.field_Query_performerSubscriptionStates_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.PerformerSubscriptionStates(childComplexity, args["ids"].([]string)), true
 
 	case "Query.performerWorkspace":
 		if e.complexity.Query.PerformerWorkspace == nil {
@@ -11213,6 +11462,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputTransferPatchInput,
 		ec.unmarshalInputTrendingScenesInput,
 		ec.unmarshalInputUpcomingReleaseQueryInput,
+		ec.unmarshalInputUpdateAccountCredentialsInput,
 		ec.unmarshalInputUpdateAutomationSettingsInput,
 		ec.unmarshalInputUpdateIngestSettingsInput,
 		ec.unmarshalInputUpdateJackettSettingsInput,
@@ -11338,6 +11588,44 @@ var sources = []*ast.Source{
   query: Query
   mutation: Mutation
   subscription: Subscription
+}
+`, BuiltIn: false},
+	{Name: "../../../graphql/moji/types/access.graphql", Input: `extend type Query {
+  "Account and integration access settings. Secrets and hashes are never returned."
+  accessSettings: AccessSettings!
+}
+type AccessSettings {
+  authenticationEnabled: Boolean!
+  username: String!
+  apiKeys: [AccessAPIKey!]!
+  allowedOrigins: [String!]!
+}
+type AccessAPIKey {
+  id: ID!
+  name: String!
+  maskedKey: String!
+  "Null for an imported key whose original creation time is unknown."
+  createdAt: String
+  lastUsedAt: String
+}
+type CreatedAccessAPIKey {
+  "Displayed only once; the server persists its hash."
+  key: String!
+  apiKey: AccessAPIKey!
+}
+input UpdateAccountCredentialsInput {
+  "Empty username disables authentication and deletes all API keys."
+  username: String!
+  "Empty or omitted password retains the current hash. Required for first setup."
+  password: String
+}
+extend type Mutation {
+  updateAccountCredentials(input: UpdateAccountCredentialsInput!): AccessSettings!
+  updateAccessOrigins(origins: [String!]!): AccessSettings!
+  "Add a named key without replacing other keys. Requires account credentials. At most 100 keys."
+  createAPIKey(name: String!): CreatedAccessAPIKey!
+  renameAPIKey(id: ID!, name: String!): AccessAPIKey!
+  deleteAPIKey(id: ID!): Boolean!
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/downloader.graphql", Input: `extend type Query {
@@ -12915,6 +13203,8 @@ type DashboardStats {
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/subscription.graphql", Input: `extend type Query {
+  "Current membership and saved check state for at most 100 input Stash performer IDs; deduplicated in input order. Empty input returns []. Missing actors have exists=false."
+  performerSubscriptionStates(ids: [ID!]!): [PerformerSubscriptionState!]!
   "List Stash performers with current Moji subscription state"
   stashPerformers(search: String, page: Int = 1, pageSize: Int = 24): StashPerformerConnection!
 
@@ -12932,6 +13222,17 @@ type DashboardStats {
 
   "List performers currently subscribed by Moji"
   subscribedPerformers: [SubscribedPerformer!]!
+}
+
+type PerformerSubscriptionState {
+  performerId: ID!
+  exists: Boolean!
+  subscribed: Boolean!
+  lastCheckedAt: String
+  nextCheckAt: String
+  "Null when pending review counts could not be read."
+  pendingReviewCount: Int
+  activity: PerformerActivity!
 }
 
 enum PerformerListFilter {
@@ -14248,6 +14549,34 @@ func (ec *executionContext) field_Mutation_controlTorrent_argsAction(
 	return zeroVal, nil
 }
 
+func (ec *executionContext) field_Mutation_createAPIKey_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_createAPIKey_argsName(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["name"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_createAPIKey_argsName(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["name"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+	if tmp, ok := rawArgs["name"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
 func (ec *executionContext) field_Mutation_createFilmTask_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -14273,6 +14602,34 @@ func (ec *executionContext) field_Mutation_createFilmTask_argsInput(
 	}
 
 	var zeroVal model.CreateFilmTaskInput
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_deleteAPIKey_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_deleteAPIKey_argsID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_deleteAPIKey_argsID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["id"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+	if tmp, ok := rawArgs["id"]; ok {
+		return ec.unmarshalNID2string(ctx, tmp)
+	}
+
+	var zeroVal string
 	return zeroVal, nil
 }
 
@@ -14809,6 +15166,57 @@ func (ec *executionContext) field_Mutation_removeBuiltinIndexer_argsExpectedRevi
 
 	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("expectedRevision"))
 	if tmp, ok := rawArgs["expectedRevision"]; ok {
+		return ec.unmarshalNString2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_renameAPIKey_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_renameAPIKey_argsID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := ec.field_Mutation_renameAPIKey_argsName(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["name"] = arg1
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_renameAPIKey_argsID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["id"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+	if tmp, ok := rawArgs["id"]; ok {
+		return ec.unmarshalNID2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_renameAPIKey_argsName(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["name"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("name"))
+	if tmp, ok := rawArgs["name"]; ok {
 		return ec.unmarshalNString2string(ctx, tmp)
 	}
 
@@ -15539,6 +15947,62 @@ func (ec *executionContext) field_Mutation_unsubscribePerformers_argsIds(
 	}
 
 	var zeroVal []string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_updateAccessOrigins_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_updateAccessOrigins_argsOrigins(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["origins"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_updateAccessOrigins_argsOrigins(
+	ctx context.Context,
+	rawArgs map[string]any,
+) ([]string, error) {
+	if _, ok := rawArgs["origins"]; !ok {
+		var zeroVal []string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("origins"))
+	if tmp, ok := rawArgs["origins"]; ok {
+		return ec.unmarshalNString2ᚕstringᚄ(ctx, tmp)
+	}
+
+	var zeroVal []string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_updateAccountCredentials_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_updateAccountCredentials_argsInput(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_updateAccountCredentials_argsInput(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (model.UpdateAccountCredentialsInput, error) {
+	if _, ok := rawArgs["input"]; !ok {
+		var zeroVal model.UpdateAccountCredentialsInput
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
+	if tmp, ok := rawArgs["input"]; ok {
+		return ec.unmarshalNUpdateAccountCredentialsInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpdateAccountCredentialsInput(ctx, tmp)
+	}
+
+	var zeroVal model.UpdateAccountCredentialsInput
 	return zeroVal, nil
 }
 
@@ -16566,6 +17030,34 @@ func (ec *executionContext) field_Query_performerActivity_argsID(
 	}
 
 	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Query_performerSubscriptionStates_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Query_performerSubscriptionStates_argsIds(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["ids"] = arg0
+	return args, nil
+}
+func (ec *executionContext) field_Query_performerSubscriptionStates_argsIds(
+	ctx context.Context,
+	rawArgs map[string]any,
+) ([]string, error) {
+	if _, ok := rawArgs["ids"]; !ok {
+		var zeroVal []string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("ids"))
+	if tmp, ok := rawArgs["ids"]; ok {
+		return ec.unmarshalNID2ᚕstringᚄ(ctx, tmp)
+	}
+
+	var zeroVal []string
 	return zeroVal, nil
 }
 
@@ -17632,6 +18124,408 @@ func (ec *executionContext) field___Type_fields_argsIncludeDeprecated(
 
 // region    **************************** field.gotpl *****************************
 
+func (ec *executionContext) _AccessAPIKey_id(ctx context.Context, field graphql.CollectedField, obj *model.AccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessAPIKey_id(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessAPIKey_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessAPIKey_name(ctx context.Context, field graphql.CollectedField, obj *model.AccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessAPIKey_name(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Name, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessAPIKey_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessAPIKey_maskedKey(ctx context.Context, field graphql.CollectedField, obj *model.AccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessAPIKey_maskedKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.MaskedKey, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessAPIKey_maskedKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessAPIKey_createdAt(ctx context.Context, field graphql.CollectedField, obj *model.AccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessAPIKey_createdAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CreatedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessAPIKey_createdAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessAPIKey_lastUsedAt(ctx context.Context, field graphql.CollectedField, obj *model.AccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessAPIKey_lastUsedAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LastUsedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessAPIKey_lastUsedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessSettings_authenticationEnabled(ctx context.Context, field graphql.CollectedField, obj *model.AccessSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessSettings_authenticationEnabled(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.AuthenticationEnabled, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessSettings_authenticationEnabled(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessSettings_username(ctx context.Context, field graphql.CollectedField, obj *model.AccessSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessSettings_username(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Username, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessSettings_username(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessSettings_apiKeys(ctx context.Context, field graphql.CollectedField, obj *model.AccessSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessSettings_apiKeys(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.APIKeys, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.AccessAPIKey)
+	fc.Result = res
+	return ec.marshalNAccessAPIKey2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKeyᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessSettings_apiKeys(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_AccessAPIKey_id(ctx, field)
+			case "name":
+				return ec.fieldContext_AccessAPIKey_name(ctx, field)
+			case "maskedKey":
+				return ec.fieldContext_AccessAPIKey_maskedKey(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_AccessAPIKey_createdAt(ctx, field)
+			case "lastUsedAt":
+				return ec.fieldContext_AccessAPIKey_lastUsedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessAPIKey", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AccessSettings_allowedOrigins(ctx context.Context, field graphql.CollectedField, obj *model.AccessSettings) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_AccessSettings_allowedOrigins(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.AllowedOrigins, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_AccessSettings_allowedOrigins(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AccessSettings",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _AutomationSettings_sourcingRetryIntervalHours(ctx context.Context, field graphql.CollectedField, obj *model.AutomationSettings) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_AutomationSettings_sourcingRetryIntervalHours(ctx, field)
 	if err != nil {
@@ -18089,6 +18983,106 @@ func (ec *executionContext) fieldContext_BuiltinIndexerResult_instance(_ context
 				return ec.fieldContext_IndexerInstance_settings(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type IndexerInstance", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CreatedAccessAPIKey_key(ctx context.Context, field graphql.CollectedField, obj *model.CreatedAccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_CreatedAccessAPIKey_key(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Key, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_CreatedAccessAPIKey_key(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CreatedAccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CreatedAccessAPIKey_apiKey(ctx context.Context, field graphql.CollectedField, obj *model.CreatedAccessAPIKey) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_CreatedAccessAPIKey_apiKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.APIKey, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.AccessAPIKey)
+	fc.Result = res
+	return ec.marshalNAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKey(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_CreatedAccessAPIKey_apiKey(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CreatedAccessAPIKey",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_AccessAPIKey_id(ctx, field)
+			case "name":
+				return ec.fieldContext_AccessAPIKey_name(ctx, field)
+			case "maskedKey":
+				return ec.fieldContext_AccessAPIKey_maskedKey(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_AccessAPIKey_createdAt(ctx, field)
+			case "lastUsedAt":
+				return ec.fieldContext_AccessAPIKey_lastUsedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessAPIKey", field.Name)
 		},
 	}
 	return fc, nil
@@ -40919,6 +41913,319 @@ func (ec *executionContext) fieldContext_Mutation_deleteTasks(ctx context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_updateAccountCredentials(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_updateAccountCredentials(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().UpdateAccountCredentials(rctx, fc.Args["input"].(model.UpdateAccountCredentialsInput))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.AccessSettings)
+	fc.Result = res
+	return ec.marshalNAccessSettings2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessSettings(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_updateAccountCredentials(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "authenticationEnabled":
+				return ec.fieldContext_AccessSettings_authenticationEnabled(ctx, field)
+			case "username":
+				return ec.fieldContext_AccessSettings_username(ctx, field)
+			case "apiKeys":
+				return ec.fieldContext_AccessSettings_apiKeys(ctx, field)
+			case "allowedOrigins":
+				return ec.fieldContext_AccessSettings_allowedOrigins(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessSettings", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateAccountCredentials_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_updateAccessOrigins(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_updateAccessOrigins(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().UpdateAccessOrigins(rctx, fc.Args["origins"].([]string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.AccessSettings)
+	fc.Result = res
+	return ec.marshalNAccessSettings2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessSettings(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_updateAccessOrigins(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "authenticationEnabled":
+				return ec.fieldContext_AccessSettings_authenticationEnabled(ctx, field)
+			case "username":
+				return ec.fieldContext_AccessSettings_username(ctx, field)
+			case "apiKeys":
+				return ec.fieldContext_AccessSettings_apiKeys(ctx, field)
+			case "allowedOrigins":
+				return ec.fieldContext_AccessSettings_allowedOrigins(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessSettings", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_updateAccessOrigins_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_createAPIKey(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_createAPIKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().CreateAPIKey(rctx, fc.Args["name"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.CreatedAccessAPIKey)
+	fc.Result = res
+	return ec.marshalNCreatedAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐCreatedAccessAPIKey(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_createAPIKey(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "key":
+				return ec.fieldContext_CreatedAccessAPIKey_key(ctx, field)
+			case "apiKey":
+				return ec.fieldContext_CreatedAccessAPIKey_apiKey(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CreatedAccessAPIKey", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_createAPIKey_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_renameAPIKey(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_renameAPIKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().RenameAPIKey(rctx, fc.Args["id"].(string), fc.Args["name"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.AccessAPIKey)
+	fc.Result = res
+	return ec.marshalNAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKey(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_renameAPIKey(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_AccessAPIKey_id(ctx, field)
+			case "name":
+				return ec.fieldContext_AccessAPIKey_name(ctx, field)
+			case "maskedKey":
+				return ec.fieldContext_AccessAPIKey_maskedKey(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_AccessAPIKey_createdAt(ctx, field)
+			case "lastUsedAt":
+				return ec.fieldContext_AccessAPIKey_lastUsedAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessAPIKey", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_renameAPIKey_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Mutation_deleteAPIKey(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_deleteAPIKey(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().DeleteAPIKey(rctx, fc.Args["id"].(string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_deleteAPIKey(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_deleteAPIKey_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_updateDownloaderTransferPreferences(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_updateDownloaderTransferPreferences(ctx, field)
 	if err != nil {
@@ -47306,6 +48613,323 @@ func (ec *executionContext) fieldContext_PerformerSubscriptionEvent_state(_ cont
 	return fc, nil
 }
 
+func (ec *executionContext) _PerformerSubscriptionState_performerId(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_performerId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_performerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_exists(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_exists(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Exists, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_exists(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_subscribed(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_subscribed(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Subscribed, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_subscribed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_lastCheckedAt(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_lastCheckedAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.LastCheckedAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_lastCheckedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_nextCheckAt(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_nextCheckAt(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.NextCheckAt, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_nextCheckAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_pendingReviewCount(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_pendingReviewCount(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PendingReviewCount, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*int)
+	fc.Result = res
+	return ec.marshalOInt2ᚖint(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_pendingReviewCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerSubscriptionState_activity(ctx context.Context, field graphql.CollectedField, obj *model.PerformerSubscriptionState) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerSubscriptionState_activity(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Activity, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.PerformerActivity)
+	fc.Result = res
+	return ec.marshalNPerformerActivity2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerActivity(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerSubscriptionState_activity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerSubscriptionState",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "evaluationStatus":
+				return ec.fieldContext_PerformerActivity_evaluationStatus(ctx, field)
+			case "id":
+				return ec.fieldContext_PerformerActivity_id(ctx, field)
+			case "value":
+				return ec.fieldContext_PerformerActivity_value(ctx, field)
+			case "rank":
+				return ec.fieldContext_PerformerActivity_rank(ctx, field)
+			case "lowerBound":
+				return ec.fieldContext_PerformerActivity_lowerBound(ctx, field)
+			case "observedAt":
+				return ec.fieldContext_PerformerActivity_observedAt(ctx, field)
+			case "lastSuccessAt":
+				return ec.fieldContext_PerformerActivity_lastSuccessAt(ctx, field)
+			case "nextCheckAt":
+				return ec.fieldContext_PerformerActivity_nextCheckAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerActivity", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _PerformerWorkspaceSnapshot_filterCounts(ctx context.Context, field graphql.CollectedField, obj *model.PerformerWorkspaceSnapshot) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_PerformerWorkspaceSnapshot_filterCounts(ctx, field)
 	if err != nil {
@@ -48946,6 +50570,60 @@ func (ec *executionContext) fieldContext_Query_version(_ context.Context, field 
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_accessSettings(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Query_accessSettings(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Query().AccessSettings(rctx)
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.AccessSettings)
+	fc.Result = res
+	return ec.marshalNAccessSettings2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessSettings(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Query_accessSettings(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "authenticationEnabled":
+				return ec.fieldContext_AccessSettings_authenticationEnabled(ctx, field)
+			case "username":
+				return ec.fieldContext_AccessSettings_username(ctx, field)
+			case "apiKeys":
+				return ec.fieldContext_AccessSettings_apiKeys(ctx, field)
+			case "allowedOrigins":
+				return ec.fieldContext_AccessSettings_allowedOrigins(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AccessSettings", field.Name)
 		},
 	}
 	return fc, nil
@@ -50885,6 +52563,77 @@ func (ec *executionContext) fieldContext_Query_dashboardStats(_ context.Context,
 			}
 			return nil, fmt.Errorf("no field named %q was found under type DashboardStats", field.Name)
 		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_performerSubscriptionStates(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Query_performerSubscriptionStates(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Query().PerformerSubscriptionStates(rctx, fc.Args["ids"].([]string))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.PerformerSubscriptionState)
+	fc.Result = res
+	return ec.marshalNPerformerSubscriptionState2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerSubscriptionStateᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Query_performerSubscriptionStates(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "performerId":
+				return ec.fieldContext_PerformerSubscriptionState_performerId(ctx, field)
+			case "exists":
+				return ec.fieldContext_PerformerSubscriptionState_exists(ctx, field)
+			case "subscribed":
+				return ec.fieldContext_PerformerSubscriptionState_subscribed(ctx, field)
+			case "lastCheckedAt":
+				return ec.fieldContext_PerformerSubscriptionState_lastCheckedAt(ctx, field)
+			case "nextCheckAt":
+				return ec.fieldContext_PerformerSubscriptionState_nextCheckAt(ctx, field)
+			case "pendingReviewCount":
+				return ec.fieldContext_PerformerSubscriptionState_pendingReviewCount(ctx, field)
+			case "activity":
+				return ec.fieldContext_PerformerSubscriptionState_activity(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerSubscriptionState", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_performerSubscriptionStates_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
 	}
 	return fc, nil
 }
@@ -84881,6 +86630,40 @@ func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.
 	return it, nil
 }
 
+func (ec *executionContext) unmarshalInputUpdateAccountCredentialsInput(ctx context.Context, obj any) (model.UpdateAccountCredentialsInput, error) {
+	var it model.UpdateAccountCredentialsInput
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"username", "password"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "username":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("username"))
+			data, err := ec.unmarshalNString2string(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Username = data
+		case "password":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("password"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Password = data
+		}
+	}
+
+	return it, nil
+}
+
 func (ec *executionContext) unmarshalInputUpdateAutomationSettingsInput(ctx context.Context, obj any) (model.UpdateAutomationSettingsInput, error) {
 	var it model.UpdateAutomationSettingsInput
 	asMap := map[string]any{}
@@ -85274,6 +87057,113 @@ func (ec *executionContext) unmarshalInputUpdateSystemSettingsInput(ctx context.
 
 // region    **************************** object.gotpl ****************************
 
+var accessAPIKeyImplementors = []string{"AccessAPIKey"}
+
+func (ec *executionContext) _AccessAPIKey(ctx context.Context, sel ast.SelectionSet, obj *model.AccessAPIKey) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, accessAPIKeyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AccessAPIKey")
+		case "id":
+			out.Values[i] = ec._AccessAPIKey_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._AccessAPIKey_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maskedKey":
+			out.Values[i] = ec._AccessAPIKey_maskedKey(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createdAt":
+			out.Values[i] = ec._AccessAPIKey_createdAt(ctx, field, obj)
+		case "lastUsedAt":
+			out.Values[i] = ec._AccessAPIKey_lastUsedAt(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var accessSettingsImplementors = []string{"AccessSettings"}
+
+func (ec *executionContext) _AccessSettings(ctx context.Context, sel ast.SelectionSet, obj *model.AccessSettings) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, accessSettingsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AccessSettings")
+		case "authenticationEnabled":
+			out.Values[i] = ec._AccessSettings_authenticationEnabled(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "username":
+			out.Values[i] = ec._AccessSettings_username(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "apiKeys":
+			out.Values[i] = ec._AccessSettings_apiKeys(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "allowedOrigins":
+			out.Values[i] = ec._AccessSettings_allowedOrigins(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var automationSettingsImplementors = []string{"AutomationSettings"}
 
 func (ec *executionContext) _AutomationSettings(ctx context.Context, sel ast.SelectionSet, obj *model.AutomationSettings) graphql.Marshaler {
@@ -85395,6 +87285,50 @@ func (ec *executionContext) _BuiltinIndexerResult(ctx context.Context, sel ast.S
 			}
 		case "instance":
 			out.Values[i] = ec._BuiltinIndexerResult_instance(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var createdAccessAPIKeyImplementors = []string{"CreatedAccessAPIKey"}
+
+func (ec *executionContext) _CreatedAccessAPIKey(ctx context.Context, sel ast.SelectionSet, obj *model.CreatedAccessAPIKey) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, createdAccessAPIKeyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CreatedAccessAPIKey")
+		case "key":
+			out.Values[i] = ec._CreatedAccessAPIKey_key(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "apiKey":
+			out.Values[i] = ec._CreatedAccessAPIKey_apiKey(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -89653,6 +91587,41 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "updateAccountCredentials":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateAccountCredentials(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "updateAccessOrigins":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_updateAccessOrigins(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "createAPIKey":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_createAPIKey(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "renameAPIKey":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_renameAPIKey(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deleteAPIKey":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_deleteAPIKey(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "updateDownloaderTransferPreferences":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_updateDownloaderTransferPreferences(ctx, field)
@@ -90661,6 +92630,66 @@ func (ec *executionContext) _PerformerSubscriptionEvent(ctx context.Context, sel
 	return out
 }
 
+var performerSubscriptionStateImplementors = []string{"PerformerSubscriptionState"}
+
+func (ec *executionContext) _PerformerSubscriptionState(ctx context.Context, sel ast.SelectionSet, obj *model.PerformerSubscriptionState) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, performerSubscriptionStateImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PerformerSubscriptionState")
+		case "performerId":
+			out.Values[i] = ec._PerformerSubscriptionState_performerId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exists":
+			out.Values[i] = ec._PerformerSubscriptionState_exists(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "subscribed":
+			out.Values[i] = ec._PerformerSubscriptionState_subscribed(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lastCheckedAt":
+			out.Values[i] = ec._PerformerSubscriptionState_lastCheckedAt(ctx, field, obj)
+		case "nextCheckAt":
+			out.Values[i] = ec._PerformerSubscriptionState_nextCheckAt(ctx, field, obj)
+		case "pendingReviewCount":
+			out.Values[i] = ec._PerformerSubscriptionState_pendingReviewCount(ctx, field, obj)
+		case "activity":
+			out.Values[i] = ec._PerformerSubscriptionState_activity(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var performerWorkspaceSnapshotImplementors = []string{"PerformerWorkspaceSnapshot"}
 
 func (ec *executionContext) _PerformerWorkspaceSnapshot(ctx context.Context, sel ast.SelectionSet, obj *model.PerformerWorkspaceSnapshot) graphql.Marshaler {
@@ -91043,6 +93072,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_version(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "accessSettings":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_accessSettings(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -91666,6 +93717,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_dashboardStats(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "performerSubscriptionStates":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_performerSubscriptionStates(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -97426,6 +99499,78 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNAccessAPIKey2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKey(ctx context.Context, sel ast.SelectionSet, v model.AccessAPIKey) graphql.Marshaler {
+	return ec._AccessAPIKey(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAccessAPIKey2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKeyᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.AccessAPIKey) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKey(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessAPIKey(ctx context.Context, sel ast.SelectionSet, v *model.AccessAPIKey) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AccessAPIKey(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNAccessSettings2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessSettings(ctx context.Context, sel ast.SelectionSet, v model.AccessSettings) graphql.Marshaler {
+	return ec._AccessSettings(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNAccessSettings2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐAccessSettings(ctx context.Context, sel ast.SelectionSet, v *model.AccessSettings) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AccessSettings(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNActivityEvaluationStatus2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐActivityEvaluationStatus(ctx context.Context, v any) (model.ActivityEvaluationStatus, error) {
 	var res model.ActivityEvaluationStatus
 	err := res.UnmarshalGQL(v)
@@ -97519,6 +99664,20 @@ func (ec *executionContext) marshalNCleanupPhase2githubᚗcomᚋleothevan2444ᚋ
 func (ec *executionContext) unmarshalNCreateFilmTaskInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐCreateFilmTaskInput(ctx context.Context, v any) (model.CreateFilmTaskInput, error) {
 	res, err := ec.unmarshalInputCreateFilmTaskInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNCreatedAccessAPIKey2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐCreatedAccessAPIKey(ctx context.Context, sel ast.SelectionSet, v model.CreatedAccessAPIKey) graphql.Marshaler {
+	return ec._CreatedAccessAPIKey(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNCreatedAccessAPIKey2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐCreatedAccessAPIKey(ctx context.Context, sel ast.SelectionSet, v *model.CreatedAccessAPIKey) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CreatedAccessAPIKey(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNDashboardStats2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐDashboardStats(ctx context.Context, sel ast.SelectionSet, v model.DashboardStats) graphql.Marshaler {
@@ -99548,6 +101707,60 @@ func (ec *executionContext) unmarshalNPerformerSubscriptionEventType2githubᚗco
 
 func (ec *executionContext) marshalNPerformerSubscriptionEventType2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerSubscriptionEventType(ctx context.Context, sel ast.SelectionSet, v model.PerformerSubscriptionEventType) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNPerformerSubscriptionState2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerSubscriptionStateᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PerformerSubscriptionState) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNPerformerSubscriptionState2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerSubscriptionState(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNPerformerSubscriptionState2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerSubscriptionState(ctx context.Context, sel ast.SelectionSet, v *model.PerformerSubscriptionState) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._PerformerSubscriptionState(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNPerformerWorkspaceSnapshot2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerWorkspaceSnapshot(ctx context.Context, sel ast.SelectionSet, v model.PerformerWorkspaceSnapshot) graphql.Marshaler {
@@ -102333,6 +104546,11 @@ func (ec *executionContext) marshalNUpcomingReleaseConnection2ᚖgithubᚗcomᚋ
 
 func (ec *executionContext) unmarshalNUpcomingReleaseQueryInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpcomingReleaseQueryInput(ctx context.Context, v any) (model.UpcomingReleaseQueryInput, error) {
 	res, err := ec.unmarshalInputUpcomingReleaseQueryInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNUpdateAccountCredentialsInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐUpdateAccountCredentialsInput(ctx context.Context, v any) (model.UpdateAccountCredentialsInput, error) {
+	res, err := ec.unmarshalInputUpdateAccountCredentialsInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 

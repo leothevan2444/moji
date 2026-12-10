@@ -49,11 +49,15 @@ Home 剩余空间旁 CleanupIndicator 只在执行/有限确认时动画，异�
 
 ## Homepage Widget
 
-GET /api/v1/widget/homepage 返回 attention、active、waiting、completedLast24Hours 四个非负任务计数；[用户配置](../../docs/homepage-widget.md)。使用 Homepage customapi，推荐三十秒刷新；沿现有访问边界，无专用 Moji key，不使用上游凭据。
+GET /api/v1/widget/homepage 返回 attention、active、waiting、completedLast24Hours 四个非负任务计数；[用户配置](../../docs/homepage-widget.md)。使用 Homepage customapi，推荐三十秒刷新；启用 Moji 账户时需在 headers 提供 Moji API Key，不使用上游凭据。
 
 [Handler](../../internal/controller/api/homepage.go)经窄接口读[HomeStats](../../internal/taskruntime/home_stats.go)，复用首页聚合，不读详情/联网；无下载器时 main 注入本地任务存储。成功/应用错误均 no-store，空库才四个零；查询失败 500、依赖缺失 503、五秒截止 504，错误只有稳定码/通用文案/关联 ID。GET 路由支持标准 HEAD，拒绝写方法。24h 使用持久入库时间闭区间，删除/重选随当前投影变化。首版隔离验收见[历史记录](../reviews/2026-11-11-homepage-widget.md)，不代表当前部署状态。
 
 ## HTTP、日志与发布
+
+可选账户、会话、API Key 与 Origin 白名单归 [access](../../internal/access/service.go)，持久配置为 `system.access`，沿 config.Store 原子保存，无自动迁移。无账户时无需凭据；必须先设置账户才能创建命名 Key，最多 100 条，可分别重命名和删除。密码使用 PBKDF2-SHA256（600000 次、随机盐），高熵 Key 使用 SHA256；API 只返回名称、掩码、创建/最近使用日期，Key 仅生成时显示一次。名称/哈希/掩码/创建日期在 YAML，成功 HTTP 认证或 WS 初始化的最近使用观测由 Manager 注入 runtime v10 的 api_key_usage 表保存；连接的后台校验不刷新最近使用时间，不为观测反复保存 config.yaml。账户和 Key 均可访问完整 API，不提供角色分级。
+
+HTTP `/graphql`、Playground、所有 `/api/` 数据入口共用认证，`/api/auth/` 是受方法和同源约束的会话入口；静态 UI 与 `/healthz` 公开。会话在进程内有界保存（128 条，24h），重启失效；凭据变更失效旧会话。登录每分钟最多 30 次、最多四个并发验证。WS 在 connection_init 验证 ApiKey/Bearer 或同源 Cookie，十秒初始化预算，连接 context 所有的检查器最迟约一秒取消失效凭据。HTTP 预检无需认证，允许来源才反射 CORS 头，不允许跨域 Cookie；HTTP 与 WS 共用白名单，反代保留 Host/X-Forwarded-Proto。配置和外部调用示例见[访问说明](../../docs/settings.md#access-and-authentication)。
 
 后端默认 :10000；/graphql 支持 POST、multipart、WebSocket upgrade，普通 GET 拒绝；另有 /playground、/healthz 和辅助 /api。MOJI_WEB_DIST 默认 web/dist，SPA 由 webui 提供。用户手动运行开发实例时，验证构建输出到临时目录，不能覆盖其静态资源或重启服务。
 

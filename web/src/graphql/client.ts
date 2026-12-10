@@ -6,6 +6,7 @@ import { recordTaskEvent, publishTaskBatch, protectTaskSnapshot, type TaskRealti
 import type { ExecutionResult } from "@urql/core";
 import { graphcacheExchange } from "./cache";
 import { createTaskEventSequenceObserver, notifyTaskEventGap } from "./taskEventSequence";
+import { authenticatedFetch, AUTH_REQUIRED_EVENT, sessionStatus } from "../services/auth";
 
 export type GraphQLConnectionStatus = "idle" | "connecting" | "connected" | "disconnected" | "error";
 
@@ -47,7 +48,11 @@ const wsClient = createWSClient({
   on: {
     connecting: () => updateConnection({ status: "connecting", error: null }),
     connected: () => updateConnection({ status: "connected", generation: connectionSnapshot.generation + 1, error: null }),
-    closed: () => updateConnection({ status: "disconnected" }),
+    closed: (event) => {
+      updateConnection({ status: "disconnected" });
+      if (event && typeof event === "object" && "code" in event && event.code === 4403) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+      else void sessionStatus().then(value => { if (value.required && !value.authenticated) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT)); }).catch(() => {});
+    },
     error: (error) => updateConnection({ status: "error", error })
   }
 });
@@ -100,6 +105,7 @@ const taskSnapshotExchange: Exchange = ({ forward }) => operations => pipe(forwa
 ));
 
 export const client = createClient({
+  fetch: authenticatedFetch,
   url: "/graphql",
   preferGetMethod: false,
   exchanges: [graphcacheExchange, taskSnapshotExchange, realtimeExchange, fetchExchange]
@@ -108,6 +114,7 @@ export const client = createClient({
 // Settings always read from the server, including lists and status queries.
 // Keep subscriptions available without reading or writing the shared cache.
 export const settingsClient = createClient({
+  fetch: authenticatedFetch,
   url: "/graphql",
   preferGetMethod: false,
   requestPolicy: "network-only",

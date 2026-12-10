@@ -210,6 +210,7 @@ export const serviceStatusSnapshot = rootValue.settingsStatus;
 export const test = base.extend<{ graphqlOverrides: Record<string, unknown> }>({
   graphqlOverrides: [{}, { option: true }],
   page: async ({ page, graphqlOverrides }, use) => {
+    await page.route("**/api/auth/session", route => route.fulfill({ json: { required: false, authenticated: true } }));
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {

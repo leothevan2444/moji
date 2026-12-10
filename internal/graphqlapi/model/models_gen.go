@@ -11,6 +11,22 @@ import (
 	"github.com/99designs/gqlgen/graphql"
 )
 
+type AccessAPIKey struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	MaskedKey string `json:"maskedKey"`
+	// Null for an imported key whose original creation time is unknown.
+	CreatedAt  *string `json:"createdAt,omitempty"`
+	LastUsedAt *string `json:"lastUsedAt,omitempty"`
+}
+
+type AccessSettings struct {
+	AuthenticationEnabled bool            `json:"authenticationEnabled"`
+	Username              string          `json:"username"`
+	APIKeys               []*AccessAPIKey `json:"apiKeys"`
+	AllowedOrigins        []string        `json:"allowedOrigins"`
+}
+
 type AutomationSettings struct {
 	SourcingRetryIntervalHours int                     `json:"sourcingRetryIntervalHours"`
 	TaskProcessingFrequency    TaskProcessingFrequency `json:"taskProcessingFrequency"`
@@ -59,6 +75,12 @@ type CreateFilmTaskInput struct {
 	Category           *string `json:"category,omitempty"`
 	Tags               *string `json:"tags,omitempty"`
 	Paused             *bool   `json:"paused,omitempty"`
+}
+
+type CreatedAccessAPIKey struct {
+	// Displayed only once; the server persists its hash.
+	Key    string        `json:"key"`
+	APIKey *AccessAPIKey `json:"apiKey"`
 }
 
 type DashboardStats struct {
@@ -930,6 +952,17 @@ type PerformerSubscriptionEvent struct {
 	Type        PerformerSubscriptionEventType `json:"type"`
 	PerformerID string                         `json:"performerId"`
 	State       *SubscribedPerformer           `json:"state,omitempty"`
+}
+
+type PerformerSubscriptionState struct {
+	PerformerID   string  `json:"performerId"`
+	Exists        bool    `json:"exists"`
+	Subscribed    bool    `json:"subscribed"`
+	LastCheckedAt *string `json:"lastCheckedAt,omitempty"`
+	NextCheckAt   *string `json:"nextCheckAt,omitempty"`
+	// Null when pending review counts could not be read.
+	PendingReviewCount *int               `json:"pendingReviewCount,omitempty"`
+	Activity           *PerformerActivity `json:"activity"`
 }
 
 type PerformerWorkspaceSnapshot struct {
@@ -2103,6 +2136,13 @@ type UpcomingReleaseQueryInput struct {
 	Days        *int                 `json:"days,omitempty"`
 	Page        *int                 `json:"page,omitempty"`
 	PageSize    *int                 `json:"pageSize,omitempty"`
+}
+
+type UpdateAccountCredentialsInput struct {
+	// Empty username disables authentication and deletes all API keys.
+	Username string `json:"username"`
+	// Empty or omitted password retains the current hash. Required for first setup.
+	Password *string `json:"password,omitempty"`
 }
 
 type UpdateAutomationSettingsInput struct {

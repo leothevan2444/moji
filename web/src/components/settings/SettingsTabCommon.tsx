@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { SettingsInfoTooltip } from "./SettingsInfoTooltip";
 import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
-import { useState, type ReactNode } from "react";
+import { useState, type ReactNode, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { describeQueryError } from "../../services/queryError";
 import "../../styles/settings-shell.scss";
@@ -24,10 +24,11 @@ export function FieldLabel({ text, info }: { text: string; info?: string }) {
   return <span className="settings-field__label"><span>{text}</span>{info ? <SettingsInfoTooltip info={info} /> : null}</span>;
 }
 
-export function SecretInput({ value, onChange, placeholder, id, disabled = false }: { value: string; onChange: (value: string) => void; placeholder?: string; id?: string; disabled?: boolean }) {
+interface SecretInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type"> { value: string; onChange: (value: string) => void }
+export function SecretInput({ value, onChange, placeholder, id, disabled = false, autoComplete = "off", ...inputProps }: SecretInputProps) {
   const [visible, setVisible] = useState(false);
   const { t } = useTranslation();
-  return <div className="secret-input"><input id={id} disabled={disabled} className="secret-input__field" type={visible ? "text" : "password"} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete="off" spellCheck={false} /><button type="button" disabled={disabled} className="secret-input__toggle" aria-label={t(visible ? "settings.hideSecret" : "settings.showSecret")} onClick={() => setVisible((current) => !current)}><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} aria-hidden="true" /></button></div>;
+  return <div className="secret-input"><input {...inputProps} id={id} disabled={disabled} className="secret-input__field" type={visible ? "text" : "password"} value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} autoComplete={autoComplete} spellCheck={false} /><button type="button" disabled={disabled} className="secret-input__toggle" aria-label={t(visible ? "settings.hideSecret" : "settings.showSecret")} onClick={() => setVisible((current) => !current)}><FontAwesomeIcon icon={visible ? faEyeSlash : faEye} aria-hidden="true" /></button></div>;
 }
 
 export function SettingsCard({ title, children, actions }: { title: ReactNode; children: ReactNode; actions?: ReactNode }) {

@@ -1,5 +1,7 @@
 # 演员、发现与元数据目录
 
+Companion 卡片使用 `performerSubscriptionStates(ids)`：最多 100 个输入 ID，去空白/去重且保持首次顺序，空输入不联网；一次 Stash 轻量查询读取指定 ID/custom_fields，再批量读取本地检查状态和复核聚合，不加载全演员或作品。缺失演员显式 exists=false，上游失败不当作未订阅；复核计数失败为 null。实现见[领域投影](../../internal/subscription/performer_states.go)。Stash 实例验证属于 P2，当前无实现或写入前置校验。Scene 集成同属 P2，不进入初版验收。
+
 核对日期：2026-11-19；代码基线：`ec7b093`；状态：当前源码契约，不表示运行实例状态。
 
 主要源码：[performer](../../internal/performer/service.go)、[演员详情](../../internal/performer/performer_detail.go)、[所选场景解析](../../internal/performer/performer_batch_queue.go)、[discovery](../../internal/discovery/service.go)、[metadata](../../internal/metadata/service.go)、[registry](../../internal/metadata/stashbox_registry.go)。

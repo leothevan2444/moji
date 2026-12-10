@@ -57,8 +57,15 @@ Homepage 运行在容器中时，`localhost` 指向 Homepage 自身。两者不�
 | --- | --- |
 | 无法连接或域名无法解析 | 从 Homepage 所在机器/容器检查 `widget.url`，确认服务名、端口和网络；浏览器能打开 `href` 不代表 Homepage 能访问接口 |
 | 返回 404 或 HTML 页面 | 确认 Moji 版本包含 Widget 功能，且 URL 完整包含 `/api/v1/widget/homepage`；检查反向代理路径是否正确 |
-| 返回 401/403 | 检查反向代理的访问认证。可在 `widget.headers` 添加代理要求的请求头，或按 Homepage 文档配置 Basic Auth |
+| 返回 401/403 | 如已启用 Moji 账户，在 `widget.headers` 配置 Moji API Key；同时检查反向代理认证和 Origin 白名单 |
 | 返回 500/503/504 | Moji 统计暂时无法读取。检查 Moji 服务和日志，使用错误中的关联 ID 定位；不要把失败当作零任务 |
 | 四项均为 0 | 请求成功但当前没有对应任务；可到 Moji 首页核对 |
 
-Moji 不额外要求 Widget API key。如果使用反向代理认证，填写代理凭据；不要填写 Stash 或 Jackett 的 API key。
+Moji 未配置账户时无需 Key。启用账户后，在 Moji「设置 → 系统 → 访问与认证」生成 API Key，并在 `widget` 下添加：
+
+```yaml
+headers:
+  ApiKey: "你的 Moji API Key"
+```
+
+如果另有反向代理认证，还需提供代理要求的凭据。不要填写 Stash 或 Jackett 的 API key。Homepage 从服务端请求 Moji，通常不涉及浏览器 CORS。

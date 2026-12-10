@@ -59,6 +59,7 @@ func NormalizeTaskDeletePolicy(value string) TaskDeletePolicy {
 }
 
 type SystemConfig struct {
+	Access            AccessConfig            `yaml:"access"`
 	Timezone          string                  `yaml:"timezone,omitempty"`
 	Language          string                  `yaml:"language"`
 	DeveloperMode     bool                    `yaml:"developer_mode"`

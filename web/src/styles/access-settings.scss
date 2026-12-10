@@ -1,0 +1,37 @@
+@use "tokens" as *;
+
+.access-settings { display: grid; gap: $space-6; }
+.access-account { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: $space-4; padding-bottom: $space-5; border-bottom: 1px solid var(--line); }
+.access-account > div:first-child { display: grid; gap: $space-2; }
+.access-account strong { font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.access-origins { display: grid; gap: $space-2; }
+.access-origins textarea { width: 100%; padding: $space-3; font: inherit; font-size: 13px; resize: vertical; }
+.access-key-section { display: grid; gap: $space-4; min-width: 0; padding-top: $space-5; border-top: 1px solid var(--line); }
+.access-key-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: $space-3; }
+.access-key-heading > div { display: grid; gap: $space-2; }
+.access-key-scroll { width: 100%; overflow-x: auto; }
+.access-key-table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: start; }
+.access-key-table th, .access-key-table td { padding: $space-3 $space-2; border-bottom: 1px solid var(--line); text-align: start; vertical-align: middle; }
+.access-key-table th { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.access-key-table td:first-child, .access-key-table th:first-child { padding-inline-start: 0; }
+.access-key-name { min-width: 100px; max-width: 240px; overflow-wrap: anywhere; }
+.access-key-table code { white-space: nowrap; font: 12px var(--font-mono); color: var(--muted); }
+.access-key-table time { display: block; white-space: nowrap; line-height: 1.6; }
+.access-key-actions { display: flex; gap: $space-1; }
+.access-key-actions button { padding: 0; min-width: 32px; min-height: 32px; transform: none; }
+.access-key-empty { padding-block: $space-3; }
+.drawer.access-dialog {
+  width: min(480px, calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100dvh - 32px);
+}
+.access-dialog .settings-form, .access-created-key { display: grid; gap: $space-4; }
+.access-dialog .settings-field { display: grid; gap: $space-2; }
+.access-dialog .settings-field small { color: var(--muted); font-size: 12px; }
+.access-dialog input { width: 100%; min-width: 0; }
+.access-dialog .settings-actions { display: flex; flex-wrap: wrap; gap: $space-2; justify-content: flex-end; }
+.access-settings .primary-button, .access-dialog .primary-button, .auth-submit { color: var(--bg); background: var(--accent); border-color: transparent; }
+.access-created-key p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.access-key { display: block; padding: $space-4; border: 1px solid var(--line); border-radius: $radius-lg; background: var(--bg); overflow-wrap: anywhere; user-select: all; font: 13px/1.7 var(--font-mono); }
+.access-account-disable { border-top: 1px solid var(--line); padding-top: $space-4; }
+@media (pointer: coarse) { .access-key-actions button { min-width: 44px; min-height: 44px; } }

@@ -19,6 +19,7 @@ import (
 	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/gorilla/websocket"
 	"github.com/leothevan2444/moji"
+	"github.com/leothevan2444/moji/internal/access"
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/controller/api"
 	"github.com/leothevan2444/moji/internal/discovery"
@@ -448,7 +449,18 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 	if configStore != nil {
 		resolver.SettingsEditor = newRuntimeSettingsEditor(configStore, version, stashService != nil, stashClient, subscriptionService, metadataService)
 	}
-	graphqlHandler := graphqlapi.NewGraphQLServer(generated.NewExecutableSchema(generated.Config{Resolvers: resolver}))
+	var keyUsage access.UsageStore
+	if manager != nil {
+		keyUsage = access.NewSQLiteUsageStore(manager.Runtime)
+	}
+	accessService := access.New(func() config.AccessConfig {
+		if configStore != nil {
+			return configStore.Config().System.Access
+		}
+		return cfg.System.Access
+	}, configStore, keyUsage)
+	resolver.Access = accessService
+	graphqlHandler := graphqlapi.NewGraphQLServer(generated.NewExecutableSchema(generated.Config{Resolvers: resolver}), accessService)
 
 	apiMux := http.NewServeMux()
 	apiHandler.Register(apiMux)
@@ -477,7 +489,7 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 	return &httpRuntime{
 		indexers:                      indexers,
 		downloader:                    resolver.Downloader,
-		handler:                       router,
+		handler:                       accessService.Middleware(router),
 		taskRuntimeService:            taskRuntimeService,
 		stashService:                  stashService,
 		subscriptionService:           resolver.PerformerSubscription,

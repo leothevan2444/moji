@@ -6,6 +6,7 @@ package graphqlapi
 
 import (
 	"context"
+	"github.com/leothevan2444/moji/internal/access"
 	"github.com/leothevan2444/moji/internal/resourceselection"
 
 	"github.com/leothevan2444/moji/internal/discovery"
@@ -346,6 +347,7 @@ type DatabasePerformanceSource interface {
 }
 
 type Resolver struct {
+	Access                           *access.Service
 	IndexerAdmin                     IndexerAdminService
 	IndexerDiagnosticReader          indexer.DiagnosticReader
 	HomeIndexers                     HomeIndexerService

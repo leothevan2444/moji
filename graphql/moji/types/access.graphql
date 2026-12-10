@@ -1,0 +1,37 @@
+extend type Query {
+  "Account and integration access settings. Secrets and hashes are never returned."
+  accessSettings: AccessSettings!
+}
+type AccessSettings {
+  authenticationEnabled: Boolean!
+  username: String!
+  apiKeys: [AccessAPIKey!]!
+  allowedOrigins: [String!]!
+}
+type AccessAPIKey {
+  id: ID!
+  name: String!
+  maskedKey: String!
+  "Null for an imported key whose original creation time is unknown."
+  createdAt: String
+  lastUsedAt: String
+}
+type CreatedAccessAPIKey {
+  "Displayed only once; the server persists its hash."
+  key: String!
+  apiKey: AccessAPIKey!
+}
+input UpdateAccountCredentialsInput {
+  "Empty username disables authentication and deletes all API keys."
+  username: String!
+  "Empty or omitted password retains the current hash. Required for first setup."
+  password: String
+}
+extend type Mutation {
+  updateAccountCredentials(input: UpdateAccountCredentialsInput!): AccessSettings!
+  updateAccessOrigins(origins: [String!]!): AccessSettings!
+  "Add a named key without replacing other keys. Requires account credentials. At most 100 keys."
+  createAPIKey(name: String!): CreatedAccessAPIKey!
+  renameAPIKey(id: ID!, name: String!): AccessAPIKey!
+  deleteAPIKey(id: ID!): Boolean!
+}

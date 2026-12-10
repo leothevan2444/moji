@@ -68,7 +68,9 @@
   .content { display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0; }
   @media (max-width: 640px) { .masthead { width: calc(100% - 28px); } }
 }
-.settings-workspace {
+// The shared section-band stylesheet can load after the settings bundle. Keep
+// its generic top padding/border from opening a gap below the global header.
+.settings-workspace.section-band {
   display: grid;
   grid-template-columns: 218px minmax(0, 1fr);
   align-items: stretch;

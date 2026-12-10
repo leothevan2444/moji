@@ -1,0 +1,14 @@
+fragment AccessKeyFields on AccessAPIKey { id name maskedKey createdAt lastUsedAt }
+fragment AccessSettingsFields on AccessSettings {
+  authenticationEnabled username allowedOrigins apiKeys { ...AccessKeyFields }
+}
+query AccessSettings { accessSettings { ...AccessSettingsFields } }
+mutation UpdateAccountCredentials($input: UpdateAccountCredentialsInput!) {
+  updateAccountCredentials(input: $input) { ...AccessSettingsFields }
+}
+mutation UpdateAccessOrigins($origins: [String!]!) {
+  updateAccessOrigins(origins: $origins) { ...AccessSettingsFields }
+}
+mutation CreateAPIKey($name: String!) { createAPIKey(name: $name) { key apiKey { ...AccessKeyFields } } }
+mutation RenameAPIKey($id: ID!, $name: String!) { renameAPIKey(id: $id, name: $name) { ...AccessKeyFields } }
+mutation DeleteAPIKey($id: ID!) { deleteAPIKey(id: $id) }

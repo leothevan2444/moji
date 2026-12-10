@@ -71,6 +71,13 @@ stash:
         ttl_hours: 24
         max_size_mb: 512
 system:
+    # Optional account authentication; configure credentials in the Web UI.
+    # Hashes are managed by Moji; do not put plaintext passwords or keys here.
+    access:
+        username: ""
+        password_hash: ""
+        api_keys: []
+        allowed_origins: []
     # Shared timezone for date decisions, log timestamps and UI time displays.
     timezone: auto
     developer_mode: false

@@ -16,6 +16,7 @@ import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsSaveStatus, SettingsError, SettingsLoading } from "./SettingsTabCommon";
 import "../../styles/settings-system.scss";
+import AccessSettingsPanel from "./AccessSettingsPanel";
 
 interface SystemDraft { timezone: string; developerMode: boolean; language: LocalePreference; enabled: boolean; maxSizeMb: string; retentionDays: string }
 
@@ -46,6 +47,7 @@ export default function SystemSettingsTab() {
   const {value:form,setValue:setForm}=autosave;
 
 
+  if (panel === "access") return <AccessSettingsPanel />;
   if (fetching && !data) return <SettingsLoading title={t("settings.tabs.system")} />;
   if (error && !data) return <SettingsError title={t("settings.tabs.system")} error={error} onRetry={() => refresh({ requestPolicy: "network-only" })} />;
   const image = data?.settingsStatus.imageCache;
