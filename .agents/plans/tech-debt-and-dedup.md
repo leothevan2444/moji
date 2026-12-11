@@ -1,0 +1,75 @@
+# 第三批技术债与中/高风险去重清单
+
+状态：待分批处理（未授权立即实施）；基线：`32bec7d`（2026-12-11）。本清单收录 2026-12-11 全仓审计中属于中/高风险或需要产品与兼容性确认的精简、接口下线和去重项；实施前需按具体条目评估影响并经用户确认。
+
+## 1. 遗留存储与接口下线
+
+### F7 · 移除前端旧同步刷新订阅 mutation
+- **风险**：低–中
+- **现状**：[subscription.graphql](../../web/src/graphql/subscription.graphql) 中 `RefreshSubscribedPerformer`、`RefreshSubscriptionsNow`、`RefreshSubscribedPerformers` 已被异步 `startSubscriptionCheck` 替代，前端业务代码 0 调用，仅剩 [cache.ts](../../web/src/graphql/cache.ts) 更新器、[cache.test.ts](../../web/src/graphql/cache.test.ts) 与 [PerformersRoute.test.tsx](../../web/src/app/routes/PerformersRoute.test.tsx) 的 mock 引用。
+- **处理方向**：确认不再保留旧入口后移除上述 3 个前端操作、清理更新器/测试 mock 并运行 `npm --prefix web run codegen`。
+
+### F9 · 下线仅测试使用的旧独立 SQLite 建表与 CRUD
+- **风险**：中–高
+- **现状**：生产环境已统一通过 `storage.Manager` 使用 `NewManagedStore` / `NewRelationalTaskStore`，但 [internal/subscription/sqlite_db.go](../../internal/subscription/sqlite_db.go)、[internal/subscription/sqlite_schema.sql](../../internal/subscription/sqlite_schema.sql)、[internal/taskruntime/sqlite_db.go](../../internal/taskruntime/sqlite_db.go)、[internal/taskruntime/sqlite_schema.sql](../../internal/taskruntime/sqlite_schema.sql) 与 [internal/taskruntime/sqlite_store.go](../../internal/taskruntime/sqlite_store.go) 中的独立 `NewSQLite*` CRUD 仍被约 16 个测试文件调用（注意 `sqlite_store.go` 内的 `sqliteTaskRow` 与 `taskSelectSQL` 仍被生产代码复用，不能直接整文件删除）。
+- **处理方向**：先将生产复用的行映射与查询 SQL 拆出，再分批将测试迁至 `storage.Manager` 夹具，最后下线旧独立 SQLite 建表与 CRUD。
+
+### F10 · 评估并清理服务端 GraphQL 遗留端点
+- **风险**：中–高
+- **现状**：`web/src/` 无调用的端点包括 [settings.graphql](../../graphql/moji/types/settings.graphql) 中 8 个旧设置 mutation（`updateAutomationSettings`、`updateIngestSettings`、`updateJackettSettings`、`updateQBittorrentSettings`、`updateSettingsSection`、`updateStashBoxCacheSettings`、`updateStashSettings`、`updateSystemSettings`，部分在 [docs/settings.md](../../docs/settings.md) 作为兼容契约保留且被 Go 测试调用），以及 `queueDiscoveredScene`、`refreshTrendingScenes`、`stashMetadataScan`、`qbittorrentTorrents`、`stashJob`、`taskSummaries`。
+- **关键边界**：`performerSubscriptionStates` 为提交 `eb7cb1f` 新增的 Companion 外部集成接口，**不可删除**。
+- **处理方向**：先确认对外 GraphQL 兼容性策略，再决定逐批废弃或迁移测试调用。
+
+### F11 · 决定是否退役离线 v1→v2 数据库迁移链路
+- **风险**：高
+- **现状**：[internal/datamigration](../../internal/datamigration)、[legacy_import.go](../../internal/taskruntime/legacy_import.go) 与 `subscription.NewLegacyReader` 仅服务于 `cmd/moji-storage prepare` 的一次性 v1→v2 离线迁移。
+- **处理方向**：确认所有存量实例均已完成 v2 升级、不再需要从 v1 直接升级后，再整体退役。
+
+## 2. 后端 Go 并发与领域去重
+
+### C1 · 统一 4 套内存事件总线（含 1 处现行计数缺陷）
+- **风险**：中
+- **现状**：[internal/stats/events.go](../../internal/stats/events.go)、[internal/subscription/events.go](../../internal/subscription/events.go)、[internal/taskruntime/task_events.go](../../internal/taskruntime/task_events.go)、[internal/logging/events.go](../../internal/logging/events.go) 存在约 450 行近乎一致的 fan-out 订阅/退订/计数/关闭样板；且 [logging/events.go](../../internal/logging/events.go#L44) 在 `Subscribe` 中误增了 `publishedEvents`。
+- **处理方向**：抽出泛型 `internal/eventbus.Bus[T]`，通过配置保留 `logging` 不写 slog、保留 `taskruntime` 的 `SubscribeWithReady` 与溢出重同步钩子，并修复 `logging` 计数缺陷；须重点通过 `-race` 验证关闭与并发生命周期。
+
+### C4 · 收敛批处理 Worker 池与按 ID 引用计数锁
+- **风险**：低–中
+- **现状**：[internal/taskruntime/task_batch.go](../../internal/taskruntime/task_batch.go) 与 [internal/subscription/performer_batch.go](../../internal/subscription/performer_batch.go) 重复实现 `normalize*BatchIDs`、`lockTask` / `lockPerformerOperation` 及有界并发 worker 汇总。
+- **处理方向**：抽出共享 `internal/batch`（`KeyedLocker`、`NormalizeIDs`、`Run`），保留并发锁引用计数清理不变量与原单元测试。
+
+### C7 · 收敛受管种子权限校验与配置 YAML 修改管线
+- **风险**：中
+- **现状**：[internal/downloader/management.go](../../internal/downloader/management.go) 与 [internal/taskruntime/torrent_management.go](../../internal/taskruntime/torrent_management.go) 各自实现 `managedTorrent` 权限核对；[internal/config/indexer_commands.go](../../internal/config/indexer_commands.go) 与 [internal/config/patch.go](../../internal/config/patch.go) 重复 YAML AST 变更管线且在 `ErrInvalidSettings` 包装与 `normalizeIndexerNode` 时机上有细微差异。
+- **处理方向**：在 `taskruntime` 暴露统一校验结果供 `downloader` 映射哨兵错误；在 `config/patch.go` 抽出共享 `mutateDocumentLocked`，严格保持既有错误与规范化语义。
+
+## 3. 前端 Web 样式、Hook、组件与 GraphQL 去重
+
+### C8 · 治理设置样式三份重复与现行 CSS 冲突（关联 [A-001](../TODO.md#a-001)）
+- **风险**：高
+- **现状**：[settings.scss](../../web/src/styles/settings.scss)、[settings-shell.scss](../../web/src/styles/settings-shell.scss)、[settings-system.scss](../../web/src/styles/settings-system.scss) 在设置路由同时加载，重复定义 `.switch`、`.settings-field`、`.image-cache-*`、`.secret-input` 并已冲突（`.secret-input` 一处 `display: flex`、一处 `display: grid !important`；`.image-cache-confirm` 危险底色被覆盖；`.switch--sm` 漂移）。
+- **处理方向**：配合 [A-001](../TODO.md#a-001) 为每类基础控件确立唯一 SCSS 所有者并删除重复块，完成后在固定 Playwright 容器全量验证设置各页签、移动端及 `TorrentTable`。
+
+### C10 · 合并两族共 5 个 GraphQL 订阅 Hook
+- **风险**：中
+- **现状**：`usePerformerSubscriptionEvents`、`useServiceStatusEvents`、`useLogEvents` 逐字节重复 `evaluate*Sequence` 及重连计数；`useIndexerEvents`、`useTorrentSearchEvents` 重复游标去重与 200ms 节流。
+- **处理方向**：抽出 `useSequencedSubscription` 与 `useInvalidationSubscription`，保持各自的防抖/同步语义并复跑现有 5 份 Hook 单测。
+
+### C11 · 统一浮动弹出层定位组件（修复现行漂移）
+- **风险**：中
+- **现状**：[PaginationOptions.tsx](../../web/src/components/common/pagination/PaginationOptions.tsx) 与 [ToolbarOverflow.tsx](../../web/src/components/common/workspace-toolbar/ToolbarOverflow.tsx) 重复实现 Portal 定位、视口翻转、缩放适配与焦点管理；`ToolbarOverflow` 已修复非整数 CSS zoom 抖动及 `.drawer` 内 Portal 挂载，而 `PaginationOptions` 仍停留在旧实现。
+- **处理方向**：抽出共享 `<AnchoredPopover>`（采用 `ToolbarOverflow` 的修复版逻辑），验证分页、工具栏、RTL、缩放及抽屉堆叠焦点。
+
+### C13 · 抽取 StashBox 影片候选检索与确认共享模块
+- **风险**：中
+- **现状**：[SelectionTargetPicker.tsx](../../web/src/components/discovery/SelectionTargetPicker.tsx) 与 [FilmTaskConfirmation.tsx](../../web/src/components/discovery/FilmTaskConfirmation.tsx) 重复查询 `TaskFilmSources` / `TaskFilmCandidates`、请求票据防竞态与候选列表渲染。
+- **处理方向**：抽出 `useFilmCandidateSearch` 与 `<FilmCandidateList>` / `<StashBoxSourceSelect>`，保留取消竞态防护与任务创建确认边界。
+
+### C14 · 抽取高频 GraphQL Fragment 并迁出 `tasks.scss` 残留演员样式
+- **风险**：中
+- **现状**：`web/src/graphql/` 中 `StashPerformer` 重复 12 次、`SubscribedPerformer` 重复 7 次、`Task.files` 重复 5 次、`DiscoveredScene` 与 `torrentSelection` 各重复 2 次；[tasks.scss](../../web/src/styles/tasks.scss)（2,200+ 行）仍残留 `.performer-*` / `.profile-*` 规则并被 [performers.scss](../../web/src/styles/performers.scss) 覆盖。
+- **处理方向**：按模块逐步抽 Fragment（留意 urql `fragment-masking` 下调用方需同步用 `useFragment` 解包），并将演员样式完整迁至 `performers.scss`。
+
+## 4. 可选依赖与打包碎片优化
+
+- **D7 · 统一 `@fortawesome/free-solid-svg-icons` 导入风格**（风险：低）：目前 50 处桶导入与 63 处深路径混用（28 个图标重复），在 `web/dist` 产生大量 0.6–1.2 KiB 碎 chunk；统一导入方式即可消除。
+- **D8 · 评估是否移除 `github.com/andybalholm/brotli`**（风险：低–中）：[go.mod](../../go.mod) 中仅 [internal/webui/handler.go](../../internal/webui/handler.go) 用于静态资源实时 Brotli 压缩，同文件已有标准库 `gzip`；若确认自托管直连仅需 `gzip`（或由反代层提供 `br`），可移除该依赖。

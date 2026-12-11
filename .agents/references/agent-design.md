@@ -7,7 +7,7 @@
 | [AGENTS.md 开放约定](https://agents.md/) | 可发现的仓库入口，构建/测试规则明确，工具无关 | 根 `AGENTS.md` 仅转发，`.agents/AGENTS.md` 唯一正文 |
 | [Agent Skills specification](https://agentskills.io/specification) | 渐进披露：先看到用途和导航，再加载相关资源 | 主入口的任务表 + 独立模块/流程，普通任务不通读全库 |
 | [Anthropic：长任务 harness](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents) | 有界增量工作、可验证完成条件、跨会话状态和真实验证 | TODO 的稳定 ID、验收和交接，日期复核与 Git 证据 |
-| [Caph-dev/agents-progressive-disclosure](https://github.com/Caph-dev/agents-progressive-disclosure) | 紧凑入口加聚焦引用，人工复核拆分是否过细 | 七个业务模块；不按每个源码包再拆一层指引 |
+| [Caph-dev/agents-progressive-disclosure](https://github.com/Caph-dev/agents-progressive-disclosure) | 紧凑入口加聚焦引用，人工复核拆分是否过细 | 八个业务模块；不按每个源码包再拆一层指引 |
 
 这些材料的可靠共同点是减少重复、让状态和完成证据可交接；不能只凭流行度替仓库决定产品策略。
 

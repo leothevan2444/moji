@@ -1,8 +1,8 @@
 # 未完成工作
 
-清单核对：2026-11-19，源码基线 `43dee38` 及 Stage2 工作树；设置后续见[2026-11-20 设置复核](reviews/2026-11-20-settings.md)，全项目治理见[Stage2 复核](reviews/2026-11-19-ui-consistency.md)。这是唯一活动清单，完成项退出，证据在复核或 Git；ID 不复用。历史测试与部署状态不作为当前事实。
+清单核对：2026-12-11，源码基线 `32bec7d`；最近校准见[2026-12-11 基线复核](reviews/2026-12-11-baseline-alignment.md)。这是唯一活动清单，完成项退出，证据在复核或 Git；ID 不复用。历史测试与部署状态不作为当前事实。
 
-剩余 6 项：用户需求 R-003；维护 S-001/A-001/A-002；未落地设计 F-001/F-002。G-002 已在 Stage1 校准；U-006 的 Stage2 视觉/交互收敛已完成，范围和验证见上述复核。维护建议不覆盖用户需求顺序。
+剩余 6 项：用户需求 R-003；维护 S-001/A-001/A-002；未落地设计 F-001/F-002。另有一批中/高风险去重与遗留接口下线事项集中记录在[第三批技术债清单](plans/tech-debt-and-dedup.md)，待分批确认后处理。维护建议不覆盖用户需求顺序。
 
 ## 用户提出的产品工作
 
@@ -26,7 +26,7 @@
 
 状态：待设计；建议优先级：P1。
 
-证据：2026-11-19 源码核对，[performer.List](../internal/performer/service.go) 使用 AllPerformers；[本地场景](../internal/performer/performer_detail.go) 仍 `per_page=-1` 后合并，订阅列表也依赖全演员读取。[待发行查询](../internal/subscription/upcoming.go) 的 activeUpcomingPerformers 同样全量读取 Stash 演员后判断订阅关系。批量选片定向查询已经实现，不属于本项未完工作。
+证据：2026-12-11 源码核对，[performer.List](../internal/performer/service.go) 已改用精简 `PerformerList` 查询，但底层仍调用全量 `allPerformers`；[本地场景](../internal/performer/performer_detail.go) 仍 `per_page=-1` 后合并，订阅列表也依赖全演员读取。[待发行查询](../internal/subscription/upcoming.go) 的 activeUpcomingPerformers 同样全量读取 Stash 演员后判断订阅关系。批量选片定向查询已经实现，不属于本项未完工作。
 
 验收：明确可见列表所需的分页、准确计数、搜索和跨源排序契约；用大 fixture 证明读取数量、内存和调用次数有界，不能只把全量集合藏进缓存。保留订阅真值、选片资格和跨页选择语义。
 
@@ -77,3 +77,7 @@
 验收：先定义用户要回答的故障问题、可展示字段和脱敏范围，再决定是否增加有界审计查询；复用现有持久事实，不另建重复事件库。
 
 下一步：用实际排障场景确定最小只读模型；在此之前不承诺持久 replay 或完整时间线。
+
+## 暂缓的技术债与去重规划
+
+- [第三批技术债与中/高风险去重清单](plans/tech-debt-and-dedup.md)：收录事件总线/批处理并发收敛、设置 CSS 冲突治理、GraphQL Fragment 抽取及遗留兼容下线项（`F7`/`F9`–`F11`、`C1`/`C4`/`C7`/`C8`/`C10`/`C11`/`C13`/`C14`、`D7`/`D8`），与产品未完需求分开，按后续单独批次回顾和执行。

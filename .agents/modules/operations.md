@@ -1,6 +1,6 @@
 # 下载器、配置与运行交付
 
-核对日期：2026-11-19；代码基线：`ec7b093`；状态：当前源码与仓库工作流配置，不表示服务已更新或已发布。
+核对日期：2026-12-11；代码基线：`32bec7d`；状态：当前源码与仓库工作流配置，不表示服务已更新或已发布。
 
 主要源码：[应用](../../cmd/moji/main.go)、[设置](../../cmd/moji/settings_store.go)、[config store](../../internal/config/store.go)、[下载器](../../internal/downloader/service.go)、[managed 存储](../../internal/downloader/storage.go)、[HTTP](../../internal/controller/api/api.go)。索引网络、规则、登录与执行历史归[索引器模块](indexers.md)。
 
@@ -51,7 +51,7 @@ Home 剩余空间旁 CleanupIndicator 只在执行/有限确认时动画，异�
 
 GET /api/v1/widget/homepage 返回 attention、active、waiting、completedLast24Hours 四个非负任务计数；[用户配置](../../docs/homepage-widget.md)。使用 Homepage customapi，推荐三十秒刷新；启用 Moji 账户时需在 headers 提供 Moji API Key，不使用上游凭据。
 
-[Handler](../../internal/controller/api/homepage.go)经窄接口读[HomeStats](../../internal/taskruntime/home_stats.go)，复用首页聚合，不读详情/联网；无下载器时 main 注入本地任务存储。成功/应用错误均 no-store，空库才四个零；查询失败 500、依赖缺失 503、五秒截止 504，错误只有稳定码/通用文案/关联 ID。GET 路由支持标准 HEAD，拒绝写方法。24h 使用持久入库时间闭区间，删除/重选随当前投影变化。首版隔离验收见[历史记录](../reviews/2026-11-11-homepage-widget.md)，不代表当前部署状态。
+[Handler](../../internal/controller/api/homepage.go)经窄接口读[HomeStats](../../internal/taskruntime/home_stats.go)，复用首页聚合，不读详情/联网；无下载器时 main 注入本地任务存储。成功/应用错误均 no-store，空库才四个零；查询失败 500、依赖缺失 503、五秒截止 504，错误只有稳定码/通用文案/关联 ID。GET 路由支持标准 HEAD，拒绝写方法。24h 使用持久入库时间闭区间，删除/重选随当前投影变化。
 
 ## HTTP、日志与发布
 
@@ -63,10 +63,10 @@ HTTP `/graphql`、Playground、所有 `/api/` 数据入口共用认证，`/api/a
 
 日志固定配置目录下 logs/moji.log，早期/加载后同路径解析；旧 logging.file_path 读时忽略、保存移除，旧文件不自动移动/删除。默认每份 10 MiB、保留 .1 至 .5；/api/logs/current 只读活动文件。实时日志/性能计数不是持久审计。详情见[设置](../../docs/settings.md#log-files-and-live-viewer)。
 
-版本只来自[Git 标签/提交](../../scripts/version.sh)，Make/Docker ldflags 与 Web 一致，普通未注入 go build 为 dev。镜像含 Web、Moji、FFmpeg/ffprobe，非 root；Docker 构建 Go 1.26，源码最低 Go 1.25。示例配置当前 v4、内置实例为空、Jackett 关闭且无凭据；首装操作见用户文档。
+版本只来自[Git 标签/提交](../../scripts/version.sh)，Make/Docker ldflags 与 Web 一致，普通未注入 go build 为 dev。镜像含 Web、Moji、FFmpeg/ffprobe，非 root；Docker 构建与源码均对齐 Go 1.25。示例配置当前 v4、内置实例为空、Jackett 关闭且无凭据；首装操作见用户文档。
 
 CI 的原生 amd64/arm64 构建和 smoke 使用临时卷/最小配置，验证启动、持久化及优雅退出；Web/Go 构建使用 BUILDPLATFORM，Go 按 TARGETOS/TARGETARCH 且 CGO_ENABLED=0 输出，最终目标镜像实际执行 --version。交叉编译不能代替目标运行或完整 smoke。发布依赖 Web、Go、Docker、indexer-compatibility，通过后复用已测镜像制品，具体标签与命令见[Docker](../../docs/docker.md)及[开发流程](../workflows/development.md)。
 
 ## 修改时验证
 
-客户端使用 fake/httptest 覆盖认证、明确拒绝、超时不明和重连。清理覆盖断连/未关联/未入库/共用文件/独立副本/意图失败/重启和未知结果；真实破坏性测试显式 opt-in。发布变更验证 version/Python 与相应镜像 smoke，不把本机或历史验收宣称为当前远端 CI/部署成功。清理设计与当时人工配置操作见[历史记录](../reviews/2026-11-13-downloader-cleanup.md)。
+客户端使用 fake/httptest 覆盖认证、明确拒绝、超时不明和重连。清理覆盖断连/未关联/未入库/共用文件/独立副本/意图失败/重启和未知结果；真实破坏性测试显式 opt-in。发布变更验证 version/Python 与相应镜像 smoke，不把本机或历史验收宣称为当前远端 CI/部署成功。

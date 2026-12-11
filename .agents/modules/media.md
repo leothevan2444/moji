@@ -1,6 +1,6 @@
 # 文件选择、媒体交付与 Stash 入库
 
-核对日期：2026-11-19；代码基线：`ec7b093`；状态：当前源码契约，不表示运行实例状态。
+核对日期：2026-12-11；代码基线：`32bec7d`；状态：当前源码契约，不表示运行实例状态。
 
 主要源码：[文件计划](../../internal/mediafiles/plan.go)、[产物准备](../../internal/mediafiles/prepare.go)、[runtime 文件控制](../../internal/taskruntime/media_files.go)、[恢复](../../internal/taskruntime/restart.go)、[入库推进](../../internal/taskruntime/stash_ingest.go)、[Stash 集成](../../internal/stashsync/ingest.go)。用户行为说明见 [媒体交付](../../docs/media-delivery.md)。
 

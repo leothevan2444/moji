@@ -1,6 +1,6 @@
 # 存储、迁移与恢复
 
-核对日期：2026-11-19；代码基线：`ec7b093`；状态：当前源码接线，不表示运行实例状态。
+核对日期：2026-12-11；代码基线：`32bec7d`；状态：当前源码接线，不表示运行实例状态。
 
 主要源码：[Manager](../../internal/storage/manager.go)、[连接](../../internal/storage/database.go)、[布局](../../internal/storage/layout.go)、[迁移](../../internal/storage/migrations.go)、[schema 注册](../../internal/storage/schema.go)、[离线 CLI](../../cmd/moji-storage/main.go)。用户操作统一见[数据库运维](../../docs/database-operations.md)。
 
@@ -23,9 +23,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 
 ## 生产 schema 与领域数据
 
-资源选择决定/运行报告分库及本地转换证据见[2026-11-24 复核](../reviews/2026-11-24-resource-selection-storage.md)。
-
-唯一生产注册表是 schema.go：当前 core 1–10、runtime 1–10、cache 1。领域内旧 sqlite_schema.sql/独立构造器用于兼容或测试，不是 Manager 的迁移入口。
+唯一生产注册表是 schema.go：当前 core 1–10、runtime 1–10、cache 1。领域内旧 sqlite_schema.sql/独立构造器仅用于兼容或测试，不是 Manager 的迁移入口。
 
 | 数据 | 所有权与关键约束 |
 | --- | --- |
@@ -35,7 +33,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 | 规则包与选定来源 | core v4–v6；manifest、active/previous、持久 pin 和获取前私密来源，同任务接收原子提交 |
 | 清理执行 | downloader_cleanup_state 与 external_commands；core v9 已删除 download_policies，策略只在 YAML |
 | 交互搜索 | runtime v5；取消落盘保留结果，重启标记中断；具体预算归[索引器](indexers.md) |
-| 资源选择报告 | 完全属于 runtime diagnostics，component=resource-selection-report，按 task_id 关联最新记录，运行记录内保存任务 revision/generation 和来源摘要，避免显示未来状态或旧来源报告。核心不保存独立选择摘要或报告引用；已有资源身份、来源、附件和恢复状态仍在原核心表。报告 v3 在顶层保存冻结组与版本，候选只存标题/大小/做种、状态、层级、原因及已确认的排除规则名称，选中项用索引关联；逐规则/逐条件结果已移除，本地数据经备份显式精简；只读摘要 v3，v1/v2 解码已移除，不在启动时自动转换。详见[紧凑报告复核](../reviews/2026-11-24-compact-selection-report.md)。报告在核心操作成功后尽力写入，失败/过期/repair 不阻断任务。core v10 的历史列 selection_report_json 清空且停止读写，DDL/迁移校验和保留；runtime v8/v9 历史迁移保留，当前无元数据预览表 |
+| 资源选择报告 | 完全属于 runtime diagnostics（component=resource-selection-report），按 task_id 关联最新记录，保存任务 revision/generation 和来源摘要，避免显示未来状态或旧来源报告。核心不保存独立选择摘要或报告引用；已选来源、附件和恢复状态仍在核心表。报告仅存 v3 紧凑摘要（顶层冻结组与版本，候选含标题/大小/做种、状态、层级、原因及命中排除规则名，选中项用索引关联），不再存储或读取逐规则/逐条件结果；v1/v2 解码已移除且不在启动时自动转换。报告在核心操作成功后尽力写入（250ms 预算），失败/过期/repair 不阻断任务；core v10 既有物理列 `selection_report_json` 清空且停止读写，DDL/迁移校验和保留；runtime v8/v9 历史迁移保留 |
 | API Key 使用日期 | runtime v10 的 api_key_usage；按稳定 Key ID 存最近成功认证时间，单调更新；API Key 哈希/名称/掩码/创建时间仍在 YAML。runtime 重建可以丢失观测，不能改变授权 |
 | 网络冷却 | runtime v6；私有 origin/出口摘要，不保存 URL/凭据；容量不驱逐有效冷却 |
 | 索引执行 | runtime v7；indexer_executions JSON 为真值，索引/统计列派生；无旧 diagnostics 自动转换 |
@@ -44,7 +42,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 
 schema_migrations 保存有序版本、名称与不可变 checksum。未知/未来版本、非法非空库或已应用内容变化拒绝启动，不 reset/drop。新增迁移更新注册、managed mapping 和升级/恢复测试；DDL/ledger 同事务，非空受支持升级前创建保护备份。
 
-影片身份与活跃度开发期曾经由用户单独授权修改基础 schema 并人工转换本地数据；这是历史例外，不是新变更的迁移规则。[影片转换复核](../reviews/2026-11-15-film-task-creation.md)记录了当时范围。旧 schema-16 的 prepare 导入不能替代后来影片关联要求；所有任务必须通过启动时有界身份验证。
+开发期曾有部分历史 schema（如影片身份与活跃度）通过停机备份与显式人工转换迁移本地数据；这是历史例外，不构成后续跳过有序迁移的授权。旧 schema-16 的 prepare 导入不能替代后来影片关联要求；所有任务必须通过启动时有界身份验证。
 
 ## 备份、恢复与资产
 

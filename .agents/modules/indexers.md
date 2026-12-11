@@ -1,6 +1,6 @@
 # 索引器、规则库与交互搜索
 
-核对日期：2026-11-19；代码基线：`ec7b093`；状态：当前源码契约；站点实时可用性不由静态核对保证。
+核对日期：2026-12-11；代码基线：`32bec7d`；状态：当前源码契约；站点实时可用性不由静态核对保证。
 
 主要源码：[统一服务](../../internal/indexer/service.go)、[Cardigann](../../internal/cardigann)、[规则库](../../internal/indexerdefs/service.go)、[站点管理](../../internal/indexeradmin)、[交互搜索](../../internal/torrentsearch/service.go)、[资源附件](../../internal/indexerdownloads/service.go)、[登录](../../internal/indexerlogin/service.go)、[诊断](../../internal/indexercheck/service.go)。用户配置见[索引器说明](../../docs/indexers.md)。
 
@@ -24,7 +24,7 @@
 
 包按不可变修订下载、校验、fsync 后激活；manifest、active/previous、作业与 pin 归核心库，切换与审计同事务。失败不替换旧活动包。active、previous、持久引用、在途 lease 和更新目标受保护。资产备份/恢复见[存储](storage.md)。
 
-模板字段顺序、重复字段及 append/noappend 有执行含义；受限求值器不暴露 Go 方法。正则/CSS/JSON/日期兼容层有执行预算，不能静默忽略不支持语义。范围及固定上游语料证据见[功能验收](../reviews/2026-11-03-indexer-acceptance.md)和[差分工作流](../../.github/workflows/indexer-compatibility.yml)；历史设计见[设计快照](../reviews/2026-11-01-builtin-indexers-design.md)。
+模板字段顺序、重复字段及 append/noappend 有执行含义；受限求值器不暴露 Go 方法。正则/CSS/JSON/日期兼容层有执行预算，不能静默忽略不支持语义。语料锁定与上游差分检查见 [corpus.lock.json](../../scripts/indexer-definitions/corpus.lock.json) 和 [差分工作流](../../.github/workflows/indexer-compatibility.yml)。
 
 命名参数由 indexerquery 统一校验：18 个结构化字段，大小写不敏感，重复大小写别名拒绝，显式空值保留；参数 map 不能覆盖模式、关键词、分类、分页或派生标记。无效查询在读取来源或接纳 run 前拒绝。Jackett JSON 适配器只支持关键词/分类，结构化参数或非零 offset 明确返回 INDEXER_CAPABILITY_UNSUPPORTED。Web 保持关键词入口。
 

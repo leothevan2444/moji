@@ -1,6 +1,6 @@
 # 开发与验证
 
-核对：2026-11-19，基线 `ec7b093` 及 Stage1 工作树的 package scripts、CI 和构建/生成入口。命令均从仓库根目录运行。代码变更遵守 [工程规范](../standards/engineering.md)，界面和用户流程另遵守 [产品体验规范](../standards/product.md)。
+核对：2026-12-11，基线 `32bec7d` 的 package scripts、CI 和构建/生成入口。命令均从仓库根目录运行。代码变更遵守 [工程规范](../standards/engineering.md)，界面和用户流程另遵守 [产品体验规范](../standards/product.md)。
 
 ## 从用户结果到验证
 
@@ -12,7 +12,7 @@
 
 ## 环境与起步
 
-Go 最低版本看 [go.mod](../../go.mod)（当前 1.25）；前端 CI 显式使用 Node 22，依赖按 `web/package-lock.json` 安装；真实多部件媒体测试需要 FFmpeg/ffprobe。Docker 构建镜像的 Go 版本与最低开发版本可以不同。
+Go 最低版本看 [go.mod](../../go.mod)（当前 1.25）；前端 CI 显式使用 Node 22，依赖按 `web/package-lock.json` 安装；真实多部件媒体测试需要 FFmpeg/ffprobe。Docker 构建镜像目前也对齐为 Go 1.25。
 
 ```sh
 git status --short
@@ -106,7 +106,7 @@ docker run --rm --ipc=host \
 - Indexer compatibility：调用[兼容工作流](../../.github/workflows/indexer-compatibility.yml)，固定 SDK/Jackett 构建与合成 HTTP 场景真实差分、固定 v11 语料下载/编译及报告制品；仅开发 CI 需要 .NET。
 - Publish：依赖 Web、Go、Docker 和 indexer-compatibility 四个 jobs，通过 [发布工作流](../../.github/workflows/docker-publish.yml) 合并制品发布。
 
-2026-11-03 已落实全包 Go 配置并完成本地无测试结果缓存验证，见[CI 覆盖记录](../reviews/2026-11-03-cardigann-requests.md#ci-go-coverage)。兼容语料与上游首批差分 CI 已配置并验证本地同等命令，范围见[复核](../reviews/2026-11-03-cardigann-requests.md)。这些是相应日期的本地记录，不表示本轮远端 Actions 已运行。R-004 已完成功能与本地验收，范围和限制见[完成记录](../reviews/2026-11-03-indexer-acceptance.md#功能验收完成2026-11-04)。
+全包离线 Go 测试与固定上游 Cardigann 语料/差分检查均直接在 [ci.yml](../../.github/workflows/ci.yml) 与 [indexer-compatibility.yml](../../.github/workflows/indexer-compatibility.yml) 中配置和演进；本地通过并不自动表示远端 Actions 已运行。
 
 ## 交付
 

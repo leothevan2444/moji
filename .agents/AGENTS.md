@@ -7,23 +7,23 @@ Moji 是自托管的 Stash 自动化伴侣：跟踪演员与发行，通过索�
 1. 查看 `git status --short` 和近期提交，保留已有改动；核对任务涉及的实现与测试。
 2. 所有改动遵守 [工程规范](standards/engineering.md)；涉及界面、文案或用户流程，先读 [产品体验规范](standards/product.md)。规范约束新增与重构，不能以旧实现中的不良模式作为新增依据。
 3. 阅读 [架构地图](architecture.md)，再按下表读取相关模块。普通局部修改无需通读全部历史复核。
-4. 需要选择后续工作时读 [TODO](TODO.md)；本次设置/调度/时区调整见 [2026-11-20 设置复核](reviews/2026-11-20-settings.md)；全项目治理见 [2026-11-19 Stage2 视觉与交互复核](reviews/2026-11-19-ui-consistency.md)，文档整理见 [Stage1](reviews/2026-11-19-consistency.md)；历史架构与全项目验证由该复核链接，不能将旧结论直接当作当前任务。用户当前任务优先于 TODO 的建议顺序。
+4. 需要选择后续工作时读 [TODO](TODO.md)；最近基线校准见 [2026-12-11 基线复核](reviews/2026-12-11-baseline-alignment.md)，可复用的原生对照方法保留在 [Stash 识别一致性](reviews/2026-11-07-stash-identify-parity.md)，历史过程文档不再默认通读。用户当前任务优先于 TODO 的建议顺序。
 5. 按 [开发与验证](workflows/development.md) 完成改动和适当检查；跨会话任务按 [阶段复核与交接](workflows/review.md) 留下证据和下一步。
 
 | 任务 | 按需阅读 |
 | --- | --- |
 | 文案、视觉、交互、用户路径与产品取舍 | [产品体验规范](standards/product.md) |
 | 代码组织、接口、数据、异步、测试与交付 | [工程规范](standards/engineering.md) |
-| 新建任务、寻源、重试、任务列表、实时事件 | [任务与实时工作台](modules/tasks.md) |
+| 新建任务、寻源、资源选择规则、实时工作台 | [任务与实时工作台](modules/tasks.md)、[资源选择说明](../docs/resource-selection.md) |
 | 订阅、检查作业、VR 策略、发行复核 | [订阅与发行决策](modules/subscriptions.md) |
 | 演员、场景选片、发现、StashBox 缓存、头像 | [演员与发现](modules/catalog.md) |
 | 文件选择、合并、字幕、交付、Stash 入库 | [媒体交付](modules/media.md) |
 | SQLite、迁移、备份、恢复、性能观测 | [存储](modules/storage.md) |
-| qB 管理、清理、配置、客户端、运行和发布 | [集成与运维](modules/operations.md) |
-| 路由、交互、缓存、设置、本地化、无障碍 | [Web UI](modules/web.md) |
-| 设置、共享组件、配置归属与保存 | [Web UI](modules/web.md)、[设置说明](../docs/settings.md) |
-| 内置索引、Cardigann v11、可选 Jackett、缓存与诊断 | [索引器](modules/indexers.md)；历史验收由模块链接 |
-| 演员历史全量检查 | [未实现的设计提案](plans/performer-full-scan.md)；不要将其当作已有能力 |
+| qB 管理、清理、配置、认证与 API Key、运行发布 | [集成与运维](modules/operations.md) |
+| 路由、聚合搜索、复核弹窗、设置保存、本地化、无障碍 | [Web UI](modules/web.md)、[设置说明](../docs/settings.md) |
+| 内置索引、Cardigann v11、可选 Jackett、缓存与诊断 | [索引器](modules/indexers.md) |
+| 演员历史全量检查（未实现） | [未实现的设计提案](plans/performer-full-scan.md)；不要将其当作已有能力 |
+| 暂缓的第三批技术债与中/高风险去重 | [第三批技术债清单](plans/tech-debt-and-dedup.md)；待分批确认后处理 |
 | 整理或新增指引 | [文档组织与维护](README.md) |
 
 ## 始终保持的边界

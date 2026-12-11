@@ -1,7 +1,7 @@
 # Task workspace snapshots and live updates
 
 The task route loads a server-filtered, sorted page of `TaskSummary` records
-(24 by default; the UI offers 12/24/48, and the API caps requests at 100).
+(24 by default; the UI offers 12/24/48/96, and the API caps requests at 100).
 Files, candidate data, transfer paths and execution details load only when a task
 is opened. No virtual scrolling is used.
 
