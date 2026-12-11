@@ -280,22 +280,26 @@ type taskBinding struct {
 	conflict bool
 }
 
-func (s *Service) taskBindings(ctx context.Context, hashes []string) (map[string]taskBinding, error) {
-	bindings := map[string]taskBinding{}
+func (s *Service) lookupTasksByHashes(ctx context.Context, hashes []string) ([]*taskruntime.Task, error) {
 	if s.tasks == nil || len(hashes) == 0 {
-		return bindings, nil
+		return nil, nil
 	}
-	var tasks []*taskruntime.Task
-	var err error
 	if provider, ok := s.tasks.(interface {
 		DownloaderTasksByHashes(context.Context, []string) ([]*taskruntime.Task, error)
 	}); ok {
-		tasks, err = provider.DownloaderTasksByHashes(ctx, hashes)
-	} else {
-		tasks, err = s.tasks.ListTasks(ctx)
+		return provider.DownloaderTasksByHashes(ctx, hashes)
 	}
+	return s.tasks.ListTasks(ctx)
+}
+
+func (s *Service) taskBindings(ctx context.Context, hashes []string) (map[string]taskBinding, error) {
+	bindings := map[string]taskBinding{}
+	tasks, err := s.lookupTasksByHashes(ctx, hashes)
 	if err != nil {
 		return nil, err
+	}
+	if len(tasks) == 0 {
+		return bindings, nil
 	}
 	requested := map[string]bool{}
 	for _, hash := range hashes {

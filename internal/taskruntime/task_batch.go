@@ -3,10 +3,9 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
-	"sync"
 
+	"github.com/leothevan2444/moji/internal/batch"
 	"github.com/leothevan2444/moji/internal/logging"
 )
 
@@ -59,11 +58,6 @@ type TaskBatchPayload struct {
 	BatchID string
 	Summary TaskBatchSummary
 	Results []TaskBatchResult
-}
-
-type taskOperationLock struct {
-	mu   sync.Mutex
-	refs int
 }
 
 func (s *Service) RetryTasks(ctx context.Context, ids []string, scanner StashScanner) (TaskBatchPayload, error) {
@@ -132,28 +126,9 @@ func (s *Service) runTaskBatch(ctx context.Context, actionName string, ids []str
 	if err != nil {
 		return TaskBatchPayload{}, err
 	}
-	results := make([]TaskBatchResult, len(cleaned))
-	jobs := make(chan int)
-	var workers sync.WaitGroup
-	workerCount := min(defaultTaskBatchWorkers, len(cleaned))
-	for range workerCount {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			for index := range jobs {
-				if ctx.Err() != nil {
-					results[index] = TaskBatchResult{TaskID: cleaned[index], Status: TaskBatchStatusFailed, ReasonCode: "CANCELLED"}
-					continue
-				}
-				results[index] = action(ctx, cleaned[index])
-			}
-		}()
-	}
-	for index := range cleaned {
-		jobs <- index
-	}
-	close(jobs)
-	workers.Wait()
+	results := batch.Run(ctx, cleaned, defaultTaskBatchWorkers, action, func(id string) TaskBatchResult {
+		return TaskBatchResult{TaskID: id, Status: TaskBatchStatusFailed, ReasonCode: "CANCELLED"}
+	})
 
 	payload := TaskBatchPayload{BatchID: "batch-" + strings.TrimPrefix(newTaskID(), "task-"), Results: results}
 	payload.Summary.RequestedCount = len(results)
@@ -172,26 +147,7 @@ func (s *Service) runTaskBatch(ctx context.Context, actionName string, ids []str
 }
 
 func normalizeTaskBatchIDs(ids []string) ([]string, error) {
-	seen := make(map[string]struct{}, len(ids))
-	out := make([]string, 0, len(ids))
-	for _, raw := range ids {
-		id := strings.TrimSpace(raw)
-		if id == "" {
-			continue
-		}
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		out = append(out, id)
-	}
-	if len(out) == 0 {
-		return nil, ErrTaskBatchEmpty
-	}
-	if len(out) > MaxTaskBatchSize {
-		return nil, fmt.Errorf("%w: maximum is %d", ErrTaskBatchTooLarge, MaxTaskBatchSize)
-	}
-	return out, nil
+	return batch.NormalizeIDs(ids, MaxTaskBatchSize, ErrTaskBatchEmpty, ErrTaskBatchTooLarge)
 }
 
 func missingOrFailedBatchResult(id string, err error, failureCode string) TaskBatchResult {
@@ -202,23 +158,5 @@ func missingOrFailedBatchResult(id string, err error, failureCode string) TaskBa
 }
 
 func (s *Service) lockTask(id string) func() {
-	id = strings.TrimSpace(id)
-	s.taskLocksMu.Lock()
-	lock := s.taskLocks[id]
-	if lock == nil {
-		lock = &taskOperationLock{}
-		s.taskLocks[id] = lock
-	}
-	lock.refs++
-	s.taskLocksMu.Unlock()
-	lock.mu.Lock()
-	return func() {
-		lock.mu.Unlock()
-		s.taskLocksMu.Lock()
-		lock.refs--
-		if lock.refs == 0 && s.taskLocks[id] == lock {
-			delete(s.taskLocks, id)
-		}
-		s.taskLocksMu.Unlock()
-	}
+	return s.taskLocks.Lock(id)
 }

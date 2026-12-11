@@ -203,35 +203,11 @@ func (s *Store) ReorderIndexers(ctx context.Context, expected string, order []st
 }
 
 func (s *Store) mutateIndexerNodeLocked(mutate func(*yaml.Node) error) (*Config, error) {
-	var root yaml.Node
-	if err := yaml.Unmarshal(s.saved, &root); err != nil {
-		return nil, err
-	}
-	top := documentNode(&root)
-	if existingMapValue(top, "config_version") == nil {
-		if err := canonicalizeConfigNode(top); err != nil {
-			return nil, err
-		}
-	} else {
-		if err := normalizeIndexerNode(top); err != nil {
-			return nil, err
-		}
-	}
-	if err := mutate(ensureMapValue(mapValue(top, "indexers"))); err != nil {
-		return nil, err
-	}
-	data, err := yaml.Marshal(&root)
-	if err != nil {
-		return nil, err
-	}
-	next, err := parseStore(s.path, data)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.writeValidatedConfigLocked(next, data); err != nil {
-		return nil, err
-	}
-	return cloneConfig(s.cfg), nil
+	return s.mutateDocumentLocked(documentMutation{
+		mutate: func(top *yaml.Node) error {
+			return mutate(ensureMapValue(mapValue(top, "indexers")))
+		},
+	})
 }
 
 func (s *Store) SetJackettIndexerEnabled(ctx context.Context, expected, id string, enabled bool) (*Config, error) {

@@ -3,11 +3,9 @@ package subscription
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
-	"sync"
 
 	"github.com/google/uuid"
+	"github.com/leothevan2444/moji/internal/batch"
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/performer"
 )
@@ -21,11 +19,6 @@ var (
 	ErrPerformerBatchEmpty    = errors.New("performer batch requires at least one performer")
 	ErrPerformerBatchTooLarge = errors.New("performer batch exceeds maximum size")
 )
-
-type performerOperationLock struct {
-	mu   sync.Mutex
-	refs int
-}
 
 func (s *Service) SubscribePerformers(ctx context.Context, ids []string) (PerformerBatchPayload, error) {
 	return s.runPerformerBatch(ctx, "subscribe", ids, func(ctx context.Context, id string) PerformerBatchResult {
@@ -118,27 +111,9 @@ func (s *Service) runPerformerBatch(ctx context.Context, action string, ids []st
 	if err != nil {
 		return PerformerBatchPayload{}, err
 	}
-	results := make([]PerformerBatchResult, len(cleaned))
-	jobs := make(chan int)
-	var workers sync.WaitGroup
-	for range min(defaultPerformerBatchWorkers, len(cleaned)) {
-		workers.Add(1)
-		go func() {
-			defer workers.Done()
-			for index := range jobs {
-				if ctx.Err() != nil {
-					results[index] = PerformerBatchResult{PerformerID: cleaned[index], Status: PerformerBatchStatusFailed, ReasonCode: PerformerBatchReasonCancelled}
-					continue
-				}
-				results[index] = operation(ctx, cleaned[index])
-			}
-		}()
-	}
-	for index := range cleaned {
-		jobs <- index
-	}
-	close(jobs)
-	workers.Wait()
+	results := batch.Run(ctx, cleaned, defaultPerformerBatchWorkers, operation, func(id string) PerformerBatchResult {
+		return PerformerBatchResult{PerformerID: id, Status: PerformerBatchStatusFailed, ReasonCode: PerformerBatchReasonCancelled}
+	})
 
 	batchID := "performer-batch-" + uuid.NewString()
 	if action == "refresh" {
@@ -163,46 +138,9 @@ func (s *Service) runPerformerBatch(ctx context.Context, action string, ids []st
 }
 
 func normalizePerformerBatchIDs(ids []string) ([]string, error) {
-	seen := make(map[string]struct{}, len(ids))
-	out := make([]string, 0, len(ids))
-	for _, raw := range ids {
-		id := strings.TrimSpace(raw)
-		if id == "" {
-			continue
-		}
-		if _, exists := seen[id]; exists {
-			continue
-		}
-		seen[id] = struct{}{}
-		out = append(out, id)
-	}
-	if len(out) == 0 {
-		return nil, ErrPerformerBatchEmpty
-	}
-	if len(out) > MaxPerformerBatchSize {
-		return nil, fmt.Errorf("%w: maximum is %d", ErrPerformerBatchTooLarge, MaxPerformerBatchSize)
-	}
-	return out, nil
+	return batch.NormalizeIDs(ids, MaxPerformerBatchSize, ErrPerformerBatchEmpty, ErrPerformerBatchTooLarge)
 }
 
 func (s *Service) lockPerformerOperation(id string) func() {
-	id = strings.TrimSpace(id)
-	s.operationMu.Lock()
-	lock := s.operations[id]
-	if lock == nil {
-		lock = &performerOperationLock{}
-		s.operations[id] = lock
-	}
-	lock.refs++
-	s.operationMu.Unlock()
-	lock.mu.Lock()
-	return func() {
-		lock.mu.Unlock()
-		s.operationMu.Lock()
-		lock.refs--
-		if lock.refs == 0 && s.operations[id] == lock {
-			delete(s.operations, id)
-		}
-		s.operationMu.Unlock()
-	}
+	return s.operations.Lock(id)
 }

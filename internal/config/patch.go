@@ -26,7 +26,13 @@ func (s *Store) ApplyPatch(patch map[string]any) (*Config, error) {
 	return s.applyPatchLocked(patch)
 }
 
-func (s *Store) applyPatchLocked(patch map[string]any) (*Config, error) {
+type documentMutation struct {
+	mutate         func(top *yaml.Node) error
+	wrapParseError bool
+	validate       func(cfg *Config) error
+}
+
+func (s *Store) mutateDocumentLocked(spec documentMutation) (*Config, error) {
 	var root yaml.Node
 	if err := yaml.Unmarshal(s.saved, &root); err != nil {
 		return nil, err
@@ -36,21 +42,13 @@ func (s *Store) applyPatchLocked(patch map[string]any) (*Config, error) {
 		if err := canonicalizeConfigNode(top); err != nil {
 			return nil, err
 		}
-	}
-	if err := normalizeIndexerNode(top); err != nil {
+	} else if err := normalizeIndexerNode(top); err != nil {
 		return nil, err
 	}
-	raw, err := yaml.Marshal(patch)
-	if err != nil {
-		return nil, err
-	}
-	var delta yaml.Node
-	if err := yaml.Unmarshal(raw, &delta); err != nil {
-		return nil, err
-	}
-	mergePatchNode(top, documentNode(&delta))
-	if err := normalizeIndexerNode(top); err != nil {
-		return nil, err
+	if spec.mutate != nil {
+		if err := spec.mutate(top); err != nil {
+			return nil, err
+		}
 	}
 	data, err := yaml.Marshal(&root)
 	if err != nil {
@@ -58,15 +56,41 @@ func (s *Store) applyPatchLocked(patch map[string]any) (*Config, error) {
 	}
 	next, err := parseStore(s.path, data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidSettings, err)
+		if spec.wrapParseError {
+			return nil, fmt.Errorf("%w: %v", ErrInvalidSettings, err)
+		}
+		return nil, err
 	}
-	if err := validatePatch(patch, next.cfg); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidSettings, err)
+	if spec.validate != nil {
+		if err := spec.validate(next.cfg); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrInvalidSettings, err)
+		}
 	}
 	if err := s.writeValidatedConfigLocked(next, data); err != nil {
 		return nil, err
 	}
 	return cloneConfig(s.cfg), nil
+}
+
+func (s *Store) applyPatchLocked(patch map[string]any) (*Config, error) {
+	return s.mutateDocumentLocked(documentMutation{
+		mutate: func(top *yaml.Node) error {
+			raw, err := yaml.Marshal(patch)
+			if err != nil {
+				return err
+			}
+			var delta yaml.Node
+			if err := yaml.Unmarshal(raw, &delta); err != nil {
+				return err
+			}
+			mergePatchNode(top, documentNode(&delta))
+			return normalizeIndexerNode(top)
+		},
+		wrapParseError: true,
+		validate: func(cfg *Config) error {
+			return validatePatch(patch, cfg)
+		},
+	})
 }
 
 func (s *Store) writeValidatedConfigLocked(next *Store, data []byte) error {

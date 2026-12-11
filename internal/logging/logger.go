@@ -9,10 +9,10 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/apptime"
+	"github.com/leothevan2444/moji/internal/eventbus"
 )
 
 const (
@@ -49,12 +49,7 @@ type Logger struct {
 	maxEntries int
 	sequence   uint64
 
-	eventMu          sync.RWMutex
-	eventSubscribers map[uint64]logEventSubscriber
-	nextSubscriberID atomic.Uint64
-	publishedEvents  atomic.Uint64
-	droppedEvents    atomic.Uint64
-	eventsClosed     bool
+	events *eventbus.Bus[*LogEvent]
 }
 
 var (
@@ -88,10 +83,14 @@ func New(opts Options) (*Logger, error) {
 	}
 
 	l := &Logger{
-		levelVar:         levelVar,
-		cache:            make([]Entry, 0, maxEntries),
-		maxEntries:       maxEntries,
-		eventSubscribers: make(map[uint64]logEventSubscriber),
+		levelVar:   levelVar,
+		cache:      make([]Entry, 0, maxEntries),
+		maxEntries: maxEntries,
+		// Omit logging hooks on the event bus so publish/drop never trigger recursive LogEvents.
+		events: eventbus.New(eventbus.Config[*LogEvent]{
+			BufferSize: defaultLogEventBufferSize,
+			Clone:      cloneLogEvent,
+		}),
 	}
 
 	handlerOptions := &slog.HandlerOptions{Level: levelVar, ReplaceAttr: func(groups []string, attr slog.Attr) slog.Attr {

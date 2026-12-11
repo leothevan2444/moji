@@ -101,3 +101,25 @@ func TestLoggerCloseClosesSubscribersAndIsIdempotent(t *testing.T) {
 		t.Fatal("expected subscriber channel to close")
 	}
 }
+
+func TestLogEventStatsCountsPublishedEventsIndependentlyOfSubscribers(t *testing.T) {
+	logger := newEventTestLogger(t)
+	first := logger.Subscribe(context.Background())
+
+	logger.logf(parseLevel("info"), "one")
+	logger.logf(parseLevel("info"), "two")
+	logger.logf(parseLevel("info"), "three")
+	for range 3 {
+		<-first
+	}
+	stats := logger.EventStats()
+	if stats.Subscribers != 1 || stats.Published != 3 || stats.Sequence != 3 {
+		t.Fatalf("unexpected stats after three logs: %+v", stats)
+	}
+
+	_ = logger.Subscribe(context.Background())
+	stats = logger.EventStats()
+	if stats.Subscribers != 2 || stats.Published != 3 || stats.Sequence != 3 {
+		t.Fatalf("subscribing must not increment published count: %+v", stats)
+	}
+}

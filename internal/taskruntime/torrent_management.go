@@ -15,43 +15,94 @@ var (
 	ErrManagedTorrentMissing = errors.New("managed torrent no longer exists")
 )
 
-// Read all torrent observations separately. Mutations and task-specific file
-// access require both the explicit qB management tag and an exact core binding.
-func (s *Service) managedTorrent(ctx context.Context, hash string, allowAbsent bool, expectedTaskID string) (*qbittorrent.Torrent, error) {
-	if strings.TrimSpace(hash) == "" {
-		return nil, ErrTorrentUnassociated
+// ManagedTorrentCheck configures verification of qB management tag and task ownership.
+type ManagedTorrentCheck struct {
+	Hash           string
+	AllowAbsent    bool
+	ExpectedTaskID string
+	LookupTasks    func(context.Context, string) ([]*Task, error)
+}
+
+type ManagedTorrentResult struct {
+	Torrent *qbittorrent.Torrent
+	Task    *Task
+}
+
+// VerifyManagedTorrent checks both the qB management tag and unique core task binding.
+func VerifyManagedTorrent(ctx context.Context, client TorrentLister, check ManagedTorrentCheck) (ManagedTorrentResult, error) {
+	hash := strings.ToLower(strings.TrimSpace(check.Hash))
+	if hash == "" {
+		return ManagedTorrentResult{}, ErrTorrentUnassociated
 	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	torrents, err := s.qbt.GetTorrentList(ctx, &qbittorrent.TorrentListOptions{Hashes: []string{strings.ToLower(hash)}})
+	torrents, err := client.GetTorrentList(lookupCtx, &qbittorrent.TorrentListOptions{Hashes: []string{hash}})
 	if err != nil {
-		return nil, err
+		return ManagedTorrentResult{}, err
 	}
 	var matched *qbittorrent.Torrent
 	for _, torrent := range torrents {
 		if !strings.EqualFold(torrent.Hash, hash) {
 			continue
 		}
-		matched = &torrent
+		candidate := torrent
+		matched = &candidate
 		if !HasManagedTorrentTag(torrent.Tags) {
-			return nil, ErrManagementTagMissing
+			return ManagedTorrentResult{}, ErrManagementTagMissing
 		}
 		break
 	}
-	if matched == nil && !allowAbsent {
-		return nil, ErrManagedTorrentMissing
+	if matched == nil && !check.AllowAbsent {
+		return ManagedTorrentResult{}, ErrManagedTorrentMissing
 	}
-	tasks, err := downloaderTasksByHashes(ctx, s.store, []string{hash})
+	if check.LookupTasks == nil {
+		return ManagedTorrentResult{}, ErrTorrentUnassociated
+	}
+	tasks, err := check.LookupTasks(lookupCtx, hash)
+	if err != nil {
+		return ManagedTorrentResult{}, err
+	}
+	unique := uniqueTasksByID(tasks)
+	if len(unique) == 0 {
+		return ManagedTorrentResult{}, ErrTorrentUnassociated
+	}
+	if len(unique) != 1 || (check.ExpectedTaskID != "" && unique[0].ID != check.ExpectedTaskID) {
+		return ManagedTorrentResult{}, ErrDuplicateTorrentTask
+	}
+	return ManagedTorrentResult{Torrent: matched, Task: unique[0]}, nil
+}
+
+func uniqueTasksByID(tasks []*Task) []*Task {
+	seen := make(map[string]struct{}, len(tasks))
+	unique := make([]*Task, 0, len(tasks))
+	for _, task := range tasks {
+		if task == nil {
+			continue
+		}
+		if _, exists := seen[task.ID]; exists {
+			continue
+		}
+		seen[task.ID] = struct{}{}
+		unique = append(unique, task)
+	}
+	return unique
+}
+
+// Read all torrent observations separately. Mutations and task-specific file
+// access require both the explicit qB management tag and an exact core binding.
+func (s *Service) managedTorrent(ctx context.Context, hash string, allowAbsent bool, expectedTaskID string) (*qbittorrent.Torrent, error) {
+	result, err := VerifyManagedTorrent(ctx, s.qbt, ManagedTorrentCheck{
+		Hash:           hash,
+		AllowAbsent:    allowAbsent,
+		ExpectedTaskID: expectedTaskID,
+		LookupTasks: func(lookupCtx context.Context, targetHash string) ([]*Task, error) {
+			return downloaderTasksByHashes(lookupCtx, s.store, []string{targetHash})
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if len(tasks) == 0 {
-		return nil, ErrTorrentUnassociated
-	}
-	if len(tasks) != 1 || (expectedTaskID != "" && tasks[0].ID != expectedTaskID) {
-		return nil, ErrDuplicateTorrentTask
-	}
-	return matched, nil
+	return result.Torrent, nil
 }
 
 type managedTorrentFiles struct {

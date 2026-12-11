@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/batch"
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/indexer"
@@ -212,8 +213,7 @@ type Service struct {
 	metadataHosts      map[string]*torrentMetadataHost
 	artifactCacheMu    sync.Mutex
 	artifactCache      map[string]cachedArtifact
-	taskLocksMu        sync.Mutex
-	taskLocks          map[string]*taskOperationLock
+	taskLocks          batch.KeyedLocker
 }
 
 type Option func(*Service)
@@ -306,7 +306,6 @@ func NewService(tr tracker.Tracker, qbt TorrentClient, store TaskStore, options 
 		now:           time.Now,
 		newID:         newTaskID,
 		artifactCache: make(map[string]cachedArtifact),
-		taskLocks:     make(map[string]*taskOperationLock),
 	}
 	for _, option := range options {
 		option(s)

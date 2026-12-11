@@ -3,13 +3,13 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"github.com/google/uuid"
 	"log/slog"
 	"reflect"
 	"sync"
-	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/leothevan2444/moji/internal/eventbus"
 	"github.com/leothevan2444/moji/internal/logging"
 )
 
@@ -56,170 +56,86 @@ type TaskEventPublisher interface {
 }
 
 type TaskEventBus struct {
-	streamID    string
-	mu          sync.RWMutex
-	subscribers map[uint64]taskEventSubscriber
-	nextID      atomic.Uint64
-	sequence    atomic.Uint64
-	published   atomic.Uint64
-	dropped     atomic.Uint64
-	closed      bool
-	bufferSize  int
+	streamID string
+	bus      *eventbus.Bus[*TaskEvent]
 }
 
-type TaskEventBusStats struct {
-	Subscribers int
-	Published   uint64
-	Dropped     uint64
-	Sequence    uint64
-}
-
-type taskEventSubscriber struct {
-	channel chan *TaskEvent
-	done    chan struct{}
-	ready   bool
-}
+type TaskEventBusStats = eventbus.Stats
 
 func NewTaskEventBus(bufferSize int) *TaskEventBus {
 	if bufferSize <= 0 {
 		bufferSize = 32
 	}
 	return &TaskEventBus{
-		streamID:    uuid.NewString(),
-		subscribers: make(map[uint64]taskEventSubscriber),
-		bufferSize:  bufferSize,
+		streamID: uuid.NewString(),
+		bus: eventbus.New(eventbus.Config[*TaskEvent]{
+			BufferSize: bufferSize,
+			Clone:      cloneTaskEvent,
+			Hooks: eventbus.Hooks[*TaskEvent]{
+				OnSubscribe: func(id uint64) {
+					slog.Info("task events: subscriber connected", "subscriber_id", id)
+				},
+				OnUnsubscribe: func(id uint64) {
+					slog.Info("task events: subscriber disconnected", "subscriber_id", id)
+				},
+				OnDrop: func(id uint64, event *TaskEvent) {
+					slog.Warn("task events: event dropped because subscriber buffer is full", "subscriber_id", id, "sequence", event.Sequence, "task_id", event.TaskID)
+				},
+				OnPublish: func(event *TaskEvent) {
+					if event.Type == TaskEventUpdated {
+						slog.Debug("task events: event published", "sequence", event.Sequence, "type", event.Type, "task_id", event.TaskID)
+						return
+					}
+					slog.Info("task events: event published", "sequence", event.Sequence, "type", event.Type, "task_id", event.TaskID)
+				},
+				OnClose: func(stats eventbus.Stats, disconnected int) {
+					slog.Info("task events: shutdown summary", "published", stats.Published, "dropped", stats.Dropped, "sequence", stats.Sequence, "disconnected", disconnected)
+				},
+			},
+		}),
 	}
 }
 
 func (b *TaskEventBus) Subscribe(ctx context.Context) <-chan *TaskEvent {
-	return b.subscribe(ctx, false)
+	return b.bus.Subscribe(ctx)
 }
 
 func (b *TaskEventBus) SubscribeWithReady(ctx context.Context) <-chan *TaskEvent {
-	return b.subscribe(ctx, true)
+	resyncEvent := func(seq uint64) (*TaskEvent, bool) {
+		return &TaskEvent{Type: TaskEventReady, Sequence: int(seq), StreamID: b.streamID}, true
+	}
+	return b.bus.SubscribeWithOptions(ctx, eventbus.SubscribeOptions[*TaskEvent]{
+		Initial:    resyncEvent,
+		OnOverflow: resyncEvent,
+	})
 }
+
 func (b *TaskEventBus) Cursor() (int, string) {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	return int(b.sequence.Load()), b.streamID
-}
-func (b *TaskEventBus) subscribe(ctx context.Context, ready bool) <-chan *TaskEvent {
-	channel := make(chan *TaskEvent, b.bufferSize)
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
-	b.mu.Lock()
-	if b.closed {
-		close(channel)
-		b.mu.Unlock()
-		return channel
-	}
-	id := b.nextID.Add(1)
-	subscriber := taskEventSubscriber{channel: channel, done: make(chan struct{}), ready: ready}
-	b.subscribers[id] = subscriber
-	if ready {
-		channel <- &TaskEvent{Type: TaskEventReady, Sequence: int(b.sequence.Load()), StreamID: b.streamID}
-	}
-	b.mu.Unlock()
-	slog.Info("task events: subscriber connected", "subscriber_id", id)
-
-	go func() {
-		select {
-		case <-ctx.Done():
-			b.unsubscribe(id)
-		case <-subscriber.done:
-		}
-	}()
-	return channel
-}
-
-func (b *TaskEventBus) unsubscribe(id uint64) {
-	b.mu.Lock()
-	subscriber, ok := b.subscribers[id]
-	if ok {
-		delete(b.subscribers, id)
-		close(subscriber.done)
-		close(subscriber.channel)
-	}
-	b.mu.Unlock()
-	if ok {
-		slog.Info("task events: subscriber disconnected", "subscriber_id", id)
-	}
+	return int(b.bus.Sequence()), b.streamID
 }
 
 func (b *TaskEventBus) Publish(event *TaskEvent) {
 	if event == nil {
 		return
 	}
-	b.mu.Lock()
-	if b.closed {
-		b.mu.Unlock()
-		return
-	}
-	next := cloneTaskEvent(event)
-	next.Sequence = int(b.sequence.Add(1))
-	next.StreamID = b.streamID
-	b.published.Add(1)
-	for id, subscriber := range b.subscribers {
-		select {
-		case subscriber.channel <- cloneTaskEvent(next):
-		default:
-			b.dropped.Add(1)
-			// A final dropped update must not leave the UI stale forever. Replace
-			// this protocol subscriber's backlog with an explicit resync boundary.
-			if subscriber.ready {
-			drain:
-				for {
-					select {
-					case <-subscriber.channel:
-					default:
-						break drain
-					}
-				}
-				subscriber.channel <- &TaskEvent{Type: TaskEventReady, Sequence: next.Sequence, StreamID: b.streamID}
-			}
-			slog.Warn("task events: event dropped because subscriber buffer is full", "subscriber_id", id, "sequence", next.Sequence, "task_id", next.TaskID)
-		}
-	}
-	b.mu.Unlock()
-
-	if next.Type == TaskEventUpdated {
-		slog.Debug("task events: event published", "sequence", next.Sequence, "type", next.Type, "task_id", next.TaskID)
-	} else {
-		slog.Info("task events: event published", "sequence", next.Sequence, "type", next.Type, "task_id", next.TaskID)
-	}
+	b.bus.PublishWith(func(seq uint64) *TaskEvent {
+		next := cloneTaskEvent(event)
+		next.Sequence = int(seq)
+		next.StreamID = b.streamID
+		return next
+	})
 }
 
 func (b *TaskEventBus) Close() {
-	b.mu.Lock()
-	if b.closed {
-		b.mu.Unlock()
-		return
-	}
-	b.closed = true
-	disconnected := len(b.subscribers)
-	for id, subscriber := range b.subscribers {
-		delete(b.subscribers, id)
-		close(subscriber.done)
-		close(subscriber.channel)
-	}
-	b.mu.Unlock()
-	stats := b.Stats()
-	slog.Info("task events: shutdown summary", "published", stats.Published, "dropped", stats.Dropped, "sequence", stats.Sequence, "disconnected", disconnected)
+	b.bus.Close()
 }
 
 func (b *TaskEventBus) SubscriberCount() int {
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	return len(b.subscribers)
+	return b.bus.SubscriberCount()
 }
 
 func (b *TaskEventBus) Stats() TaskEventBusStats {
-	b.mu.RLock()
-	subscribers := len(b.subscribers)
-	b.mu.RUnlock()
-	return TaskEventBusStats{Subscribers: subscribers, Published: b.published.Load(), Dropped: b.dropped.Load(), Sequence: b.sequence.Load()}
+	return b.bus.Stats()
 }
 
 func cloneTaskEvent(event *TaskEvent) *TaskEvent {

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/batch"
 	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/imagecache"
 	"github.com/leothevan2444/moji/internal/logging"
@@ -48,8 +49,7 @@ type Service struct {
 
 	policyMu         sync.RWMutex
 	releasePolicy    ReleasePolicyConfig
-	operationMu      sync.Mutex
-	operations       map[string]*performerOperationLock
+	operations       batch.KeyedLocker
 	upcomingMu       sync.Mutex
 	timezoneProvider func() string
 	reviewMu         sync.Mutex
@@ -134,7 +134,6 @@ func NewService(stash StashClient, source *metadata.Service, taskCreator TaskCre
 		customFieldKey: DefaultCustomFieldKey,
 		now:            time.Now,
 		releasePolicy:  DefaultReleasePolicyConfig(),
-		operations:     make(map[string]*performerOperationLock),
 	}
 	if err := service.initCheckTracking(); err != nil {
 		return nil, err

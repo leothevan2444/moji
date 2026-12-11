@@ -28,19 +28,22 @@
 ## 2. 后端 Go 并发与领域去重
 
 ### C1 · 统一 4 套内存事件总线（含 1 处现行计数缺陷）
+- **状态**：已完成（批次 3-A）
 - **风险**：中
-- **现状**：[internal/stats/events.go](../../internal/stats/events.go)、[internal/subscription/events.go](../../internal/subscription/events.go)、[internal/taskruntime/task_events.go](../../internal/taskruntime/task_events.go)、[internal/logging/events.go](../../internal/logging/events.go) 存在约 450 行近乎一致的 fan-out 订阅/退订/计数/关闭样板；且 [logging/events.go](../../internal/logging/events.go#L44) 在 `Subscribe` 中误增了 `publishedEvents`。
-- **处理方向**：抽出泛型 `internal/eventbus.Bus[T]`，通过配置保留 `logging` 不写 slog、保留 `taskruntime` 的 `SubscribeWithReady` 与溢出重同步钩子，并修复 `logging` 计数缺陷；须重点通过 `-race` 验证关闭与并发生命周期。
+- **现状**：[internal/stats/events.go](../../internal/stats/events.go)、[internal/subscription/events.go](../../internal/subscription/events.go)、[internal/taskruntime/task_events.go](../../internal/taskruntime/task_events.go)、[internal/logging/events.go](../../internal/logging/events.go) 曾存在约 450 行近乎一致的 fan-out 订阅/退订/计数/关闭样板；且 [logging/events.go](../../internal/logging/events.go) 原在 `Subscribe` 中误增了 `publishedEvents`。
+- **结果**：已抽取泛型 [internal/eventbus/bus.go](../../internal/eventbus/bus.go)（`Bus[T]`），通过配置保留 `logging` 不写 `slog`、保留 `taskruntime` 的 `SubscribeWithReady` 与溢出重同步钩子，并修复 `logging` 发布计数缺陷及补充测试。
 
 ### C4 · 收敛批处理 Worker 池与按 ID 引用计数锁
+- **状态**：已完成（批次 3-A）
 - **风险**：低–中
-- **现状**：[internal/taskruntime/task_batch.go](../../internal/taskruntime/task_batch.go) 与 [internal/subscription/performer_batch.go](../../internal/subscription/performer_batch.go) 重复实现 `normalize*BatchIDs`、`lockTask` / `lockPerformerOperation` 及有界并发 worker 汇总。
-- **处理方向**：抽出共享 `internal/batch`（`KeyedLocker`、`NormalizeIDs`、`Run`），保留并发锁引用计数清理不变量与原单元测试。
+- **现状**：[internal/taskruntime/task_batch.go](../../internal/taskruntime/task_batch.go) 与 [internal/subscription/performer_batch.go](../../internal/subscription/performer_batch.go) 曾重复实现 `normalize*BatchIDs`、`lockTask` / `lockPerformerOperation` 及有界并发 worker 汇总。
+- **结果**：已抽取共享 [internal/batch](../../internal/batch/batch.go)（`KeyedLocker`、`NormalizeIDs`、`Run`），保留并发锁引用计数清理不变量与原单元测试。
 
 ### C7 · 收敛受管种子权限校验与配置 YAML 修改管线
+- **状态**：已完成（批次 3-A）
 - **风险**：中
-- **现状**：[internal/downloader/management.go](../../internal/downloader/management.go) 与 [internal/taskruntime/torrent_management.go](../../internal/taskruntime/torrent_management.go) 各自实现 `managedTorrent` 权限核对；[internal/config/indexer_commands.go](../../internal/config/indexer_commands.go) 与 [internal/config/patch.go](../../internal/config/patch.go) 重复 YAML AST 变更管线且在 `ErrInvalidSettings` 包装与 `normalizeIndexerNode` 时机上有细微差异。
-- **处理方向**：在 `taskruntime` 暴露统一校验结果供 `downloader` 映射哨兵错误；在 `config/patch.go` 抽出共享 `mutateDocumentLocked`，严格保持既有错误与规范化语义。
+- **现状**：[internal/downloader/management.go](../../internal/downloader/management.go) 与 [internal/taskruntime/torrent_management.go](../../internal/taskruntime/torrent_management.go) 曾各自实现 `managedTorrent` 权限核对；[internal/config/indexer_commands.go](../../internal/config/indexer_commands.go) 与 [internal/config/patch.go](../../internal/config/patch.go) 曾重复 YAML AST 变更管线并在 `ErrInvalidSettings` 包装与 `normalizeIndexerNode` 时机上有差异。
+- **结果**：已导出 `taskruntime.VerifyManagedTorrent` 供 `downloader` 映射哨兵错误；在 [internal/config/patch.go](../../internal/config/patch.go) 抽取共享 `mutateDocumentLocked`，保持既有错误包装与规范化语义。
 
 ## 3. 前端 Web 样式、Hook、组件与 GraphQL 去重
 
@@ -72,4 +75,4 @@
 ## 4. 可选依赖与打包碎片优化
 
 - **D7 · 统一 `@fortawesome/free-solid-svg-icons` 导入风格**（风险：低）：目前 50 处桶导入与 63 处深路径混用（28 个图标重复），在 `web/dist` 产生大量 0.6–1.2 KiB 碎 chunk；统一导入方式即可消除。
-- **D8 · 评估是否移除 `github.com/andybalholm/brotli`**（风险：低–中）：[go.mod](../../go.mod) 中仅 [internal/webui/handler.go](../../internal/webui/handler.go) 用于静态资源实时 Brotli 压缩，同文件已有标准库 `gzip`；若确认自托管直连仅需 `gzip`（或由反代层提供 `br`），可移除该依赖。
+- **D8 · 评估是否移除 `github.com/andybalholm/brotli`**（状态：已确认保留）：[go.mod](../../go.mod) 中 [internal/webui/handler.go](../../internal/webui/handler.go) 用于静态资源直接 Brotli 压缩；用户确认保留服务内置 Brotli 能力，不移除该依赖。

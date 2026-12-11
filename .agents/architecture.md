@@ -60,6 +60,7 @@ flowchart TD
 | `internal/downloader` | 独立 qB 观测、控制、保留策略与删除核对 | [运维](modules/operations.md) |
 | `internal/imagecache` | 鉴权图片代理、磁盘缓存、头像派生图 | [目录](modules/catalog.md) |
 | `internal/apptime`、`internal/releasedate`、`internal/ordering` | 共享应用时区、发行日期资格、业务日历与数字自然排序 | [订阅](modules/subscriptions.md) |
+| `internal/eventbus`、`internal/batch` | 通用内存扇出事件总线、按键引用计数锁与有界并发批处理原语 | [工程规范](standards/engineering.md) |
 | `internal/stats`、`internal/logging` | 依赖状态、运行统计、日志与事件 | [运维](modules/operations.md) |
 | `internal/controller/api`、`internal/webui` | 辅助 HTTP API、健康检查与 SPA 静态文件 | [运维](modules/operations.md) |
 | `pkg/{stash,stashbox,jackett,qbittorrent,flaresolverr}` | 可复用的外部服务客户端 | [运维](modules/operations.md) |
