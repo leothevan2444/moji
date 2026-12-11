@@ -1,4 +1,4 @@
-import { faFireFlameCurved } from "@fortawesome/free-solid-svg-icons/faFireFlameCurved";
+import { faFireFlameCurved } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 
 export function ActivityLevelIcons({rank, label, title, crossedOut = false}: {rank: number; label: string; title: string; crossedOut?: boolean}) {

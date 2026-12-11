@@ -1,7 +1,6 @@
 import { DownloadManager } from "../downloader/DownloadManager";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
-import { faTrashCan } from "@fortawesome/free-solid-svg-icons/faTrashCan";
+import { faCopy, faTrashCan } from "@fortawesome/free-solid-svg-icons";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { TaskFiles } from "./TaskFiles";

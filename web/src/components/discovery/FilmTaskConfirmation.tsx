@@ -1,22 +1,17 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronRight, faPlus } from "@fortawesome/free-solid-svg-icons";
-import { LoadingIndicator } from "../common/LoadingIndicator";
-import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "urql";
 import { useTranslation } from "react-i18next";
-import { Drawer } from "../layout/Drawer";
-import { SceneArtwork } from "../common/SceneArtwork";
-import { useFragment } from "../../graphql/generated/fragment-masking";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faChevronRight, faPlus } from "@fortawesome/free-solid-svg-icons";
 import {
-  TaskFilmSourcesDocument,
-  TaskFilmCandidatesDocument,
-  ConfirmedTaskFilmDocument,
   CreateFilmTaskDocument,
-  TaskFilmFieldsFragmentDoc,
-  type TaskFilmFieldsFragment,
+  type TaskFilmFieldsFragment
 } from "../../graphql/generated/graphql";
-import { describeQueryError } from "../../services/queryError";
+import { LoadingIndicator } from "../common/LoadingIndicator";
+import { SceneArtwork } from "../common/SceneArtwork";
+import { Drawer } from "../layout/Drawer";
+import { FilmSourceError, StashBoxSourceSelect } from "./FilmSourceControls";
+import { formatFilmSourceLabel, useFilmCandidateSearch } from "./useFilmCandidateSearch";
 import "../../styles/film-confirmation.scss";
 
 export type ResourceChoice = {
@@ -29,10 +24,11 @@ export type ResourceChoice = {
   endpoint?: string;
   sceneId?: string;
 };
+
 export function FilmTaskConfirmation({
   resource,
   onClose,
-  onCreated,
+  onCreated
 }: {
   resource: ResourceChoice;
   onClose: () => void;
@@ -41,104 +37,65 @@ export function FilmTaskConfirmation({
   const { t } = useTranslation();
   const client = useClient();
   const [keywords, setKeywords] = useState("");
-  const [selectedEndpoint, setEndpoint] = useState(resource.endpoint ?? "");
-  const [sourceQuery, refreshSources] = useFreshQuery({
-    query: TaskFilmSourcesDocument,
-  });
-  const sources = sourceQuery.data?.taskFilmSources ?? [];
-  const endpoint =
-    sources.find((source) => source.endpoint === selectedEndpoint)?.endpoint ??
-    sources[0]?.endpoint ??
-    resource.endpoint ??
-    "";
   const [resourceUrl, setResourceUrl] = useState(resource.resourceUrl ?? "");
-  const [items, setItems] = useState<TaskFilmFieldsFragment[]>([]);
   const [selected, setSelected] = useState<TaskFilmFieldsFragment | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [attempted, setAttempted] = useState(false);
-  const generation = useRef(0);
   const initialLookup = useRef(false);
   const submitting = useRef(false);
-  const fixedFilm = Boolean(resource.endpoint && resource.sceneId),
-    fixedResource = Boolean(resource.searchId);
+
+  const {
+    sources,
+    endpoint,
+    setEndpoint,
+    sourcesFetching,
+    sourcesError,
+    retrySources,
+    items,
+    busy,
+    error,
+    attempted,
+    reset: resetSearch,
+    runGuarded,
+    searchCandidates,
+    confirmCandidate
+  } = useFilmCandidateSearch({
+    initialEndpoint: resource.endpoint ?? "",
+    fallbackEndpoint: resource.endpoint ?? ""
+  });
+
+  const fixedFilm = Boolean(resource.endpoint && resource.sceneId);
+  const fixedResource = Boolean(resource.searchId);
   const isResource = !fixedFilm;
+
   useEffect(
     () => () => {
-      generation.current++;
       initialLookup.current = false;
     },
-    [],
+    []
   );
+
   const reset = () => {
-    setItems([]);
+    resetSearch();
     setSelected(null);
-    setAttempted(false);
-    setError(null);
   };
+
   const search = async (automatic = false) => {
-    if (!endpoint || sourceQuery.fetching) return;
-    const version = ++generation.current;
-    setBusy(true);
-    setError(null);
+    if (!endpoint || sourcesFetching) return;
     setSelected(null);
-    setItems([]);
-    setAttempted(true);
-    try {
-      const response = await client
-        .query(
-          TaskFilmCandidatesDocument,
-          {
-            input: {
-              keywords: automatic ? undefined : keywords,
-              endpoint: endpoint || undefined,
-              searchId: resource.searchId,
-              candidateId: resource.candidateId,
-              resourceUrl:
-                isResource && !fixedResource ? resourceUrl : undefined,
-            },
-          },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (response.error) throw response.error;
-      if (version !== generation.current) return;
-      setItems(
-        (response.data?.taskFilmCandidates ?? []).map((item) =>
-          useFragment(TaskFilmFieldsFragmentDoc, item),
-        ),
-      );
-    } catch (e) {
-      if (version === generation.current) setError(describeQueryError(e));
-    } finally {
-      if (version === generation.current) setBusy(false);
-    }
+    await searchCandidates({
+      keywords: automatic ? undefined : keywords,
+      endpoint: endpoint || undefined,
+      searchId: resource.searchId,
+      candidateId: resource.candidateId,
+      resourceUrl: isResource && !fixedResource ? resourceUrl : undefined
+    });
   };
+
   const choose = async (item: { endpoint: string; sceneId: string }) => {
-    const version = ++generation.current;
-    setBusy(true);
-    setError(null);
     setSelected(null);
-    try {
-      const response = await client
-        .query(
-          ConfirmedTaskFilmDocument,
-          { endpoint: item.endpoint, sceneId: item.sceneId },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (response.error) throw response.error;
-      if (version !== generation.current) return;
-      if (response.data)
-        setSelected(
-          useFragment(TaskFilmFieldsFragmentDoc, response.data.taskFilm),
-        );
-    } catch (e) {
-      if (version === generation.current) setError(describeQueryError(e));
-    } finally {
-      if (version === generation.current) setBusy(false);
-    }
+    const confirmed = await confirmCandidate(item.endpoint, item.sceneId);
+    if (confirmed) setSelected(confirmed);
   };
+
   useEffect(() => {
     if (initialLookup.current) return;
     if (resource.endpoint && resource.sceneId) {
@@ -147,45 +104,45 @@ export function FilmTaskConfirmation({
     } else if (
       (resource.searchId || resource.resourceUrl) &&
       endpoint &&
-      !sourceQuery.fetching
+      !sourcesFetching
     ) {
       initialLookup.current = true;
       void search(true);
     }
-  }, [endpoint, sourceQuery.fetching]);
+  }, [endpoint, sourcesFetching]);
+
   const confirm = async () => {
     if (!selected || busy || submitting.current) return;
     submitting.current = true;
-    const version = generation.current;
-    setBusy(true);
-    setError(null);
     try {
-      const response = await client
-        .mutation(CreateFilmTaskDocument, {
-          input: {
-            endpoint: selected.endpoint,
-            sceneId: selected.sceneId,
-            confirmationDigest: selected.confirmationDigest,
-            searchId: resource.searchId,
-            candidateId: resource.candidateId,
-            resourceUrl:
-              isResource && !fixedResource
-                ? resourceUrl || undefined
-                : undefined,
-            resourceConfirmed: isResource,
-          },
-        })
-        .toPromise();
-      if (response.error) throw response.error;
-      if (version === generation.current && response.data?.createFilmTask.id)
-        onCreated(response.data.createFilmTask.id);
-    } catch (e) {
-      if (version === generation.current) setError(describeQueryError(e));
+      const result = await runGuarded(async () => {
+        const response = await client
+          .mutation(CreateFilmTaskDocument, {
+            input: {
+              endpoint: selected.endpoint,
+              sceneId: selected.sceneId,
+              confirmationDigest: selected.confirmationDigest,
+              searchId: resource.searchId,
+              candidateId: resource.candidateId,
+              resourceUrl:
+                isResource && !fixedResource
+                  ? resourceUrl || undefined
+                  : undefined,
+              resourceConfirmed: isResource
+            }
+          })
+          .toPromise();
+        if (response.error) throw response.error;
+        return response.data?.createFilmTask.id ?? null;
+      });
+      if (result.completed && result.value) {
+        onCreated(result.value);
+      }
     } finally {
-      if (version === generation.current) setBusy(false);
       submitting.current = false;
     }
   };
+
   return (
     <Drawer
       visibleDrawer="confirm"
@@ -194,7 +151,7 @@ export function FilmTaskConfirmation({
       title={t(
         resource.resourceOnly
           ? "filmCreation.resourceEntry"
-          : "filmCreation.title",
+          : "filmCreation.title"
       )}
       onClose={() => {
         if (!submitting.current) onClose();
@@ -263,24 +220,16 @@ export function FilmTaskConfirmation({
               </label>
             ) : null}
             <div className="film-confirmation__search-row">
-              <label>
-                {t("filmCreation.source")}
-                <select
-                  aria-label={t("filmCreation.source")}
-                  value={endpoint}
-                  disabled={busy || sourceQuery.fetching || !sources.length}
-                  onChange={(event) => {
-                    setEndpoint(event.target.value);
-                    reset();
-                  }}
-                >
-                  {sources.map((source) => (
-                    <option key={source.endpoint} value={source.endpoint}>
-                      {source.name || new URL(source.endpoint).host}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <StashBoxSourceSelect
+                ariaLabel={t("filmCreation.source")}
+                endpoint={endpoint}
+                disabled={busy || sourcesFetching || !sources.length}
+                sources={sources}
+                onChange={(next) => {
+                  setEndpoint(next);
+                  reset();
+                }}
+              />
               {isResource && !fixedResource ? (
                 <button
                   type={resource.resourceOnly ? "submit" : "button"}
@@ -288,7 +237,7 @@ export function FilmTaskConfirmation({
                     busy ||
                     !resourceUrl.trim() ||
                     !endpoint ||
-                    sourceQuery.fetching
+                    sourcesFetching
                   }
                   onClick={
                     resource.resourceOnly ? undefined : () => void search(true)
@@ -304,7 +253,7 @@ export function FilmTaskConfirmation({
                     busy ||
                     !keywords.trim() ||
                     !endpoint ||
-                    sourceQuery.fetching
+                    sourcesFetching
                   }
                 >
                   {t("filmCreation.search")}
@@ -313,32 +262,24 @@ export function FilmTaskConfirmation({
             </div>
           </form>
         ) : null}
-        {busy || sourceQuery.fetching ? (
-          <LoadingIndicator
-            variant="section"
-            label={t("filmCreation.loading")}
-          />
+        {busy || sourcesFetching ? (
+          <LoadingIndicator variant="section" label={t("filmCreation.loading")} />
         ) : null}
         {error ? (
           <p className="inline-error" role="alert">
             {error}
           </p>
         ) : null}
-        {sourceQuery.error ? (
-          <p className="inline-error" role="alert">
-            {describeQueryError(sourceQuery.error)}{" "}
-            <button
-              type="button"
-              onClick={() => refreshSources({ requestPolicy: "network-only" })}
-            >
-              {t("common.retry")}
-            </button>
-          </p>
+        {sourcesError ? (
+          <FilmSourceError
+            error={sourcesError}
+            onRetry={() => retrySources({ requestPolicy: "network-only" })}
+          />
         ) : null}
         {!busy &&
-        !sourceQuery.fetching &&
+        !sourcesFetching &&
         !error &&
-        !sourceQuery.error &&
+        !sourcesError &&
         !selected &&
         !items.length ? (
           <p className="film-confirmation__hint">
@@ -349,7 +290,7 @@ export function FilmTaskConfirmation({
                   ? "filmCreation.noResults"
                   : isResource
                     ? "filmCreation.startResource"
-                    : "filmCreation.startFilm",
+                    : "filmCreation.startFilm"
             )}
           </p>
         ) : null}
@@ -375,10 +316,7 @@ export function FilmTaskConfirmation({
                 <span>
                   {item.date} · {item.studio} · {item.performers.join(" / ")}
                 </span>
-                <small>
-                  {sources.find((source) => source.endpoint === item.endpoint)
-                    ?.name || new URL(item.endpoint).host}
-                </small>
+                <small>{formatFilmSourceLabel(item.endpoint, sources)}</small>
               </button>
             ))
           : null}
@@ -397,9 +335,7 @@ export function FilmTaskConfirmation({
                 </p>
                 <p>{selected.performers.join(" / ")}</p>
                 <p className="film-confirmation__hint">
-                  {sources.find(
-                    (source) => source.endpoint === selected.endpoint,
-                  )?.name || new URL(selected.endpoint).host}
+                  {formatFilmSourceLabel(selected.endpoint, sources)}
                 </p>
                 <p className="film-confirmation__hint">
                   {isResource

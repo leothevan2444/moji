@@ -1,11 +1,13 @@
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { formatDateTime } from "../../utils";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
-import { faDownload } from "@fortawesome/free-solid-svg-icons/faDownload";
-import { faRotateLeft } from "@fortawesome/free-solid-svg-icons/faRotateLeft";
-import { faWrench } from "@fortawesome/free-solid-svg-icons/faWrench";
-import { faXmark } from "@fortawesome/free-solid-svg-icons/faXmark";
+import {
+  faBinoculars,
+  faDownload,
+  faRotateLeft,
+  faWrench,
+  faXmark
+} from "@fortawesome/free-solid-svg-icons";
 import { IndexerDefinitionPolicy } from "./IndexerDefinitionPolicy";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";

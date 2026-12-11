@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons/faTriangleExclamation";
+import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 
 export type PerformerBatchConfirmAction = "unsubscribe" | "refresh";

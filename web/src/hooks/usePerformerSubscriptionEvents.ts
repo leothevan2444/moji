@@ -1,22 +1,9 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { useSubscription } from "urql";
-import {
-  getGraphQLConnectionSnapshot,
-  subscribeGraphQLConnection
-} from "../graphql/client";
+import { useCallback, useEffect, useRef } from "react";
 import { PerformerSubscriptionEventsDocument } from "../graphql/generated/graphql";
+import { evaluateSequence, useSequencedSubscription, type SequenceDecision } from "./useSequencedSubscription";
 
-export interface PerformerSubscriptionSequenceDecision {
-  accept: boolean;
-  gap: boolean;
-  nextSequence: number | null;
-}
-
-export function evaluatePerformerSubscriptionSequence(previous: number | null, next: number): PerformerSubscriptionSequenceDecision {
-  if (previous === null) return { accept: true, gap: false, nextSequence: next };
-  if (next <= previous) return { accept: false, gap: false, nextSequence: previous };
-  return { accept: true, gap: next !== previous + 1, nextSequence: next };
-}
+export type PerformerSubscriptionSequenceDecision = SequenceDecision;
+export const evaluatePerformerSubscriptionSequence = evaluateSequence;
 
 interface Options {
   enabled: boolean;
@@ -25,21 +12,9 @@ interface Options {
 }
 
 export function usePerformerSubscriptionEvents({ enabled, onRefresh, delay = 200 }: Options) {
-  const [{ data, error, fetching }] = useSubscription({ query: PerformerSubscriptionEventsDocument, pause: !enabled });
-  const connection = useSyncExternalStore(
-    subscribeGraphQLConnection,
-    getGraphQLConnectionSnapshot,
-    getGraphQLConnectionSnapshot
-  );
   const refreshRef = useRef(onRefresh);
+  refreshRef.current = onRefresh;
   const timer = useRef<number | null>(null);
-  const lastSequence = useRef<number | null>(null);
-  const connectionGeneration = useRef<number | null>(null);
-  const recoveringFromError = useRef(false);
-
-  useEffect(() => {
-    refreshRef.current = onRefresh;
-  }, [onRefresh]);
 
   const scheduleRefresh = useCallback((reason: "reconnect" | "sequence-gap" | "error-recovery") => {
     if (timer.current !== null) window.clearTimeout(timer.current);
@@ -54,54 +29,20 @@ export function usePerformerSubscriptionEvents({ enabled, onRefresh, delay = 200
     if (timer.current !== null) window.clearTimeout(timer.current);
   }, []);
 
-  useEffect(() => {
-    if (!enabled) {
-      lastSequence.current = null;
-      connectionGeneration.current = null;
-      return;
-    }
-    if (connection.status !== "connected") return;
-    if (connectionGeneration.current === null) {
-      connectionGeneration.current = connection.generation;
-      return;
-    }
-    if (connection.generation !== connectionGeneration.current) {
-      connectionGeneration.current = connection.generation;
-      lastSequence.current = null;
-      recoveringFromError.current = false;
-      scheduleRefresh("reconnect");
-    }
-  }, [connection.generation, connection.status, enabled, scheduleRefresh]);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const event = data?.performerSubscriptionEvents;
-    if (!event) return;
-    if (recoveringFromError.current) {
-      recoveringFromError.current = false;
-      lastSequence.current = null;
-      scheduleRefresh("error-recovery");
-    }
-    const decision = evaluatePerformerSubscriptionSequence(lastSequence.current, event.sequence);
-    if (!decision.accept) return;
-    lastSequence.current = decision.nextSequence;
-    if (decision.gap) {
+  return useSequencedSubscription({
+    query: PerformerSubscriptionEventsDocument,
+    pause: !enabled,
+    resetGenerationOnPause: true,
+    extractEvent: (data) => data?.performerSubscriptionEvents,
+    getSequence: (event) => event.sequence,
+    onReconnect: () => scheduleRefresh("reconnect"),
+    onErrorRecovery: () => scheduleRefresh("error-recovery"),
+    onGap: (event) => {
       if (import.meta.env.DEV) console.warn("GraphQL performer subscription sequence gap", event.sequence);
       scheduleRefresh("sequence-gap");
+    },
+    onError: (error) => {
+      if (import.meta.env.DEV) console.error("GraphQL performer subscription error", error);
     }
-  }, [data, enabled, scheduleRefresh]);
-
-  useEffect(() => {
-    if (!error) return;
-    recoveringFromError.current = true;
-    if (import.meta.env.DEV) console.error("GraphQL performer subscription error", error);
-  }, [error]);
-
-  return {
-    event: data?.performerSubscriptionEvents ?? null,
-    error,
-    fetching,
-    connectionStatus: connection.status,
-    lastSequence: lastSequence.current
-  };
+  });
 }

@@ -9,7 +9,7 @@ import { taskProgressTime } from "../../utils/taskProgressTime";
 import { useTranslation } from "react-i18next";
 import { TaskPrimaryAction } from "./TaskPrimaryAction";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrashCan } from "@fortawesome/free-solid-svg-icons/faTrashCan";
+import { faTrashCan } from "@fortawesome/free-solid-svg-icons";
 
 // Only the relative labels tick; stable cards need no task events to age correctly.
 let clockSnapshot = Date.now();

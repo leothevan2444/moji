@@ -108,10 +108,8 @@ function workspaceForPage(page: number) {
     fetchingSubscription: false,
     fetchingPerformerDetail: false,
     fetchingPerformerScenes: false,
-    refreshingSubscriptionNow: false,
     subscribingPerformers: false,
     unsubscribingPerformers: false,
-    refreshingSubscribedPerformers: false,
     queueingPerformerScenes: false,
     subscriptionError: undefined,
     stashPerformersError: undefined,
@@ -123,13 +121,10 @@ function workspaceForPage(page: number) {
     reloadStashPerformers: vi.fn(),
     subscribePerformer: vi.fn(),
     unsubscribePerformer: vi.fn(),
-    refreshSubscribedPerformer: vi.fn(),
-    refreshSubscriptionsNow: vi.fn(),
     subscribePerformers: vi.fn(),
     unsubscribePerformers: vi.fn(),
     startCheck: mocks.startCheck,
-    refreshChecks: vi.fn(),
-    refreshSubscribedPerformers: vi.fn()
+    refreshChecks: vi.fn()
   };
 }
 

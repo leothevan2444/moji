@@ -102,14 +102,6 @@ function subscribedPerformerID(cache: Cache, link: string): string | null {
   return typeof id === "string" ? id : null;
 }
 
-function replaceSubscribedPerformers(cache: Cache, performers: Entity[]) {
-  const links = performers.filter(item => (item.performer as { subscribed?: boolean; } | undefined)?.subscribed !== false).map((item) => cache.keyOfEntity(item)).filter((key): key is string => Boolean(key));
-  for (const parent of subscriptionParents) {
-    if (subscriptionLinks(cache, parent)) cache.link(parent, "subscribedPerformers", links);
-  }
-  invalidatePerformerListOptions(cache);
-}
-
 function invalidatePerformerListOptions(cache: Cache) {
   for (const field of cache.inspectFields("Query")) {
     if (field.fieldName !== "performerWorkspace") continue;
@@ -142,7 +134,7 @@ function removeSubscribedPerformer(cache: Cache, id: string) {
   invalidatePerformerListOptions(cache);
 }
 
-function applyPerformerBatch(cache: Cache, payload: any, action: "subscribe" | "unsubscribe" | "refresh") {
+function applyPerformerBatch(cache: Cache, payload: any, action: "subscribe" | "unsubscribe") {
   for (const item of payload?.results ?? []) {
     if (item?.status !== "SUCCEEDED") continue;
     if (action === "unsubscribe") removeSubscribedPerformer(cache, item.performerId);
@@ -316,11 +308,8 @@ export const graphcacheUpdates: UpdatesConfig = {
     deleteTasks(result: any, _args, cache) { applyTaskBatch(cache, result.deleteTasks, true); },
     subscribePerformer(result: any, _args, cache) { upsertSubscribedPerformer(cache, result.subscribePerformer); },
     unsubscribePerformer(_result: any, args: any, cache) { removeSubscribedPerformer(cache, args.stashPerformerID); },
-    refreshSubscribedPerformer(result: any, _args, cache) { upsertSubscribedPerformer(cache, result.refreshSubscribedPerformer); },
-    refreshSubscriptionsNow(result: any, _args, cache) { replaceSubscribedPerformers(cache, result.refreshSubscriptionsNow ?? []); },
     subscribePerformers(result: any, _args, cache) { applyPerformerBatch(cache, result.subscribePerformers, "subscribe"); },
     unsubscribePerformers(result: any, _args, cache) { applyPerformerBatch(cache, result.unsubscribePerformers, "unsubscribe"); },
-    refreshSubscribedPerformers(result: any, _args, cache) { applyPerformerBatch(cache, result.refreshSubscribedPerformers, "refresh"); },
     queuePerformerScenes(result: any, _args, cache) { linkQueuedSceneTasks(cache, result.queuePerformerScenes); }
   }
 };

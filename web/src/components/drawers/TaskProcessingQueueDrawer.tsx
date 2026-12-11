@@ -1,7 +1,7 @@
 import { LoadingIndicator } from "../common/LoadingIndicator";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faClipboardCheck } from "@fortawesome/free-solid-svg-icons/faClipboardCheck";
+import { faClipboardCheck } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "urql";
 import { useTranslation } from "react-i18next";
 import { Drawer } from "../layout/Drawer";

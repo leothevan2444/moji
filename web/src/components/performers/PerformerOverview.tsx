@@ -2,13 +2,15 @@ import { reviewHref } from "../reviews/reviewLocation";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { ActivityLevelIcons } from "./ActivityLevelIcons";
 import { activityDisplayStatus, activityRankForDisplay } from "./performerActivityStatus";
-import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons/faCircleInfo";
-import { faBookmark } from "@fortawesome/free-solid-svg-icons/faBookmark";
-import { faClipboardQuestion } from "@fortawesome/free-solid-svg-icons/faClipboardQuestion";
-import { faHeart } from "@fortawesome/free-solid-svg-icons/faHeart";
-import { faPlayCircle } from "@fortawesome/free-solid-svg-icons/faPlayCircle";
-import { faBinoculars } from "@fortawesome/free-solid-svg-icons/faBinoculars";
+import {
+  faBinoculars,
+  faBookmark,
+  faCircleInfo,
+  faClipboardQuestion,
+  faHeart,
+  faPlayCircle,
+  faRotateRight
+} from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useState } from "react";
 import { createPortal } from "react-dom";

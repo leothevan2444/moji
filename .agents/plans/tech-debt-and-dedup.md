@@ -5,9 +5,10 @@
 ## 1. 遗留存储与接口下线
 
 ### F7 · 移除前端旧同步刷新订阅 mutation
+- **状态**：已完成（批次 3-B）
 - **风险**：低–中
-- **现状**：[subscription.graphql](../../web/src/graphql/subscription.graphql) 中 `RefreshSubscribedPerformer`、`RefreshSubscriptionsNow`、`RefreshSubscribedPerformers` 已被异步 `startSubscriptionCheck` 替代，前端业务代码 0 调用，仅剩 [cache.ts](../../web/src/graphql/cache.ts) 更新器、[cache.test.ts](../../web/src/graphql/cache.test.ts) 与 [PerformersRoute.test.tsx](../../web/src/app/routes/PerformersRoute.test.tsx) 的 mock 引用。
-- **处理方向**：确认不再保留旧入口后移除上述 3 个前端操作、清理更新器/测试 mock 并运行 `npm --prefix web run codegen`。
+- **现状**：[subscription.graphql](../../web/src/graphql/subscription.graphql) 中 `RefreshSubscribedPerformer`、`RefreshSubscriptionsNow`、`RefreshSubscribedPerformers` 已被异步 `startSubscriptionCheck` 替代，前端业务代码无调用。
+- **结果**：已删除上述 3 个前端 GraphQL 操作、对应 [cache.ts](../../web/src/graphql/cache.ts) 更新器、[cache.test.ts](../../web/src/graphql/cache.test.ts) 与 [PerformersRoute.test.tsx](../../web/src/app/routes/PerformersRoute.test.tsx) 中的旧测试引用，并重新生成 `web/src/graphql/generated/`。
 
 ### F9 · 下线仅测试使用的旧独立 SQLite 建表与 CRUD
 - **风险**：中–高
@@ -53,26 +54,27 @@
 - **处理方向**：配合 [A-001](../TODO.md#a-001) 为每类基础控件确立唯一 SCSS 所有者并删除重复块，完成后在固定 Playwright 容器全量验证设置各页签、移动端及 `TorrentTable`。
 
 ### C10 · 合并两族共 5 个 GraphQL 订阅 Hook
+- **状态**：已完成（批次 3-B）
 - **风险**：中
-- **现状**：`usePerformerSubscriptionEvents`、`useServiceStatusEvents`、`useLogEvents` 逐字节重复 `evaluate*Sequence` 及重连计数；`useIndexerEvents`、`useTorrentSearchEvents` 重复游标去重与 200ms 节流。
-- **处理方向**：抽出 `useSequencedSubscription` 与 `useInvalidationSubscription`，保持各自的防抖/同步语义并复跑现有 5 份 Hook 单测。
+- **结果**：已抽取 [useSequencedSubscription.ts](../../web/src/hooks/useSequencedSubscription.ts) 与 [useInvalidationSubscription.ts](../../web/src/hooks/useInvalidationSubscription.ts)，合并 `usePerformerSubscriptionEvents`、`useServiceStatusEvents`（补齐错误恢复刷新逻辑与单测）、`useLogEvents`、`useIndexerEvents` 与 `useTorrentSearchEvents`，保留全部原有导出类型与测试行为。
 
 ### C11 · 统一浮动弹出层定位组件（修复现行漂移）
+- **状态**：已完成（批次 3-B）
 - **风险**：中
-- **现状**：[PaginationOptions.tsx](../../web/src/components/common/pagination/PaginationOptions.tsx) 与 [ToolbarOverflow.tsx](../../web/src/components/common/workspace-toolbar/ToolbarOverflow.tsx) 重复实现 Portal 定位、视口翻转、缩放适配与焦点管理；`ToolbarOverflow` 已修复非整数 CSS zoom 抖动及 `.drawer` 内 Portal 挂载，而 `PaginationOptions` 仍停留在旧实现。
-- **处理方向**：抽出共享 `<AnchoredPopover>`（采用 `ToolbarOverflow` 的修复版逻辑），验证分页、工具栏、RTL、缩放及抽屉堆叠焦点。
+- **结果**：已抽取共享 [AnchoredPopover.tsx](../../web/src/components/common/AnchoredPopover.tsx)（采用 `ToolbarOverflow` 的缩放精度计算与 `.drawer` Portal 挂载逻辑并补充单测），收敛 [PaginationOptions.tsx](../../web/src/components/common/pagination/PaginationOptions.tsx) 与 [ToolbarOverflow.tsx](../../web/src/components/common/workspace-toolbar/ToolbarOverflow.tsx)。
 
 ### C13 · 抽取 StashBox 影片候选检索与确认共享模块
+- **状态**：已完成（批次 3-B）
 - **风险**：中
-- **现状**：[SelectionTargetPicker.tsx](../../web/src/components/discovery/SelectionTargetPicker.tsx) 与 [FilmTaskConfirmation.tsx](../../web/src/components/discovery/FilmTaskConfirmation.tsx) 重复查询 `TaskFilmSources` / `TaskFilmCandidates`、请求票据防竞态与候选列表渲染。
-- **处理方向**：抽出 `useFilmCandidateSearch` 与 `<FilmCandidateList>` / `<StashBoxSourceSelect>`，保留取消竞态防护与任务创建确认边界。
+- **结果**：已抽取 [useFilmCandidateSearch.ts](../../web/src/components/discovery/useFilmCandidateSearch.ts)（含并发防竞态单测）与 [FilmSourceControls.tsx](../../web/src/components/discovery/FilmSourceControls.tsx)（`StashBoxSourceSelect`、`FilmSourceError`），收敛 [SelectionTargetPicker.tsx](../../web/src/components/discovery/SelectionTargetPicker.tsx) 与 [FilmTaskConfirmation.tsx](../../web/src/components/discovery/FilmTaskConfirmation.tsx)。
 
-### C14 · 抽取高频 GraphQL Fragment 并迁出 `tasks.scss` 残留演员样式
+### C14 · 抽取高频 GraphQL Fragment（`C14b`）并迁出 `tasks.scss` 残留演员样式（`C14a`）
+- **状态**：`C14b` 已正式暂缓（用户确认暂缓）；`C14a` 待批次 3-C 处理
 - **风险**：中
 - **现状**：`web/src/graphql/` 中 `StashPerformer` 重复 12 次、`SubscribedPerformer` 重复 7 次、`Task.files` 重复 5 次、`DiscoveredScene` 与 `torrentSelection` 各重复 2 次；[tasks.scss](../../web/src/styles/tasks.scss)（2,200+ 行）仍残留 `.performer-*` / `.profile-*` 规则并被 [performers.scss](../../web/src/styles/performers.scss) 覆盖。
-- **处理方向**：按模块逐步抽 Fragment（留意 urql `fragment-masking` 下调用方需同步用 `useFragment` 解包），并将演员样式完整迁至 `performers.scss`。
+- **处理方向**：`C14b` 因 `fragment-masking` 全量改造成本高于收益已正式暂缓，仅在局部页面重写时按需引入 Fragment；`C14a` 于批次 3-C 将演员样式完整迁至 `performers.scss`。
 
 ## 4. 可选依赖与打包碎片优化
 
-- **D7 · 统一 `@fortawesome/free-solid-svg-icons` 导入风格**（风险：低）：目前 50 处桶导入与 63 处深路径混用（28 个图标重复），在 `web/dist` 产生大量 0.6–1.2 KiB 碎 chunk；统一导入方式即可消除。
+- **D7 · 统一 `@fortawesome/free-solid-svg-icons` 导入风格**（状态：已完成，批次 3-B）：已将 23 个深路径 CommonJS 子导入文件全部统一为主入口 ESM 具名导入（`from "@fortawesome/free-solid-svg-icons"`），消除 28 个重复图标与 `fa*.js` 碎片 chunk。
 - **D8 · 评估是否移除 `github.com/andybalholm/brotli`**（状态：已确认保留）：[go.mod](../../go.mod) 中 [internal/webui/handler.go](../../internal/webui/handler.go) 用于静态资源直接 Brotli 压缩；用户确认保留服务内置 Brotli 能力，不移除该依赖。

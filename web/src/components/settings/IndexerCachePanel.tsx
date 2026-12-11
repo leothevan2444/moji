@@ -1,7 +1,6 @@
 import { LoadingContent } from "../common/LoadingContent";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
-import { faBroom } from "@fortawesome/free-solid-svg-icons/faBroom";
+import { faBroom, faRotateRight } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useIndexerCache } from "../../hooks/useIndexerCache";

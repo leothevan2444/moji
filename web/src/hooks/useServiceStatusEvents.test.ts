@@ -111,4 +111,23 @@ describe("useServiceStatusEvents", () => {
     act(() => vi.advanceTimersByTime(200));
     expect(onRefresh).not.toHaveBeenCalled();
   });
+
+  it("refreshes when events resume after a subscription error", () => {
+    const onRefresh = vi.fn();
+    const { rerender } = renderHook(() => useServiceStatusEvents({ onRefresh }));
+    act(() => {
+      mocks.subscriptionResult = { data: undefined, error: new Error("disconnected"), fetching: false };
+      rerender();
+    });
+    act(() => {
+      mocks.subscriptionResult = {
+        data: { serviceStatusEvents: { sequence: 5, services: ["STASH"], observedAt: "2026-07-13T08:00:05Z" } },
+        error: undefined,
+        fetching: false
+      };
+      rerender();
+    });
+    act(() => vi.advanceTimersByTime(200));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
 });

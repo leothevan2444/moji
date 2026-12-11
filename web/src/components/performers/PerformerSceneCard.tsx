@@ -1,11 +1,8 @@
 import { reviewHref } from "../reviews/reviewLocation";
 import { Link, useLocation } from "react-router";
 import { CardSelectionControl } from "../common/CardSelectionControl";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
 import { SceneArtwork } from "../common/SceneArtwork";
-import { faPlus } from "@fortawesome/free-solid-svg-icons/faPlus";
-import { faTags } from "@fortawesome/free-solid-svg-icons/faTags";
-import { faUsers } from "@fortawesome/free-solid-svg-icons/faUsers";
+import { faArrowUpRightFromSquare, faPlus, faTags, faUsers } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useTranslation } from "react-i18next";
 

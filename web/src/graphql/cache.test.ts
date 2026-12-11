@@ -171,8 +171,6 @@ describe("graphcache configuration", () => {
     updates.Subscription.performerSubscriptionEvents({ performerSubscriptionEvents: { type: "UPDATED", performerId: "p1", state: { __typename: "SubscribedPerformer", performer: { id: "p1", subscribed: false } } } }, {}, cache);
     expect(fields.get("Query.subscribedPerformers")).toEqual([]);
     expect(cache.writeFragment).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "p1", subscribed: false }));
-    updates.Mutation.refreshSubscriptionsNow({ refreshSubscriptionsNow: [{ __typename: "SubscribedPerformer", performer: { id: "p1", subscribed: false } }] }, {}, cache);
-    expect(fields.get("Query.subscribedPerformers")).toEqual([]);
   });
 
   it("refreshes filtered and sorted performer pages after subscription changes", () => {

@@ -1,7 +1,6 @@
 import "../../styles/loading.scss";
 import { reviewHref } from "../reviews/reviewLocation";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
-import { faRotateRight } from "@fortawesome/free-solid-svg-icons/faRotateRight";
+import { faArrowUpRightFromSquare, faRotateRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { Link, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";

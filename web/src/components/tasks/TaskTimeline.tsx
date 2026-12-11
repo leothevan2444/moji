@@ -1,9 +1,7 @@
 import type { ReactNode } from "react";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleCheck } from "@fortawesome/free-solid-svg-icons/faCircleCheck";
-import { faClock } from "@fortawesome/free-solid-svg-icons/faClock";
-import { faTriangleExclamation } from "@fortawesome/free-solid-svg-icons/faTriangleExclamation";
+import { faCircleCheck, faClock, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 import { formatDateTime, transferActionLabel, type TaskLifecycleStep, type TaskPresentation } from "../../utils";
 

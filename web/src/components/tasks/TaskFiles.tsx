@@ -1,11 +1,13 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCopy } from "@fortawesome/free-solid-svg-icons/faCopy";
-import { faFileVideo } from "@fortawesome/free-solid-svg-icons/faFileVideo";
-import { faClosedCaptioning } from "@fortawesome/free-solid-svg-icons/faClosedCaptioning";
-import { faFile } from "@fortawesome/free-solid-svg-icons/faFile";
-import { faArrowUp } from "@fortawesome/free-solid-svg-icons/faArrowUp";
-import { faChevronRight } from "@fortawesome/free-solid-svg-icons/faChevronRight";
-import { faArrowDown } from "@fortawesome/free-solid-svg-icons/faArrowDown";
+import {
+  faArrowDown,
+  faArrowUp,
+  faChevronRight,
+  faClosedCaptioning,
+  faCopy,
+  faFile,
+  faFileVideo
+} from "@fortawesome/free-solid-svg-icons";
 import { Fragment, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "urql";
 import { useTranslation } from "react-i18next";

@@ -4,7 +4,7 @@ import { Provider, useMutation } from "urql";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faRotate } from "@fortawesome/free-solid-svg-icons/faRotate";
+import { faRotate } from "@fortawesome/free-solid-svg-icons";
 import { settingsClient } from "../../graphql/client";
 import { ControlTorrentDocumentDocument, DownloaderDocumentDocument, RefreshDownloaderDocumentDocument, TorrentAction, type DownloaderDocumentQuery } from "../../graphql/generated/graphql";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";

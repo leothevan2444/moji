@@ -1,7 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleCheck } from "@fortawesome/free-solid-svg-icons/faCircleCheck";
-import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons/faCircleExclamation";
-import { faForward } from "@fortawesome/free-solid-svg-icons/faForward";
+import { faCircleCheck, faCircleExclamation, faForward } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 
 export type BatchResultItemStatus = "SUCCEEDED" | "SKIPPED" | "FAILED" | string;

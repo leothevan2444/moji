@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons/faArrowUpRightFromSquare";
+import { faArrowUpRightFromSquare } from "@fortawesome/free-solid-svg-icons";
 import { TaskStashScenesDocumentDocument, type TaskStashScenesDocumentQuery } from "../../graphql/generated/graphql";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { SceneArtwork } from "../common/SceneArtwork";

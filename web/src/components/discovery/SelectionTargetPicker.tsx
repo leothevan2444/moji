@@ -1,131 +1,74 @@
+import { useState } from "react";
 import { createPortal } from "react-dom";
-import { LoadingIndicator } from "../common/LoadingIndicator";
-import { SceneArtwork } from "../common/SceneArtwork";
-import { Drawer } from "../layout/Drawer";
-import { useFreshQuery } from "../../hooks/useFreshQuery";
-import { useEffect, useRef, useState } from "react";
-import { useClient } from "urql";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faFilm,
-  faMagnifyingGlass,
   faChevronRight,
+  faFilm,
+  faMagnifyingGlass
 } from "@fortawesome/free-solid-svg-icons";
-import {
-  TaskFilmSourcesDocument,
-  TaskFilmCandidatesDocument,
-  ConfirmedTaskFilmDocument,
-  TaskFilmFieldsFragmentDoc,
-  type TaskFilmFieldsFragment,
-} from "../../graphql/generated/graphql";
-import { useFragment } from "../../graphql/generated";
-import { describeQueryError } from "../../services/queryError";
+import type { TaskFilmFieldsFragment } from "../../graphql/generated/graphql";
+import { LoadingIndicator } from "../common/LoadingIndicator";
+import { SceneArtwork } from "../common/SceneArtwork";
+import { Drawer } from "../layout/Drawer";
+import { FilmSourceError, StashBoxSourceSelect } from "./FilmSourceControls";
+import { useFilmCandidateSearch } from "./useFilmCandidateSearch";
 
 export function SelectionTargetPicker({
   keywords,
   value,
-  onChange,
+  onChange
 }: {
   keywords: string;
   value: TaskFilmFieldsFragment | null;
   onChange: (value: TaskFilmFieldsFragment | null) => void;
 }) {
   const { t } = useTranslation();
-  const client = useClient();
-  const [open, setOpen] = useState(false),
-    [draft, setDraft] = useState(keywords),
-    [selectedEndpoint, setEndpoint] = useState("");
-  const [sources, retrySources] = useFreshQuery({
-    query: TaskFilmSourcesDocument,
-    pause: !open,
-  });
-  const options = sources.data?.taskFilmSources ?? [];
-  const endpoint =
-    options.find((source) => source.endpoint === selectedEndpoint)?.endpoint ??
-    options[0]?.endpoint ??
-    "";
-  const [items, setItems] = useState<TaskFilmFieldsFragment[]>([]),
-    [error, setError] = useState<string | null>(null),
-    [busy, setBusy] = useState(false),
-    [attempted, setAttempted] = useState(false);
-  const ticket = useRef(0);
-  useEffect(
-    () => () => {
-      ticket.current++;
-    },
-    [],
-  );
-  const reset = () => {
-    setItems([]);
-    setError(null);
-    setAttempted(false);
-  };
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(keywords);
+  const {
+    sources,
+    endpoint,
+    setEndpoint,
+    sourcesFetching,
+    sourcesError,
+    retrySources,
+    items,
+    busy,
+    error,
+    attempted,
+    reset,
+    cancelPending,
+    searchCandidates,
+    confirmCandidate
+  } = useFilmCandidateSearch({ pause: !open });
+
   const close = () => {
-    ticket.current++;
+    cancelPending();
     setOpen(false);
-    setBusy(false);
   };
+
   const start = () => {
     setDraft(value?.code || keywords);
     setEndpoint(value?.endpoint ?? "");
     reset();
     setOpen(true);
   };
+
   const search = async () => {
-    if (busy || !draft.trim() || !endpoint || sources.fetching) return;
-    const current = ++ticket.current;
-    setBusy(true);
-    setError(null);
-    setItems([]);
-    setAttempted(true);
-    try {
-      const response = await client
-        .query(
-          TaskFilmCandidatesDocument,
-          { input: { keywords: draft.trim(), endpoint } },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (response.error) throw response.error;
-      if (current === ticket.current)
-        setItems(
-          (response.data?.taskFilmCandidates ?? []).map((item) =>
-            useFragment(TaskFilmFieldsFragmentDoc, item),
-          ),
-        );
-    } catch (failure) {
-      if (current === ticket.current) setError(describeQueryError(failure));
-    } finally {
-      if (current === ticket.current) setBusy(false);
-    }
+    if (busy || !draft.trim() || !endpoint || sourcesFetching) return;
+    await searchCandidates({ keywords: draft.trim(), endpoint });
   };
+
   const choose = async (item: TaskFilmFieldsFragment) => {
     if (busy) return;
-    const current = ++ticket.current;
-    setBusy(true);
-    setError(null);
-    try {
-      const response = await client
-        .query(
-          ConfirmedTaskFilmDocument,
-          { endpoint: item.endpoint, sceneId: item.sceneId },
-          { requestPolicy: "network-only" },
-        )
-        .toPromise();
-      if (response.error) throw response.error;
-      if (current === ticket.current && response.data) {
-        onChange(
-          useFragment(TaskFilmFieldsFragmentDoc, response.data.taskFilm),
-        );
-        close();
-      }
-    } catch (failure) {
-      if (current === ticket.current) setError(describeQueryError(failure));
-    } finally {
-      if (current === ticket.current) setBusy(false);
+    const confirmed = await confirmCandidate(item.endpoint, item.sceneId);
+    if (confirmed) {
+      onChange(confirmed);
+      close();
     }
   };
+
   return (
     <div className="resource-selection-target">
       <button
@@ -171,28 +114,18 @@ export function SelectionTargetPicker({
                     />
                   </label>
                   <div className="film-confirmation__search-row">
-                    <label>
-                      {t("filmCreation.source")}
-                      <select
-                        value={endpoint}
-                        disabled={busy || sources.fetching || !options.length}
-                        onChange={(event) => {
-                          setEndpoint(event.target.value);
-                          reset();
-                        }}
-                      >
-                        {options.map((source) => (
-                          <option key={source.endpoint} value={source.endpoint}>
-                            {source.name || new URL(source.endpoint).host}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <StashBoxSourceSelect
+                      endpoint={endpoint}
+                      disabled={busy || sourcesFetching || !sources.length}
+                      sources={sources}
+                      onChange={(next) => {
+                        setEndpoint(next);
+                        reset();
+                      }}
+                    />
                     <button
                       type="submit"
-                      disabled={
-                        busy || sources.fetching || !draft.trim() || !endpoint
-                      }
+                      disabled={busy || sourcesFetching || !draft.trim() || !endpoint}
                     >
                       <FontAwesomeIcon icon={faMagnifyingGlass} />
                       {t("filmCreation.search")}
@@ -202,31 +135,21 @@ export function SelectionTargetPicker({
                 <p className="film-confirmation__hint">
                   {t("discoveryWorkspace.previewOnly")}
                 </p>
-                {busy || sources.fetching ? (
-                  <LoadingIndicator
-                    variant="section"
-                    label={t("common.loading")}
-                  />
+                {busy || sourcesFetching ? (
+                  <LoadingIndicator variant="section" label={t("common.loading")} />
                 ) : null}
                 {error ? (
                   <p className="inline-error" role="alert">
                     {error}
                   </p>
                 ) : null}
-                {sources.error ? (
-                  <p className="inline-error" role="alert">
-                    {describeQueryError(sources.error)}{" "}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        retrySources({ requestPolicy: "network-only" })
-                      }
-                    >
-                      {t("common.retry")}
-                    </button>
-                  </p>
+                {sourcesError ? (
+                  <FilmSourceError
+                    error={sourcesError}
+                    onRetry={() => retrySources({ requestPolicy: "network-only" })}
+                  />
                 ) : null}
-                {!sources.fetching && !sources.error && !options.length ? (
+                {!sourcesFetching && !sourcesError && !sources.length ? (
                   <p className="film-confirmation__hint">
                     {t("filmCreation.noSources")}
                   </p>
@@ -255,7 +178,7 @@ export function SelectionTargetPicker({
                             {[
                               item.date,
                               item.studio,
-                              item.performers.join(" / "),
+                              item.performers.join(" / ")
                             ]
                               .filter(Boolean)
                               .join(" · ")}
@@ -267,7 +190,7 @@ export function SelectionTargetPicker({
                   : null}
               </div>
             </Drawer>,
-            document.body,
+            document.body
           )
         : null}
     </div>

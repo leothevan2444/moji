@@ -2,7 +2,7 @@ import "../../styles/loading.scss";
 import { TaskIndexerSearch } from "./TaskIndexerSearch";
 import { type FormEvent, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faArrowUpFromBracket } from "@fortawesome/free-solid-svg-icons/faArrowUpFromBracket";
+import { faArrowUpFromBracket } from "@fortawesome/free-solid-svg-icons";
 import { useMutation } from "urql";
 import { describeQueryError } from "../../services/queryError";
 import {

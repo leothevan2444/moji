@@ -1,8 +1,7 @@
 import { LoadingIndicator } from "../common/LoadingIndicator";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { SettingsInfoTooltip } from "./SettingsInfoTooltip";
-import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
-import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
+import { faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { useState, type ReactNode, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { Drawer } from "../layout/Drawer";
