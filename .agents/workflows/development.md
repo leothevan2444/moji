@@ -38,7 +38,7 @@ npm --prefix web ci
 | 版本/发布脚本 | `python3 scripts/version_test.py`、`python3 scripts/docker_publish_test.py` |
 | Docker/路径挂载/镜像运行 | `make docker-build`、`make docker-test`，按平台分别记录 |
 
-测试应证明行为或关键不变量；不为文档或低影响格式调整补镜像实现的测试。每项检查说明通过、失败、skip 或环境受阻，不能扩大结论。
+测试应证明行为或关键不变量；不为文档或低影响格式调整补镜像实现的测试。新增与重构测试禁用 Mock，统一采用集成测试模式（允许启动隔离辅助服务，配合临时目录与独立测试数据），并对文档声明的用户主路径与边界执行完整的端到端（E2E）测试。每项检查记录通过、失败、skip 或环境受阻情况。
 
 ## 索引器真实验收（显式 opt-in）
 

@@ -101,5 +101,5 @@ Home“我的订阅”保留大号订阅数、最近检查异常数（链接 `/p
 ## 修改时验证
 
 - 数据/交互选择最小有效 hook、组件、路由或 graphcache 测试，覆盖迟到结果、序列缺口、跨页选择与部分成功。
-- 涉及 `urql` hook 的组件/hook 测试须在 `vi.mock("urql")` 中通过 `importOriginal` 保留 `createRequest` 等实际导出。
+- 新增与重构测试禁用 Mock，采用集成测试模式（如真实 `urql` Client 连接本地测试服务）并配合文档驱动的端到端（E2E）测试；维护既有含 `vi.mock("urql")` 的历史测试时，需通过 `importOriginal` 保留 `createRequest` 等实际导出。
 - 可见布局、主题、抽屉或焦点改动按[开发流程](../workflows/development.md)在固定 Playwright 容器运行相关 spec 并人工核对截图，同时跑 `npm --prefix web run test`、`build` 与 `i18n:check`。
