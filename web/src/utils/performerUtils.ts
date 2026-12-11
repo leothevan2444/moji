@@ -5,6 +5,8 @@
 /**
  * Extract up to 2 leading characters as initials from a performer name.
  */
+import { mergeSelection } from "./selection";
+
 export function performerInitials(name: string) {
   return name
     .trim()
@@ -56,7 +58,7 @@ export function stashPerformerURL(performerID: string, stashURL?: string | null)
 }
 
 export function mergePerformerSelection(current: string[], added: string[], limit = 100) {
-  return [...new Set([...current, ...added])].slice(0, limit);
+  return mergeSelection(current, added, limit);
 }
 
 export function performerBatchEligibility(selectedIDs: string[], subscribedIDs: string[]) {

@@ -24,20 +24,12 @@ import {
 } from "./UpcomingReleaseCard";
 import { UpcomingReleaseDetail } from "./UpcomingReleaseDetail";
 import { describeQueryError } from "../../services/queryError";
+import { safeHttpUrl } from "../../utils";
 import "../../styles/upcoming.scss";
 
 type Release = UpcomingRelease;
 export function safeUpcomingSource(raw: string) {
-  try {
-    const url = new URL(raw);
-    return ["https:", "http:"].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
+  return safeHttpUrl(raw);
 }
 export function upcomingDays(
   date: string,

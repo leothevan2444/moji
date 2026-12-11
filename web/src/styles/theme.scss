@@ -1,0 +1,166 @@
+@mixin light-tokens {
+  color-scheme: light;
+  --nsfw-mask-brightness: 1.12;
+  --bg: #f5f7fa;
+  --bg-2: #eef2f6;
+  --surface: rgba(255, 255, 255, 0.94);
+  --surface-strong: #ffffff;
+  --line: rgba(15, 23, 42, 0.12);
+  --line-strong: rgba(15, 23, 42, 0.2);
+  --text: #162033;
+  --muted: #5f6b7a;
+  --muted-2: #7a8797;
+  --accent: #2563eb;
+  --accent-2: #0f766e;
+  --accent-3: #475569;
+  --success: #0f766e;
+  --danger: #c2412f;
+  --warning: #a05d18;
+  --info: #3b5f89;
+  --shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
+  --shadow-soft: 0 8px 18px rgba(15, 23, 42, 0.05);
+  --button-bg: #e2e8f0;
+  --button-bg-hover: #cbd5e1;
+  --inset-light: rgba(255, 255, 255, 0.8);
+  --inset-dark: rgba(15, 23, 42, 0.06);
+  --scrim: rgba(15, 23, 42, 0.28);
+}
+
+@mixin dark-tokens {
+  color-scheme: dark;
+  --nsfw-mask-brightness: 0.65;
+  --bg: #0b1220;
+  --bg-2: #111a2e;
+  --surface: rgba(22, 32, 51, 0.85);
+  --surface-strong: #162033;
+  --line: rgba(148, 163, 184, 0.18);
+  --line-strong: rgba(148, 163, 184, 0.32);
+  --text: #e6ecf5;
+  --muted: #93a1b5;
+  --muted-2: #6b7a90;
+  --accent: #60a5fa;
+  --accent-2: #14b8a6;
+  --accent-3: #94a3b8;
+  --success: #5eead4;
+  --danger: #fca5a5;
+  --warning: #fdba74;
+  --info: #93c5fd;
+  --shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+  --shadow-soft: 0 8px 18px rgba(0, 0, 0, 0.3);
+  --button-bg: #1f2a44;
+  --button-bg-hover: #2a3654;
+  --inset-light: rgba(255, 255, 255, 0.06);
+  --inset-dark: rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.55);
+}
+
+/* 暗色下覆写：原本硬编码的深前景（#7f1d1d、#0f766e、#a05d18、#3b5f89、
+   #a33d2a、#1f2937）在深底上对比度不足，需要换成亮色。 */
+@mixin dark-tone-overrides {
+  .toast-card__label.tone-success,
+  .task-status-pending.tone-info,
+  .status-pill__value--success,
+  .log-line--success,
+  .toast-card__progress--success {
+    color: var(--success);
+  }
+  .performer-scene-card__upcoming.tone-info,
+  .toast-card__label.tone-info,
+  .task-status-pending.tone-info span,
+  .status-pill__value--info,
+  .log-line--info,
+  .toast-card__progress--info {
+    color: var(--info);
+  }
+  .performer-scene-card__upcoming.tone-warn,
+  .toast-card__label.tone-warn,
+  .task-status-pending.tone-warn span,
+  .status-pill__value--warn,
+  .log-line--warn,
+  .toast-card__progress--warn {
+    color: var(--warning);
+  }
+  .toast-card__label.tone-danger,
+  .task-status-error span,
+  .status-pill__value--danger,
+  .log-line--danger,
+  .toast-card__progress--danger,
+  .task-status-error.tone-danger,
+  .task-status-error.tone-warn,
+  .inline-error,
+  .task-error {
+    color: var(--danger);
+  }
+  .log-line {
+    color: #cbd5e1;
+  }
+}
+
+:root {
+  --font-stack: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-stack);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* 显式浅色与兜底：用户主动设置 data-theme="light"，或无 data-theme 且不支持媒体查询时的默认浅色。 */
+[data-theme="light"],
+:root:not([data-theme]) {
+  @include light-tokens;
+}
+
+/* 显式深色：用户或脚本主动设置 data-theme="dark" */
+[data-theme="dark"] {
+  @include dark-tokens;
+  @include dark-tone-overrides;
+}
+
+/* 自动模式：未显式设置 data-theme 时跟随系统偏好。
+   显式 data-theme="light" 通过 :not 选择器排除，避免系统暗色时覆盖用户选择。 */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    @include dark-tokens;
+    @include dark-tone-overrides;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease;
+}

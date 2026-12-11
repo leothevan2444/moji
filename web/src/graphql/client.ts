@@ -1,9 +1,8 @@
 import { createClient as createWSClient } from "graphql-ws";
 import { createClient, fetchExchange, subscriptionExchange } from "urql";
 import { pipe, map } from "wonka";
-import type { Exchange } from "urql";
+import type { Exchange, ExecutionResult } from "urql";
 import { recordTaskEvent, publishTaskBatch, protectTaskSnapshot, type TaskRealtimeEvent } from "./taskRealtime";
-import type { ExecutionResult } from "@urql/core";
 import { graphcacheExchange } from "./cache";
 import { createTaskEventSequenceObserver, notifyTaskEventGap } from "./taskEventSequence";
 import { authenticatedFetch, AUTH_REQUIRED_EVENT, sessionStatus } from "../services/auth";

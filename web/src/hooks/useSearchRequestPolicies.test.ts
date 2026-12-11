@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   useMutation: vi.fn(() => [{ fetching: false }, vi.fn()])
 }));
 
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useQuery: mocks.useQuery,
   useMutation: mocks.useMutation
 }));

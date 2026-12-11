@@ -24,11 +24,7 @@ func syncFile(path string) error {
 	return errors.Join(f.Sync(), f.Close())
 }
 func syncDirectory(path string) error {
-	f, e := os.Open(path)
-	if e != nil {
-		return e
-	}
-	return errors.Join(f.Sync(), f.Close())
+	return durablefile.SyncDir(path)
 }
 func atomicWrite(path string, data []byte, mode os.FileMode) error {
 	return durablefile.Write(path, data, mode)

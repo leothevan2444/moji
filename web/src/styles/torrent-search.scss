@@ -1,3 +1,5 @@
+@use "mixins" as *;
+
 .torrent-search__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
 .torrent-search__kind { color: var(--muted); font-size: 12px; white-space: nowrap; }
 
@@ -81,9 +83,9 @@
   background: var(--surface);
   &__rank { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   &__copy { min-width: 0; display: grid; gap: 7px; }
-  strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
+  strong { @include line-clamp(2); overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; }
   &__meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 11px; }
-  &__tracker { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+  &__tracker { @include truncate; max-width: 160px; }
   .has-seeders { color: var(--accent-2); font-weight: 600; }
   > button { font-size: 12px; white-space: nowrap; }
 }

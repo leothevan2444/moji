@@ -5,6 +5,7 @@ import { faEye } from "@fortawesome/free-solid-svg-icons/faEye";
 import { faEyeSlash } from "@fortawesome/free-solid-svg-icons/faEyeSlash";
 import { useState, type ReactNode, type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
+import { Drawer } from "../layout/Drawer";
 import { describeQueryError } from "../../services/queryError";
 import "../../styles/settings-shell.scss";
 
@@ -33,6 +34,93 @@ export function SecretInput({ value, onChange, placeholder, id, disabled = false
 
 export function SettingsCard({ title, children, actions }: { title: ReactNode; children: ReactNode; actions?: ReactNode }) {
   return <article className="drawer-card"><div className="drawer-card__head"><h3>{title}</h3>{actions ? <div className="settings-card-actions">{actions}</div> : null}</div>{children}</article>;
+}
+
+export function parseNumericInput(value: string) {
+  return value.trim() ? Number(value) : NaN;
+}
+
+export function SettingsReloadDrawer({
+  showTrigger,
+  saving,
+  onReload,
+  triggerClassName,
+  cancelLabel,
+  footerActions = false
+}: {
+  showTrigger: boolean;
+  saving: boolean;
+  onReload: () => Promise<boolean | void>;
+  triggerClassName?: string;
+  cancelLabel?: string;
+  footerActions?: boolean;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  const runReload = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const closed = await onReload();
+      if (closed !== false) setOpen(false);
+    } catch (failure) {
+      setError(failure);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const actions = (
+    <div className="indexer-actions">
+      <button
+        type="button"
+        className={footerActions ? "primary-button" : undefined}
+        disabled={busy || saving}
+        onClick={() => void runReload()}
+      >
+        {t("indexerCache.reload")}
+      </button>
+      <button type="button" disabled={busy} onClick={() => setOpen(false)}>
+        {cancelLabel ?? t("common.close")}
+      </button>
+    </div>
+  );
+
+  return (
+    <>
+      {showTrigger ? (
+        <button
+          type="button"
+          className={triggerClassName}
+          onClick={() => {
+            setError(null);
+            setOpen(true);
+          }}
+        >
+          {t("indexerCache.reload")}
+        </button>
+      ) : null}
+      {open ? (
+        <Drawer
+          visibleDrawer="confirm"
+          closing={false}
+          title={t("indexerCache.reload")}
+          closeDisabled={busy}
+          onClose={() => {
+            if (!busy) setOpen(false);
+          }}
+          footer={footerActions ? actions : undefined}
+        >
+          <p>{t("indexerCache.discard")}</p>
+          {error ? <p role="alert">{describeQueryError(error)}</p> : null}
+          {!footerActions ? actions : null}
+        </Drawer>
+      ) : null}
+    </>
+  );
 }
 
 export function SettingsSaveStatus({ state, error, retry }: { state: import("./settingsAutosave").SaveState; error: unknown; retry: () => void }) {

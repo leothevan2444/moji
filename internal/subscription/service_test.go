@@ -1766,7 +1766,7 @@ func TestQueuePerformerScenesQueuesEligibleScene(t *testing.T) {
 	service.SetTaskCreator(creator)
 
 	result, err := performerServiceForTest(t, service).QueuePerformerScenes(context.Background(), "p1", []performerdomain.QueueSceneSelection{{
-		Key: "stashbox:" + endpointKey(endpoint) + ":" + sceneID,
+		Key: "stashbox:" + metadata.EndpointKey(endpoint) + ":" + sceneID,
 	}})
 	if err != nil {
 		t.Fatalf("QueuePerformerScenes failed: %v", err)
@@ -1815,7 +1815,7 @@ func TestQueuePerformerScenesMapsDuplicateCodeToSkipped(t *testing.T) {
 	service.SetTaskCreator(&fakeTaskCreator{queueErr: taskruntime.ErrDuplicateCodeTask})
 
 	result, err := performerServiceForTest(t, service).QueuePerformerScenes(context.Background(), "p1", []performerdomain.QueueSceneSelection{{
-		Key: "stashbox:" + endpointKey(endpoint) + ":" + sceneID,
+		Key: "stashbox:" + metadata.EndpointKey(endpoint) + ":" + sceneID,
 	}})
 	if err != nil {
 		t.Fatalf("QueuePerformerScenes failed: %v", err)
@@ -1900,7 +1900,7 @@ func TestQueuePerformerScenesReturnsMixedSummary(t *testing.T) {
 	service.SetTaskCreator(&fakeTaskCreator{queueTask: &taskruntime.Task{ID: "task-1"}})
 
 	result, err := performerServiceForTest(t, service).QueuePerformerScenes(context.Background(), "p1", []performerdomain.QueueSceneSelection{
-		{Key: "stashbox:" + endpointKey(endpoint) + ":" + sceneID},
+		{Key: "stashbox:" + metadata.EndpointKey(endpoint) + ":" + sceneID},
 		{Key: "stash:" + inLibraryID},
 		{Key: "missing-key"},
 	})
@@ -1913,7 +1913,7 @@ func TestQueuePerformerScenesReturnsMixedSummary(t *testing.T) {
 	if len(result.Results) != 3 {
 		t.Fatalf("expected one result per selected key, got %+v", result.Results)
 	}
-	wantKeys := []string{"stashbox:" + endpointKey(endpoint) + ":" + sceneID, "stash:" + inLibraryID, "missing-key"}
+	wantKeys := []string{"stashbox:" + metadata.EndpointKey(endpoint) + ":" + sceneID, "stash:" + inLibraryID, "missing-key"}
 	wantStatuses := []performerdomain.QueueSceneStatus{performerdomain.QueueSceneStatusQueued, performerdomain.QueueSceneStatusSkipped, performerdomain.QueueSceneStatusFailed}
 	for index := range wantKeys {
 		if result.Results[index].Key != wantKeys[index] || result.Results[index].Status != wantStatuses[index] {

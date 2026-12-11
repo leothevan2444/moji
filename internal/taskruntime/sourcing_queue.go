@@ -7,49 +7,30 @@ import (
 	"sync"
 	"time"
 
-	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/logging"
 )
 
 // QueueDownloadContext persists user intent before any external library lookup,
 // torrent search or submission. The worker owns execution after the request ends.
 func (s *Service) QueueDownloadContext(ctx context.Context, req DownloadRequest) (*Task, error) {
-	if req.Film == nil || req.Film.Validate() != nil {
-		return nil, film.ErrRequired
-	}
-	req.Code = req.Film.Code
-	code := normalizeCode(req.Code)
-	if code == "" {
-		return nil, ErrTaskCodeRequired
-	}
-	unlock := s.lockTask("sourcing-code:" + code)
-	defer unlock()
-	existing, err := s.store.FindByCode(ctx, code)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil {
-		return nil, fmt.Errorf("%w: task %q already uses code %s", ErrDuplicateCodeTask, existing.ID, code)
-	}
-	req.Code = code
-	if req.Source == "" {
-		req.Source = TaskSourceManual
-	}
-	request, err := marshalSourcingRequest(req)
-	if err != nil {
-		return nil, err
-	}
-	now := s.now().UTC()
-	task := &Task{Film: req.Film, SourcingMode: "AUTO", ID: s.newID(), Code: code, Source: req.Source, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, SourcingRequestJSON: string(request), CreatedAt: now, UpdatedAt: now}
-	setTaskStage(task, TaskStageSourcing, TaskStageStatusPending)
-	if err := s.store.Create(ctx, task); err != nil {
-		return nil, fmt.Errorf("create queued task: %w", err)
-	}
-	select {
-	case s.sourcingWake <- struct{}{}:
-	default:
-	}
-	return cloneTask(task), nil
+	return s.withUniqueFilmCode(ctx, req.Film, func(code string) (*Task, error) {
+		req.Code = code
+		if req.Source == "" {
+			req.Source = TaskSourceManual
+		}
+		request, err := marshalSourcingRequest(req)
+		if err != nil {
+			return nil, err
+		}
+		now := s.now().UTC()
+		task := &Task{Film: req.Film, SourcingMode: "AUTO", ID: s.newID(), Code: code, Source: req.Source, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, SourcingRequestJSON: string(request), CreatedAt: now, UpdatedAt: now}
+		setTaskStage(task, TaskStageSourcing, TaskStageStatusPending)
+		if err := s.store.Create(ctx, task); err != nil {
+			return nil, fmt.Errorf("create queued task: %w", err)
+		}
+		s.wakeSourcing()
+		return cloneTask(task), nil
+	})
 }
 
 // RunSourcingWorker uses persisted SOURCING tasks as the queue, including work

@@ -71,10 +71,10 @@ func (r discoveredSceneResolver) ResolveDiscoveredScene(ctx context.Context, sce
 			snapshot.Performers = append(snapshot.Performers, film.Person{ID: p.Performer.ID, Name: p.Performer.Name})
 		}
 	}
-	snapshot.ImageURL = sceneImage(scene)
+	snapshot.ImageURL = metadata.SceneImageURL(scene)
 	if r.images != nil {
 		snapshot.ImageURL = r.images(ctx, stashBoxEndpoint, snapshot.ImageURL)
 	}
-	snapshot.URL = sceneURL(scene)
+	snapshot.URL = metadata.SceneURL(scene)
 	return snapshot, nil
 }

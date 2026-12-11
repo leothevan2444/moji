@@ -237,10 +237,6 @@ func WithIndexers(service IndexerService) Option {
 	}
 }
 
-func WithResourceFetcher(fetcher ResourceFetcher) Option {
-	return func(s *Service) { s.resourceFetcher = fetcher }
-}
-
 type FileOperator interface {
 	Transfer(ctx context.Context, sourcePath string, action stashsync.TransferAction, targetPath string) error
 }
@@ -736,6 +732,33 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 	return next, nil
 }
 
+func (s *Service) wakeSourcing() {
+	select {
+	case s.sourcingWake <- struct{}{}:
+	default:
+	}
+}
+
+func (s *Service) withUniqueFilmCode(ctx context.Context, target *film.Snapshot, fn func(string) (*Task, error)) (*Task, error) {
+	if target == nil || target.Validate() != nil {
+		return nil, film.ErrRequired
+	}
+	code := normalizeCode(target.Code)
+	if code == "" {
+		return nil, ErrTaskCodeRequired
+	}
+	unlock := s.lockTask("sourcing-code:" + code)
+	defer unlock()
+	existing, err := s.store.FindByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if existing != nil {
+		return nil, fmt.Errorf("%w: task %q already uses code %s", ErrDuplicateCodeTask, existing.ID, code)
+	}
+	return fn(code)
+}
+
 func (s *Service) retrySourcingTask(ctx context.Context, task *Task) (*Task, error) {
 	next := cloneTask(task)
 	next.SourcingNextCheckAt = nil
@@ -746,10 +769,7 @@ func (s *Service) retrySourcingTask(ctx context.Context, task *Task) (*Task, err
 		if err := s.store.Update(ctx, next); err != nil {
 			return nil, err
 		}
-		select {
-		case s.sourcingWake <- struct{}{}:
-		default:
-		}
+		s.wakeSourcing()
 		return next, nil
 	}
 	setTaskStage(next, TaskStageSourcing, TaskStageStatusRunning)
@@ -775,10 +795,7 @@ func (s *Service) retryDownloadingTask(ctx context.Context, task *Task) (*Task, 
 		if err := s.store.Update(ctx, next); err != nil {
 			return nil, err
 		}
-		select {
-		case s.sourcingWake <- struct{}{}:
-		default:
-		}
+		s.wakeSourcing()
 		return next, nil
 	}
 	if s.mediaConfig != nil && task.TorrentHash != "" && task.StageErrorCode != TaskStageErrorTorrentSubmit {

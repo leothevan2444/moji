@@ -1,12 +1,10 @@
 import { LoadingIndicator } from "../common/LoadingIndicator";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useIndexerNetwork } from "../../hooks/useIndexerNetwork";
 import { useIndexerManagement } from "../../hooks/useIndexerManagement";
-import { FieldLabel, SettingsCard, SettingsError, SettingsLoading, SettingsSaveStatus, SecretInput } from "./SettingsTabCommon";
+import { FieldLabel, parseNumericInput, SettingsCard, SettingsError, SettingsLoading, SettingsReloadDrawer, SettingsSaveStatus, SecretInput } from "./SettingsTabCommon";
 import { SettingsSwitch } from "./SettingsSwitch";
 import { useSettingsAutosave } from "./useSettingsAutosave";
-import { Drawer } from "../layout/Drawer";
 import { describeQueryError } from "../../services/queryError";
 import type { IndexerNetworkSettingsFieldsFragment, IndexerNetworkPatchInput } from "../../graphql/generated/graphql";
 import type { SettingsObject } from "./settingsAutosave";
@@ -16,15 +14,14 @@ const draft = (s: IndexerNetworkSettingsFieldsFragment) => ({
  flareSolverrMaxTimeoutMs:String(s.flareSolverrMaxTimeoutMs),flareSolverrEnabled:s.flareSolverrEnabled,flareSolverrUrl:s.flareSolverrUrl,
  requestTimeoutSeconds:String(s.requestTimeoutSeconds),siteTimeoutSeconds:String(s.siteTimeoutSeconds)
 });
-const numeric=(value:string)=>value.trim()?Number(value):NaN;
 const encode=(value:ReturnType<typeof draft>):SettingsObject=>({
  proxyEnabled:value.proxyEnabled,proxyUrl:value.proxyUrl,proxyUsername:value.proxyUsername,
- flareSolverrMaxTimeoutMs:numeric(value.flareSolverrMaxTimeoutMs),flareSolverrEnabled:value.flareSolverrEnabled,flareSolverrUrl:value.flareSolverrUrl,
- requestTimeoutSeconds:numeric(value.requestTimeoutSeconds),siteTimeoutSeconds:numeric(value.siteTimeoutSeconds),
+ flareSolverrMaxTimeoutMs:parseNumericInput(value.flareSolverrMaxTimeoutMs),flareSolverrEnabled:value.flareSolverrEnabled,flareSolverrUrl:value.flareSolverrUrl,
+ requestTimeoutSeconds:parseNumericInput(value.requestTimeoutSeconds),siteTimeoutSeconds:parseNumericInput(value.siteTimeoutSeconds),
  ...(value.clearProxyPassword?{clearProxyPassword:true}:value.proxyPassword?{proxyPassword:value.proxyPassword}:{})
 });
 function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkSettingsFieldsFragment; network: ReturnType<typeof useIndexerNetwork>; onSaved:()=>void }) {
- const {t}=useTranslation();const [reloadOpen,setReloadOpen]=useState(false);const [reloading,setReload]=useState(false);const [reloadError,setReloadError]=useState<unknown>(null);
+ const {t}=useTranslation();
  const persist=async(patch:SettingsObject,revision?:string)=>{
   if(!revision)throw new Error(t("settings.autosave.noAcknowledgement"));
   const input:IndexerNetworkPatchInput={};
@@ -36,7 +33,7 @@ function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkS
  const form=useSettingsAutosave("indexers:shared-network",draft(snapshot),encode,{persist,sourceRevision:snapshot.revision,onSaved:()=>{network.refreshSilently();onSaved();}});
  const value=form.value;
  const change=<K extends keyof typeof value>(key:K,next:typeof value[K])=>form.setValue(previous=>({...previous,[key]:next}));
- const reload=async()=>{setReload(true);setReloadError(null);try{const latest=await network.load();if(form.discard(draft(latest),latest.revision))setReloadOpen(false);}catch(error){setReloadError(error);}finally{setReload(false);}};
+ const reload=async()=>{const latest=await network.load();return form.discard(draft(latest),latest.revision);};
  return <>
   <div className="settings-form indexer-global-network-form">
    <SettingsCard title={t("indexerNetwork.proxy")} actions={<SettingsSwitch checked={value.proxyEnabled} label={t("indexerNetwork.enableProxy")} onChange={next=>change("proxyEnabled",next)}/> }>
@@ -59,9 +56,8 @@ function NetworkForm({ snapshot, network, onSaved }: { snapshot: IndexerNetworkS
    <SettingsSaveStatus state={form.state} error={form.error} retry={form.retry}/>
    {network.loading ? <LoadingIndicator variant="section" label={t("common.loading")} /> : null}
    {network.error?<p role="alert" className="settings-feedback tone-danger">{describeQueryError(network.error)} <button type="button" onClick={network.refresh}>{t("common.retry")}</button></p>:null}
-   {form.state==="error"?<button type="button" className="ghost-button" onClick={()=>{setReloadError(null);setReloadOpen(true);}}>{t("indexerCache.reload")}</button>:null}
+   <SettingsReloadDrawer showTrigger={form.state==="error"} saving={form.state==="saving"} onReload={reload} triggerClassName="ghost-button" cancelLabel={t("indexers.keepEditing")} footerActions/>
   </div>
-  {reloadOpen?<Drawer visibleDrawer="confirm" closing={false} title={t("indexerCache.reload")} closeDisabled={reloading} onClose={()=>{if(!reloading)setReloadOpen(false);}} footer={<div className="indexer-actions"><button className="primary-button" disabled={reloading||form.state==="saving"} onClick={()=>void reload()}>{t("indexerCache.reload")}</button><button disabled={reloading} onClick={()=>setReloadOpen(false)}>{t("indexers.keepEditing")}</button></div>}><p>{t("indexerCache.discard")}</p>{reloadError?<p role="alert">{describeQueryError(reloadError)}</p>:null}</Drawer>:null}
  </>;
 }
 export function IndexerNetworkPanel(){

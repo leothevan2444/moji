@@ -90,30 +90,24 @@ type Case struct {
 type Cases []Case
 
 func (f *Fields) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: fields must be a mapping", n.Line)
+	entries, err := unmarshalOrderedMap(n, "fields must be a mapping", func(name string, s Selector) Field {
+		return Field{Name: name, Selector: s}
+	})
+	if err != nil {
+		return err
 	}
-	for i := 0; i < len(n.Content); i += 2 {
-		var s Selector
-		if err := n.Content[i+1].Decode(&s); err != nil {
-			return err
-		}
-		*f = append(*f, Field{Name: n.Content[i].Value, Selector: s})
-	}
+	*f = entries
 	return nil
 }
 
 func (c *Cases) UnmarshalYAML(n *yaml.Node) error {
-	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: case must be a mapping", n.Line)
+	entries, err := unmarshalOrderedMap(n, "case must be a mapping", func(sel string, v Scalar) Case {
+		return Case{Selector: sel, Value: v}
+	})
+	if err != nil {
+		return err
 	}
-	for i := 0; i < len(n.Content); i += 2 {
-		var v Scalar
-		if err := n.Content[i+1].Decode(&v); err != nil {
-			return err
-		}
-		*c = append(*c, Case{Selector: n.Content[i].Value, Value: v})
-	}
+	*c = entries
 	return nil
 }
 

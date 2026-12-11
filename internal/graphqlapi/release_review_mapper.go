@@ -2,10 +2,10 @@ package graphqlapi
 
 import (
 	"context"
+	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/subscription"
-	"strings"
 )
 
 type ReleaseReviewService interface {
@@ -18,7 +18,7 @@ func releaseReviewToModel(record *subscription.ReleaseReview) *model.ReleaseRevi
 	if record == nil {
 		return nil
 	}
-	out := &model.ReleaseReview{Key: record.Key, Code: record.Code, Title: record.Title, Date: nilIfEmpty(record.Date), URL: nilIfEmpty(record.URL), ImageURL: nilIfEmpty(record.ImageURL), Source: record.Source, Vr: strings.Contains(strings.ToUpper(record.Code), "VR"), Status: model.ReleaseReviewStatus(record.Status), ReasonCode: record.DecisionReason, Error: nilIfEmpty(record.Error), TaskID: nilIfEmpty(record.TaskID), SeenAt: formatTime(record.SeenAt), UpdatedAt: formatTime(record.UpdatedAt), Performers: []*model.ReleaseReviewPerformer{}, PerformerNames: append([]string{}, record.PerformerNames...)}
+	out := &model.ReleaseReview{Key: record.Key, Code: record.Code, Title: record.Title, Date: nilIfEmpty(record.Date), URL: nilIfEmpty(record.URL), ImageURL: nilIfEmpty(record.ImageURL), Source: record.Source, Vr: film.IsVRCode(record.Code), Status: model.ReleaseReviewStatus(record.Status), ReasonCode: record.DecisionReason, Error: nilIfEmpty(record.Error), TaskID: nilIfEmpty(record.TaskID), SeenAt: formatTime(record.SeenAt), UpdatedAt: formatTime(record.UpdatedAt), Performers: []*model.ReleaseReviewPerformer{}, PerformerNames: append([]string{}, record.PerformerNames...)}
 	for _, actor := range record.Performers {
 		name := actor.Name
 		if name == "" {

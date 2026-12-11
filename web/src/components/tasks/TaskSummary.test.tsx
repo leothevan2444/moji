@@ -9,7 +9,7 @@ import { TaskSummary } from "./TaskSummary";
 
 type QueryState = {fetching?:boolean;data?:TaskStashScenesDocumentQuery;error?:Error};
 const mocks = vi.hoisted(() => ({query:vi.fn(),reload:vi.fn(),copy:vi.fn(),result:{} as QueryState}));
-vi.mock("urql",()=>({useQuery:(options:unknown)=>{mocks.query(options);return [mocks.result,mocks.reload];}}));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: (options: unknown) => { mocks.query(options); return [mocks.result, mocks.reload]; } }));
 const film = {endpoint:"https://catalog.test/graphql",sceneId:"source-1",code:"DEMO-001",title:"Source title",date:"2026-10-01",studio:"Source studio",performers:["Source actor"],imageUrl:"/api/images/source",url:"",confirmationDigest:"fixture"};
 const task:DashboardTask = {id:"task-1",source:TaskSource.Manual,film,code:film.code,stage:TaskStage.Completed,stageStatus:TaskStageStatus.Done,stageLabel:"",stageStatusLabel:"",progress:1,torrentUrl:"",stashSceneIds:["1","2"],createdAt:"2026-10-18T00:00:00Z",updatedAt:"2026-10-18T01:00:00Z",files:[]};
 const scene = {id:"1",title:"Stash title",code:"DEMO-001",date:"2026-10-18",studio:"Stash studio",performers:["Stash actor One","Stash actor Two"],imageUrl:"/api/images/stash",url:"https://stash.test/scenes/1"};

@@ -45,6 +45,9 @@ func Endpoint(value string) string {
 	return u.String()
 }
 func Code(value string) string { return strings.ToUpper(strings.TrimSpace(value)) }
+
+// IsVRCode reports whether a release code indicates a VR release.
+func IsVRCode(code string) bool { return strings.Contains(strings.ToUpper(code), "VR") }
 func (s Snapshot) Validate() error {
 	if Endpoint(s.Endpoint) == "" || strings.TrimSpace(s.SceneID) == "" || Code(s.Code) == "" || strings.ContainsAny(s.Code, "\x00\r\n") || len(s.Code) > 512 {
 		return ErrRequired

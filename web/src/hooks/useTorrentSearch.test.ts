@@ -3,7 +3,8 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useTorrentSearch } from "./useTorrentSearch";
 const state = vi.hoisted(() => ({ options: { pause: false }, requery: vi.fn(), read: { data: undefined, fetching: false, error: undefined }, start: vi.fn(), cancel: vi.fn(), queue: vi.fn(), retry: vi.fn() }));
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useQuery: (options: { pause: boolean }) => { state.options = options; return [state.read, state.requery]; },
   useMutation: (document: { definitions: Array<{ kind: string; name?: { value: string } }> }) => {
     const name = document.definitions.find((item) => item.kind === "OperationDefinition")?.name?.value;

@@ -1,14 +1,8 @@
 import { useTranslation } from "react-i18next";
+import { safeCandidateUrl } from "../../utils";
 
-// Only use the URLs supplied by the indexer. Never derive a details URL from
-// a download URL, which may carry a private tracker passkey or Jackett API key.
 export function candidateURL(value: string | null | undefined, magnet = false): string | undefined {
-  if (!value?.trim()) return undefined;
-  try {
-    const url = new URL(value.trim());
-    if (url.username || url.password) return undefined;
-    return (magnet ? url.protocol === "magnet:" : ["http:", "https:"].includes(url.protocol)) ? value.trim() : undefined;
-  } catch { return undefined; }
+  return safeCandidateUrl(value, magnet);
 }
 
 export function CandidateSeeders({ seeders }: { seeders?: number | null }) {

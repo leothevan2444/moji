@@ -93,11 +93,9 @@ func filterAndSortPerformers(items []performer.Performer, subscribed []*model.Su
 }
 
 func buildStashPerformerPage(items []performer.Performer, search string, page *int, pageSize *int) StashPerformerPage {
-	needle := strings.ToLower(strings.TrimSpace(search))
 	filtered := make([]performer.Performer, 0, len(items))
 	for _, item := range items {
-		matched := performerMatchesSearch(item, needle)
-		if matched {
+		if performer.MatchesSearch(item, search) {
 			filtered = append(filtered, item)
 		}
 	}
@@ -117,19 +115,6 @@ func buildStashPerformerPage(items []performer.Performer, search string, page *i
 		end = min(start+currentPageSize, totalCount)
 	}
 	return StashPerformerPage{Items: filtered[start:end], Page: currentPage, PageSize: currentPageSize, TotalCount: totalCount, TotalPages: totalPages, HasPrevPage: currentPage > 1 && totalPages > 0, HasNextPage: currentPage < totalPages}
-}
-
-func performerMatchesSearch(item performer.Performer, needle string) bool {
-	needle = strings.ToLower(strings.TrimSpace(needle))
-	if needle == "" || strings.Contains(strings.ToLower(item.Name), needle) {
-		return true
-	}
-	for _, alias := range item.AliasList {
-		if strings.Contains(strings.ToLower(alias), needle) {
-			return true
-		}
-	}
-	return false
 }
 
 func performerMatchesFilter(item performer.Performer, state *model.SubscribedPerformer, reviews map[string]int, filter model.PerformerListFilter) bool {
@@ -159,7 +144,7 @@ func performerFilterCounts(items []performer.Performer, subscribed []*model.Subs
 		states[state.Performer.ID] = state
 	}
 	for _, item := range items {
-		if !performerMatchesSearch(item, search) {
+		if !performer.MatchesSearch(item, search) {
 			continue
 		}
 		counts.Total++

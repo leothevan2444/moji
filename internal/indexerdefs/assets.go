@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
+	"github.com/leothevan2444/moji/internal/durablefile"
 )
 
 const MaxStoredBytes int64 = 256 << 20
@@ -48,7 +49,7 @@ func (s *Service) cleanupTemporary(ctx context.Context) error {
 				return err
 			}
 		}
-		return syncDirectory(s.root)
+		return durablefile.SyncDir(s.root)
 	})
 }
 
@@ -224,14 +225,14 @@ func (s *Service) repair(ctx context.Context, stage *Bundle) (*Bundle, error) {
 			if err := os.Rename(filepath.Join(stage.Directory, "manifest.json"), filepath.Join(target, "manifest.json")); err != nil {
 				return err
 			}
-			if err := syncDirectory(target); err != nil {
+			if err := durablefile.SyncDir(target); err != nil {
 				return err
 			}
 			if err := os.Remove(stage.Directory); err != nil {
 				return err
 			}
 			stage.Directory = target
-			return syncDirectory(s.root)
+			return durablefile.SyncDir(s.root)
 		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -252,7 +253,7 @@ func (s *Service) repair(ctx context.Context, stage *Bundle) (*Bundle, error) {
 			return err
 		}
 		stage.Directory = target
-		if err := syncDirectory(s.root); err != nil {
+		if err := durablefile.SyncDir(s.root); err != nil {
 			return err
 		}
 		if hadTarget {
@@ -260,7 +261,7 @@ func (s *Service) repair(ctx context.Context, stage *Bundle) (*Bundle, error) {
 				return err
 			}
 		}
-		return syncDirectory(s.root)
+		return durablefile.SyncDir(s.root)
 	})
 	return stage, err
 }
@@ -323,7 +324,7 @@ func (s *Service) Prune(ctx context.Context) error {
 				return err
 			}
 		}
-		return syncDirectory(s.root)
+		return durablefile.SyncDir(s.root)
 	})
 }
 

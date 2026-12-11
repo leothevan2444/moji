@@ -124,18 +124,6 @@ fragment SceneFragment on Scene {
   }
 }
 
-query FindSceneByFingerprint($fingerprint: FingerprintQueryInput!) {
-  findSceneByFingerprint(fingerprint: $fingerprint) {
-    ...SceneFragment
-  }
-}
-
-query FindScenesByFullFingerprints($fingerprints: [FingerprintQueryInput!]!) {
-  findScenesByFullFingerprints(fingerprints: $fingerprints) {
-    ...SceneFragment
-  }
-}
-
 query FindScenesBySceneFingerprints($fingerprints: [[FingerprintQueryInput!]!]!) {
   findScenesBySceneFingerprints(fingerprints: $fingerprints) {
     ...SceneFragment
@@ -193,15 +181,6 @@ query FindStudio($id: ID, $name: String) {
 query FindTag($id: ID, $name: String) {
   findTag(id: $id, name: $name) {
     ...TagFragment
-  }
-}
-
-query QueryTags($input: TagQueryInput!) {
-  queryTags(input: $input) {
-    count
-    tags {
-      ...TagFragment
-    }
   }
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/logging"
+	"github.com/leothevan2444/moji/internal/metadata"
 	"github.com/leothevan2444/moji/internal/releasedate"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
@@ -111,7 +112,7 @@ func (s *Service) queuePerformerSceneSelection(ctx context.Context, byKey map[st
 			Key:          selection.Key,
 			Status:       QueueSceneStatusSkipped,
 			ReasonCode:   "ALREADY_IN_LIBRARY",
-			ResolvedCode: buildReleaseCode(current.Code, current.Title),
+			ResolvedCode: strings.TrimSpace(current.Code),
 		}
 	}
 
@@ -120,7 +121,7 @@ func (s *Service) queuePerformerSceneSelection(ctx context.Context, byKey map[st
 			Key:          selection.Key,
 			Status:       QueueSceneStatusSkipped,
 			ReasonCode:   "NO_STASHBOX_SOURCE",
-			ResolvedCode: buildReleaseCode(current.Code, current.Title),
+			ResolvedCode: strings.TrimSpace(current.Code),
 		}
 	}
 
@@ -131,7 +132,7 @@ func (s *Service) queuePerformerSceneSelection(ctx context.Context, byKey map[st
 	if err := releasedate.Check(current.Date, time.Now(), zone); err == releasedate.ErrNotReleased {
 		return QueueSceneResult{Key: selection.Key, Status: QueueSceneStatusSkipped, ReasonCode: "RELEASE_NOT_AVAILABLE"}
 	}
-	resolvedCode := buildReleaseCode(current.Code, current.Title)
+	resolvedCode := strings.TrimSpace(current.Code)
 	if resolvedCode == "" {
 		return QueueSceneResult{
 			Key:        selection.Key,
@@ -193,7 +194,7 @@ func (s *Service) resolveQueueScene(ctx context.Context, performer *stashgraphql
 		if mapping == nil || mapping.StashID == "" {
 			continue
 		}
-		prefix := "stashbox:" + endpointKey(mapping.Endpoint) + ":"
+		prefix := "stashbox:" + metadata.EndpointKey(mapping.Endpoint) + ":"
 		if !strings.HasPrefix(key, prefix) {
 			continue
 		}

@@ -1,9 +1,6 @@
 // Sass entry stylesheet. Order matters:
-// 1. `@use` the SCSS partials first (each is self-contained: tokens, mixins,
-//    placeholders are loaded internally with `as *`, so this root file does
-//    not need to forward them).
-// 2. `@import` the plain `theme.css` last — Sass does not support `@use` for
-//    CSS files, so this is the only legacy import left.
+// Load feature partials first, then load `theme.scss` last so theme tokens and
+// dark-mode tone overrides preserve their final cascade precedence.
 
 @use "./styles/base.scss";
 @use "./styles/shell.scss";
@@ -14,5 +11,4 @@
 @use "./styles/rtl.scss";
 @use "./styles/home.scss";
 @use "./styles/performers.scss";
-
-@import "./styles/theme.css";
+@use "./styles/theme.scss";

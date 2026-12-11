@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LibraryFilter, SceneCastFilter, SceneSourceFilter } from "../graphql/generated/graphql";
 const mocks = vi.hoisted(()=>({event:null as {performerId:string;sequence:number}|null, refresh:vi.fn()}));
-vi.mock("urql",()=>({useQuery:()=>[{data:undefined,fetching:false},mocks.refresh]}));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: () => [{ data: undefined, fetching: false }, mocks.refresh] }));
 vi.mock("./usePerformerSubscriptionEvents",()=>({usePerformerSubscriptionEvents:()=>({event:mocks.event})}));
 import { usePerformerScenes } from "./usePerformerScenes";
 beforeEach(()=>{vi.useFakeTimers();mocks.event=null;mocks.refresh.mockClear();});

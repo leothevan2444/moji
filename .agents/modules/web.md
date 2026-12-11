@@ -25,7 +25,7 @@
 
 | 能力 | 首选实现与边界 |
 | --- | --- |
-| 主题/静态 token/共享表面 | [theme.css](../../web/src/styles/theme.css)、[_tokens.scss](../../web/src/styles/_tokens.scss)、[_mixins.scss](../../web/src/styles/_mixins.scss)；语义前景 success/danger/warning/info 统一由主题提供，shared mixin、首页、索引器和日志直接消费，不再各自覆写明暗色 |
+| 主题/静态 token/共享表面 | [theme.scss](../../web/src/styles/theme.scss)、[_tokens.scss](../../web/src/styles/_tokens.scss)、[_mixins.scss](../../web/src/styles/_mixins.scss)；语义前景 success/danger/warning/info 统一由主题提供，shared mixin、首页、索引器和日志直接消费，不再各自覆写明暗色 |
 | 缓存清理确认 | [ConfirmationDialog](../../web/src/components/common/ConfirmationDialog.tsx) 包装 Drawer/Portal，图片、StashBox 和索引搜索缓存共用；请求中禁用确认/取消/Escape/遮罩关闭，失败保留面板并允许重试，取消不执行操作 |
 | 抽屉与模态焦点 | [Drawer](../../web/src/components/layout/Drawer.tsx)、[useModalFocus](../../web/src/hooks/useModalFocus.ts)；dialog、Escape、嵌套栈和焦点恢复 |
 | 设置外壳/字段/状态 | [SettingsPanels](../../web/src/components/settings/SettingsPanels.tsx)、[SettingsTabCommon](../../web/src/components/settings/SettingsTabCommon.tsx)、SettingsSwitch；PolicySettingsEditor 已复用 FieldLabel |

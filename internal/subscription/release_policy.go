@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/config"
+	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/releasedate"
 	stashboxgraphql "github.com/leothevan2444/moji/pkg/stashbox/graphql"
 )
@@ -64,7 +65,7 @@ func evaluateReleasePolicy(policy ReleasePolicyConfig, now time.Time, targetPerf
 	}
 	// VR is determined solely by the release code, independently of the scene's
 	// classification. It can restrict, but never relax, another policy decision.
-	if strings.Contains(strings.ToUpper(stringValue(scene.Code)), "VR") {
+	if film.IsVRCode(stringValue(scene.Code)) {
 		vr := ReleaseEvaluation{}
 		applyBehavior(&vr, policy.VRBehavior, "vr_behavior")
 		if releaseDecisionRestriction(vr.Decision) > releaseDecisionRestriction(evaluation.Decision) {

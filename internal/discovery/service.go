@@ -136,31 +136,13 @@ func sceneFromStashBox(scene *stashboxgraphql.SceneFragment, box metadata.StashB
 	if scene.Studio != nil {
 		studio = strings.TrimSpace(scene.Studio.Name)
 	}
-	return Scene{Key: "stashbox-search:" + endpointKey(box.Endpoint) + ":" + scene.ID, SceneID: scene.ID, StashBoxEndpoint: box.Endpoint, StashBoxName: box.Name, Title: value(scene.Title), DurationSeconds: scene.Duration, Code: value(scene.Code), Date: value(scene.Date), StudioName: studio, ImageURL: sceneImage(scene), URL: sceneURL(scene), PerformerNames: names, DerivedQuery: value(scene.Code)}
+	return Scene{Key: "stashbox-search:" + metadata.EndpointKey(box.Endpoint) + ":" + scene.ID, SceneID: scene.ID, StashBoxEndpoint: box.Endpoint, StashBoxName: box.Name, Title: value(scene.Title), DurationSeconds: scene.Duration, Code: value(scene.Code), Date: value(scene.Date), StudioName: studio, ImageURL: metadata.SceneImageURL(scene), URL: metadata.SceneURL(scene), PerformerNames: names, DerivedQuery: value(scene.Code)}
 }
 func value(v *string) string {
 	if v == nil {
 		return ""
 	}
 	return strings.TrimSpace(*v)
-}
-func endpointKey(v string) string {
-	return strings.NewReplacer("/", "_", ":", "_").Replace(strings.ToLower(strings.TrimSpace(v)))
-}
-func sceneImage(s *stashboxgraphql.SceneFragment) string {
-	if s == nil || len(s.Images) == 0 || s.Images[0] == nil {
-		return ""
-	}
-	return s.Images[0].URL
-}
-func sceneURL(s *stashboxgraphql.SceneFragment) string {
-	if s == nil {
-		return ""
-	}
-	if len(s.Urls) == 0 || s.Urls[0] == nil {
-		return ""
-	}
-	return s.Urls[0].URL
 }
 func sortScenes(items []Scene, by Sort) {
 	switch by {
@@ -178,9 +160,3 @@ func sortScenes(items []Scene, by Sort) {
 	}
 }
 func desc(a, b string) bool { return a != "" && (b == "" || a > b) }
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}

@@ -1,4 +1,4 @@
-import { gql } from "@urql/core";
+import { gql } from "urql";
 import { cacheExchange } from "@urql/exchange-graphcache";
 import type { Cache, Data, KeyingConfig, UpdatesConfig } from "@urql/exchange-graphcache";
 
@@ -171,6 +171,11 @@ function applyTaskBatch(cache: Cache, payload: any, deleting = false) {
 
 const singleton = () => "singleton";
 
+const performerNestedKey = (data: Data) => {
+  const performer = data.performer as { id?: unknown } | undefined;
+  return typeof performer?.id === "string" ? performer.id : null;
+};
+
 export const graphcacheKeys: KeyingConfig = {
   // IDs from different local sources may overlap; each search page owns its rows.
   LocalSearchPage: () => null,
@@ -240,18 +245,9 @@ export const graphcacheKeys: KeyingConfig = {
   ReleaseReviewPerformer: (data) => typeof data.id === "string" ? data.id : null,
   SubscriptionRelease: (data) => typeof data.key === "string" ? data.key : null,
   QueuePerformerSceneResult: (data) => typeof data.key === "string" ? data.key : null,
-  SubscribedPerformer: (data) => {
-    const performer = data.performer as { id?: unknown; } | undefined;
-    return typeof performer?.id === "string" ? performer.id : null;
-  },
-  StashPerformerProfile: (data) => {
-    const performer = data.performer as { id?: unknown; } | undefined;
-    return typeof performer?.id === "string" ? performer.id : null;
-  },
-  StashPerformerDetail: (data) => {
-    const performer = data.performer as { id?: unknown; } | undefined;
-    return typeof performer?.id === "string" ? performer.id : null;
-  },
+  SubscribedPerformer: performerNestedKey,
+  StashPerformerProfile: performerNestedKey,
+  StashPerformerDetail: performerNestedKey,
   PerformerLatestRelease: () => null,
   MatchedStashBox: (data) => typeof data.endpoint === "string" && typeof data.performerId === "string" ? `${data.endpoint}:${data.performerId}` : null,
   StashSceneID: (data) => typeof data.endpoint === "string" && typeof data.stashId === "string" ? `${data.endpoint}:${data.stashId}` : null,
@@ -317,7 +313,6 @@ export const graphcacheUpdates: UpdatesConfig = {
     resolveBlockedSourcingTask(result: any, _args, cache) { linkTask(cache, result.resolveBlockedSourcingTask); },
     deleteTask(result: any, _args, cache) { if (result.deleteTask?.id) unlinkTask(cache, result.deleteTask.id, true); },
     retryTasks(result: any, _args, cache) { applyTaskBatch(cache, result.retryTasks); },
-    processTaskIngest(result: any, _args, cache) { applyTaskBatch(cache, result.processTaskIngest); },
     deleteTasks(result: any, _args, cache) { applyTaskBatch(cache, result.deleteTasks, true); },
     subscribePerformer(result: any, _args, cache) { upsertSubscribedPerformer(cache, result.subscribePerformer); },
     unsubscribePerformer(_result: any, args: any, cache) { removeSubscribedPerformer(cache, args.stashPerformerID); },

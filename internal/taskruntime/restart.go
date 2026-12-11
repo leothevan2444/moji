@@ -198,10 +198,7 @@ func (s *Service) queueRestartedSourcing(ctx context.Context, task *Task) (*Task
 	if err := s.store.Update(ctx, task); err != nil {
 		return task, err
 	}
-	select {
-	case s.sourcingWake <- struct{}{}:
-	default:
-	}
+	s.wakeSourcing()
 	logging.Infof("taskruntime: restarted automatic sourcing task=%s", task.ID)
 	return task, nil
 }

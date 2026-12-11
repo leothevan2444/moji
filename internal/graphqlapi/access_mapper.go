@@ -7,7 +7,7 @@ import (
 )
 
 func accessKeyModel(key access.APIKey) *model.AccessAPIKey {
-	return &model.AccessAPIKey{ID: key.ID, Name: key.Name, MaskedKey: key.MaskedKey, CreatedAt: formatTimePointer(key.CreatedAt), LastUsedAt: formatTimePointer(key.LastUsedAt)}
+	return &model.AccessAPIKey{ID: key.ID, Name: key.Name, MaskedKey: key.MaskedKey, CreatedAt: formatOptionalTime(key.CreatedAt), LastUsedAt: formatOptionalTime(key.LastUsedAt)}
 }
 func (r *Resolver) accessSettings(ctx context.Context) (*model.AccessSettings, error) {
 	out := &model.AccessSettings{APIKeys: []*model.AccessAPIKey{}, AllowedOrigins: []string{}}

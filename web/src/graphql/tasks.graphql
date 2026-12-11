@@ -47,61 +47,6 @@ query TaskDetailDocument($id: ID!) {
 }
 }
 
-
-
-mutation SyncTaskProgressDocument {
-  syncTaskProgress {
-    id
-    source
-    stage
-    stageStatus
-    stageLabel
-    stageStatusLabel
-    progress
-    qbittorrentState
-    sourcingCompletedAt ingestCompletedAt
-    updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
-  }
-}
-
-mutation TriggerStashScansDocument {
-  triggerStashScans {
-    id
-    source
-
-    transferError
-    stashIngestPhase
-    stashGenerateJobId
-    stashIdentifyJobId
-    stashSceneIds
-    stashScanJobId
-    stashScanPath
-    stashScanError
-    stashScanHint
-    sourcingCompletedAt ingestCompletedAt
-    updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
-  }
-}
-
-mutation TriggerTaskStashScanDocument($id: ID!) {
-  triggerTaskStashScan(id: $id) {
-    id
-    source
-
-    transferError
-    stashIngestPhase
-    stashGenerateJobId
-    stashIdentifyJobId
-    stashSceneIds
-    stashScanJobId
-    stashScanPath
-    stashScanError
-    stashScanHint
-    sourcingCompletedAt ingestCompletedAt
-    updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
-  }
-}
-
 mutation DeleteTaskDocument($id: ID!, $deleteStashScene: Boolean! = false) {
   deleteTask(id: $id, deleteStashScene: $deleteStashScene) {
     id
@@ -142,21 +87,6 @@ mutation RetryTasksDocument($ids: [ID!]!) {
     results {
       taskId status reasonCode
       task { id source code stage stageStatus stageLabel stageStatusLabel progress qbittorrentState sourcingCompletedAt ingestCompletedAt updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt }
-    }
-  }
-}
-
-mutation ProcessTaskIngestDocument($ids: [ID!]!) {
-  processTaskIngest(ids: $ids) {
-    batchId
-    summary { requestedCount succeededCount skippedCount failedCount }
-    results {
-      taskId status reasonCode
-      task {
-        id source code stage stageStatus stageLabel stageStatusLabel progress transferError
-        stashIngestPhase stashGenerateJobId stashIdentifyJobId stashSceneIds
-        stashScanJobId stashScanPath stashScanError stashScanHint sourcingCompletedAt ingestCompletedAt updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
-      }
     }
   }
 }

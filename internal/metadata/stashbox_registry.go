@@ -183,3 +183,8 @@ func (r *Registry) APIKey(endpoint string) string {
 func NormalizeEndpoint(endpoint string) string {
 	return strings.ToLower(strings.TrimSpace(endpoint))
 }
+
+// EndpointKey produces a filesystem/key-safe identifier for an endpoint.
+func EndpointKey(endpoint string) string {
+	return strings.NewReplacer("/", "_", ":", "_").Replace(NormalizeEndpoint(endpoint))
+}

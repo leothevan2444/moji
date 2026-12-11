@@ -19,17 +19,11 @@ type TorrentSearchService interface {
 	Subscribe(context.Context, string) (<-chan torrentsearch.Event, func(), error)
 }
 
-func nullableText(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
 func torrentSearchToModel(snapshot torrentsearch.Snapshot) *model.TorrentSearch {
-	out := &model.TorrentSearch{FilterInstanceIds: append([]string{}, snapshot.FilterInstanceIDs...), FilterInstanceID: nullableText(snapshot.FilterInstanceID), CandidateQuery: snapshot.CandidateQuery, ID: snapshot.ID, State: model.TorrentSearchState(snapshot.State), Revision: snapshot.Revision, Keywords: snapshot.Query.Keywords, TaskID: nullableText(snapshot.TaskID), CreatedAt: snapshot.CreatedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: snapshot.UpdatedAt.UTC().Format(time.RFC3339Nano), ExpiresAt: snapshot.ExpiresAt.UTC().Format(time.RFC3339Nano), FinishedAt: nullableSearchTime(snapshot.FinishedAt), CancelRequested: snapshot.CancelRequested, Partial: snapshot.Partial, Truncated: snapshot.Truncated, ErrorCode: nullableText(snapshot.ErrorCode), CorrelationID: snapshot.CorrelationID, Total: snapshot.Total, Offset: snapshot.Offset, Limit: snapshot.Limit, Sites: []*model.TorrentSearchSite{}, Candidates: []*model.TorrentSearchCandidate{}}
+	out := &model.TorrentSearch{FilterInstanceIds: append([]string{}, snapshot.FilterInstanceIDs...), FilterInstanceID: nilIfEmpty(snapshot.FilterInstanceID), CandidateQuery: snapshot.CandidateQuery, ID: snapshot.ID, State: model.TorrentSearchState(snapshot.State), Revision: snapshot.Revision, Keywords: snapshot.Query.Keywords, TaskID: nilIfEmpty(snapshot.TaskID), CreatedAt: snapshot.CreatedAt.UTC().Format(time.RFC3339Nano), UpdatedAt: snapshot.UpdatedAt.UTC().Format(time.RFC3339Nano), ExpiresAt: snapshot.ExpiresAt.UTC().Format(time.RFC3339Nano), FinishedAt: formatOptionalTimeNano(snapshot.FinishedAt), CancelRequested: snapshot.CancelRequested, Partial: snapshot.Partial, Truncated: snapshot.Truncated, ErrorCode: nilIfEmpty(snapshot.ErrorCode), CorrelationID: snapshot.CorrelationID, Total: snapshot.Total, Offset: snapshot.Offset, Limit: snapshot.Limit, Sites: []*model.TorrentSearchSite{}, Candidates: []*model.TorrentSearchCandidate{}}
 	for _, site := range snapshot.Sites {
 		report := site.Report
-		item := &model.TorrentSearchSite{InstanceID: site.InstanceID, Name: site.Name, State: model.TorrentSearchSiteState(site.State), Results: report.Results, CandidateCount: site.CandidateCount, CacheHit: report.CacheHit, FetchedAt: nullableSearchTime(site.FetchedAt), ElapsedMs: report.Elapsed.Milliseconds(), Partial: report.Partial, Truncated: report.Truncated, ErrorCode: nullableText(report.Code), CorrelationID: nullableText(report.CorrelationID), RetryAt: nullableSearchTime(report.RetryAt)}
+		item := &model.TorrentSearchSite{InstanceID: site.InstanceID, Name: site.Name, State: model.TorrentSearchSiteState(site.State), Results: report.Results, CandidateCount: site.CandidateCount, CacheHit: report.CacheHit, FetchedAt: formatOptionalTimeNano(site.FetchedAt), ElapsedMs: report.Elapsed.Milliseconds(), Partial: report.Partial, Truncated: report.Truncated, ErrorCode: nilIfEmpty(report.Code), CorrelationID: nilIfEmpty(report.CorrelationID), RetryAt: formatOptionalTimeNano(report.RetryAt)}
 		if site.Kind != "" {
 			kind := model.IndexerSourceKind(site.Kind)
 			item.Kind = &kind
@@ -129,43 +123,16 @@ func (r *Resolver) torrentSearchEvents(ctx context.Context, id string) (<-chan *
 	if err != nil {
 		return nil, err
 	}
-	out := make(chan *model.TorrentSearchEvent, 1)
-	go func() {
-		defer close(out)
-		defer unsubscribe()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case event, ok := <-events:
-				if !ok {
-					return
-				}
-				item := &model.TorrentSearchEvent{StreamID: event.StreamID, Sequence: event.Sequence, SearchID: event.SearchID}
-				select {
-				case <-out:
-				default:
-				}
-				out <- item
-			}
-		}
-	}()
-	return out, nil
-}
-
-func nullableSearchTime(value *time.Time) *string {
-	if value == nil {
-		return nil
-	}
-	formatted := value.UTC().Format(time.RFC3339Nano)
-	return &formatted
+	return coalesceSubscription(ctx, events, unsubscribe, func(event torrentsearch.Event) *model.TorrentSearchEvent {
+		return &model.TorrentSearchEvent{StreamID: event.StreamID, Sequence: event.Sequence, SearchID: event.SearchID}
+	}), nil
 }
 
 func torrentSearchCandidatesToModel(candidates []torrentsearch.Candidate) []*model.TorrentSearchCandidate {
 	out := make([]*model.TorrentSearchCandidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		categories := append([]int{}, candidate.Categories...)
-		out = append(out, &model.TorrentSearchCandidate{ID: candidate.ID, InstanceID: candidate.InstanceID, InstanceName: candidate.InstanceName, Kind: model.IndexerSourceKind(candidate.Kind), Title: candidate.Title, DetailsURL: nullableText(candidate.DetailsURL), InfoHash: nullableText(candidate.InfoHash), Size: candidate.Size, Seeders: candidate.Seeders, Peers: candidate.Peers, PublishedAt: nullableSearchTime(candidate.PublishedAt), Categories: categories})
+		out = append(out, &model.TorrentSearchCandidate{ID: candidate.ID, InstanceID: candidate.InstanceID, InstanceName: candidate.InstanceName, Kind: model.IndexerSourceKind(candidate.Kind), Title: candidate.Title, DetailsURL: nilIfEmpty(candidate.DetailsURL), InfoHash: nilIfEmpty(candidate.InfoHash), Size: candidate.Size, Seeders: candidate.Seeders, Peers: candidate.Peers, PublishedAt: formatOptionalTimeNano(candidate.PublishedAt), Categories: categories})
 	}
 	return out
 }

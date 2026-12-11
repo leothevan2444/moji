@@ -1,4 +1,5 @@
 @use "tokens" as *;
+@use "mixins" as *;
 .download-manager { display: grid; gap: 16px; min-width: 0; }
 .download-manager__toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .download-manager__toolbar h3 { margin: 0; margin-inline-end: auto; overflow-wrap: anywhere; }
@@ -37,10 +38,10 @@
 .torrent-col--actions { width: 13%; }
 .torrent-table th { padding: 10px 8px; text-align: start; color: var(--muted); font-weight: 600; background: var(--bg-2); border-block-end: 1px solid var(--line); }
 .torrent-table td { padding: 12px 8px; vertical-align: middle; border-block-end: 1px solid var(--line); font-variant-numeric: tabular-nums; }
-.torrent-name { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; font-size: 12px; }
-.torrent-cell--tasks a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.torrent-name { display: block; width: 100%; @include truncate; text-align: start; font-size: 12px; }
+.torrent-cell--tasks a { display: block; @include truncate; }
 .torrent-state { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-block-end: 6px; font-size: 11px; }
-.torrent-state > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.torrent-state > span:first-child { @include truncate; }
 .torrent-state > span:last-child { flex-shrink: 0; }
 .torrent-table .home-progress { width: 100%; max-width: none; }
 .torrent-cell--speed > span { display: block; white-space: nowrap; line-height: 1.7; }
@@ -57,7 +58,7 @@
 @media (max-width: 720px) {
  .torrent-table, .torrent-table tbody { display: block; }
  .torrent-table colgroup { display: none; }
- .torrent-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+ .torrent-table thead { @include visually-hidden; margin: 0; }
  .torrent-table tbody { display: grid; gap: 8px; }
  .torrent-table .torrent-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
  .torrent-table .torrent-row > td { display: block; padding: 0; border: 0; }
@@ -70,7 +71,7 @@
  .torrent-expanded-row, .torrent-expanded-row > td { display: block; min-width: 0; }
  .torrent-expanded-row > td { border: 1px solid var(--line); border-radius: 10px; }
 }
-.torrent-table .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.torrent-table .sr-only { @include visually-hidden; }
 
 .download-manager__filters { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
 .download-manager__filters label { flex-wrap: nowrap; white-space: nowrap; }
@@ -84,7 +85,7 @@
 
 .torrent-identity { margin: 0; min-width: 0; }
 .torrent-identity dd { margin: 0; }
-.torrent-identity .task-value__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 1.5; }
+.torrent-identity .task-value__text { @include line-clamp(2); white-space: normal; overflow-wrap: anywhere; font-size: 16px; font-weight: 600; line-height: 1.5; }
 .torrent-information { min-width: 0; border-block-start: 1px solid var(--line); padding-block-start: $space-3; }
 .torrent-information > summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .torrent-information .torrent-info { margin-block: $space-3; }

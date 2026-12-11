@@ -40,10 +40,7 @@ func (s *Service) queueManualResource(ctx context.Context, req AddTorrentRequest
 	if err = s.store.Create(ctx, t); err != nil {
 		return nil, err
 	}
-	select {
-	case s.sourcingWake <- struct{}{}:
-	default:
-	}
+	s.wakeSourcing()
 	return cloneTask(t), nil
 }
 

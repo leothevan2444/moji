@@ -280,11 +280,11 @@ func (s *Service) refreshUpcomingLocked(ctx context.Context, key string, active 
 	record.Release.PerformerNames = evaluation.PerformerNames
 	record.Release.Decision = evaluation.Decision
 	record.Release.DecisionReason = evaluation.DecisionReason
-	if len(scene.Images) > 0 && scene.Images[0] != nil {
-		record.Release.ImageURL = s.proxyImage(ctx, imagecache.SourceStashBox, record.Endpoint, scene.Images[0].URL, s.metadata.APIKey(record.Endpoint))
+	if imageURL := metadata.SceneImageURL(scene); imageURL != "" {
+		record.Release.ImageURL = s.proxyImage(ctx, imagecache.SourceStashBox, record.Endpoint, imageURL, s.metadata.APIKey(record.Endpoint))
 	}
-	if len(scene.Urls) > 0 && scene.Urls[0] != nil {
-		record.Release.URL = scene.Urls[0].URL
+	if sceneURL := metadata.SceneURL(scene); sceneURL != "" {
+		record.Release.URL = sceneURL
 	}
 	record.MetadataCheckedAt = now
 	record.LastErrorCode = ""

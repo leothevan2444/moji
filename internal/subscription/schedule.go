@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/leothevan2444/moji/internal/performer"
 )
 
 // recordCheckSchedule runs under the performer lock after every manual or
@@ -78,7 +80,7 @@ func (s *Service) DispatchDueCheck(ctx context.Context) error {
 	eligible := map[string]bool{}
 	var earliest *time.Time
 	for _, raw := range actors {
-		actor := performerFromStash(raw, s.customFieldKey)
+		actor := performer.FromStashFragment(raw, s.customFieldKey)
 		if !actor.Subscribed {
 			continue
 		}

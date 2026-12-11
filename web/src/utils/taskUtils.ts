@@ -5,6 +5,7 @@
 import type { TaskDetailDocumentQuery } from "../graphql/generated/graphql";
 import { transferActionLabel } from "./ingestUtils";
 import { qbittorrentStateLabel } from "./qbittorrentState";
+import { mergeSelection } from "./selection";
 import i18n from "../i18n/i18n";
 
 const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, options);
@@ -180,7 +181,7 @@ export function taskBatchEligibility(tasks: DashboardTask[]) {
 }
 
 export function mergeTaskSelection(current: string[], added: string[], limit = 100) {
-  return [...new Set([...current, ...added])].slice(0, limit);
+  return mergeSelection(current, added, limit);
 }
 
 // ── Task presentation helpers ───────────────────────────────────────

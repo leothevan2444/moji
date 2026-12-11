@@ -1,3 +1,5 @@
+@use "mixins" as *;
+
 .indexer-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .settings-toggle { display: flex; align-items: center; gap: 8px; margin: 0; }
 .settings-toggle input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; }
@@ -10,7 +12,7 @@
 .indexer-row__identity a { color: var(--text); text-decoration: none; }
 .indexer-row__identity a:hover { color: var(--accent); text-decoration: underline; }
 .indexer-language, .indexer-description, .indexer-categories, .indexer-source, .indexer-added { font-size: 11px; line-height: 16px; color: var(--muted); }
-.indexer-description, .indexer-categories { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.indexer-description, .indexer-categories { @include truncate; }
 .indexer-source { background: var(--bg); padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
 .indexer-row__controls { display: grid; justify-items: end; align-content: center; gap: 2px; min-width: 0; }
 .indexer-row__actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }

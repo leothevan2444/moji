@@ -160,7 +160,7 @@ func (r *queryResolver) PerformerSubscriptionStates(ctx context.Context, ids []s
 	}
 	out := make([]*model.PerformerSubscriptionState, 0, len(items))
 	for _, item := range items {
-		out = append(out, &model.PerformerSubscriptionState{PerformerID: item.PerformerID, Exists: item.Exists, Subscribed: item.Subscribed, LastCheckedAt: formatTimePointer(item.LastCheckedAt), NextCheckAt: formatTimePointer(item.NextCheckAt), PendingReviewCount: item.PendingReviewCount, Activity: activityToModel(item.Activity, item.PerformerID)})
+		out = append(out, &model.PerformerSubscriptionState{PerformerID: item.PerformerID, Exists: item.Exists, Subscribed: item.Subscribed, LastCheckedAt: formatOptionalTime(item.LastCheckedAt), NextCheckAt: formatOptionalTime(item.NextCheckAt), PendingReviewCount: item.PendingReviewCount, Activity: activityToModel(item.Activity, item.PerformerID)})
 	}
 	return out, nil
 }

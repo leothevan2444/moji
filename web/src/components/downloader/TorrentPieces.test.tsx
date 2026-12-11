@@ -7,7 +7,7 @@ import {TorrentPieces} from "./TorrentPieces";
 
 type Result={data?:TorrentPiecesDocumentQuery;error?:Error;fetching?:boolean};
 const mocks=vi.hoisted(()=>({result:{} as Result,reload:vi.fn(),query:vi.fn()}));
-vi.mock("urql",()=>({useQuery:(options:unknown)=>{mocks.query(options);return [mocks.result,mocks.reload];}}));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: (options: unknown) => { mocks.query(options); return [mocks.result, mocks.reload]; } }));
 const hash="a".repeat(40);
 const map={hash,total:3,observedAt:"2026-11-20T12:00:00Z",buckets:[{start:0,count:1,missing:1,downloading:0,downloaded:0},{start:1,count:1,missing:0,downloading:1,downloaded:0},{start:2,count:1,missing:0,downloading:0,downloaded:1}]};
 const view=(key=hash,at="first",enabled=true)=><TorrentPieces hash={key} observedAt={at} enabled={enabled}/>;

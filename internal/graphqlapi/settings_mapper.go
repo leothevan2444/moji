@@ -220,7 +220,7 @@ func settingsStatusSnapshotToModel(snapshot *SettingsStatusSnapshot) *model.Sett
 }
 
 func stashBoxDataCacheStatusToModel(status stashboxcache.Status) *model.StashBoxDataCacheStatus {
-	return &model.StashBoxDataCacheStatus{UsedBytes: status.UsedBytes, SceneCount: status.SceneCount, PerformerCount: status.PerformerCount, SnapshotCount: status.SnapshotCount, DatabasePath: status.DatabasePath, LastCleanupAt: formatTimePointer(status.LastCleanupAt), LastError: nilIfEmpty(status.LastError)}
+	return &model.StashBoxDataCacheStatus{UsedBytes: status.UsedBytes, SceneCount: status.SceneCount, PerformerCount: status.PerformerCount, SnapshotCount: status.SnapshotCount, DatabasePath: status.DatabasePath, LastCleanupAt: formatOptionalTime(status.LastCleanupAt), LastError: nilIfEmpty(status.LastError)}
 }
 
 // SettingsStatusWithStats is settingsStatusSnapshotToModel combined with the

@@ -19,7 +19,8 @@ vi.mock("../../hooks/usePerformerSubscriptionEvents", () => ({
   usePerformerSubscriptionEvents: () => ({ event: null }),
 }));
 vi.mock("../../hooks/useTaskEvents", () => ({ useTaskEvents: () => ({}) }));
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useMutation: () => [{ fetching: false }, mocks.process],
   useQuery: ({
     variables,

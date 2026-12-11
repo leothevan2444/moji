@@ -1848,10 +1848,7 @@ dd {
     &:hover { transform: none; }
   }
   &__error-summary {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
+    @include line-clamp(2);
     overflow-wrap: anywhere;
   }
   &__actions { flex-wrap: wrap; gap: 8px; }

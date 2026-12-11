@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useClient } from "urql";
-import type { CombinedError } from "@urql/core";
+import { useClient, type CombinedError } from "urql";
 import { useFragment as readFragment } from "../graphql/generated/fragment-masking";
 import {
   TrendingScenesDocument,

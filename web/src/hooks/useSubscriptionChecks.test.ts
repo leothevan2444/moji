@@ -3,7 +3,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ result: {} as Record<string, unknown>, refresh: vi.fn(), start: vi.fn() }));
-vi.mock("urql", () => ({ useQuery: () => [mocks.result, mocks.refresh], useMutation: () => [{ fetching: false }, mocks.start] }));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: () => [mocks.result, mocks.refresh], useMutation: () => [{ fetching: false }, mocks.start] }));
 import { useSubscriptionChecks } from "./useSubscriptionChecks";
 
 describe("subscription check snapshots", () => {

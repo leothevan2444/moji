@@ -10,19 +10,8 @@ import { SceneArtwork } from "../common/SceneArtwork";
 import { ReviewActions } from "./ReviewFilmCard";
 import { type ReleaseReviewAction } from "../../graphql/generated/graphql";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
-import { formatDateTime } from "../../utils";
+import { formatDateTime, safeHttpUrl } from "../../utils";
 import type { ReviewFilm } from "./reviewActions";
-
-function safeSource(raw?: string | null) {
-  try {
-    const url = new URL(raw ?? "");
-    return /^https?:$/.test(url.protocol) && !url.username && !url.password
-      ? url.href
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 export function ReviewFilmDetail({
   film,
@@ -45,7 +34,7 @@ export function ReviewFilmDetail({
 }) {
   useAppTimezone();
   const { t } = useTranslation();
-  const source = safeSource(film?.url);
+  const source = safeHttpUrl(film?.url);
   const actors = film?.performerNames.length
     ? film.performerNames
     : (film?.performers.map((actor) => actor.name) ?? []);

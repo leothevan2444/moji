@@ -29,18 +29,7 @@ type sqliteStore struct {
 }
 
 func (s *sqliteStore) withWrite(ctx context.Context, work func(*sqlx.Tx) error) error {
-	if s.owner != nil {
-		return s.owner.WithWrite(ctx, work)
-	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := work(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return storage.WithWrite(ctx, s.owner, s.db, work)
 }
 func (s *sqliteStore) execWrite(ctx context.Context, query string, args ...any) error {
 	return s.withWrite(ctx, func(tx *sqlx.Tx) error { _, err := tx.ExecContext(ctx, query, args...); return err })

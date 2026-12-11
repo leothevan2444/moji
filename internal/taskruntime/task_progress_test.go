@@ -10,7 +10,7 @@ import (
 )
 
 func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
-	for _, kind := range []string{"memory", "json", "sqlite"} {
+	for _, kind := range []string{"memory", "sqlite"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
 			var store interface {
@@ -21,12 +21,6 @@ func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
 			switch kind {
 			case "memory":
 				store = NewMemoryTaskStore()
-			case "json":
-				s, err := NewJSONTaskStore(filepath.Join(t.TempDir(), "tasks.json"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				store = s
 			case "sqlite":
 				s, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "tasks.db"))
 				if err != nil {
@@ -92,12 +86,6 @@ func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
 				}
 			}
 			switch s := store.(type) {
-			case *JSONTaskStore:
-				reopened, err := NewJSONTaskStore(s.path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				store = reopened
 			case *SQLiteTaskStore:
 				var path string
 				if err := s.db.Get(&path, `SELECT file FROM pragma_database_list WHERE name='main'`); err != nil {

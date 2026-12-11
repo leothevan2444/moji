@@ -232,11 +232,6 @@ func (l *Logger) log(level slog.Level, args ...any) {
 	l.logger.Log(context.Background(), level, fmt.Sprint(args...))
 }
 
-func Debugf(format string, args ...any) {
-	if logger := Default(); logger != nil {
-		logger.logf(slog.LevelDebug, format, args...)
-	}
-}
 func Infof(format string, args ...any) {
 	if logger := Default(); logger != nil {
 		logger.logf(slog.LevelInfo, format, args...)

@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(), refresh: vi.fn(),
   overview: {} as Record<string, unknown>
 }));
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useQuery: () => [{ data: mocks.overview, fetching: false }, mocks.refresh]
 }));
 vi.mock("../../hooks/useTaskMutations", () => ({

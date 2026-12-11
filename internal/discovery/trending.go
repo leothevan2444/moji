@@ -149,7 +149,7 @@ func (s *Service) trendingResponse(ctx context.Context, page TrendingPage, box m
 }
 
 func trendingScene(raw *stashboxgraphql.TrendingSceneFragment, box metadata.StashBoxEndpoint) Scene {
-	item := Scene{Key: "stashbox-search:" + endpointKey(box.Endpoint) + ":" + raw.ID, SceneID: raw.ID, StashBoxEndpoint: box.Endpoint, StashBoxName: box.Name, Title: value(raw.Title), Code: value(raw.Code), Date: value(raw.Date), DurationSeconds: raw.Duration, DerivedQuery: value(raw.Code), PerformerNames: []string{}}
+	item := Scene{Key: "stashbox-search:" + metadata.EndpointKey(box.Endpoint) + ":" + raw.ID, SceneID: raw.ID, StashBoxEndpoint: box.Endpoint, StashBoxName: box.Name, Title: value(raw.Title), Code: value(raw.Code), Date: value(raw.Date), DurationSeconds: raw.Duration, DerivedQuery: value(raw.Code), PerformerNames: []string{}}
 	if raw.Studio != nil {
 		item.StudioName = strings.TrimSpace(raw.Studio.Name)
 	}

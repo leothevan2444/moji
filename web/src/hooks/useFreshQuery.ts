@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { createRequest } from "@urql/core";
 import {
+  createRequest,
   useQuery,
   type AnyVariables,
   type UseQueryArgs,

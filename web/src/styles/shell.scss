@@ -203,7 +203,7 @@
   &__navigation { display: flex; min-width: max-content; gap: 4px; }
   // A non-interactive intrinsic-width probe keeps the decision independent of
   // whether the visible navigation currently hides its labels.
-  &__measurement { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+  &__measurement { @include measurement-probe; }
   &__measure { display: flex; gap: 4px; width: max-content; }
   &--wrapped { grid-template-columns: max-content minmax(0, 1fr); }
   &--wrapped &__tools { grid-column: 1 / -1; justify-self: end; }

@@ -171,8 +171,8 @@ func (s *Service) ListSubscribedPerformers(ctx context.Context) ([]SubscribedPer
 	}
 
 	items := make([]performer.Performer, 0, len(performers))
-	for _, performer := range performers {
-		item := performerFromStash(performer, s.customFieldKey)
+	for _, raw := range performers {
+		item := performer.FromStashFragment(raw, s.customFieldKey)
 		item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
 		items = append(items, item)
 	}
@@ -249,13 +249,13 @@ func (s *Service) SubscribePerformer(ctx context.Context, performerID string) (S
 }
 
 func (s *Service) subscribePerformer(ctx context.Context, performerID string) (SubscribedPerformer, error) {
-	performer, err := s.stash.UpdatePerformerCustomFields(ctx, performerID, map[string]any{s.customFieldKey: true}, nil)
+	raw, err := s.stash.UpdatePerformerCustomFields(ctx, performerID, map[string]any{s.customFieldKey: true}, nil)
 	if err != nil {
 		logging.Errorf("subscription: subscribe performer %s failed: %v", performerID, err)
 		return SubscribedPerformer{}, err
 	}
 
-	item := performerFromStash(performer, s.customFieldKey)
+	item := performer.FromStashFragment(raw, s.customFieldKey)
 	item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
 	state, err := s.store.Get(ctx, item.ID)
 	if err != nil {
@@ -384,25 +384,25 @@ func (s *Service) executeCheckItem(ctx context.Context, performerID string) (res
 
 func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID string) (SubscribedPerformer, error) {
 	logging.Infof("subscription: refresh started for performer %s", performerID)
-	performer, err := s.stash.FindPerformerByID(ctx, performerID)
+	raw, err := s.stash.FindPerformerByID(ctx, performerID)
 	if err != nil {
 		logging.Errorf("subscription: load performer %s failed: %v", performerID, err)
 		return SubscribedPerformer{}, err
 	}
-	if performer == nil {
+	if raw == nil {
 		return SubscribedPerformer{}, fmt.Errorf("%w: %q", errCheckPerformerNotFound, performerID)
 	}
 
 	if err := s.updateCheck(ctx, func(run *CheckRun) {
 		for i := range run.Items {
 			if run.Items[i].PerformerID == performerID {
-				run.Items[i].Name = performer.Name
+				run.Items[i].Name = raw.Name
 			}
 		}
 	}); err != nil {
 		return SubscribedPerformer{}, err
 	}
-	item := performerFromStash(performer, s.customFieldKey)
+	item := performer.FromStashFragment(raw, s.customFieldKey)
 	item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
 	state, err := s.store.Get(ctx, performerID)
 	if err != nil {
@@ -418,7 +418,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	state.LastError = ""
 	details := detailsForCheck(ctx)
 
-	releases, err := s.fetchReleases(ctx, performer, state)
+	releases, err := s.fetchReleases(ctx, raw, state)
 	// Save the catalog observation without touching release links or deadlines.
 	if state.Activity.ObservedAt != nil && !state.Activity.ObservedAt.Before(now) {
 		if saveErr := s.store.SaveActivity(ctx, performerID, state.Activity); saveErr != nil {
@@ -440,7 +440,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 		}
 		return result, err
 	}
-	logging.Infof("subscription: refresh fetched %d releases for performer %s (%s)", len(releases), performerID, performer.Name)
+	logging.Infof("subscription: refresh fetched %d releases for performer %s (%s)", len(releases), performerID, raw.Name)
 	if details != nil {
 		details.CatalogStatus = "SUCCEEDED"
 		details.Phase = "RELEASES"
@@ -558,7 +558,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 		reviewUpdates[record.Key] = reviewRecords[record.Key]
 	}
 	if len(pending) > 0 {
-		logging.Infof("subscription: detected %d new releases for performer %s (%s)", len(pending), performerID, performer.Name)
+		logging.Infof("subscription: detected %d new releases for performer %s (%s)", len(pending), performerID, raw.Name)
 	}
 
 	archive := make([]releaseHistory, 0, len(reviewUpdates))
@@ -618,7 +618,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	} else {
 		state.PendingReleases = append(existingPending, pending...)
 		if len(pending) > 0 {
-			logging.Infof("subscription: queued %d pending releases for performer %s (%s)", len(pending), performerID, performer.Name)
+			logging.Infof("subscription: queued %d pending releases for performer %s (%s)", len(pending), performerID, raw.Name)
 		}
 	}
 	if err := s.retryCheckReleases(ctx, performerID, historical, reviewRecords, reviewUpdates, details); err != nil {
@@ -662,7 +662,7 @@ func (s *Service) refreshSubscribedPerformer(ctx context.Context, performerID st
 	logging.Infof(
 		"subscription: refresh completed for performer %s (%s), processed=%d pending=%d skipped_in_library=%d",
 		performerID,
-		performer.Name,
+		raw.Name,
 		len(state.ProcessedReleases),
 		len(state.PendingReleases),
 		skippedInLibrary,
@@ -724,7 +724,7 @@ func (s *Service) fetchReleases(ctx context.Context, performer *stashgraphql.Per
 	}
 
 	source := "stash-box:" + target.Endpoint
-	keyPrefix := "stashbox:" + endpointKey(target.Endpoint) + ":"
+	keyPrefix := "stashbox:" + metadata.EndpointKey(target.Endpoint) + ":"
 	strategy := selectReleaseFetchStrategy(state)
 	policy := s.currentReleasePolicy()
 	now := s.now()
@@ -837,11 +837,11 @@ func (s *Service) fetchReleases(ctx context.Context, performer *stashgraphql.Per
 				Decision:       evaluation.Decision,
 				DecisionReason: evaluation.DecisionReason,
 			}
-			if len(scene.Images) > 0 && scene.Images[0] != nil {
-				release.ImageURL = s.proxyImage(ctx, imagecache.SourceStashBox, target.Endpoint, scene.Images[0].URL, s.metadata.APIKey(target.Endpoint))
+			if imageURL := metadata.SceneImageURL(scene); imageURL != "" {
+				release.ImageURL = s.proxyImage(ctx, imagecache.SourceStashBox, target.Endpoint, imageURL, s.metadata.APIKey(target.Endpoint))
 			}
-			if len(scene.Urls) > 0 && scene.Urls[0] != nil {
-				release.URL = scene.Urls[0].URL
+			if sceneURL := metadata.SceneURL(scene); sceneURL != "" {
+				release.URL = sceneURL
 			}
 			if _, exists := seenReleaseKeys[release.Key]; !exists && !releaseDone && page <= strategy.maxPages {
 				seenReleaseKeys[release.Key] = struct{}{}
@@ -921,26 +921,6 @@ func (s *Service) currentReleasePolicy() ReleasePolicyConfig {
 	return policy.Effective()
 }
 
-func endpointKey(endpoint string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(strings.TrimSpace(strings.ToLower(endpoint)), "/", "_"), ":", "_")
-}
-
-func performerFromStash(raw *stashgraphql.PerformerFragment, customFieldKey string) performer.Performer {
-	if raw == nil {
-		return performer.Performer{}
-	}
-
-	return performer.Performer{
-		ID:         raw.ID,
-		Name:       raw.Name,
-		AliasList:  append([]string(nil), raw.AliasList...),
-		Favorite:   raw.Favorite,
-		ImagePath:  derefString(raw.ImagePath),
-		SceneCount: raw.SceneCount,
-		Subscribed: performer.IsSubscribed(raw.CustomFields, customFieldKey),
-	}
-}
-
 func buildSubscribedPerformer(performer performer.Performer, state *PerformerState) SubscribedPerformer {
 	item := SubscribedPerformer{
 		Performer: performer,
@@ -960,19 +940,8 @@ func buildSubscribedPerformer(performer performer.Performer, state *PerformerSta
 	return item
 }
 
-func derefString(value *string) string {
-	if value == nil {
-		return ""
-	}
-	return *value
-}
-
 func normalize(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
-}
-
-func buildReleaseCode(code, _ string) string {
-	return strings.TrimSpace(code)
 }
 
 func selectReleaseFetchStrategy(state *PerformerState) releaseFetchStrategy {

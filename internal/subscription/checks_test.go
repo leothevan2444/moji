@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/performer"
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
 )
 
@@ -281,7 +282,7 @@ func TestUnsubscribedManualCheckDoesNotEnableAutomaticChecks(t *testing.T) {
 	if err != nil || state == nil || state.LastCheckedAt == nil {
 		t.Fatalf("missing manual check result: %+v err=%v", state, err)
 	}
-	if performerFromStash(base.performers["p1"], DefaultCustomFieldKey).Subscribed {
+	if performer.FromStashFragment(base.performers["p1"], DefaultCustomFieldKey).Subscribed {
 		t.Fatal("manual check subscribed the actor")
 	}
 	for _, ids := range [][]string{nil, {"p1"}} {

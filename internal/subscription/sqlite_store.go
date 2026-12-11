@@ -25,18 +25,7 @@ func NewManagedStore(core *storage.Database) *SQLiteStore {
 	return &SQLiteStore{db: core.Reader, core: core}
 }
 func (s *SQLiteStore) withWrite(ctx context.Context, work func(*sqlx.Tx) error) error {
-	if s.core != nil {
-		return s.core.WithWrite(ctx, work)
-	}
-	tx, err := s.db.BeginTxx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err = work(tx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return storage.WithWrite(ctx, s.core, s.db, work)
 }
 
 func NewSQLiteStore(path string) (*SQLiteStore, error) {
@@ -521,11 +510,7 @@ func sortRecordedReleases(items []RecordedRelease) {
 }
 
 func nullableStringParam(value string) any {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return nil
-	}
-	return value
+	return storage.NullableStringParam(value)
 }
 
 // NewLegacyReader is used only by explicit migrations, with a mode=ro,

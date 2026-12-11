@@ -30,7 +30,7 @@ func (s *Service) GetPerformerProfile(ctx context.Context, performerID string) (
 }
 
 func (s *Service) profileFromStash(ctx context.Context, performer *stashgraphql.PerformerFragment) Detail {
-	item := performerFromStash(performer, s.customFieldKey)
+	item := FromStashFragment(performer, s.customFieldKey)
 	item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
 	detail := Detail{
 		Performer:      item,
@@ -493,7 +493,7 @@ func stashSceneToPerformerScene(scene *stashgraphql.SceneFragment) Scene {
 func stashBoxSceneToPerformerScene(scene *stashboxgraphql.SceneFragment, endpoint string) Scene {
 	people := stashBoxScenePerformers(scene.Performers)
 	item := Scene{
-		Key:               "stashbox:" + endpointKey(endpoint) + ":" + scene.ID,
+		Key:               "stashbox:" + metadata.EndpointKey(endpoint) + ":" + scene.ID,
 		Film:              metadata.FilmSnapshot(endpoint, scene),
 		PrimarySource:     SceneSourceStashBox,
 		SourceSceneID:     scene.ID,
@@ -504,9 +504,9 @@ func stashBoxSceneToPerformerScene(scene *stashboxgraphql.SceneFragment, endpoin
 		TagCount:          len(scene.Tags),
 		Performers:        people,
 		Tags:              stashBoxSceneTags(scene.Tags),
-		ImageURL:          stashBoxSceneImageURL(scene),
+		ImageURL:          metadata.SceneImageURL(scene),
 		ImageSource:       SceneSourceStashBox,
-		URL:               stashBoxSceneURL(scene),
+		URL:               metadata.SceneURL(scene),
 		InLibrary:         false,
 		HasStashSource:    false,
 		HasStashBoxSource: true,
@@ -576,11 +576,11 @@ func mergeStashBoxIntoStashScene(item *Scene, scene *stashboxgraphql.SceneFragme
 	item.StashBoxEndpoint = endpoint
 	item.SourceLabels = []string{"Stash", "StashBox"}
 	if item.ImageURL == "" {
-		item.ImageURL = stashBoxSceneImageURL(scene)
+		item.ImageURL = metadata.SceneImageURL(scene)
 		item.ImageSource = SceneSourceStashBox
 	}
 	if item.URL == "" {
-		item.URL = stashBoxSceneURL(scene)
+		item.URL = metadata.SceneURL(scene)
 	}
 	if item.Title == "" {
 		item.Title = stringValue(scene.Title)
@@ -629,20 +629,6 @@ func stashSceneURL(scene *stashgraphql.SceneFragment) string {
 		return ""
 	}
 	return scene.Urls[0]
-}
-
-func stashBoxSceneImageURL(scene *stashboxgraphql.SceneFragment) string {
-	if scene == nil || len(scene.Images) == 0 || scene.Images[0] == nil {
-		return ""
-	}
-	return scene.Images[0].URL
-}
-
-func stashBoxSceneURL(scene *stashboxgraphql.SceneFragment) string {
-	if scene == nil || len(scene.Urls) == 0 || scene.Urls[0] == nil {
-		return ""
-	}
-	return scene.Urls[0].URL
 }
 
 func intPointer(value int) *int {

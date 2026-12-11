@@ -5,6 +5,7 @@ import { hasResourceConditionValue } from "./resourceSelectionDraft";
 import { ResourceSelectionEditor } from "./ResourceSelectionEditor";
 import { TaskProcessingFrequency } from "../../graphql/generated/graphql";
 import { SettingsSubpanel, useSettingsPanel } from "./SettingsPanels";
+import { parseNumericInput } from "./SettingsTabCommon";
 import { useMemo, useState } from "react";
 import { useMutation } from "urql";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -64,14 +65,13 @@ const SUBSCRIPTION_RELEASE_DATE_RANGE_OPTIONS = [
 type PolicySettingsForm = typeof EMPTY_POLICY_SETTINGS_FORM;
 type PolicySettingsFormShape = PolicySettingsForm;
 
-const numeric = (value: string) => value.trim() ? Number(value) : NaN;
 function encodePolicy(form: PolicySettingsForm, area: SettingsPolicyArea) {
   if (area === "metadata") return {stash:{metadata_priority:form.stashBoxEndpoints}};
   if (area === "tasks") return {tasks:{
     task_processing_frequency:form.taskProcessingFrequency,
 
-    sourcing_retry_interval_hours:numeric(form.sourcingRetryIntervalHours),
-    subscription_release_policy:{solo_behavior:form.subscriptionReleasePolicy.soloBehavior,group_behavior:form.subscriptionReleasePolicy.groupBehavior,compilation_behavior:form.subscriptionReleasePolicy.compilationBehavior,vr_behavior:form.subscriptionReleasePolicy.vrBehavior,max_group_performer_count:numeric(form.subscriptionReleasePolicy.maxGroupPerformerCount),release_date_range:form.subscriptionReleasePolicy.releaseDateRange,review_out_of_range:form.subscriptionReleasePolicy.reviewOutOfRange}
+    sourcing_retry_interval_hours:parseNumericInput(form.sourcingRetryIntervalHours),
+    subscription_release_policy:{solo_behavior:form.subscriptionReleasePolicy.soloBehavior,group_behavior:form.subscriptionReleasePolicy.groupBehavior,compilation_behavior:form.subscriptionReleasePolicy.compilationBehavior,vr_behavior:form.subscriptionReleasePolicy.vrBehavior,max_group_performer_count:parseNumericInput(form.subscriptionReleasePolicy.maxGroupPerformerCount),release_date_range:form.subscriptionReleasePolicy.releaseDateRange,review_out_of_range:form.subscriptionReleasePolicy.reviewOutOfRange}
   }};
   const p=form.torrentSelection;
   return {tasks:{torrent_selection:{version:p.version,active_group:p.activeGroup,rules:p.rules.map(({id,name,conditions})=>({id,name,conditions:conditions.filter(hasResourceConditionValue).map(({scope,value,minimum,maximum})=>({scope,value,minimum:minimum.trim(),maximum:maximum.trim()}))})),groups:p.groups.map(({id,name,fallback,require,exclude,tiers})=>({id,name,fallback,require:[...require],exclude:[...exclude],tiers:tiers.map(({id,name,rules})=>({id,name,rules:[...rules]}))}))}}};

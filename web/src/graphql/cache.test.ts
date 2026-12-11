@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { graphcacheKeys, graphcacheUpdates } from "./cache";
-import { createClient, fetchExchange, gql } from "@urql/core";
+import { createClient, fetchExchange, gql } from "urql";
 import { cacheExchange } from "@urql/exchange-graphcache";
 
 it("keeps overlapping aggregate search IDs isolated across sources and queries", async () => {

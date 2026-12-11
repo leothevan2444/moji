@@ -11,6 +11,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/film"
+	"github.com/leothevan2444/moji/internal/storage"
 )
 
 type SQLiteTaskStore struct {
@@ -715,16 +716,9 @@ func translateTaskConstraintError(err error) error {
 }
 
 func nullableStringParam(value string) any {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == "" {
-		return nil
-	}
-	return trimmed
+	return storage.NullableStringParam(value)
 }
 
 func nullableStringValue(value sql.NullString) string {
-	if !value.Valid {
-		return ""
-	}
-	return value.String
+	return storage.NullableStringValue(value)
 }

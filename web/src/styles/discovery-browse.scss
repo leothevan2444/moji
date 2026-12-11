@@ -1,3 +1,5 @@
+@use "mixins" as *;
+
 .discovery-browse__controls {
   display: flex;
   align-items: center;
@@ -133,9 +135,7 @@
     flex-shrink: 0;
   }
   span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    @include truncate;
   }
 }
 .trending-card__details {

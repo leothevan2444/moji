@@ -43,16 +43,6 @@ type Client struct {
 	lastConfig           Config
 }
 
-type ClientOption func(*Client)
-
-func MaxRequestsPerMinute(n int) ClientOption {
-	return func(c *Client) {
-		if n > 0 {
-			c.maxRequestsPerMinute = n
-		}
-	}
-}
-
 func setApiKeyHeader(apiKey string) clientv2.RequestInterceptor {
 	return func(ctx context.Context, req *http.Request, gqlInfo *clientv2.GQLRequestInfo, res interface{}, next clientv2.RequestInterceptorFunc) error {
 		req.Header.Set("ApiKey", apiKey)

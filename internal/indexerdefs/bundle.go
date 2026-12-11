@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/cardigann"
+	"github.com/leothevan2444/moji/internal/durablefile"
 )
 
 const MaxArchiveBytes int64 = 32 << 20
@@ -184,7 +185,7 @@ func stageArchive(ctx context.Context, root, revision string, archive io.Reader,
 		return nil, err
 	}
 	bundle.ManifestSHA256 = digest(data)
-	if err := syncDirectory(directory); err != nil {
+	if err := durablefile.SyncDir(directory); err != nil {
 		return nil, err
 	}
 	return bundle, nil
@@ -200,14 +201,6 @@ func writeNewFile(name string, data []byte) (err error) {
 		return err
 	}
 	return f.Sync()
-}
-
-func syncDirectory(name string) error {
-	directory, err := os.Open(name)
-	if err != nil {
-		return err
-	}
-	return errors.Join(directory.Sync(), directory.Close())
 }
 
 func requireDirectory(name string) error {
@@ -250,7 +243,7 @@ func Publish(ctx context.Context, root string, stage *Bundle) (*Bundle, error) {
 	if err := os.Rename(stage.Directory, target); err != nil {
 		return nil, err
 	}
-	if err := syncDirectory(root); err != nil {
+	if err := durablefile.SyncDir(root); err != nil {
 		return nil, err
 	}
 	stage.Directory = target

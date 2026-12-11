@@ -170,15 +170,6 @@ func stashJobToModel(job *stashsync.Job) *model.StashJob {
 	}
 }
 
-func formatOptionalTime(t *time.Time) *string {
-	if t == nil {
-		return nil
-	}
-
-	formatted := formatTime(*t)
-	return &formatted
-}
-
 func formatTime(t time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }

@@ -6,7 +6,8 @@ import { SettingsAutosaveProvider } from "./SettingsAutosaveProvider";
 const mocks=vi.hoisted(()=>({save:vi.fn(),refresh:vi.fn(),toast:vi.fn(),preferencesError:null as Error|null}));
 vi.mock("react-router",()=>({useOutletContext:()=>({pushToast:mocks.toast})}));
 vi.mock("./ServiceConnectionSettings",()=>({default:()=>null}));
-vi.mock("urql",()=>({
+vi.mock("urql", async (importOriginal) => ({
+ ...await importOriginal<typeof import("urql")>(),
  useQuery:({query}:{query:{definitions:Array<{name?:{value:string}}>}})=>query.definitions.some(d=>d.name?.value==="DownloaderTransferPreferencesDocument")?
  [{data:{downloaderTransferPreferences:{queueingEnabled:true,maxActiveDownloads:3,maxActiveUploads:3,maxActiveTorrents:5,dontCountSlowTorrents:true,slowTorrentDlRateThreshold:2,slowTorrentUlRateThreshold:2,slowTorrentInactiveTimer:60,maxRatioEnabled:false,maxRatio:-1,maxRatioAction:0,maxSeedingTimeEnabled:false,maxSeedingTime:-1,maxInactiveSeedingTimeEnabled:false,maxInactiveSeedingTime:-1,shareLimitMode:"MatchAny"}},error:mocks.preferencesError,fetching:false},mocks.refresh]:
  [{data:{downloader:{stale:false,storageAvailable:true,downloadLimit:2048,uploadLimit:1024,policy:{enabled:false,capacityEnabled:false,minFreeGb:50,capacityOrder:"DISK_USAGE",deleteFiles:true,afterIngest:false}}},fetching:false},mocks.refresh],

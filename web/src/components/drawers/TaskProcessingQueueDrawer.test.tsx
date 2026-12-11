@@ -8,7 +8,8 @@ import type { DashboardTask } from "../../utils";
 import { TaskProcessingQueueDrawer } from "./TaskProcessingQueueDrawer";
 
 const mocks = vi.hoisted(() => ({ details: new Map<string, any>(), retry: vi.fn(), source: vi.fn(), files: vi.fn(), refresh: vi.fn() }));
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useQuery: ({ variables, query }: any) => query.definitions[0].name.value === "TaskDetailDocument"
     ? [{ data: { taskDetailSnapshot: { task: mocks.details.get(variables.id),sequence:0,streamId:"" } }, fetching: false }, mocks.refresh]
     : [{ data: {}, fetching: false }, mocks.refresh],

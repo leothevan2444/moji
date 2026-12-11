@@ -98,9 +98,7 @@
     flex: 0 1 auto;
     .tag {
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      @include truncate;
     }
   }
   &__info {
@@ -114,15 +112,10 @@
     }
   }
   &__title {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    @include truncate;
   }
   &__actors {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    @include line-clamp(2);
   }
   &__date {
     display: block;

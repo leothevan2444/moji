@@ -27,11 +27,7 @@ generate-stashbox-client:
 
 .PHONY: generate-moji-graphql
 generate-moji-graphql:
-	@if command -v gqlgen >/dev/null 2>&1; then \
-		GOCACHE=$(GOCACHE) gqlgen generate --config graphql/moji/gqlgen.yml; \
-	else \
-		$(GO_RUN) github.com/99designs/gqlgen generate --config graphql/moji/gqlgen.yml; \
-	fi
+	GOCACHE=$(GOCACHE) $(GO) tool gqlgen generate --config graphql/moji/gqlgen.yml
 	npm --prefix web run codegen
 
 # Cleans up generated files

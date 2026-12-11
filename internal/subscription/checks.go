@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/leothevan2444/moji/internal/logging"
+	"github.com/leothevan2444/moji/internal/performer"
 )
 
 const checkHistoryLimit = 100
@@ -354,7 +355,7 @@ func (s *Service) StartSubscriptionCheck(ctx context.Context, ids []string, trig
 		}
 		ids = make([]string, 0, len(performers))
 		for _, raw := range performers {
-			actor := performerFromStash(raw, s.customFieldKey)
+			actor := performer.FromStashFragment(raw, s.customFieldKey)
 			if actor.Subscribed {
 				ids = append(ids, actor.ID)
 			}
@@ -367,7 +368,7 @@ func (s *Service) StartSubscriptionCheck(ctx context.Context, ids []string, trig
 			if err != nil {
 				return nil, err
 			}
-			if performerFromStash(raw, s.customFieldKey).Subscribed {
+			if performer.FromStashFragment(raw, s.customFieldKey).Subscribed {
 				selected = append(selected, id)
 			}
 		}

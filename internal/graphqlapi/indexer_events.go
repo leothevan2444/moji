@@ -19,28 +19,7 @@ func (r *Resolver) indexerEvents(ctx context.Context) (<-chan *model.IndexerEven
 	if err != nil {
 		return nil, err
 	}
-	out := make(chan *model.IndexerEvent, 1)
-	go func() {
-		defer close(out)
-		defer unsubscribe()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case event, ok := <-events:
-				if !ok {
-					return
-				}
-				item := &model.IndexerEvent{StreamID: event.StreamID, Sequence: event.Sequence, Kind: model.IndexerEventKind(event.Kind)}
-				// Only this producer writes out. Coalesce instead of blocking
-				// shutdown behind a client that stopped consuming notifications.
-				select {
-				case <-out:
-				default:
-				}
-				out <- item
-			}
-		}
-	}()
-	return out, nil
+	return coalesceSubscription(ctx, events, unsubscribe, func(event indexer.Event) *model.IndexerEvent {
+		return &model.IndexerEvent{StreamID: event.StreamID, Sequence: event.Sequence, Kind: model.IndexerEventKind(event.Kind)}
+	}), nil
 }

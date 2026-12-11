@@ -47,3 +47,5 @@ export {
   type TaskCardState
 } from "./taskUtils";
 export { performerInitials, performerImageURL, performerThumbnailURL, stashPerformerURL, mergePerformerSelection, performerBatchEligibility } from "./performerUtils";
+export { mergeSelection } from "./selection";
+export { safeCandidateUrl, safeHttpUrl } from "./url";

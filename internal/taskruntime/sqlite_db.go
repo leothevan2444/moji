@@ -1,7 +1,6 @@
 package taskruntime
 
 import (
-	"context"
 	"database/sql"
 	_ "embed"
 	"errors"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+	"github.com/leothevan2444/moji/internal/storage"
 	_ "modernc.org/sqlite"
 )
 
@@ -185,48 +185,27 @@ func recreateSQLiteIndexes(tx *sqlx.Tx) error {
 }
 
 func sqliteTableExists(db sqlx.ExtContext, table string) (bool, error) {
-	var count int
-	if err := sqlx.GetContext(context.Background(), db, &count, `SELECT COUNT(1) FROM sqlite_master WHERE type = 'table' AND name = ?`, table); err != nil {
-		return false, fmt.Errorf("taskruntime: inspect sqlite table %s: %w", table, err)
-	}
-	return count > 0, nil
-}
-
-func sqliteColumnExists(db *sqlx.DB, table string, column string) (bool, error) {
-	rows, err := db.Queryx(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	exists, err := storage.TableExists(db, table)
 	if err != nil {
 		return false, fmt.Errorf("taskruntime: inspect sqlite table %s: %w", table, err)
 	}
-	defer rows.Close()
+	return exists, nil
+}
 
-	for rows.Next() {
-		var (
-			cid        int
-			name       string
-			dataType   string
-			notNull    int
-			defaultVal any
-			pk         int
-		)
-		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultVal, &pk); err != nil {
-			return false, fmt.Errorf("taskruntime: scan sqlite table info for %s: %w", table, err)
-		}
-		if name == column {
-			return true, nil
-		}
+func sqliteColumnExists(db *sqlx.DB, table string, column string) (bool, error) {
+	exists, err := storage.ColumnExists(db, table, column)
+	if err != nil {
+		return false, fmt.Errorf("taskruntime: inspect sqlite table %s: %w", table, err)
 	}
-	if err := rows.Err(); err != nil {
-		return false, fmt.Errorf("taskruntime: iterate sqlite table info for %s: %w", table, err)
-	}
-	return false, nil
+	return exists, nil
 }
 
 func sqliteTableExistsTx(tx *sqlx.Tx, table string) (bool, error) {
-	var count int
-	if err := tx.Get(&count, `SELECT COUNT(1) FROM sqlite_master WHERE type = 'table' AND name = ?`, table); err != nil {
+	exists, err := storage.TableExists(tx, table)
+	if err != nil {
 		return false, fmt.Errorf("taskruntime: inspect sqlite table %s in tx: %w", table, err)
 	}
-	return count > 0, nil
+	return exists, nil
 }
 
 func readSQLiteSchemaVersionSafe(db *sqlx.DB) (string, error) {

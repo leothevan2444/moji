@@ -1,8 +1,6 @@
 package graphqlapi
 
 import (
-	"time"
-
 	"github.com/leothevan2444/moji/internal/discovery"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	performerdomain "github.com/leothevan2444/moji/internal/performer"
@@ -140,7 +138,7 @@ func performerScenePageToModel(page performerdomain.ScenePage) *model.StashPerfo
 		StashBoxRemoteCount: page.StashBoxCount,
 		StashBoxLoadedCount: page.StashBoxLoadedCount,
 		CacheComplete:       page.CacheComplete,
-		CacheUpdatedAt:      formatTimePointer(page.CacheUpdatedAt),
+		CacheUpdatedAt:      formatOptionalTime(page.CacheUpdatedAt),
 		CacheStale:          page.CacheStale,
 	}
 }
@@ -209,7 +207,7 @@ func subscriptionPerformerToModel(item subscription.SubscribedPerformer) *model.
 	return &model.SubscribedPerformer{
 		Activity:              activityToModel(item.Activity, item.Performer.ID),
 		Performer:             stashPerformerToModel(item.Performer),
-		LastCheckedAt:         formatTimePointer(item.LastCheckedAt),
+		LastCheckedAt:         formatOptionalTime(item.LastCheckedAt),
 		LastError:             nilIfEmpty(item.LastError),
 		PendingReleaseCount:   item.PendingReleaseCount,
 		ReviewReleaseCount:    item.ReviewReleaseCount,
@@ -280,23 +278,8 @@ func queuePerformerSceneResultToModel(item performerdomain.QueueSceneResult) *mo
 	}
 }
 
-func nilIfEmpty(value string) *string {
-	if value == "" {
-		return nil
-	}
-	return &value
-}
-
-func formatTimePointer(value *time.Time) *string {
-	if value == nil {
-		return nil
-	}
-	formatted := formatTime(*value)
-	return &formatted
-}
-
 func activityToModel(activity subscription.ActivityState, id string) *model.PerformerActivity {
-	return &model.PerformerActivity{EvaluationStatus: model.ActivityEvaluationStatus(activity.EvaluationStatus()), ID: id, Value: activity.Value, Rank: activity.Rank, LowerBound: activity.LowerBound, ObservedAt: formatTimePointer(activity.ObservedAt), LastSuccessAt: formatTimePointer(activity.LastSuccessAt), NextCheckAt: formatTimePointer(activity.NextCheckAt)}
+	return &model.PerformerActivity{EvaluationStatus: model.ActivityEvaluationStatus(activity.EvaluationStatus()), ID: id, Value: activity.Value, Rank: activity.Rank, LowerBound: activity.LowerBound, ObservedAt: formatOptionalTime(activity.ObservedAt), LastSuccessAt: formatOptionalTime(activity.LastSuccessAt), NextCheckAt: formatOptionalTime(activity.NextCheckAt)}
 }
 
 func reviewStatusPointer(status string) *model.ReleaseReviewStatus {

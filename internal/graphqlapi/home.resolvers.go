@@ -84,7 +84,7 @@ func (r *queryResolver) HomeSubscriptionChecks(ctx context.Context) (*model.Home
 	if err != nil {
 		return nil, err
 	}
-	result.Enabled, result.NextRunAt, result.ActiveCount = snapshot.Enabled, checkTime(snapshot.NextRunAt), snapshot.ActiveCount
+	result.Enabled, result.NextRunAt, result.ActiveCount = snapshot.Enabled, formatOptionalTimeNano(snapshot.NextRunAt), snapshot.ActiveCount
 	if snapshot.LatestScheduled != nil {
 		result.LatestScheduled = homeCheckRunToModel(*snapshot.LatestScheduled)
 	}

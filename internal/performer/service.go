@@ -67,7 +67,7 @@ func (s *Service) List(ctx context.Context, search string) ([]Performer, error) 
 	for _, item := range raw {
 		performer := performerFromList(item, s.customFieldKey)
 		performer.ImagePath = s.proxyStashImage(ctx, performer.ImagePath)
-		if needle == "" || performerMatches(performer, needle) {
+		if needle == "" || MatchesSearch(performer, needle) {
 			out = append(out, performer)
 		}
 	}
@@ -92,7 +92,8 @@ func (s *Service) proxyStashBoxImage(ctx context.Context, endpoint, raw string) 
 	}
 	return s.stashBoxImage(ctx, endpoint, raw)
 }
-func performerFromStash(item *stashgraphql.PerformerFragment, key string) Performer {
+// FromStashFragment maps a Stash GraphQL performer fragment into a Performer.
+func FromStashFragment(item *stashgraphql.PerformerFragment, key string) Performer {
 	if item == nil {
 		return Performer{}
 	}
@@ -110,8 +111,11 @@ func performerFromList(item *stashgraphql.PerformerListFragment, key string) Per
 	}
 	return Performer{CreatedAt: item.CreatedAt, ID: item.ID, Name: item.Name, AliasList: aliases, Favorite: item.Favorite, ImagePath: stringValue(item.ImagePath), SceneCount: item.SceneCount, Subscribed: IsSubscribed(item.CustomFields, key)}
 }
-func performerMatches(item Performer, needle string) bool {
-	if strings.Contains(normalize(item.Name), needle) {
+
+// MatchesSearch reports whether item's name or aliases contain query (case-insensitive).
+func MatchesSearch(item Performer, query string) bool {
+	needle := normalize(query)
+	if needle == "" || strings.Contains(normalize(item.Name), needle) {
 		return true
 	}
 	for _, alias := range item.AliasList {
@@ -121,17 +125,12 @@ func performerMatches(item Performer, needle string) bool {
 	}
 	return false
 }
-func normalize(v string) string              { return strings.ToLower(strings.TrimSpace(v)) }
-func buildReleaseCode(code, _ string) string { return strings.TrimSpace(code) }
+func normalize(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
 func stringValue(v *string) string {
 	if v == nil {
 		return ""
 	}
 	return *v
-}
-
-func endpointKey(v string) string {
-	return strings.NewReplacer("/", "_", ":", "_").Replace(strings.ToLower(strings.TrimSpace(v)))
 }
 
 func (s *Service) SetTimezone(provider func() string) { s.timezoneProvider = provider }

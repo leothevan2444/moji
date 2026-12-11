@@ -7,7 +7,8 @@ import i18n from "../../i18n/i18n";
 import official from "../../utils/__fixtures__/qbittorrent-statuses.json";
 const mocks = vi.hoisted(() => ({ command: vi.fn(), requery: vi.fn(), pieces:{hash:"a".repeat(40),total:3,observedAt:"2026-10-26T00:00:00Z",buckets:[{start:0,count:3,missing:1,downloading:1,downloaded:1}]}, queryError: undefined as Error|undefined, dataAvailable:true, snapshot: { current: null as unknown } }));
 vi.mock("../../graphql/client", () => ({ settingsClient: {} }));
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   Provider: ({ children }: { children: unknown }) => children,
   useQuery: (options:{query:DocumentNode;pause?:boolean}) => options.query.definitions.some(def=>def.kind==="OperationDefinition"&&def.name?.value==="TorrentPiecesDocument")
     ? [{data:options.pause?undefined:{torrentPieces:mocks.pieces},fetching:false},mocks.requery]

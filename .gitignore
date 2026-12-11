@@ -8,7 +8,9 @@ config.yaml
 main
 moji
 !moji/
-docs/agent_guidence
+__pycache__/
+*.pyc
+logs/
 moji.log
 moji.log.*
 moji.db*

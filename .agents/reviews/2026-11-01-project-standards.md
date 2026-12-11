@@ -19,7 +19,7 @@
 | 持久角色与迁移 | [Manager](../../internal/storage/manager.go)、[迁移](../../internal/storage/migrations.go)、[注册](../../internal/storage/schema.go) | 单 owner、core/runtime/cache、保护备份与未知版本拒绝；当前 core 已为 v3，不回退旧 schema 描述 |
 | 设置跨分区一致性 | [ApplyPatch](../../internal/config/patch.go)、[settings patch](../../internal/graphqlapi/settings_patch.go)、[autosave](../../web/src/components/settings/settingsAutosave.ts) | 最新配置锁内合并、验证后原子写；前端只确认已发送改动，失败保留。不是旧的整份 automation 保存问题 |
 | 页面与异步恢复 | [任务工作台](../../internal/taskruntime/task_workspace.go)、[taskRealtime](../../web/src/graphql/taskRealtime.ts)、[设置 Provider](../../web/src/components/settings/SettingsAutosaveProvider.tsx) | 任务快照/事件、领域受控轮询和设置队列各有语义；不强行统一成一种刷新方式 |
-| 视觉与共享交互 | [主题](../../web/src/styles/theme.css)、[tokens](../../web/src/styles/_tokens.scss)、[设置公共组件](../../web/src/components/settings/SettingsTabCommon.tsx)、[焦点管理](../../web/src/hooks/useModalFocus.ts) | 已有可沿用的设计语言和交互组件，新功能不应另起一套 |
+| 视觉与共享交互 | [主题](../../web/src/styles/theme.scss)、[tokens](../../web/src/styles/_tokens.scss)、[设置公共组件](../../web/src/components/settings/SettingsTabCommon.tsx)、[焦点管理](../../web/src/hooks/useModalFocus.ts) | 已有可沿用的设计语言和交互组件，新功能不应另起一套 |
 
 ## 问题、严重性与尺度
 

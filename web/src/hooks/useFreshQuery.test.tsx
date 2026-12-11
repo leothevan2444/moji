@@ -11,7 +11,10 @@ const state = vi.hoisted(() => ({
   },
   execute: vi.fn(),
 }));
-vi.mock("urql", () => ({ useQuery: () => [state.result, state.execute] }));
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
+  useQuery: () => [state.result, state.execute]
+}));
 afterEach(cleanup);
 it("marks cached results awaiting a network update as loading without discarding data or changing execution", () => {
   const hook = renderHook(() => useFreshQuery({ query: "query { value }" }));

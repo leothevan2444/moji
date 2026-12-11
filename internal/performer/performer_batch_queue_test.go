@@ -131,7 +131,7 @@ func TestQueuePerformerScenesReturnsOrderedPartialSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	remoteKey := "stashbox:" + endpointKey(endpoint) + ":" + remote.ID
+	remoteKey := "stashbox:" + metadata.EndpointKey(endpoint) + ":" + remote.ID
 	result, err := service.QueuePerformerScenes(context.Background(), performer.ID, []QueueSceneSelection{
 		{Key: remoteKey},
 		{Key: "stash:local-1"},
@@ -237,7 +237,7 @@ func TestQueueOnlyLooksUpSelectedSceneAndChecksMembership(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prefix := "stashbox:" + endpointKey(endpoint) + ":"
+	prefix := "stashbox:" + metadata.EndpointKey(endpoint) + ":"
 	result, err := service.QueuePerformerScenes(context.Background(), actor.ID, []QueueSceneSelection{{Key: prefix + "wanted"}, {Key: prefix + "outsider"}, {Key: prefix + "missing"}, {Key: "stash:local"}})
 	if err != nil {
 		t.Fatal(err)

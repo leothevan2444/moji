@@ -2,7 +2,7 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks=vi.hoisted(()=>({state:{} as any,refresh:vi.fn()}));
-vi.mock("urql",()=>({useQuery:()=>[mocks.state,mocks.refresh]}));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: () => [mocks.state, mocks.refresh] }));
 import { useTaskDetail } from "./useTaskDetail";
 import { publishTaskBatch, recordTaskEvent, type TaskRealtimeEvent } from "../graphql/taskRealtime";
 

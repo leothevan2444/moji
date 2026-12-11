@@ -9,7 +9,7 @@ import { TaskCard } from "./TaskCard";
 import { TaskDetail } from "./TaskDetail";
 
 vi.mock("../downloader/DownloadManager", () => ({ DownloadManager: () => null }));
-vi.mock("urql", () => ({ useQuery: () => [{ fetching: false }, vi.fn()], useMutation: () => [{ fetching: false }, vi.fn()] }));
+vi.mock("urql", async (importOriginal) => ({ ...await importOriginal<typeof import("urql")>(), useQuery: () => [{ fetching: false }, vi.fn()], useMutation: () => [{ fetching: false }, vi.fn()] }));
 const task = {
   id: "task-1", source: "MANUAL", code: "DEMO-001", torrentName: "Example movie",
   stage: "DOWNLOADING", stageStatus: "RUNNING", progress: 0.46,

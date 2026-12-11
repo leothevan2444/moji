@@ -28,11 +28,23 @@ func FilmSnapshot(endpoint string, scene *stashboxgraphql.SceneFragment) *film.S
 			v.Performers = append(v.Performers, film.Person{ID: p.Performer.ID, Name: p.Performer.Name})
 		}
 	}
-	if len(scene.Images) > 0 && scene.Images[0] != nil {
-		v.ImageURL = scene.Images[0].URL
-	}
-	if len(scene.Urls) > 0 && scene.Urls[0] != nil {
-		v.URL = scene.Urls[0].URL
-	}
+	v.ImageURL = SceneImageURL(scene)
+	v.URL = SceneURL(scene)
 	return v
+}
+
+// SceneImageURL returns the primary image URL of a StashBox scene fragment, if any.
+func SceneImageURL(scene *stashboxgraphql.SceneFragment) string {
+	if scene == nil || len(scene.Images) == 0 || scene.Images[0] == nil {
+		return ""
+	}
+	return scene.Images[0].URL
+}
+
+// SceneURL returns the primary external URL of a StashBox scene fragment, if any.
+func SceneURL(scene *stashboxgraphql.SceneFragment) string {
+	if scene == nil || len(scene.Urls) == 0 || scene.Urls[0] == nil {
+		return ""
+	}
+	return scene.Urls[0].URL
 }

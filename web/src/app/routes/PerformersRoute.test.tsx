@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => ({
   workspace: vi.fn()
 }));
 
-vi.mock("urql", () => ({
+vi.mock("urql", async (importOriginal) => ({
+  ...await importOriginal<typeof import("urql")>(),
   useQuery: () => [{ data: { settings: { stash: { url: "http://stash.example" } } } }, vi.fn()]
 }));
 

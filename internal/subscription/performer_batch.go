@@ -108,7 +108,7 @@ func (s *Service) loadBatchPerformer(ctx context.Context, id string) (performer.
 	if raw == nil {
 		return performer.Performer{}, false, nil
 	}
-	item := performerFromStash(raw, s.customFieldKey)
+	item := performer.FromStashFragment(raw, s.customFieldKey)
 	item.ImagePath = s.proxyStashImage(ctx, item.ImagePath)
 	return item, true, nil
 }

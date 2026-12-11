@@ -15,17 +15,29 @@ type ScalarField struct {
 
 type ScalarFields []ScalarField
 
-func (f *ScalarFields) UnmarshalYAML(n *yaml.Node) error {
+func unmarshalOrderedMap[V, E any](n *yaml.Node, kind string, makeEntry func(string, V) E) ([]E, error) {
 	if n.Kind != yaml.MappingNode {
-		return fmt.Errorf("line %d: expected scalar mapping", n.Line)
+		return nil, fmt.Errorf("line %d: %s", n.Line, kind)
 	}
+	out := make([]E, 0, len(n.Content)/2)
 	for i := 0; i < len(n.Content); i += 2 {
-		var value Scalar
+		var value V
 		if err := n.Content[i+1].Decode(&value); err != nil {
-			return err
+			return nil, err
 		}
-		*f = append(*f, ScalarField{Name: n.Content[i].Value, Value: value})
+		out = append(out, makeEntry(n.Content[i].Value, value))
 	}
+	return out, nil
+}
+
+func (f *ScalarFields) UnmarshalYAML(n *yaml.Node) error {
+	entries, err := unmarshalOrderedMap(n, "expected scalar mapping", func(name string, value Scalar) ScalarField {
+		return ScalarField{Name: name, Value: value}
+	})
+	if err != nil {
+		return err
+	}
+	*f = entries
 	return nil
 }
 

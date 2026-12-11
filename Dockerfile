@@ -7,7 +7,7 @@ COPY web/ ./
 ARG VERSION
 RUN test -n "$VERSION" && MOJI_BUILD_VERSION="$VERSION" npm run build
 
-FROM --platform=$BUILDPLATFORM golang:1.26-bookworm AS backend
+FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS backend
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 COPY go.mod go.sum ./

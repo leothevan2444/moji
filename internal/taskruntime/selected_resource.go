@@ -23,57 +23,39 @@ type QueueIndexedResourceRequest struct {
 // QueueIndexedResourceContext accepts only the opaque server reference. The
 // caller cannot replace its locator, account, title, hash or source metadata.
 func (s *Service) QueueIndexedResourceContext(ctx context.Context, req QueueIndexedResourceRequest) (*Task, error) {
-	if req.Film == nil || req.Film.Validate() != nil {
-		return nil, film.ErrRequired
-	}
-	req.Code = req.Film.Code
-	code := normalizeCode(req.Code)
-	if code == "" {
-		return nil, ErrTaskCodeRequired
-	}
 	creator, ok := s.store.(interface {
 		CreateIndexedTask(context.Context, *Task) error
 	})
 	if !ok || s.resourceAccess == nil {
 		return nil, indexer.ErrUnsupported
 	}
-	unlock := s.lockTask("sourcing-code:" + code)
-	defer unlock()
-	existing, err := s.store.FindByCode(ctx, code)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil {
-		return nil, fmt.Errorf("%w: task %q already uses code %s", ErrDuplicateCodeTask, existing.ID, code)
-	}
-	lease, err := s.resourceAccess.ResolveReference(ctx, req.ResourceID)
-	if err != nil {
-		return nil, err
-	}
-	defer lease.Release()
-	record := lease.Record.Clone()
-	if err = record.Validate(); err != nil {
-		return nil, err
-	}
+	return s.withUniqueFilmCode(ctx, req.Film, func(code string) (*Task, error) {
+		lease, err := s.resourceAccess.ResolveReference(ctx, req.ResourceID)
+		if err != nil {
+			return nil, err
+		}
+		defer lease.Release()
+		record := lease.Record.Clone()
+		if err = record.Validate(); err != nil {
+			return nil, err
+		}
 
-	release := indexer.Release{Title: record.Ref.Locator.Title, InstanceID: record.Instance.ID, InstanceName: record.Instance.Name, Kind: record.Instance.Kind, InfoHash: record.Ref.Locator.InfoHash, Resource: record.Ref}
-	candidate := candidateFromSearchResult(indexer.SelectionFromRelease(release))
-	request, err := marshalSourcingRequest(DownloadRequest{Film: req.Film, Source: TaskSourceSearch, Code: code, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, Paused: req.Paused})
-	if err != nil {
-		return nil, err
-	}
-	now := s.now().UTC()
-	task := &Task{Film: req.Film, SourcingMode: "USER_SELECTED", ResourceConfirmed: true, ID: s.newID(), Code: code, Source: TaskSourceSearch, Candidate: candidate, TorrentURL: "indexer-resource:" + record.Ref.ID, SelectedResourceID: record.Ref.ID, IndexerResource: &record, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, SourcingRequestJSON: string(request), CreatedAt: now, UpdatedAt: now}
-	task.SelectionReportJSON = s.manualSelectionReport(task)
-	setTaskStage(task, TaskStageDownloading, TaskStageStatusPending)
-	if err = creator.CreateIndexedTask(ctx, task); err != nil {
-		return nil, err
-	}
-	select {
-	case s.sourcingWake <- struct{}{}:
-	default:
-	}
-	return cloneTask(task), nil
+		release := indexer.Release{Title: record.Ref.Locator.Title, InstanceID: record.Instance.ID, InstanceName: record.Instance.Name, Kind: record.Instance.Kind, InfoHash: record.Ref.Locator.InfoHash, Resource: record.Ref}
+		candidate := candidateFromSearchResult(indexer.SelectionFromRelease(release))
+		request, err := marshalSourcingRequest(DownloadRequest{Film: req.Film, Source: TaskSourceSearch, Code: code, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, Paused: req.Paused})
+		if err != nil {
+			return nil, err
+		}
+		now := s.now().UTC()
+		task := &Task{Film: req.Film, SourcingMode: "USER_SELECTED", ResourceConfirmed: true, ID: s.newID(), Code: code, Source: TaskSourceSearch, Candidate: candidate, TorrentURL: "indexer-resource:" + record.Ref.ID, SelectedResourceID: record.Ref.ID, IndexerResource: &record, SavePath: req.SavePath, Category: req.Category, Tags: req.Tags, SourcingRequestJSON: string(request), CreatedAt: now, UpdatedAt: now}
+		task.SelectionReportJSON = s.manualSelectionReport(task)
+		setTaskStage(task, TaskStageDownloading, TaskStageStatusPending)
+		if err = creator.CreateIndexedTask(ctx, task); err != nil {
+			return nil, err
+		}
+		s.wakeSourcing()
+		return cloneTask(task), nil
+	})
 }
 
 // The acquisition checkpoint replaces secret configuration/locators with raw
@@ -205,9 +187,6 @@ func (s *Service) ResolveIndexedResourceContext(ctx context.Context, id string, 
 	if err = updater.UpdateIndexedTask(ctx, next); err != nil {
 		return nil, err
 	}
-	select {
-	case s.sourcingWake <- struct{}{}:
-	default:
-	}
+	s.wakeSourcing()
 	return cloneTask(next), nil
 }
