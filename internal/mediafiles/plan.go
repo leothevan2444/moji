@@ -44,10 +44,16 @@ var domain = regexp.MustCompile(`(?i)[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.(?:com|net|o
 var partToken = regexp.MustCompile(`(?i)^(?:[-_. ]*(?:part|cd|pt)[-_. ]*([0-9]{1,2})|[-_. ]+([0-9]{1,2})|[-_. ]+([a-z]))(?:$|[-_. ])`)
 var junk = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:sample|trailer|preview|advert|advertisement|promo)(?:$|[^a-z0-9])|广告|廣告|宣传|宣傳|样片|樣片|试看|試看|预告|預告`)
 
+const (
+	smallUnmatchedVideoMaxBytes       int64 = 50 << 20
+	minMainVideoBytesForSmallFilter   int64 = 200 << 20
+	smallUnmatchedVideoRatioPercent         = 5
+)
+
 func CleanName(value string) string { return domain.ReplaceAllString(value, "") }
 func Video(value string) bool {
 	switch strings.ToLower(path.Ext(value)) {
-	case ".mp4", ".mkv", ".avi", ".wmv", ".mov", ".ts", ".m2ts", ".webm", ".mpeg", ".mpg", ".m4v", ".iso":
+	case ".mp4", ".mkv", ".avi", ".wmv", ".mov", ".ts", ".m2ts", ".webm", ".mpeg", ".mpg", ".m4v", ".iso", ".rmvb":
 		return true
 	}
 	return false
@@ -92,7 +98,48 @@ func Classify(code string, files []File, keep bool) Plan {
 			}
 		}
 	}
+	discardSmallUnmatchedVideos(&p)
 	return p
+}
+
+// discardSmallUnmatchedVideos excludes short unmatched promos when valid movie parts exist.
+func discardSmallUnmatchedVideos(p *Plan) {
+	mains := p.Videos()
+	if len(mains) == 0 {
+		return
+	}
+	if len(mains) > 1 {
+		for i, f := range mains {
+			if f.Part != i+1 {
+				return
+			}
+		}
+	}
+	minMainSize := mains[0].Size
+	maxMainSize := mains[0].Size
+	for _, f := range mains[1:] {
+		if f.Size < minMainSize {
+			minMainSize = f.Size
+		}
+		if f.Size > maxMainSize {
+			maxMainSize = f.Size
+		}
+	}
+	if minMainSize < minMainVideoBytesForSmallFilter || maxMainSize <= 0 {
+		return
+	}
+	for i := range p.Files {
+		f := &p.Files[i]
+		if f.Kind != UnknownVideo || f.Size <= 0 || f.Size >= smallUnmatchedVideoMaxBytes {
+			continue
+		}
+		if f.Size*100 < maxMainSize*smallUnmatchedVideoRatioPercent {
+			f.Kind = Discard
+			f.Selected = false
+			f.Part = 0
+			f.Reason = "SMALL_UNMATCHED_VIDEO"
+		}
+	}
 }
 func (p Plan) Videos() []File {
 	files := []File{}

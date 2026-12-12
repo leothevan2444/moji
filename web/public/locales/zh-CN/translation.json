@@ -1671,6 +1671,7 @@
       "TARGET_CODE": "匹配目标番号",
       "NON_MEDIA": "非交付文件",
       "ADVERTISEMENT_OR_SAMPLE": "广告或样片",
+      "SMALL_UNMATCHED_VIDEO": "极小未匹配视频",
       "SUBTITLE_POLICY": "按字幕设置处理",
       "SUBTITLE_OTHER_RELEASE": "属于其他番号的字幕",
       "IDENTITY_UNCERTAIN": "无法确认属于正片",

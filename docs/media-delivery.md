@@ -51,11 +51,15 @@ are checked by the metadata and file-selection workflow below.
 ## File plan
 
 `internal/mediafiles` classifies torrent entries into four kinds: `MAIN`,
-`SUBTITLE`, `DISCARD`, and `UNKNOWN_VIDEO`. A task's trusted release code anchors
-matching, including advertising-domain removal, case-insensitive full-code
-matching and part suffixes. It does not infer a film identity from filenames or
-normalize separators/zero-padding. Output filenames use a filesystem-safe form
-of the confirmed metadata code; existing task paths are not automatically renamed.
+`SUBTITLE`, `DISCARD`, and `UNKNOWN_VIDEO` (video extensions include `.rmvb`). A
+task's trusted release code anchors matching, including advertising-domain
+removal, case-insensitive full-code matching and part suffixes. It does not
+infer a film identity from filenames or normalize separators/zero-padding. When
+valid ordered movie parts are already matched (minimum size `>= 200 MiB`),
+unmatched videos smaller than `50 MiB` and under `5%` of the largest matched
+movie part are discarded as `SMALL_UNMATCHED_VIDEO`. Output filenames use a
+filesystem-safe form of the confirmed metadata code; existing task paths are not
+automatically renamed.
 
 File selection and ordering survive restarts. The production managed repository
 stores original qB indices, relative paths, sizes, reasons, subtitle policy,

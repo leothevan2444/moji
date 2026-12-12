@@ -30,7 +30,7 @@ Moji 决定下载哪些文件、整理产物和路径，并编排后续工作。
 
 ## 下载文件计划
 
-文件分为 `MAIN/SUBTITLE/DISCARD/UNKNOWN_VIDEO`，依托可信番号识别，保留 qB 原始 index、相对路径、大小、理由、部件顺序、字幕选择和优先级应用状态。广告、样片、截图等排除；不确定视频或顺序必须等待人工选择。
+文件分为 `MAIN/SUBTITLE/DISCARD/UNKNOWN_VIDEO`，依托可信番号识别，保留 qB 原始 index、相对路径、大小、理由、部件顺序、字幕选择和优先级应用状态。视频扩展名包含 `.rmvb`；广告、样片、截图等排除，当已存在合法且顺序明确的正片（最小 `>= 200 MiB`）时，体积 `< 50 MiB` 且占最大正片 `< 5%` 的未匹配视频自动排除为 `DISCARD`（`SMALL_UNMATCHED_VIDEO`）；其余不确定视频或顺序必须等待人工选择。
 
 qB 使用 `stopCondition=MetadataReceived`；非 magnet 也先停止添加。得到元数据后暂停，持久化选择意图并应用原始 index 的优先级，再启动所选下载。不能按排序后的 UI 下标改 qB 文件；下载完成按所选文件进度判断。
 
