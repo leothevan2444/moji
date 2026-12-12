@@ -38,3 +38,29 @@ func TestRestartSourcingGraphQLReturnsOriginalTaskAtAutomaticSelection(t *testin
 		t.Fatalf("unexpected restart response: %+v", response)
 	}
 }
+
+func (r *restartRuntime) SelectTaskReportCandidate(_ context.Context, id, reportID, candidateID string, revision int64) (*taskruntime.Task, error) {
+	if id != "task" || reportID != "round" || candidateID != "b" || revision != 4 {
+		return nil, taskruntime.ErrTaskRevisionConflict
+	}
+	return &taskruntime.Task{ID: id, Code: "TEST-100", Stage: taskruntime.TaskStageDownloading, StageStatus: taskruntime.TaskStageStatusPending, SelectedResourceID: "b", SelectionReportJSON: `{"version":4,"id":"round","selectedIndex":0,"candidates":[{"candidateId":"a","facts":{"title":"same"}},{"candidateId":"b","facts":{"title":"same"}}]}`}, nil
+}
+func TestReportChoiceMutation(t *testing.T) {
+	r := NewResolver(nil, &restartRuntime{}, nil, "test")
+	var response struct {
+		Data struct {
+			SelectTaskReportCandidate struct {
+				SelectionReport struct {
+					CanSelect   bool
+					Evaluations []struct{ Selected, Recommended bool }
+				}
+			}
+		}
+		Errors []struct{ Message string }
+	}
+	executeGraphQLInto(t, r, `mutation {selectTaskReportCandidate(id:"task",reportId:"round",candidateId:"b",expectedRevision:4){selectionReport{canSelect evaluations{selected recommended}}}}`, &response)
+	report := response.Data.SelectTaskReportCandidate.SelectionReport
+	if len(response.Errors) != 0 || !report.CanSelect || len(report.Evaluations) != 2 || !report.Evaluations[0].Recommended || report.Evaluations[0].Selected || !report.Evaluations[1].Selected {
+		t.Fatalf("wrong projection: %+v", response)
+	}
+}

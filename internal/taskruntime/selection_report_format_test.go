@@ -45,7 +45,7 @@ func TestReportDoesNotGuessSelectedCandidateFromDuplicateTitles(t *testing.T) {
 }
 
 func TestReportRejectsUnknownVersionsAndInvalidReferences(t *testing.T) {
-	for _, raw := range []string{`{"version":1}`, `{"version":2}`, `{"version":4}`, `{"version":3,"selectedIndex":0,"candidates":[]}`, `{"version":3,"conditions":[],"candidates":[{"matches":[{"condition":0}]}]}`, `{"version":3,"conditions":[{}],"candidates":[{"matches":[{"condition":-1}]}]}`} {
+	for _, raw := range []string{`{"version":1}`, `{"version":2}`, `{"version":5}`, `{"version":3,"selectedIndex":0,"candidates":[]}`, `{"version":3,"conditions":[],"candidates":[{"matches":[{"condition":0}]}]}`, `{"version":3,"conditions":[{}],"candidates":[{"matches":[{"condition":-1}]}]}`} {
 		if _, err := DecodeSelectionReport(raw); err == nil {
 			t.Fatal("invalid report accepted", raw)
 		}

@@ -88,7 +88,7 @@ func TestPreviewSelectsOneGroupWithoutChangingDefault(t *testing.T) {
 
 func TestSelectionReportProjectsFrozenGroupAndSingleCandidateFacts(t *testing.T) {
 	raw := `{"version":3,"policyVersion":7,"group":{"id":"old","name":"Frozen group"},"selectedIndex":0,"candidates":[{"tierName":"First","status":"ACCEPTABLE","reasons":["TIER_MATCHED"],"facts":{"title":"original title","size":-1,"seeders":0}}]}`
-	out := selectionReportModel(raw)
+	out := selectionReportModel(&taskruntime.Task{SelectionReportJSON: raw})
 	if out == nil || out.GroupName == nil || *out.GroupName != "Frozen group" || !out.Evaluations[0].Selected {
 		t.Fatal("report-level context lost")
 	}
@@ -96,11 +96,11 @@ func TestSelectionReportProjectsFrozenGroupAndSingleCandidateFacts(t *testing.T)
 	if e.Size != nil || e.Seeders == nil || *e.Seeders != 0 {
 		t.Fatal("candidate facts duplicated or unknown became zero")
 	}
-	empty := selectionReportModel(`{"version":3,"policyVersion":7,"group":{"id":"old","name":"Frozen group"},"candidates":[]}`)
+	empty := selectionReportModel(&taskruntime.Task{SelectionReportJSON: `{"version":3,"policyVersion":7,"group":{"id":"old","name":"Frozen group"},"candidates":[]}`})
 	if empty == nil || empty.GroupName == nil || *empty.GroupName != "Frozen group" {
 		t.Fatal("group context depends on candidate presence")
 	}
-	unknown := selectionReportModel(`{"version":3,"policyVersion":7,"group":{"id":"missing","name":""}}`)
+	unknown := selectionReportModel(&taskruntime.Task{SelectionReportJSON: `{"version":3,"policyVersion":7,"group":{"id":"missing","name":""}}`})
 	if unknown == nil || unknown.GroupName != nil {
 		t.Fatal("unrecorded group was presented as no group filtering")
 	}
@@ -113,7 +113,7 @@ func TestExcludedRuleReportProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := selectionReportModel(string(raw))
+	report := selectionReportModel(&taskruntime.Task{SelectionReportJSON: string(raw)})
 	if report == nil {
 		t.Fatal("report lost")
 	}
@@ -128,7 +128,7 @@ func TestReportSelectionUsesCandidateIndexInsteadOfTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	report := selectionReportModel(string(raw))
+	report := selectionReportModel(&taskruntime.Task{SelectionReportJSON: string(raw)})
 	if report == nil || report.Evaluations[0].Selected || !report.Evaluations[1].Selected {
 		t.Fatal("selection inferred from identical titles or eligibility")
 	}

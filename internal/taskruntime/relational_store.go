@@ -153,6 +153,9 @@ func (s *RelationalTaskStore) Create(ctx context.Context, task *Task) error {
 	task.Revision = 1
 	trackTaskProgress(nil, task)
 	err := s.core.WithWrite(ctx, func(tx *sqlx.Tx) error {
+		if err := guardReportHash(ctx, tx, task.ID, task.TorrentIdentityHash); err != nil {
+			return err
+		}
 		if err := writeRelationalTask(ctx, tx, task, false); err != nil {
 			return err
 		}
@@ -202,6 +205,24 @@ func (s *RelationalTaskStore) update(ctx context.Context, task *Task, indexedCho
 	}
 	task.Revision++
 	err = s.core.WithWrite(ctx, func(tx *sqlx.Tx) error {
+		if task.TorrentIdentityHash != previous.TorrentIdentityHash {
+			if err := guardReportHash(ctx, tx, task.ID, task.TorrentIdentityHash); err != nil {
+				return err
+			}
+		}
+		if task.Generation > previous.Generation && previous.RestartStateJSON == "" {
+			hash := replacementHash(task)
+			if hash != "" {
+				if err := guardReportHash(ctx, tx, task.ID, hash); err != nil {
+					return err
+				}
+			}
+			if (hash != "" || task.SelectedResourceID != "" && task.RestartStateJSON == "") && previous.TorrentHash == "" && previous.SourcingCompletedAt == nil {
+				if err := guardSubmission(ctx, tx, previous); err != nil {
+					return err
+				}
+			}
+		}
 		if indexedChoice {
 			if err := guardIndexedChoice(ctx, tx, previous); err != nil {
 				return err
@@ -257,7 +278,16 @@ func (s *RelationalTaskStore) Delete(ctx context.Context, id string) (*Task, err
 	return task, err
 }
 func writeAudit(ctx context.Context, tx *sqlx.Tx, task *Task, kind, oldStage, message string) error {
-	payload, err := json.Marshal(map[string]any{"revision": task.Revision, "generation": task.Generation, "error_code": task.StageErrorCode, "file_plan": json.RawMessage(defaultJSON(task.FilePlanJSON)), "restart": json.RawMessage(defaultJSON(task.RestartStateJSON))})
+	restart := task.RestartStateJSON
+	if restart != "" {
+		var state restartState
+		if json.Unmarshal([]byte(restart), &state) == nil && state.Replacement != nil {
+			state.Replacement = nil
+			redacted, _ := json.Marshal(state)
+			restart = string(redacted)
+		}
+	}
+	payload, err := json.Marshal(map[string]any{"revision": task.Revision, "generation": task.Generation, "error_code": task.StageErrorCode, "file_plan": json.RawMessage(defaultJSON(task.FilePlanJSON)), "restart": json.RawMessage(defaultJSON(restart))})
 	if err != nil {
 		return err
 	}
@@ -478,4 +508,23 @@ func strictFilePlan(value string) (mediafiles.Plan, error) {
 		plan.Files = []mediafiles.File{}
 	}
 	return plan, nil
+}
+
+// A replacement owns its target hash from the first cleanup checkpoint until
+// task_downloads takes over. Both checks run inside the serialized core write.
+func guardReportHash(ctx context.Context, tx *sqlx.Tx, id, hash string) error {
+	if hash == "" {
+		return nil
+	}
+	var conflict bool
+	err := tx.GetContext(ctx, &conflict, `SELECT EXISTS(SELECT 1 FROM task_downloads WHERE task_id<>? AND torrent_identity_hash=?)
+ OR EXISTS(SELECT 1 FROM task_checkpoints WHERE task_id<>? AND restart_state_json IS NOT NULL
+ AND json_extract(restart_state_json,'$.Replacement.Candidate.InfoHash')=?)`, id, normalizeInfoHash(hash), id, normalizeInfoHash(hash))
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return ErrDuplicateTorrentTask
+	}
+	return nil
 }

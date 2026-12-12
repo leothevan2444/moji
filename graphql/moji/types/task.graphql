@@ -26,6 +26,7 @@ type Mutation {
   retryTask(id: ID!): Task!
 
   "Delete downloaded and delivered files and linked Stash scenes, clear execution state, and return to automatic torrent search and selection"
+  selectTaskReportCandidate(id: ID!, reportId: ID!, candidateId: ID!, expectedRevision: Long!): Task!
   restartTaskSourcing(id: ID!): Task!
 
   "Resolve a blocked sourcing task with a manually selected torrent"
@@ -68,8 +69,8 @@ enum TaskSource {
   SUBSCRIPTION
 }
 
-type ResourceSelectionCandidate { selected: Boolean! title: String! size: Long seeders: Int status: String! tierName: String! reasons: [String!]! excludedRules: [String!]! }
-type ResourceSelectionReport { groupName: String end: String! partial: Boolean! evaluations: [ResourceSelectionCandidate!]! }
+type ResourceSelectionCandidate { candidateId: ID recommended: Boolean unavailableReason: String selected: Boolean! title: String! size: Long seeders: Int status: String! tierName: String! reasons: [String!]! excludedRules: [String!]! }
+type ResourceSelectionReport { reportId: ID canSelect: Boolean groupName: String end: String! partial: Boolean! evaluations: [ResourceSelectionCandidate!]! }
 type Task {
  selectionReport: ResourceSelectionReport
   film: TaskFilm!

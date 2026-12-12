@@ -79,6 +79,9 @@ func guardIndexedChoice(ctx context.Context, tx *sqlx.Tx, previous *Task) error 
 	if !eligibleIndexedChoice(previous) {
 		return ErrSourcingUnavailable
 	}
+	return guardSubmission(ctx, tx, previous)
+}
+func guardSubmission(ctx context.Context, tx *sqlx.Tx, previous *Task) error {
 	var commands int
 	err := tx.GetContext(ctx, &commands, `SELECT count(*) FROM external_commands WHERE task_id=? AND kind='TASK_ADD' AND (payload_version<>1 OR (json_type(payload_json,'$.generation') IS NOT NULL AND json_type(payload_json,'$.generation')<>'integer') OR (coalesce(json_extract(payload_json,'$.generation'),0)=? AND state<>'FAILED'))`, previous.ID, previous.Generation)
 	if err != nil {

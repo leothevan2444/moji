@@ -97,7 +97,7 @@ export function TaskDetailWindow({ id, mode, onModeChange, onClose, pushToast, c
             : <article className="drawer-card"><h3>{t("taskUi.cannotResolve")}</h3><p>{t("taskUi.cannotResolveDetail")}</p></article>
           : mode === "files" ? <TaskFiles key={id} task={task} onCopy={copyText} onBusyChange={setEditing}
               onResolved={() => { setEditing(false); onModeChange("details"); reload(); }} />
-          : <div className="drawer-stack"><TaskDetail task={task} pendingRetry={retrying} pendingDelete={deletingTask}
+          : <div className="drawer-stack"><TaskDetail task={task} onReportChange={reload} pendingRetry={retrying} pendingDelete={deletingTask}
               pendingRestart={restartingTaskSourcing} onCopy={copyText} onBusyChange={setEditing}
               onResolveTask={() => onModeChange("resolve")} onRetryTask={() => void retry()}
               onDeleteTask={() => setConfirmation("delete")} onRestartTask={() => setConfirmation("restart")} /></div>}

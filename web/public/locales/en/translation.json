@@ -125,6 +125,20 @@
     "options": "More pagination options",
     "status": "Page {{page}} / {{pages}}, {{total}}"
   },
+  "reportChoice": {
+    "changed": "The task changed. Return to the report and select again.",
+    "recommended": "Auto pick",
+    "choose": "Select",
+    "identity": "Film code mismatch",
+    "missing": "Resource unavailable",
+    "replace": "Confirm replacement",
+    "confirm": "Confirm selection",
+    "current": "Current resource",
+    "target": "New resource",
+    "override": "This selection overrides the automatic preferences shown above.",
+    "warning": "The original torrent and downloaded files will be deleted. Downloading will start over. This cannot be undone.",
+    "pending": "Working…"
+  },
   "resourceSelection": {
     "selectedWatermark": "Selected",
     "tierReason": "Priority tier matched: {{name}}",

@@ -777,6 +777,7 @@ type ComplexityRoot struct {
 		RetryTask                           func(childComplexity int, id string) int
 		RetryTasks                          func(childComplexity int, ids []string) int
 		RollbackIndexerDefinitions          func(childComplexity int, input model.IndexerDefinitionChangeInput) int
+		SelectTaskReportCandidate           func(childComplexity int, id string, reportID string, candidateID string, expectedRevision int64) int
 		SetDownloaderSpeedLimit             func(childComplexity int, upload bool, kibPerSecond int) int
 		SetIndexerEnabled                   func(childComplexity int, id string, expectedRevision string, enabled bool) int
 		StartSubscriptionCheck              func(childComplexity int, ids []string) int
@@ -1113,21 +1114,26 @@ type ComplexityRoot struct {
 	}
 
 	ResourceSelectionCandidate struct {
-		ExcludedRules func(childComplexity int) int
-		Reasons       func(childComplexity int) int
-		Seeders       func(childComplexity int) int
-		Selected      func(childComplexity int) int
-		Size          func(childComplexity int) int
-		Status        func(childComplexity int) int
-		TierName      func(childComplexity int) int
-		Title         func(childComplexity int) int
+		CandidateID       func(childComplexity int) int
+		ExcludedRules     func(childComplexity int) int
+		Reasons           func(childComplexity int) int
+		Recommended       func(childComplexity int) int
+		Seeders           func(childComplexity int) int
+		Selected          func(childComplexity int) int
+		Size              func(childComplexity int) int
+		Status            func(childComplexity int) int
+		TierName          func(childComplexity int) int
+		Title             func(childComplexity int) int
+		UnavailableReason func(childComplexity int) int
 	}
 
 	ResourceSelectionReport struct {
+		CanSelect   func(childComplexity int) int
 		End         func(childComplexity int) int
 		Evaluations func(childComplexity int) int
 		GroupName   func(childComplexity int) int
 		Partial     func(childComplexity int) int
+		ReportID    func(childComplexity int) int
 	}
 
 	ServiceConnectionTestResult struct {
@@ -1776,6 +1782,7 @@ type MutationResolver interface {
 	TriggerTaskStashScan(ctx context.Context, id string) (*model.Task, error)
 	TriggerStashScans(ctx context.Context) ([]*model.Task, error)
 	RetryTask(ctx context.Context, id string) (*model.Task, error)
+	SelectTaskReportCandidate(ctx context.Context, id string, reportID string, candidateID string, expectedRevision int64) (*model.Task, error)
 	RestartTaskSourcing(ctx context.Context, id string) (*model.Task, error)
 	ResolveBlockedSourcingTask(ctx context.Context, id string, input model.ResolveBlockedSourcingTaskInput) (*model.Task, error)
 	ResolveTaskFiles(ctx context.Context, id string, videoIndices []int) (*model.Task, error)
@@ -5813,6 +5820,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Mutation.RollbackIndexerDefinitions(childComplexity, args["input"].(model.IndexerDefinitionChangeInput)), true
 
+	case "Mutation.selectTaskReportCandidate":
+		if e.complexity.Mutation.SelectTaskReportCandidate == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_selectTaskReportCandidate_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Mutation.SelectTaskReportCandidate(childComplexity, args["id"].(string), args["reportId"].(string), args["candidateId"].(string), args["expectedRevision"].(int64)), true
+
 	case "Mutation.setDownloaderSpeedLimit":
 		if e.complexity.Mutation.SetDownloaderSpeedLimit == nil {
 			break
@@ -7757,6 +7776,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ResourceRuleTier.Rules(childComplexity), true
 
+	case "ResourceSelectionCandidate.candidateId":
+		if e.complexity.ResourceSelectionCandidate.CandidateID == nil {
+			break
+		}
+
+		return e.complexity.ResourceSelectionCandidate.CandidateID(childComplexity), true
+
 	case "ResourceSelectionCandidate.excludedRules":
 		if e.complexity.ResourceSelectionCandidate.ExcludedRules == nil {
 			break
@@ -7770,6 +7796,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ResourceSelectionCandidate.Reasons(childComplexity), true
+
+	case "ResourceSelectionCandidate.recommended":
+		if e.complexity.ResourceSelectionCandidate.Recommended == nil {
+			break
+		}
+
+		return e.complexity.ResourceSelectionCandidate.Recommended(childComplexity), true
 
 	case "ResourceSelectionCandidate.seeders":
 		if e.complexity.ResourceSelectionCandidate.Seeders == nil {
@@ -7813,6 +7846,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ResourceSelectionCandidate.Title(childComplexity), true
 
+	case "ResourceSelectionCandidate.unavailableReason":
+		if e.complexity.ResourceSelectionCandidate.UnavailableReason == nil {
+			break
+		}
+
+		return e.complexity.ResourceSelectionCandidate.UnavailableReason(childComplexity), true
+
+	case "ResourceSelectionReport.canSelect":
+		if e.complexity.ResourceSelectionReport.CanSelect == nil {
+			break
+		}
+
+		return e.complexity.ResourceSelectionReport.CanSelect(childComplexity), true
+
 	case "ResourceSelectionReport.end":
 		if e.complexity.ResourceSelectionReport.End == nil {
 			break
@@ -7840,6 +7887,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ResourceSelectionReport.Partial(childComplexity), true
+
+	case "ResourceSelectionReport.reportId":
+		if e.complexity.ResourceSelectionReport.ReportID == nil {
+			break
+		}
+
+		return e.complexity.ResourceSelectionReport.ReportID(childComplexity), true
 
 	case "ServiceConnectionTestResult.code":
 		if e.complexity.ServiceConnectionTestResult.Code == nil {
@@ -13445,6 +13499,7 @@ type Mutation {
   retryTask(id: ID!): Task!
 
   "Delete downloaded and delivered files and linked Stash scenes, clear execution state, and return to automatic torrent search and selection"
+  selectTaskReportCandidate(id: ID!, reportId: ID!, candidateId: ID!, expectedRevision: Long!): Task!
   restartTaskSourcing(id: ID!): Task!
 
   "Resolve a blocked sourcing task with a manually selected torrent"
@@ -13487,8 +13542,8 @@ enum TaskSource {
   SUBSCRIPTION
 }
 
-type ResourceSelectionCandidate { selected: Boolean! title: String! size: Long seeders: Int status: String! tierName: String! reasons: [String!]! excludedRules: [String!]! }
-type ResourceSelectionReport { groupName: String end: String! partial: Boolean! evaluations: [ResourceSelectionCandidate!]! }
+type ResourceSelectionCandidate { candidateId: ID recommended: Boolean unavailableReason: String selected: Boolean! title: String! size: Long seeders: Int status: String! tierName: String! reasons: [String!]! excludedRules: [String!]! }
+type ResourceSelectionReport { reportId: ID canSelect: Boolean groupName: String end: String! partial: Boolean! evaluations: [ResourceSelectionCandidate!]! }
 type Task {
  selectionReport: ResourceSelectionReport
   film: TaskFilm!
@@ -15213,6 +15268,103 @@ func (ec *executionContext) field_Mutation_rollbackIndexerDefinitions_argsInput(
 	}
 
 	var zeroVal model.IndexerDefinitionChangeInput
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_selectTaskReportCandidate_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := ec.field_Mutation_selectTaskReportCandidate_argsID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := ec.field_Mutation_selectTaskReportCandidate_argsReportID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["reportId"] = arg1
+	arg2, err := ec.field_Mutation_selectTaskReportCandidate_argsCandidateID(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["candidateId"] = arg2
+	arg3, err := ec.field_Mutation_selectTaskReportCandidate_argsExpectedRevision(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["expectedRevision"] = arg3
+	return args, nil
+}
+func (ec *executionContext) field_Mutation_selectTaskReportCandidate_argsID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["id"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+	if tmp, ok := rawArgs["id"]; ok {
+		return ec.unmarshalNID2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_selectTaskReportCandidate_argsReportID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["reportId"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("reportId"))
+	if tmp, ok := rawArgs["reportId"]; ok {
+		return ec.unmarshalNID2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_selectTaskReportCandidate_argsCandidateID(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (string, error) {
+	if _, ok := rawArgs["candidateId"]; !ok {
+		var zeroVal string
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("candidateId"))
+	if tmp, ok := rawArgs["candidateId"]; ok {
+		return ec.unmarshalNID2string(ctx, tmp)
+	}
+
+	var zeroVal string
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Mutation_selectTaskReportCandidate_argsExpectedRevision(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (int64, error) {
+	if _, ok := rawArgs["expectedRevision"]; !ok {
+		var zeroVal int64
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("expectedRevision"))
+	if tmp, ok := rawArgs["expectedRevision"]; ok {
+		return ec.unmarshalNLong2int64(ctx, tmp)
+	}
+
+	var zeroVal int64
 	return zeroVal, nil
 }
 
@@ -40687,6 +40839,155 @@ func (ec *executionContext) fieldContext_Mutation_retryTask(ctx context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _Mutation_selectTaskReportCandidate(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Mutation_selectTaskReportCandidate(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Mutation().SelectTaskReportCandidate(rctx, fc.Args["id"].(string), fc.Args["reportId"].(string), fc.Args["candidateId"].(string), fc.Args["expectedRevision"].(int64))
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(*model.Task)
+	fc.Result = res
+	return ec.marshalNTask2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTask(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Mutation_selectTaskReportCandidate(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Mutation",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "selectionReport":
+				return ec.fieldContext_Task_selectionReport(ctx, field)
+			case "film":
+				return ec.fieldContext_Task_film(ctx, field)
+			case "sourcingMode":
+				return ec.fieldContext_Task_sourcingMode(ctx, field)
+			case "version":
+				return ec.fieldContext_Task_version(ctx, field)
+			case "revision":
+				return ec.fieldContext_Task_revision(ctx, field)
+			case "id":
+				return ec.fieldContext_Task_id(ctx, field)
+			case "files":
+				return ec.fieldContext_Task_files(ctx, field)
+			case "source":
+				return ec.fieldContext_Task_source(ctx, field)
+			case "code":
+				return ec.fieldContext_Task_code(ctx, field)
+			case "stage":
+				return ec.fieldContext_Task_stage(ctx, field)
+			case "stageStatus":
+				return ec.fieldContext_Task_stageStatus(ctx, field)
+			case "stageLabel":
+				return ec.fieldContext_Task_stageLabel(ctx, field)
+			case "stageStatusLabel":
+				return ec.fieldContext_Task_stageStatusLabel(ctx, field)
+			case "stageErrorCode":
+				return ec.fieldContext_Task_stageErrorCode(ctx, field)
+			case "stageErrorMessage":
+				return ec.fieldContext_Task_stageErrorMessage(ctx, field)
+			case "candidate":
+				return ec.fieldContext_Task_candidate(ctx, field)
+			case "torrentUrl":
+				return ec.fieldContext_Task_torrentUrl(ctx, field)
+			case "savePath":
+				return ec.fieldContext_Task_savePath(ctx, field)
+			case "category":
+				return ec.fieldContext_Task_category(ctx, field)
+			case "tags":
+				return ec.fieldContext_Task_tags(ctx, field)
+			case "torrentHash":
+				return ec.fieldContext_Task_torrentHash(ctx, field)
+			case "torrentName":
+				return ec.fieldContext_Task_torrentName(ctx, field)
+			case "progress":
+				return ec.fieldContext_Task_progress(ctx, field)
+			case "qbittorrentState":
+				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "contentPath":
+				return ec.fieldContext_Task_contentPath(ctx, field)
+			case "sourcingCompletedAt":
+				return ec.fieldContext_Task_sourcingCompletedAt(ctx, field)
+			case "sourcingLastCheckedAt":
+				return ec.fieldContext_Task_sourcingLastCheckedAt(ctx, field)
+			case "sourcingNextCheckAt":
+				return ec.fieldContext_Task_sourcingNextCheckAt(ctx, field)
+			case "downloadCompletedAt":
+				return ec.fieldContext_Task_downloadCompletedAt(ctx, field)
+			case "ingestCompletedAt":
+				return ec.fieldContext_Task_ingestCompletedAt(ctx, field)
+			case "mojiSourcePath":
+				return ec.fieldContext_Task_mojiSourcePath(ctx, field)
+			case "transferAction":
+				return ec.fieldContext_Task_transferAction(ctx, field)
+			case "mojiTransferPath":
+				return ec.fieldContext_Task_mojiTransferPath(ctx, field)
+			case "transferError":
+				return ec.fieldContext_Task_transferError(ctx, field)
+			case "stashIngestPhase":
+				return ec.fieldContext_Task_stashIngestPhase(ctx, field)
+			case "stashGenerateJobId":
+				return ec.fieldContext_Task_stashGenerateJobId(ctx, field)
+			case "stashIdentifyJobId":
+				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
+			case "stashSceneIds":
+				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashScanJobId":
+				return ec.fieldContext_Task_stashScanJobId(ctx, field)
+			case "stashScanPath":
+				return ec.fieldContext_Task_stashScanPath(ctx, field)
+			case "stashScanError":
+				return ec.fieldContext_Task_stashScanError(ctx, field)
+			case "stashScanHint":
+				return ec.fieldContext_Task_stashScanHint(ctx, field)
+			case "stashScanStartedAt":
+				return ec.fieldContext_Task_stashScanStartedAt(ctx, field)
+			case "createdAt":
+				return ec.fieldContext_Task_createdAt(ctx, field)
+			case "updatedAt":
+				return ec.fieldContext_Task_updatedAt(ctx, field)
+			case "lastProgressAt":
+				return ec.fieldContext_Task_lastProgressAt(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Task", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Mutation_selectTaskReportCandidate_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Mutation_restartTaskSourcing(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_restartTaskSourcing(ctx, field)
 	if err != nil {
@@ -56965,6 +57266,129 @@ func (ec *executionContext) fieldContext_ResourceRuleTier_rules(_ context.Contex
 	return fc, nil
 }
 
+func (ec *executionContext) _ResourceSelectionCandidate_candidateId(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionCandidate) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ResourceSelectionCandidate_candidateId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CandidateID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOID2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ResourceSelectionCandidate_candidateId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ResourceSelectionCandidate",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ResourceSelectionCandidate_recommended(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionCandidate) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ResourceSelectionCandidate_recommended(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Recommended, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ResourceSelectionCandidate_recommended(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ResourceSelectionCandidate",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ResourceSelectionCandidate_unavailableReason(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionCandidate) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ResourceSelectionCandidate_unavailableReason(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UnavailableReason, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ResourceSelectionCandidate_unavailableReason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ResourceSelectionCandidate",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ResourceSelectionCandidate_selected(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionCandidate) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ResourceSelectionCandidate_selected(ctx, field)
 	if err != nil {
@@ -57311,6 +57735,88 @@ func (ec *executionContext) fieldContext_ResourceSelectionCandidate_excludedRule
 	return fc, nil
 }
 
+func (ec *executionContext) _ResourceSelectionReport_reportId(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionReport) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ResourceSelectionReport_reportId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ReportID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOID2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ResourceSelectionReport_reportId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ResourceSelectionReport",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ResourceSelectionReport_canSelect(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionReport) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ResourceSelectionReport_canSelect(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.CanSelect, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*bool)
+	fc.Result = res
+	return ec.marshalOBoolean2ᚖbool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ResourceSelectionReport_canSelect(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ResourceSelectionReport",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ResourceSelectionReport_groupName(ctx context.Context, field graphql.CollectedField, obj *model.ResourceSelectionReport) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ResourceSelectionReport_groupName(ctx, field)
 	if err != nil {
@@ -57479,6 +57985,12 @@ func (ec *executionContext) fieldContext_ResourceSelectionReport_evaluations(_ c
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "candidateId":
+				return ec.fieldContext_ResourceSelectionCandidate_candidateId(ctx, field)
+			case "recommended":
+				return ec.fieldContext_ResourceSelectionCandidate_recommended(ctx, field)
+			case "unavailableReason":
+				return ec.fieldContext_ResourceSelectionCandidate_unavailableReason(ctx, field)
 			case "selected":
 				return ec.fieldContext_ResourceSelectionCandidate_selected(ctx, field)
 			case "title":
@@ -68354,6 +68866,10 @@ func (ec *executionContext) fieldContext_Task_selectionReport(_ context.Context,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "reportId":
+				return ec.fieldContext_ResourceSelectionReport_reportId(ctx, field)
+			case "canSelect":
+				return ec.fieldContext_ResourceSelectionReport_canSelect(ctx, field)
 			case "groupName":
 				return ec.fieldContext_ResourceSelectionReport_groupName(ctx, field)
 			case "end":
@@ -89653,6 +90169,13 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "selectTaskReportCandidate":
+			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
+				return ec._Mutation_selectTaskReportCandidate(ctx, field)
+			})
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "restartTaskSourcing":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_restartTaskSourcing(ctx, field)
@@ -93080,6 +93603,12 @@ func (ec *executionContext) _ResourceSelectionCandidate(ctx context.Context, sel
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("ResourceSelectionCandidate")
+		case "candidateId":
+			out.Values[i] = ec._ResourceSelectionCandidate_candidateId(ctx, field, obj)
+		case "recommended":
+			out.Values[i] = ec._ResourceSelectionCandidate_recommended(ctx, field, obj)
+		case "unavailableReason":
+			out.Values[i] = ec._ResourceSelectionCandidate_unavailableReason(ctx, field, obj)
 		case "selected":
 			out.Values[i] = ec._ResourceSelectionCandidate_selected(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -93148,6 +93677,10 @@ func (ec *executionContext) _ResourceSelectionReport(ctx context.Context, sel as
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("ResourceSelectionReport")
+		case "reportId":
+			out.Values[i] = ec._ResourceSelectionReport_reportId(ctx, field, obj)
+		case "canSelect":
+			out.Values[i] = ec._ResourceSelectionReport_canSelect(ctx, field, obj)
 		case "groupName":
 			out.Values[i] = ec._ResourceSelectionReport_groupName(ctx, field, obj)
 		case "end":

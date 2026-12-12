@@ -130,7 +130,7 @@ func (r *selectionRound) json() string {
 				keepIndex = len(r.report.Candidates)
 			}
 			e := item.evaluation
-			e.ID = ""
+			e.ID = item.result.ResourceID
 			e.Facts.ID = "" // opaque upstream locators and credentials must never enter reports
 			e.Facts.Title = reportText(e.Facts.Title)
 			r.report.Candidates = append(r.report.Candidates, e)

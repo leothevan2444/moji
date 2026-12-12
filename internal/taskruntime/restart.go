@@ -27,6 +27,7 @@ type restartState struct {
 	Delivery          *mediafiles.DeliveryRemoval
 	Downloads         *mediafiles.DownloadRemoval
 	DownloaderRemoved bool
+	Replacement       *reportReplacement `json:",omitempty"`
 }
 
 type restartSceneCleaner interface {
@@ -49,6 +50,9 @@ func (s *Service) RestartTaskSourcing(ctx context.Context, id string, scanner St
 }
 
 func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, scanner StashScanner) (*Task, error) {
+	return s.restartWithTarget(ctx, task, scanner, nil)
+}
+func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner StashScanner, target *reportReplacement) (*Task, error) {
 	if task.Stage == TaskStageSourcing && task.RestartStateJSON == "" {
 		if task.StageStatus == TaskStageStatusPending && task.SourcingNextCheckAt == nil {
 			return task, nil
@@ -76,11 +80,15 @@ func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, sca
 		}
 	}
 	if hash := restartTorrentHash(task); hash != "" {
-		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+		torrent, err := s.managedTorrent(ctx, hash, true, task.ID)
+		if err != nil {
 			return task, err
 		}
+		if target != nil && torrent != nil && torrent.Progress >= 1 {
+			return task, ErrRestartUnavailable
+		}
 	}
-	state := restartState{Version: 1}
+	state := restartState{Version: 1, Replacement: target}
 	if task.RestartStateJSON != "" {
 		state.Version = 0
 		if err := json.Unmarshal([]byte(task.RestartStateJSON), &state); err != nil {
@@ -92,7 +100,7 @@ func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, sca
 	} else {
 		// Recover publication which succeeded before its task checkpoint, such as
 		// a worker failure while cleaning MOVE sources.
-		if task.MojiTransferPath == "" && s.mediaConfig != nil {
+		if target == nil && task.MojiTransferPath == "" && s.mediaConfig != nil {
 			cfg := s.mediaConfig()
 			if cfg.Library.MojiRoot != "" {
 				target := filepath.Join(cfg.Library.MojiRoot, film.SafeName(task.Code))
@@ -181,10 +189,11 @@ func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, sca
 			return fail(err)
 		}
 	}
-	now := s.now().UTC()
-	next := &Task{Film: task.Film, SourcingMode: "AUTO", Revision: task.Revision, Generation: task.Generation, ID: task.ID, Source: task.Source, Code: task.Code, SavePath: task.SavePath,
-		Category: task.Category, Tags: task.Tags, CreatedAt: task.CreatedAt, UpdatedAt: now,
-		LastProgressAt: &now, SourcingRequestJSON: task.SourcingRequestJSON}
+	next := s.resetForSourcing(task)
+	if state.Replacement != nil {
+		next.SelectionReportJSON = task.SelectionReportJSON
+		return s.commitReportChoice(ctx, next, state.Replacement)
+	}
 	if err := ensureSourcingRequest(next); err != nil {
 		return fail(err)
 	}
@@ -284,4 +293,12 @@ func (s *Service) planRestartDownloads(ctx context.Context, task *Task) (*mediaf
 		return nil, err
 	}
 	return plan, nil
+}
+
+func (s *Service) resetForSourcing(task *Task) *Task {
+	now := s.now().UTC()
+	next := &Task{Film: task.Film, SourcingMode: "AUTO", Revision: task.Revision, Generation: task.Generation, ID: task.ID, Source: task.Source, Code: task.Code, SavePath: task.SavePath,
+		Category: task.Category, Tags: task.Tags, CreatedAt: task.CreatedAt, UpdatedAt: now,
+		LastProgressAt: &now, SourcingRequestJSON: task.SourcingRequestJSON}
+	return next
 }

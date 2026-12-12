@@ -41,6 +41,7 @@ func (s *Service) RunSourcingWorker(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
+	s.resumeReportChoices(ctx)
 	jobs := make(chan string, 2)
 	done := make(chan string, 2)
 	var workers sync.WaitGroup

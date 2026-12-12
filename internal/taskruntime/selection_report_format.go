@@ -10,7 +10,9 @@ import (
 	"github.com/leothevan2444/moji/internal/resourceselection"
 )
 
-const SelectionReportVersion = 3
+const SelectionReportVersion = 4
+
+func validReportVersion(v int) bool { return v == 3 || v == SelectionReportVersion }
 
 type SelectionReportGroup struct {
 	ID   string `json:"id"`
@@ -56,6 +58,7 @@ type reportFacts struct {
 	Seeders int    `json:"seeders"`
 }
 type reportCandidate struct {
+	CandidateID   string      `json:"candidateId,omitempty"`
 	TierName      string      `json:"tierName,omitempty"`
 	Status        string      `json:"status"`
 	Reasons       []string    `json:"reasons"`
@@ -93,7 +96,7 @@ func (r SelectionReport) MarshalJSON() ([]byte, error) {
 	}
 	wire := reportWire{reportHeader: reportHeader{ID: r.ID, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt, OmittedCandidates: r.OmittedCandidates, OmittedSites: r.OmittedSites, Version: SelectionReportVersion, PolicyVersion: r.PolicyVersion, ParserVersion: r.ParserVersion, Group: r.Group, Sites: r.Sites, Partial: r.Partial, End: r.End, SelectedIndex: selected, SelectedTitle: fallback, Counts: r.Counts}, Candidates: []reportCandidate{}}
 	for _, c := range r.Candidates {
-		wire.Candidates = append(wire.Candidates, reportCandidate{TierName: c.TierName, Status: c.Status, Reasons: c.Reasons, ExcludedRules: c.ExcludedRules, Facts: reportFacts{c.Facts.Title, c.Facts.Size, c.Facts.Seeders}})
+		wire.Candidates = append(wire.Candidates, reportCandidate{CandidateID: c.ID, TierName: c.TierName, Status: c.Status, Reasons: c.Reasons, ExcludedRules: c.ExcludedRules, Facts: reportFacts{c.Facts.Title, c.Facts.Size, c.Facts.Seeders}})
 	}
 
 	return json.Marshal(wire)
@@ -109,12 +112,12 @@ func (r *SelectionReport) UnmarshalJSON(data []byte) error {
 	if err := decoder.Decode(&wire); err != nil {
 		return err
 	}
-	if wire.Version != SelectionReportVersion {
+	if !validReportVersion(wire.Version) {
 		return fmt.Errorf("unsupported selection report version %d", wire.Version)
 	}
 	result := SelectionReport{ID: wire.ID, StartedAt: wire.StartedAt, FinishedAt: wire.FinishedAt, OmittedCandidates: wire.OmittedCandidates, OmittedSites: wire.OmittedSites, Version: wire.Version, PolicyVersion: wire.PolicyVersion, ParserVersion: wire.ParserVersion, Group: wire.Group, Sites: wire.Sites, Partial: wire.Partial, End: wire.End, Selected: wire.SelectedTitle, SelectedIndex: wire.SelectedIndex, Counts: wire.Counts, Candidates: []resourceselection.Evaluation{}}
 	for _, c := range wire.Candidates {
-		result.Candidates = append(result.Candidates, resourceselection.Evaluation{TierName: c.TierName, Status: c.Status, Reasons: c.Reasons, ExcludedRules: c.ExcludedRules, Facts: resourceselection.Facts{Title: c.Facts.Title, Size: c.Facts.Size, Seeders: c.Facts.Seeders}})
+		result.Candidates = append(result.Candidates, resourceselection.Evaluation{ID: c.CandidateID, TierName: c.TierName, Status: c.Status, Reasons: c.Reasons, ExcludedRules: c.ExcludedRules, Facts: resourceselection.Facts{Title: c.Facts.Title, Size: c.Facts.Size, Seeders: c.Facts.Seeders}})
 	}
 	if result.SelectedIndex != nil {
 		if *result.SelectedIndex < 0 || *result.SelectedIndex >= len(result.Candidates) {

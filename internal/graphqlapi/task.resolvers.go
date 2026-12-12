@@ -84,6 +84,21 @@ func (r *mutationResolver) RetryTask(ctx context.Context, id string) (*model.Tas
 	return nil, err
 }
 
+// SelectTaskReportCandidate is the resolver for the selectTaskReportCandidate field.
+func (r *mutationResolver) SelectTaskReportCandidate(ctx context.Context, id string, reportID string, candidateID string, expectedRevision int64) (*model.Task, error) {
+	runtime, ok := r.TaskRuntime.(interface {
+		SelectTaskReportCandidate(context.Context, string, string, string, int64) (*taskruntime.Task, error)
+	})
+	if !ok {
+		return nil, taskruntime.ErrSourcingUnavailable
+	}
+	task, err := runtime.SelectTaskReportCandidate(ctx, id, reportID, candidateID, expectedRevision)
+	if err != nil {
+		return nil, err
+	}
+	return taskToModel(task), nil
+}
+
 // RestartTaskSourcing is the resolver for the restartTaskSourcing field.
 func (r *mutationResolver) RestartTaskSourcing(ctx context.Context, id string) (*model.Task, error) {
 	runtime, ok := r.TaskRuntime.(interface {

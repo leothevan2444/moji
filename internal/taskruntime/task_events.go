@@ -352,6 +352,9 @@ func PublicTaskSnapshot(task *Task) *Task {
 	}
 	copy := *task
 	copy.IndexerResource = nil
+	if copy.RestartStateJSON != "" {
+		copy.RestartStateJSON = "{}"
+	}
 	copy.TorrentFileData = nil
 	if source := task.Candidate.Source; source != nil {
 		reference := ""

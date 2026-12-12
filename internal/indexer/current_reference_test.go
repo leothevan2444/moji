@@ -118,3 +118,22 @@ func TestCurrentReferenceFetchValidatesBeforeCachedArtifact(t *testing.T) {
 		t.Fatal("new admission fetched again or leaked a reference lease")
 	}
 }
+
+func TestReportChoiceUsesSavedMagnetAndCurrentDefinition(t *testing.T) {
+	service, registry, resources, adapter, plan := currentReferenceFixture(t)
+	registry.registry.Instances[0].BundleRevision = ""
+	ref := resources.record.Ref
+	ref.Locator.MagnetURI = "magnet:?xt=urn:btih:" + strings.Repeat("a", 40)
+	artifact, _, err := service.FetchReportResource(context.Background(), ref)
+	if err != nil || artifact.Magnet != ref.Locator.MagnetURI || adapter.fetches != 0 {
+		t.Fatal("magnet unexpectedly required a fetch", err)
+	}
+	ref.Locator.MagnetURI = ""
+	if _, _, err = service.FetchReportResource(context.Background(), ref); err != nil || adapter.fetches != 1 {
+		t.Fatal("missing on-demand fetch", err)
+	}
+	plan.Digest = strings.Repeat("e", 64)
+	if _, _, err = service.FetchReportResource(context.Background(), ref); !errors.Is(err, ErrReference) || adapter.fetches != 1 {
+		t.Fatal("changed definition was reused", err)
+	}
+}

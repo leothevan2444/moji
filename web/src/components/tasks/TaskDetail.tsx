@@ -21,11 +21,12 @@ interface TaskDetailProps {
   onDeleteTask: (taskId: string) => void;
   onRestartTask?: (taskId: string) => void;
   pendingRestart?: boolean;
+  onReportChange?: () => void;
   onBusyChange?: (busy: boolean) => void;
 }
 
 export function TaskDetail({ task, pendingRetry, pendingDelete,
-  onCopy, onResolveTask, onRetryTask, onDeleteTask, onRestartTask, pendingRestart, onBusyChange
+  onCopy, onResolveTask, onRetryTask, onDeleteTask, onRestartTask, pendingRestart, onBusyChange, onReportChange
 }: TaskDetailProps) {
   const { t } = useTranslation();
   const filesRef = useRef<HTMLDivElement>(null);
@@ -35,7 +36,7 @@ export function TaskDetail({ task, pendingRetry, pendingDelete,
   </div>;
 
   return <>
-    <TaskSummary key={task.id} task={task} onCopy={onCopy} action={taskPrimaryAction(task) ? <TaskPrimaryAction task={task} pendingRetry={pendingRetry}
+    <TaskSummary onReportChange={onReportChange} key={task.id} task={task} onCopy={onCopy} action={taskPrimaryAction(task) ? <TaskPrimaryAction task={task} pendingRetry={pendingRetry}
           onResolve={onResolveTask} onRetry={onRetryTask} onFiles={() => {
             filesRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
             (filesRef.current?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:disabled)') ?? filesRef.current)?.focus();

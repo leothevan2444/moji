@@ -1257,17 +1257,22 @@ type ResourceRulesPatchInput struct {
 }
 
 type ResourceSelectionCandidate struct {
-	Selected      bool     `json:"selected"`
-	Title         string   `json:"title"`
-	Size          *int64   `json:"size,omitempty"`
-	Seeders       *int     `json:"seeders,omitempty"`
-	Status        string   `json:"status"`
-	TierName      string   `json:"tierName"`
-	Reasons       []string `json:"reasons"`
-	ExcludedRules []string `json:"excludedRules"`
+	CandidateID       *string  `json:"candidateId,omitempty"`
+	Recommended       *bool    `json:"recommended,omitempty"`
+	UnavailableReason *string  `json:"unavailableReason,omitempty"`
+	Selected          bool     `json:"selected"`
+	Title             string   `json:"title"`
+	Size              *int64   `json:"size,omitempty"`
+	Seeders           *int     `json:"seeders,omitempty"`
+	Status            string   `json:"status"`
+	TierName          string   `json:"tierName"`
+	Reasons           []string `json:"reasons"`
+	ExcludedRules     []string `json:"excludedRules"`
 }
 
 type ResourceSelectionReport struct {
+	ReportID    *string                       `json:"reportId,omitempty"`
+	CanSelect   *bool                         `json:"canSelect,omitempty"`
 	GroupName   *string                       `json:"groupName,omitempty"`
 	End         string                        `json:"end"`
 	Partial     bool                          `json:"partial"`

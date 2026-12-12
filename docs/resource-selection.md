@@ -66,7 +66,15 @@ The core database retains accepted resource identity and recovery material in it
 
 The report shows the frozen rule group and selection outcome at the top. The selected candidate has a pale green background and a centered “Selected” watermark; the selected title is not repeated in a separate block. Each candidate shows an eligibility icon to the left of its title, with an accessible description and hover text. Insufficient information retains its visible status text. Size and seeders share a row with concise reasons aligned to the right; multiple reasons flow inline separated by a middle dot. The icons distinguish eligible, rejected and insufficient information to confirm; missing size/seeders remain unknown rather than zero. A tier match includes the tier name; fallback is labelled separately; exclusion includes the name of the actual matching rule. Other genuine rejection reasons, such as failed identity or admission, remain visible. Rule names describe the report's historical rules, not the current settings.
 
-Reports do not display or persist per-rule results or condition evidence. Payload v3 stores only candidate facts and outcome summaries, with the selected candidate referenced by index. Existing local reports are explicitly reduced after backup without re-evaluation or schema/configuration migration. Exclusion names are retained only when the saved historical context identifies them reliably; otherwise the interface says the rule name was not recorded. Future evaluations capture the actual exclusion name directly.
+Reports omit per-rule traces and condition evidence. Older v3 reports remain read-only. New v4 reports keep the original recommendation by index and identify candidates by server-issued IDs, so even matching titles can be distinguished.
+
+### Change a resource from the report
+
+Open **View selection report** while waiting for a resource, when sourcing is blocked, or during a download. Choose **Select** beside another candidate. The confirmation shows both resources when a download exists. You can override automatic preferences, including exclusion rules. Film identity, resource validity and duplicate checks still apply. Once the download completes, the report is read-only.
+
+**Confirm replacement** removes the original torrent and its downloaded files. Moji first obtains and verifies the new resource. If that fails, the original download stays in place. After cleanup begins, interrupted work resumes from the saved choice on startup or retry. A failed submission keeps the chosen resource for retry. The report retains its original recommendation and marks the current choice, so you can switch again.
+
+Only candidates retained in the report are available. Moji keeps existing magnets or private download locators with the report, independently of the 30-minute search cache. It fetches a torrent file only when needed. A site may expire a link or change its configuration before the report expires. Changing resources does not extend report retention.
 
 ## YAML example
 

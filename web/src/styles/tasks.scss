@@ -1535,6 +1535,8 @@ summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   &__candidates { display: grid; margin: 0; padding: 0; list-style: none; }
   &__candidates > li { min-width: 0; border-top: 1px solid var(--line); }
   &__candidate { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: $space-2; padding: $space-3; min-width: 0; border-radius: $radius-md; }
+  &__choose { flex: none; padding: 3px 9px; font-size: 12px; }
+  &__recommended { color: var(--accent); font-size: 12px; }
   &__candidate.is-selected { background: color-mix(in srgb, var(--success) 8%, var(--surface)); }
   &__watermark { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) rotate(-12deg); color: color-mix(in srgb, var(--success) 12%, transparent); font-size: 42px; font-weight: 700; line-height: 1; white-space: nowrap; pointer-events: none; user-select: none; z-index: 0; }
   &__candidate-meta { position: relative; z-index: 1; display: flex; align-items: baseline; gap: $space-2 $space-3; min-width: 0; }

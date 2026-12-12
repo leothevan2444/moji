@@ -125,6 +125,20 @@
     "options": "更多分页选项",
     "status": "第 {{page}} / {{pages}} 页，{{total}}"
   },
+  "reportChoice": {
+    "changed": "任务已更新，请返回报告重新选择。",
+    "recommended": "自动推荐",
+    "choose": "选用",
+    "identity": "影片番号不匹配",
+    "missing": "资源信息不可用",
+    "replace": "确认更换资源",
+    "confirm": "确认选用",
+    "current": "当前资源",
+    "target": "目标资源",
+    "override": "选用此资源将忽略上述自动选种偏好。",
+    "warning": "将删除原种子及已下载文件，并从新资源重新下载。此操作无法撤销。",
+    "pending": "正在处理…"
+  },
   "resourceSelection": {
     "selectedWatermark": "已选中",
     "tierReason": "命中优先级：{{name}}",

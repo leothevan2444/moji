@@ -440,3 +440,36 @@ test.describe("fixed rule group cards",()=>{
   await cards.first().scrollIntoViewIfNeeded();await expect(cards.first()).toHaveScreenshot("fixed-height-truncated-group.png");
  });
 });
+
+test.describe("report replacement", () => {
+  let selected = 0;
+  test.beforeEach(() => { selected = 0; });
+  test.use({ graphqlOverrides: {
+    task: () => ({ ...task, stage: "DOWNLOADING", stageStatus: "RUNNING", revision: selected + 1,
+      selectionReport: { ...detailedReport, reportId: "report", canSelect: true,
+        evaluations: detailedReport.evaluations.map((item, i) => ({ ...item, candidateId: String(i), recommended: i === 0, selected: i === selected, unavailableReason: i === 1 ? "IDENTITY" : null })) } }),
+    selectTaskReportCandidate: (input: {candidateId:string; reportId:string; expectedRevision:number}) => {
+      if (input.reportId !== "report" || input.candidateId !== "2" || input.expectedRevision !== 1) throw new Error("unexpected selection");
+      selected = 2;
+      return { id: task.id, revision: 3, stage: "DOWNLOADING", stageStatus: "PENDING" };
+    }
+  } });
+  test("confirm a preference override and keep the original recommendation", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("moji:locale","en"));
+    await page.goto("/?task=selection-task");
+    await page.getByRole("button", {name:"View selection report"}).click();
+    const report = page.getByRole("dialog", {name:/Selection report/});
+    const choices = report.getByRole("button", {name:"Select",exact:true});
+    await expect(choices.first()).toBeDisabled();
+    await choices.last().click();
+    const confirm = page.getByRole("dialog", {name:"Confirm replacement"});
+    await expect(confirm).toContainText("downloaded files will be deleted");
+    await expect(confirm).toContainText("overrides the automatic preferences");
+    await confirm.getByRole("button", {name:"Cancel"}).click();
+    expect(selected).toBe(0);
+    await choices.last().click();
+    await confirm.getByRole("button", {name:"Confirm replacement"}).click();
+    await expect(report.getByText("Auto pick")).toBeVisible();
+    await expect(report.locator(".is-selected")).toContainText("excluded resource");
+  });
+});

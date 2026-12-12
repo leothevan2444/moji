@@ -18,7 +18,7 @@ query TaskDetailDocument($id: ID!) {
     candidate { title tracker infoHash link magnetUri size seeders peers }
     torrentUrl
     torrentName
-    selectionReport { groupName end partial evaluations { selected tierName title size seeders status reasons excludedRules } }
+    selectionReport { reportId canSelect groupName end partial evaluations { candidateId recommended unavailableReason selected tierName title size seeders status reasons excludedRules } }
     progress
     qbittorrentState
     contentPath
@@ -182,4 +182,8 @@ mutation RestartTaskSourcingDocument($id: ID!) {
     createdAt
     updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
   }
+}
+
+mutation SelectTaskReportCandidate($id: ID!, $reportId: ID!, $candidateId: ID!, $expectedRevision: Long!) {
+  selectTaskReportCandidate(id: $id, reportId: $reportId, candidateId: $candidateId, expectedRevision: $expectedRevision) { id revision stage stageStatus }
 }

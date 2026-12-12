@@ -142,7 +142,8 @@ func evaluationModel(e resourceselection.Evaluation) *model.ResourceEvaluation {
 	}
 	return out
 }
-func selectionReportModel(raw string) *model.ResourceSelectionReport {
+func selectionReportModel(task *taskruntime.Task) *model.ResourceSelectionReport {
+	raw := task.SelectionReportJSON
 	if raw == "" {
 		return nil
 	}
@@ -151,6 +152,9 @@ func selectionReportModel(raw string) *model.ResourceSelectionReport {
 		return nil
 	}
 	out := &model.ResourceSelectionReport{End: report.End, Partial: report.Partial, Evaluations: []*model.ResourceSelectionCandidate{}}
+	canSelect := task.CanSelectReportCandidate() && report.Version >= 4 && report.End != "USER_SELECTED"
+	out.CanSelect = &canSelect
+	out.ReportID = &report.ID
 	if report.Group != nil {
 		if report.Group.Name != "" {
 			name := report.Group.Name
@@ -162,6 +166,22 @@ func selectionReportModel(raw string) *model.ResourceSelectionReport {
 	}
 	for index, e := range report.Candidates {
 		candidate := &model.ResourceSelectionCandidate{Selected: report.SelectedIndex != nil && *report.SelectedIndex == index, Title: e.Facts.Title, Status: e.Status, TierName: e.TierName, Reasons: e.Reasons, ExcludedRules: e.ExcludedRules}
+		if report.Version >= 4 && report.End != "USER_SELECTED" {
+			recommended := candidate.Selected
+			candidate.Recommended = &recommended
+			candidate.CandidateID = &e.ID
+			if reason := taskruntime.ReportCandidateReason(e); reason != "" {
+				candidate.UnavailableReason = &reason
+			}
+			current := task.SelectedResourceID
+			if current == "" && task.Candidate.Source != nil {
+				current = task.Candidate.Source.ResourceID
+			}
+			candidate.Selected = task.Stage != taskruntime.TaskStageSourcing && e.ID != "" && current == e.ID
+			if current == "" && task.Stage != taskruntime.TaskStageSourcing {
+				candidate.Selected = recommended
+			}
+		}
 		if candidate.ExcludedRules == nil {
 			candidate.ExcludedRules = []string{}
 		}

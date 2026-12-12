@@ -185,6 +185,8 @@ func (s *Service) SyncActiveProgress(ctx context.Context) error {
 func workPredicate(kind string) (string, error) {
 	predicate := ""
 	switch kind {
+	case "REPORT_REPLACEMENT":
+		predicate = "k.restart_state_json IS NOT NULL AND json_type(k.restart_state_json,'$.Replacement')='object'"
 	case "SOURCING":
 		predicate = "(t.stage='SOURCING' AND t.stage_status<>'DONE') OR (t.stage='DOWNLOADING' AND t.stage_status='PENDING' AND t.sourcing_mode='USER_SELECTED' AND COALESCE(d.torrent_hash,'')='')"
 	case "MONITOR":
