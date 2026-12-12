@@ -83,7 +83,6 @@ type HomeTaskSnapshot {
 extend type Query {
   taskDetailSnapshot(id: ID!): TaskDetailSnapshot!
   taskPage(input: TaskPageInput!): TaskPage!
-  taskSummaries(ids: [ID!]!): [TaskSummary!]!
   "A stable oldest-first review session, independent of list filters/pages."
   taskAttentionQueue: TaskAttentionQueue!
   homeTaskSnapshot: HomeTaskSnapshot!

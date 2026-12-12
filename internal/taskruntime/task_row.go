@@ -11,60 +11,6 @@ import (
 	"github.com/leothevan2444/moji/internal/storage"
 )
 
-const taskSelectSQL = `
-SELECT
-  film_json, sourcing_mode, resource_confirmed,
-  id,
-  source,
-  code,
-  stage,
-  stage_status,
-  stage_error_code,
-  stage_error_message,
-  selection_report_json,
-  sourcing_request_json,
-  restart_state_json,
-  torrent_file_data,
-  sourcing_last_checked_at, sourcing_next_check_at,
-  file_plan_json,
-  torrent_url,
-  save_path,
-  category,
-  tags,
-  torrent_identity_hash,
-  torrent_identity_magnet,
-  torrent_hash,
-  torrent_name,
-  progress,
-  qbittorrent_state,
-  content_path,
-  last_progress_at, sourcing_completed_at, download_completed_at, ingest_completed_at,
-  moji_source_path,
-  transfer_action,
-  moji_transfer_path,
-  transfer_error,
-  stash_scan_job_id,
-  stash_ingest_phase,
-  stash_generate_job_id,
-  stash_identify_job_id,
-  stash_scene_ids_json,
-  stash_scene_recovery_count,
-  stash_scan_path,
-  stash_scan_error,
-  stash_scan_hint,
-  stash_scan_started_at,
-  selected_title,
-  selected_tracker,
-  selected_info_hash,
-  selected_link,
-  selected_magnet_uri,
-  selected_size,
-  selected_seeders,
-  selected_peers,
-  created_at,
-  updated_at
-FROM tasks`
-
 type sqliteTaskRow struct {
 	FilmReleaseDate         sql.NullString `db:"film_release_date"`
 	FilmJSON                sql.NullString `db:"film_json"`

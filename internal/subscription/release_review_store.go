@@ -140,7 +140,7 @@ func (s *SQLiteStore) putReviewsTx(ctx context.Context, tx *sqlx.Tx, rows []Rele
 		if err != nil {
 			return err
 		}
-		if count > 0 && s.core != nil {
+		if count > 0 {
 			payload, err := json.Marshal(struct {
 				Status            ReviewStatus
 				Reason, ErrorCode string

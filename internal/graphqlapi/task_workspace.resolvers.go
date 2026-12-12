@@ -71,19 +71,6 @@ func (r *queryResolver) TaskPage(ctx context.Context, input model.TaskPageInput)
 	return &model.TaskPage{Items: taskSummaryModels(page.Items), TotalCount: page.TotalCount, Page: page.Page, PageSize: page.PageSize, TotalPages: page.TotalPages, Sequence: page.Sequence, StreamID: page.StreamID, Stats: workspaceStatsToModel(page.Stats), FilterCounts: &model.TaskFilterCounts{Total: page.FilterCounts.Total, Active: page.FilterCounts.Active, Waiting: page.FilterCounts.Waiting, Completed: page.FilterCounts.Completed, Attention: page.FilterCounts.Attention}}, nil
 }
 
-// TaskSummaries is the resolver for the taskSummaries field.
-func (r *queryResolver) TaskSummaries(ctx context.Context, ids []string) ([]*model.TaskSummary, error) {
-	source, err := r.workspaceRuntime()
-	if err != nil {
-		return nil, err
-	}
-	if source == nil {
-		return []*model.TaskSummary{}, nil
-	}
-	page, err := source.TaskPage(ctx, taskruntime.TaskPageInput{IDs: ids, PageSize: 100})
-	return taskSummaryModels(page.Items), err
-}
-
 // TaskAttentionQueue is the resolver for the taskAttentionQueue field.
 func (r *queryResolver) TaskAttentionQueue(ctx context.Context) (*model.TaskAttentionQueue, error) {
 	source, err := r.workspaceRuntime()

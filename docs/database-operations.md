@@ -48,20 +48,11 @@ identities or replace that check. Existing installations without these
 associations need a separately reviewed offline mapping and validation.
 
 SQL migrations have ordered versions, names and immutable checksums in `schema_migrations`. Unknown/newer versions or changed checksums stop startup; there is no automatic reset. The current registry in [`internal/storage/schema.go`](../internal/storage/schema.go)
-is core 9, runtime 7 and cache 1 (checked against `ec7b093` on 2026-11-19). Independent checkpoint payload versions also reject unsupported data.
+is core 10, runtime 10 and cache 1. Independent checkpoint payload versions also reject unsupported data.
 
 Before a supported nonempty upgrade, Moji creates a protected verified backup. DDL and its ledger entry commit in the same transaction. Add future migrations instead of editing an applied migration. Keep important relations in core, evolve typed/indexed fields there, and reserve JSON for versioned recovery payloads or upstream snapshots. Rewrite large data in resumable bounded batches when a future migration requires it.
 
-For a legacy schema-16 installation, first stop Moji and preserve verified raw DB/WAL/config files plus standalone SQLite backups. Then prepare a new generation from those **consistent backups**, leaving originals unchanged:
-
-```sh
-go run ./cmd/moji-storage prepare \
-  -source /safe/backup/core.sqlite \
-  -cache /safe/backup/stashbox.sqlite \
-  -destination /path/to/database/initial-v2
-```
-
-Preparation compares every task domain field, review and check item, hashes every copied entity/cache table in primary-key order, and streams/validates the entire old event archive. Failed preparation leaves an unpublished staging directory; inspect it, then choose a new destination for another attempt. Activation is separate and offline:
+The standalone v1 schema-16 offline `prepare` migration path has been retired. To switch an existing complete generation in place, run offline activation:
 
 ```sh
 go run ./cmd/moji-storage activate -data-dir /path/to/database -generation initial-v2

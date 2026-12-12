@@ -1013,20 +1013,6 @@ type QBConnectionPatchInput struct {
 	Tags            *string `json:"tags,omitempty"`
 }
 
-type QBTorrent struct {
-	Hash     string  `json:"hash"`
-	Name     string  `json:"name"`
-	Progress float64 `json:"progress"`
-	State    string  `json:"state"`
-	Dlspeed  int64   `json:"dlspeed"`
-	Upspeed  int64   `json:"upspeed"`
-	Size     int64   `json:"size"`
-	Eta      int64   `json:"eta"`
-	Category string  `json:"category"`
-	Tags     string  `json:"tags"`
-	AddedOn  int64   `json:"addedOn"`
-}
-
 type QBittorrentSettings struct {
 	Configured         bool   `json:"configured"`
 	URL                string `json:"url"`
@@ -1058,11 +1044,6 @@ type QBittorrentStats struct {
 }
 
 type Query struct {
-}
-
-type QueueDiscoveredSceneInput struct {
-	SceneID          string `json:"sceneId"`
-	StashBoxEndpoint string `json:"stashBoxEndpoint"`
 }
 
 type QueuePerformerSceneResult struct {
@@ -1399,32 +1380,8 @@ type StashConnectionPatchInput struct {
 	APIKey *string `json:"api_key,omitempty"`
 }
 
-type StashJob struct {
-	ID          string   `json:"id"`
-	Status      string   `json:"status"`
-	Description string   `json:"description"`
-	Progress    *float64 `json:"progress,omitempty"`
-	StartTime   *string  `json:"startTime,omitempty"`
-	EndTime     *string  `json:"endTime,omitempty"`
-	AddTime     string   `json:"addTime"`
-	Error       *string  `json:"error,omitempty"`
-	SubTasks    []string `json:"subTasks,omitempty"`
-}
-
 type StashLibrary struct {
 	Path string `json:"path"`
-}
-
-type StashMetadataScanInput struct {
-	Paths                     []string `json:"paths,omitempty"`
-	Rescan                    *bool    `json:"rescan,omitempty"`
-	ScanGenerateCovers        *bool    `json:"scanGenerateCovers,omitempty"`
-	ScanGeneratePreviews      *bool    `json:"scanGeneratePreviews,omitempty"`
-	ScanGenerateImagePreviews *bool    `json:"scanGenerateImagePreviews,omitempty"`
-	ScanGenerateSprites       *bool    `json:"scanGenerateSprites,omitempty"`
-	ScanGeneratePhashes       *bool    `json:"scanGeneratePhashes,omitempty"`
-	ScanGenerateThumbnails    *bool    `json:"scanGenerateThumbnails,omitempty"`
-	ScanGenerateClipPreviews  *bool    `json:"scanGenerateClipPreviews,omitempty"`
 }
 
 type StashPatchInput struct {

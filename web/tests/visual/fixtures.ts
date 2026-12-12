@@ -223,7 +223,6 @@ export const test = base.extend<{ graphqlOverrides: Record<string, unknown> }>({
     const taskArray = () => (typeof effective.tasks === "function" ? effective.tasks() : effective.tasks) as any[];
     effective.homeTaskSnapshot ??= { ...cursor(),...effective.homeOverview };
     effective.taskDetailSnapshot ??= ({id}:{id:string}) => ({...cursor(),task: (()=>{const task=typeof effective.task === "function" ? effective.task({id}) : effective.task;return task?taskDefaults(task):null})()});
-    effective.taskSummaries ??= ({ids}:{ids:string[]}) => taskArray().filter(task=>ids.includes(task.id)).map(taskDefaults);
     const group=(task:any)=>task.stage==="COMPLETED"?"COMPLETED":task.stageStatus==="BLOCKED"?"ATTENTION":task.stage==="SOURCING"&&task.stageStatus==="PENDING"&&task.sourcingNextCheckAt?"WAITING":"ACTIVE";
     effective.taskAttentionQueue ??= () => ({...cursor(),items:taskArray().filter(task=>group(task)==="ATTENTION").sort((a,b)=>a.createdAt.localeCompare(b.createdAt)||a.id.localeCompare(b.id)).map(taskDefaults)});
     effective.taskPage ??= ({input}:{input:{page:number;pageSize:number;status:string;sort:string;direction?:string;search?:string;completedWithin24Hours?:boolean;ids?:string[]}}) => {

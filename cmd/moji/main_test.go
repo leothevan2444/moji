@@ -15,6 +15,7 @@ import (
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/graphqlapi"
 	"github.com/leothevan2444/moji/internal/stashsync"
+	"github.com/leothevan2444/moji/internal/storage"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
@@ -186,7 +187,7 @@ func TestIncompleteQBittorrentConfigDisablesResolver(t *testing.T) {
 
 	handler := newHTTPHandler(cfg, "test-version")
 
-	resp := postGraphQL(t, handler, `{ qbittorrentTorrents { hash } }`)
+	resp := postGraphQL(t, handler, `mutation { refreshDownloader }`)
 	if len(resp.Errors) == 0 {
 		t.Fatalf("expected GraphQL error when qBittorrent is disabled")
 	}
@@ -196,26 +197,53 @@ func TestIncompleteQBittorrentConfigDisablesResolver(t *testing.T) {
 }
 
 func TestMissingStashConfigDisablesStashResolvers(t *testing.T) {
-	cfg := testConfig()
-	cfg.Connection.Stash.URL = ""
-	handler := newHTTPHandler(cfg, "test-version")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
-	jobResp := postGraphQL(t, handler, `{ stashJob(id: "job-1") { id } }`)
-	if len(jobResp.Errors) == 0 {
+	configPath := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(configPath, []byte(`
+connection:
+  qbittorrent:
+    url: http://qbittorrent.invalid
+    username: admin
+    password: secret
+ingest:
+  downloads:
+    qb_root: /downloads
+  library:
+    stash_root: /library
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store, err := config.OpenStore(configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manager, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+
+	runtime := newHTTPRuntimeWithContext(ctx, store.Config(), "test-version", store, manager)
+	defer runtime.indexers.Close()
+	defer runtime.stashBoxCacheService.Close()
+	handler := runtime.handler
+
+	scansResp := postGraphQL(t, handler, `mutation { triggerStashScans { id } }`)
+	if len(scansResp.Errors) == 0 {
 		t.Fatalf("expected GraphQL error when Stash is disabled")
 	}
-	if got := jobResp.Errors[0].Extensions.Code; got != graphqlapi.ErrorStashNotConfigured {
-		t.Fatalf("unexpected stashJob GraphQL error code: %q", got)
+	if got := scansResp.Errors[0].Extensions.Code; got != graphqlapi.ErrorStashNotConfigured {
+		t.Fatalf("unexpected triggerStashScans GraphQL error code: %q", got)
 	}
 
-	scanResp := postGraphQL(t, handler, `mutation {
-		stashMetadataScan(input: { paths: ["/library"] })
-	}`)
-	if len(scanResp.Errors) == 0 {
+	taskScanResp := postGraphQL(t, handler, `mutation { triggerTaskStashScan(id: "task-1") { id } }`)
+	if len(taskScanResp.Errors) == 0 {
 		t.Fatalf("expected GraphQL error when Stash is disabled")
 	}
-	if got := scanResp.Errors[0].Extensions.Code; got != graphqlapi.ErrorStashNotConfigured {
-		t.Fatalf("unexpected stashMetadataScan GraphQL error code: %q", got)
+	if got := taskScanResp.Errors[0].Extensions.Code; got != graphqlapi.ErrorStashNotConfigured {
+		t.Fatalf("unexpected triggerTaskStashScan GraphQL error code: %q", got)
 	}
 }
 

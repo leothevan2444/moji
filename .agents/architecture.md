@@ -40,7 +40,7 @@ flowchart TD
 | 区域 | 负责什么 | 进一步阅读 |
 | --- | --- | --- |
 | `cmd/moji` | 依赖组装、工作循环、HTTP、运行设置 | [运维](modules/operations.md) |
-| `cmd/moji-storage`、`internal/datamigration` | 离线准备、校验、激活与恢复；不初始化外部客户端 | [存储](modules/storage.md) |
+| `cmd/moji-storage` | 离线备份、校验、激活、恢复、派生库重建与压缩；不初始化外部客户端 | [存储](modules/storage.md) |
 | `cmd/moji-config`、`cmd/moji-indexer-{check,replay}` | 离线配置校验/迁移与索引器语料/差分 CI 工具 | [开发](workflows/development.md) |
 | `internal/config`、`internal/access` | 分区 YAML 原子配置保存、可选账户会话、API Key 与共享 Origin 控制 | [运维](modules/operations.md) |
 | `internal/graphqlapi`、`graphql/moji` | 传输契约、错误、映射；业务规则在领域层 | [开发](workflows/development.md) |

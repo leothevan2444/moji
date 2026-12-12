@@ -8,8 +8,6 @@ extend type Query {
 extend type Mutation {
   "Refresh one configured source ranking directly from StashBox"
   refreshTrendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
-  "Queue a discovered StashBox scene into the standard download workflow"
-  queueDiscoveredScene(input: QueueDiscoveredSceneInput!): Task!
 }
 
 enum DiscoverSortBy {
@@ -52,11 +50,6 @@ type DiscoveredScene {
   url: String
   performerNames: [String!]!
   derivedQuery: String!
-}
-
-input QueueDiscoveredSceneInput {
-  sceneId: ID!
-  stashBoxEndpoint: String!
 }
 
 extend type Query {

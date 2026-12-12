@@ -756,7 +756,6 @@ type ComplexityRoot struct {
 		PreviewTorrentSelection             func(childComplexity int, input model.PreviewTorrentSelectionInput) int
 		ProcessReleaseReviews               func(childComplexity int, input model.ProcessReleaseReviewsInput) int
 		ProcessTaskIngest                   func(childComplexity int, ids []string) int
-		QueueDiscoveredScene                func(childComplexity int, input model.QueueDiscoveredSceneInput) int
 		QueuePerformerScenes                func(childComplexity int, input model.QueuePerformerScenesInput) int
 		RefreshDownloader                   func(childComplexity int) int
 		RefreshJackettIndexers              func(childComplexity int) int
@@ -782,7 +781,6 @@ type ComplexityRoot struct {
 		SetIndexerEnabled                   func(childComplexity int, id string, expectedRevision string, enabled bool) int
 		StartSubscriptionCheck              func(childComplexity int, ids []string) int
 		StartTorrentSearch                  func(childComplexity int, input model.StartTorrentSearchInput) int
-		StashMetadataScan                   func(childComplexity int, input model.StashMetadataScanInput) int
 		SubscribePerformer                  func(childComplexity int, stashPerformerID string) int
 		SubscribePerformers                 func(childComplexity int, ids []string) int
 		SyncTaskProgress                    func(childComplexity int) int
@@ -912,20 +910,6 @@ type ComplexityRoot struct {
 		Kind        func(childComplexity int) int
 	}
 
-	QBTorrent struct {
-		AddedOn  func(childComplexity int) int
-		Category func(childComplexity int) int
-		Dlspeed  func(childComplexity int) int
-		Eta      func(childComplexity int) int
-		Hash     func(childComplexity int) int
-		Name     func(childComplexity int) int
-		Progress func(childComplexity int) int
-		Size     func(childComplexity int) int
-		State    func(childComplexity int) int
-		Tags     func(childComplexity int) int
-		Upspeed  func(childComplexity int) int
-	}
-
 	QBittorrentSettings struct {
 		Category           func(childComplexity int) int
 		Configured         func(childComplexity int) int
@@ -974,12 +958,10 @@ type ComplexityRoot struct {
 		PerformerActivity             func(childComplexity int, id string) int
 		PerformerSubscriptionStates   func(childComplexity int, ids []string) int
 		PerformerWorkspace            func(childComplexity int, search *string, page *int, pageSize *int, options *model.PerformerListOptions) int
-		QbittorrentTorrents           func(childComplexity int, limit *int) int
 		ReleaseReviews                func(childComplexity int, input model.ReleaseReviewQueryInput) int
 		ReleaseWorkSummary            func(childComplexity int) int
 		Settings                      func(childComplexity int) int
 		SettingsStatus                func(childComplexity int) int
-		StashJob                      func(childComplexity int, id string) int
 		StashPerformerDetail          func(childComplexity int, id string) int
 		StashPerformerProfile         func(childComplexity int, id string) int
 		StashPerformerScenes          func(childComplexity int, id string, input model.StashPerformerScenesInput) int
@@ -996,7 +978,6 @@ type ComplexityRoot struct {
 		TaskFilmSources               func(childComplexity int) int
 		TaskPage                      func(childComplexity int, input model.TaskPageInput) int
 		TaskStashScenes               func(childComplexity int, id string) int
-		TaskSummaries                 func(childComplexity int, ids []string) int
 		Tasks                         func(childComplexity int) int
 		TorrentPieces                 func(childComplexity int, hash string) int
 		TorrentSearch                 func(childComplexity int, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string, instanceIds []string) int
@@ -1213,18 +1194,6 @@ type ComplexityRoot struct {
 		StashBoxes          func(childComplexity int) int
 		StashBoxesLoadError func(childComplexity int) int
 		StashBoxesLoaded    func(childComplexity int) int
-	}
-
-	StashJob struct {
-		AddTime     func(childComplexity int) int
-		Description func(childComplexity int) int
-		EndTime     func(childComplexity int) int
-		Error       func(childComplexity int) int
-		ID          func(childComplexity int) int
-		Progress    func(childComplexity int) int
-		StartTime   func(childComplexity int) int
-		Status      func(childComplexity int) int
-		SubTasks    func(childComplexity int) int
 	}
 
 	StashLibrary struct {
@@ -1848,7 +1817,6 @@ type MutationResolver interface {
 	UpdateIndexerNetwork(ctx context.Context, expectedRevision string, input model.IndexerNetworkPatchInput) (*model.IndexerNetworkSettings, error)
 	ProcessReleaseReviews(ctx context.Context, input model.ProcessReleaseReviewsInput) (*model.ReleaseReviewPayload, error)
 	RefreshTrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error)
-	QueueDiscoveredScene(ctx context.Context, input model.QueueDiscoveredSceneInput) (*model.Task, error)
 	TestServiceConnection(ctx context.Context, input model.TestServiceConnectionInput) (*model.ServiceConnectionTestResult, error)
 	PatchSettings(ctx context.Context, input model.SettingsPatchInput) (*model.Settings, error)
 	UpdateStashBoxCacheSettings(ctx context.Context, ttlHours int) (*model.Settings, error)
@@ -1862,7 +1830,6 @@ type MutationResolver interface {
 	RefreshStashBoxes(ctx context.Context) (*model.Settings, error)
 	ClearImageCache(ctx context.Context) (*model.ImageCacheStatus, error)
 	ClearStashBoxDataCache(ctx context.Context) (*model.StashBoxDataCacheStatus, error)
-	StashMetadataScan(ctx context.Context, input model.StashMetadataScanInput) (string, error)
 	SubscribePerformer(ctx context.Context, stashPerformerID string) (*model.SubscribedPerformer, error)
 	UnsubscribePerformer(ctx context.Context, stashPerformerID string) (bool, error)
 	RefreshSubscribedPerformer(ctx context.Context, stashPerformerID string) (*model.SubscribedPerformer, error)
@@ -1910,7 +1877,6 @@ type QueryResolver interface {
 	TrendingScenes(ctx context.Context, input model.TrendingScenesInput) (*model.TrendingSceneConnection, error)
 	Settings(ctx context.Context) (*model.Settings, error)
 	SettingsStatus(ctx context.Context) (*model.SettingsStatus, error)
-	StashJob(ctx context.Context, id string) (*model.StashJob, error)
 	DashboardStats(ctx context.Context) (*model.DashboardStats, error)
 	PerformerSubscriptionStates(ctx context.Context, ids []string) ([]*model.PerformerSubscriptionState, error)
 	StashPerformers(ctx context.Context, search *string, page *int, pageSize *int) (*model.StashPerformerConnection, error)
@@ -1923,13 +1889,11 @@ type QueryResolver interface {
 	SubscriptionCheckActivity(ctx context.Context, ids []string) (*model.SubscriptionCheckActivity, error)
 	PerformerActivity(ctx context.Context, id string) (*model.PerformerActivity, error)
 	SubscriptionCheckHistory(ctx context.Context) ([]*model.HomeSubscriptionCheckRun, error)
-	QbittorrentTorrents(ctx context.Context, limit *int) ([]*model.QBTorrent, error)
 	Task(ctx context.Context, id string) (*model.Task, error)
 	TaskStashScenes(ctx context.Context, id string) ([]*model.TaskStashScene, error)
 	Tasks(ctx context.Context) ([]*model.Task, error)
 	TaskDetailSnapshot(ctx context.Context, id string) (*model.TaskDetailSnapshot, error)
 	TaskPage(ctx context.Context, input model.TaskPageInput) (*model.TaskPage, error)
-	TaskSummaries(ctx context.Context, ids []string) ([]*model.TaskSummary, error)
 	TaskAttentionQueue(ctx context.Context) (*model.TaskAttentionQueue, error)
 	HomeTaskSnapshot(ctx context.Context) (*model.HomeTaskSnapshot, error)
 	TorrentSearch(ctx context.Context, id string, offset *int, limit *int, sortBy *model.TorrentSearchSort, instanceID *string, candidateQuery *string, instanceIds []string) (*model.TorrentSearch, error)
@@ -5617,18 +5581,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Mutation.ProcessTaskIngest(childComplexity, args["ids"].([]string)), true
 
-	case "Mutation.queueDiscoveredScene":
-		if e.complexity.Mutation.QueueDiscoveredScene == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_queueDiscoveredScene_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Mutation.QueueDiscoveredScene(childComplexity, args["input"].(model.QueueDiscoveredSceneInput)), true
-
 	case "Mutation.queuePerformerScenes":
 		if e.complexity.Mutation.QueuePerformerScenes == nil {
 			break
@@ -5908,18 +5860,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Mutation.StartTorrentSearch(childComplexity, args["input"].(model.StartTorrentSearchInput)), true
-
-	case "Mutation.stashMetadataScan":
-		if e.complexity.Mutation.StashMetadataScan == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_stashMetadataScan_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Mutation.StashMetadataScan(childComplexity, args["input"].(model.StashMetadataScanInput)), true
 
 	case "Mutation.subscribePerformer":
 		if e.complexity.Mutation.SubscribePerformer == nil {
@@ -6636,83 +6576,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PreparedTorrentDownload.Kind(childComplexity), true
 
-	case "QBTorrent.addedOn":
-		if e.complexity.QBTorrent.AddedOn == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.AddedOn(childComplexity), true
-
-	case "QBTorrent.category":
-		if e.complexity.QBTorrent.Category == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Category(childComplexity), true
-
-	case "QBTorrent.dlspeed":
-		if e.complexity.QBTorrent.Dlspeed == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Dlspeed(childComplexity), true
-
-	case "QBTorrent.eta":
-		if e.complexity.QBTorrent.Eta == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Eta(childComplexity), true
-
-	case "QBTorrent.hash":
-		if e.complexity.QBTorrent.Hash == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Hash(childComplexity), true
-
-	case "QBTorrent.name":
-		if e.complexity.QBTorrent.Name == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Name(childComplexity), true
-
-	case "QBTorrent.progress":
-		if e.complexity.QBTorrent.Progress == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Progress(childComplexity), true
-
-	case "QBTorrent.size":
-		if e.complexity.QBTorrent.Size == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Size(childComplexity), true
-
-	case "QBTorrent.state":
-		if e.complexity.QBTorrent.State == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.State(childComplexity), true
-
-	case "QBTorrent.tags":
-		if e.complexity.QBTorrent.Tags == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Tags(childComplexity), true
-
-	case "QBTorrent.upspeed":
-		if e.complexity.QBTorrent.Upspeed == nil {
-			break
-		}
-
-		return e.complexity.QBTorrent.Upspeed(childComplexity), true
-
 	case "QBittorrentSettings.category":
 		if e.complexity.QBittorrentSettings.Category == nil {
 			break
@@ -7060,18 +6923,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Query.PerformerWorkspace(childComplexity, args["search"].(*string), args["page"].(*int), args["pageSize"].(*int), args["options"].(*model.PerformerListOptions)), true
 
-	case "Query.qbittorrentTorrents":
-		if e.complexity.Query.QbittorrentTorrents == nil {
-			break
-		}
-
-		args, err := ec.field_Query_qbittorrentTorrents_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Query.QbittorrentTorrents(childComplexity, args["limit"].(*int)), true
-
 	case "Query.releaseReviews":
 		if e.complexity.Query.ReleaseReviews == nil {
 			break
@@ -7104,18 +6955,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.SettingsStatus(childComplexity), true
-
-	case "Query.stashJob":
-		if e.complexity.Query.StashJob == nil {
-			break
-		}
-
-		args, err := ec.field_Query_stashJob_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Query.StashJob(childComplexity, args["id"].(string)), true
 
 	case "Query.stashPerformerDetail":
 		if e.complexity.Query.StashPerformerDetail == nil {
@@ -7288,18 +7127,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.TaskStashScenes(childComplexity, args["id"].(string)), true
-
-	case "Query.taskSummaries":
-		if e.complexity.Query.TaskSummaries == nil {
-			break
-		}
-
-		args, err := ec.field_Query_taskSummaries_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.complexity.Query.TaskSummaries(childComplexity, args["ids"].([]string)), true
 
 	case "Query.tasks":
 		if e.complexity.Query.Tasks == nil {
@@ -8286,69 +8113,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.StashBoxStatus.StashBoxesLoaded(childComplexity), true
-
-	case "StashJob.addTime":
-		if e.complexity.StashJob.AddTime == nil {
-			break
-		}
-
-		return e.complexity.StashJob.AddTime(childComplexity), true
-
-	case "StashJob.description":
-		if e.complexity.StashJob.Description == nil {
-			break
-		}
-
-		return e.complexity.StashJob.Description(childComplexity), true
-
-	case "StashJob.endTime":
-		if e.complexity.StashJob.EndTime == nil {
-			break
-		}
-
-		return e.complexity.StashJob.EndTime(childComplexity), true
-
-	case "StashJob.error":
-		if e.complexity.StashJob.Error == nil {
-			break
-		}
-
-		return e.complexity.StashJob.Error(childComplexity), true
-
-	case "StashJob.id":
-		if e.complexity.StashJob.ID == nil {
-			break
-		}
-
-		return e.complexity.StashJob.ID(childComplexity), true
-
-	case "StashJob.progress":
-		if e.complexity.StashJob.Progress == nil {
-			break
-		}
-
-		return e.complexity.StashJob.Progress(childComplexity), true
-
-	case "StashJob.startTime":
-		if e.complexity.StashJob.StartTime == nil {
-			break
-		}
-
-		return e.complexity.StashJob.StartTime(childComplexity), true
-
-	case "StashJob.status":
-		if e.complexity.StashJob.Status == nil {
-			break
-		}
-
-		return e.complexity.StashJob.Status(childComplexity), true
-
-	case "StashJob.subTasks":
-		if e.complexity.StashJob.SubTasks == nil {
-			break
-		}
-
-		return e.complexity.StashJob.SubTasks(childComplexity), true
 
 	case "StashLibrary.path":
 		if e.complexity.StashLibrary.Path == nil {
@@ -11429,7 +11193,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputPreviewTorrentSelectionInput,
 		ec.unmarshalInputProcessReleaseReviewsInput,
 		ec.unmarshalInputQBConnectionPatchInput,
-		ec.unmarshalInputQueueDiscoveredSceneInput,
 		ec.unmarshalInputQueuePerformerScenesInput,
 		ec.unmarshalInputReleasePolicyPatchInput,
 		ec.unmarshalInputReleaseReviewQueryInput,
@@ -11445,7 +11208,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 		ec.unmarshalInputStashBoxDataCacheSettingsInput,
 		ec.unmarshalInputStashCachePatchInput,
 		ec.unmarshalInputStashConnectionPatchInput,
-		ec.unmarshalInputStashMetadataScanInput,
 		ec.unmarshalInputStashPatchInput,
 		ec.unmarshalInputStashPerformerScenesInput,
 		ec.unmarshalInputSubscriptionReleasePolicyInput,
@@ -12510,8 +12272,6 @@ type ReleaseReviewPayload {
 extend type Mutation {
   "Refresh one configured source ranking directly from StashBox"
   refreshTrendingScenes(input: TrendingScenesInput!): TrendingSceneConnection!
-  "Queue a discovered StashBox scene into the standard download workflow"
-  queueDiscoveredScene(input: QueueDiscoveredSceneInput!): Task!
 }
 
 enum DiscoverSortBy {
@@ -12554,11 +12314,6 @@ type DiscoveredScene {
   url: String
   performerNames: [String!]!
   derivedQuery: String!
-}
-
-input QueueDiscoveredSceneInput {
-  sceneId: ID!
-  stashBoxEndpoint: String!
 }
 
 extend type Query {
@@ -13152,40 +12907,6 @@ input ImageCachePatchInput {
   retention_days: Int
 }
 `, BuiltIn: false},
-	{Name: "../../../graphql/moji/types/stash.graphql", Input: `extend type Query {
-  "Get a Stash background job by id"
-  stashJob(id: ID!): StashJob
-}
-
-extend type Mutation {
-  "Start a Stash metadata scan"
-  stashMetadataScan(input: StashMetadataScanInput!): ID!
-}
-
-input StashMetadataScanInput {
-  paths: [String!]
-  rescan: Boolean
-  scanGenerateCovers: Boolean
-  scanGeneratePreviews: Boolean
-  scanGenerateImagePreviews: Boolean
-  scanGenerateSprites: Boolean
-  scanGeneratePhashes: Boolean
-  scanGenerateThumbnails: Boolean
-  scanGenerateClipPreviews: Boolean
-}
-
-type StashJob {
-  id: ID!
-  status: String!
-  description: String!
-  progress: Float
-  startTime: String
-  endTime: String
-  addTime: String!
-  error: String
-  subTasks: [String!]
-}
-`, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/stats.graphql", Input: `extend type Query {
   "Get aggregate task stats for the dashboard and task center"
   dashboardStats: DashboardStats!
@@ -13697,9 +13418,6 @@ extend type Query {
 }
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/task.graphql", Input: `extend type Query {
-  "List torrents from qBittorrent"
-  qbittorrentTorrents(limit: Int): [QBTorrent!]!
-
   "Get a Moji download task by id"
   task(id: ID!): Task
 
@@ -13747,24 +13465,6 @@ type Mutation {
   "Delete selected tasks using the configured deletion policy"
   deleteTasks(ids: [ID!]!, deleteStashScene: Boolean! = false): TaskBatchPayload!
 }
-
-type QBTorrent {
-  hash: String!
-  name: String!
-  progress: Float!
-  state: String!
-  dlspeed: Long!
-  upspeed: Long!
-  size: Long!
-  eta: Long!
-  category: String!
-  tags: String!
-  addedOn: Long!
-}
-
-
-
-
 
 input ResolveBlockedSourcingTaskInput {
   "Provide exactly one URL or uploaded torrent file."
@@ -14028,7 +13728,6 @@ type HomeTaskSnapshot {
 extend type Query {
   taskDetailSnapshot(id: ID!): TaskDetailSnapshot!
   taskPage(input: TaskPageInput!): TaskPage!
-  taskSummaries(ids: [ID!]!): [TaskSummary!]!
   "A stable oldest-first review session, independent of list filters/pages."
   taskAttentionQueue: TaskAttentionQueue!
   homeTaskSnapshot: HomeTaskSnapshot!
@@ -14903,34 +14602,6 @@ func (ec *executionContext) field_Mutation_processTaskIngest_argsIds(
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_Mutation_queueDiscoveredScene_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Mutation_queueDiscoveredScene_argsInput(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Mutation_queueDiscoveredScene_argsInput(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (model.QueueDiscoveredSceneInput, error) {
-	if _, ok := rawArgs["input"]; !ok {
-		var zeroVal model.QueueDiscoveredSceneInput
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
-	if tmp, ok := rawArgs["input"]; ok {
-		return ec.unmarshalNQueueDiscoveredSceneInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQueueDiscoveredSceneInput(ctx, tmp)
-	}
-
-	var zeroVal model.QueueDiscoveredSceneInput
-	return zeroVal, nil
-}
-
 func (ec *executionContext) field_Mutation_queuePerformerScenes_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -15723,34 +15394,6 @@ func (ec *executionContext) field_Mutation_startTorrentSearch_argsInput(
 	}
 
 	var zeroVal model.StartTorrentSearchInput
-	return zeroVal, nil
-}
-
-func (ec *executionContext) field_Mutation_stashMetadataScan_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Mutation_stashMetadataScan_argsInput(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Mutation_stashMetadataScan_argsInput(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (model.StashMetadataScanInput, error) {
-	if _, ok := rawArgs["input"]; !ok {
-		var zeroVal model.StashMetadataScanInput
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("input"))
-	if tmp, ok := rawArgs["input"]; ok {
-		return ec.unmarshalNStashMetadataScanInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashMetadataScanInput(ctx, tmp)
-	}
-
-	var zeroVal model.StashMetadataScanInput
 	return zeroVal, nil
 }
 
@@ -17158,34 +16801,6 @@ func (ec *executionContext) field_Query_performerWorkspace_argsOptions(
 	return zeroVal, nil
 }
 
-func (ec *executionContext) field_Query_qbittorrentTorrents_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Query_qbittorrentTorrents_argsLimit(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["limit"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Query_qbittorrentTorrents_argsLimit(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (*int, error) {
-	if _, ok := rawArgs["limit"]; !ok {
-		var zeroVal *int
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("limit"))
-	if tmp, ok := rawArgs["limit"]; ok {
-		return ec.unmarshalOInt2ᚖint(ctx, tmp)
-	}
-
-	var zeroVal *int
-	return zeroVal, nil
-}
-
 func (ec *executionContext) field_Query_releaseReviews_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -17211,34 +16826,6 @@ func (ec *executionContext) field_Query_releaseReviews_argsInput(
 	}
 
 	var zeroVal model.ReleaseReviewQueryInput
-	return zeroVal, nil
-}
-
-func (ec *executionContext) field_Query_stashJob_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Query_stashJob_argsID(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["id"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Query_stashJob_argsID(
-	ctx context.Context,
-	rawArgs map[string]any,
-) (string, error) {
-	if _, ok := rawArgs["id"]; !ok {
-		var zeroVal string
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-	if tmp, ok := rawArgs["id"]; ok {
-		return ec.unmarshalNID2string(ctx, tmp)
-	}
-
-	var zeroVal string
 	return zeroVal, nil
 }
 
@@ -17639,34 +17226,6 @@ func (ec *executionContext) field_Query_taskStashScenes_argsID(
 	}
 
 	var zeroVal string
-	return zeroVal, nil
-}
-
-func (ec *executionContext) field_Query_taskSummaries_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := ec.field_Query_taskSummaries_argsIds(ctx, rawArgs)
-	if err != nil {
-		return nil, err
-	}
-	args["ids"] = arg0
-	return args, nil
-}
-func (ec *executionContext) field_Query_taskSummaries_argsIds(
-	ctx context.Context,
-	rawArgs map[string]any,
-) ([]string, error) {
-	if _, ok := rawArgs["ids"]; !ok {
-		var zeroVal []string
-		return zeroVal, nil
-	}
-
-	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("ids"))
-	if tmp, ok := rawArgs["ids"]; ok {
-		return ec.unmarshalNID2ᚕstringᚄ(ctx, tmp)
-	}
-
-	var zeroVal []string
 	return zeroVal, nil
 }
 
@@ -44338,155 +43897,6 @@ func (ec *executionContext) fieldContext_Mutation_refreshTrendingScenes(ctx cont
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_queueDiscoveredScene(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Mutation_queueDiscoveredScene(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Mutation().QueueDiscoveredScene(rctx, fc.Args["input"].(model.QueueDiscoveredSceneInput))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(*model.Task)
-	fc.Result = res
-	return ec.marshalNTask2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTask(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Mutation_queueDiscoveredScene(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "selectionReport":
-				return ec.fieldContext_Task_selectionReport(ctx, field)
-			case "film":
-				return ec.fieldContext_Task_film(ctx, field)
-			case "sourcingMode":
-				return ec.fieldContext_Task_sourcingMode(ctx, field)
-			case "version":
-				return ec.fieldContext_Task_version(ctx, field)
-			case "revision":
-				return ec.fieldContext_Task_revision(ctx, field)
-			case "id":
-				return ec.fieldContext_Task_id(ctx, field)
-			case "files":
-				return ec.fieldContext_Task_files(ctx, field)
-			case "source":
-				return ec.fieldContext_Task_source(ctx, field)
-			case "code":
-				return ec.fieldContext_Task_code(ctx, field)
-			case "stage":
-				return ec.fieldContext_Task_stage(ctx, field)
-			case "stageStatus":
-				return ec.fieldContext_Task_stageStatus(ctx, field)
-			case "stageLabel":
-				return ec.fieldContext_Task_stageLabel(ctx, field)
-			case "stageStatusLabel":
-				return ec.fieldContext_Task_stageStatusLabel(ctx, field)
-			case "stageErrorCode":
-				return ec.fieldContext_Task_stageErrorCode(ctx, field)
-			case "stageErrorMessage":
-				return ec.fieldContext_Task_stageErrorMessage(ctx, field)
-			case "candidate":
-				return ec.fieldContext_Task_candidate(ctx, field)
-			case "torrentUrl":
-				return ec.fieldContext_Task_torrentUrl(ctx, field)
-			case "savePath":
-				return ec.fieldContext_Task_savePath(ctx, field)
-			case "category":
-				return ec.fieldContext_Task_category(ctx, field)
-			case "tags":
-				return ec.fieldContext_Task_tags(ctx, field)
-			case "torrentHash":
-				return ec.fieldContext_Task_torrentHash(ctx, field)
-			case "torrentName":
-				return ec.fieldContext_Task_torrentName(ctx, field)
-			case "progress":
-				return ec.fieldContext_Task_progress(ctx, field)
-			case "qbittorrentState":
-				return ec.fieldContext_Task_qbittorrentState(ctx, field)
-			case "contentPath":
-				return ec.fieldContext_Task_contentPath(ctx, field)
-			case "sourcingCompletedAt":
-				return ec.fieldContext_Task_sourcingCompletedAt(ctx, field)
-			case "sourcingLastCheckedAt":
-				return ec.fieldContext_Task_sourcingLastCheckedAt(ctx, field)
-			case "sourcingNextCheckAt":
-				return ec.fieldContext_Task_sourcingNextCheckAt(ctx, field)
-			case "downloadCompletedAt":
-				return ec.fieldContext_Task_downloadCompletedAt(ctx, field)
-			case "ingestCompletedAt":
-				return ec.fieldContext_Task_ingestCompletedAt(ctx, field)
-			case "mojiSourcePath":
-				return ec.fieldContext_Task_mojiSourcePath(ctx, field)
-			case "transferAction":
-				return ec.fieldContext_Task_transferAction(ctx, field)
-			case "mojiTransferPath":
-				return ec.fieldContext_Task_mojiTransferPath(ctx, field)
-			case "transferError":
-				return ec.fieldContext_Task_transferError(ctx, field)
-			case "stashIngestPhase":
-				return ec.fieldContext_Task_stashIngestPhase(ctx, field)
-			case "stashGenerateJobId":
-				return ec.fieldContext_Task_stashGenerateJobId(ctx, field)
-			case "stashIdentifyJobId":
-				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
-			case "stashSceneIds":
-				return ec.fieldContext_Task_stashSceneIds(ctx, field)
-			case "stashScanJobId":
-				return ec.fieldContext_Task_stashScanJobId(ctx, field)
-			case "stashScanPath":
-				return ec.fieldContext_Task_stashScanPath(ctx, field)
-			case "stashScanError":
-				return ec.fieldContext_Task_stashScanError(ctx, field)
-			case "stashScanHint":
-				return ec.fieldContext_Task_stashScanHint(ctx, field)
-			case "stashScanStartedAt":
-				return ec.fieldContext_Task_stashScanStartedAt(ctx, field)
-			case "createdAt":
-				return ec.fieldContext_Task_createdAt(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_Task_updatedAt(ctx, field)
-			case "lastProgressAt":
-				return ec.fieldContext_Task_lastProgressAt(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type Task", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_queueDiscoveredScene_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Mutation_testServiceConnection(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Mutation_testServiceConnection(ctx, field)
 	if err != nil {
@@ -45337,61 +44747,6 @@ func (ec *executionContext) fieldContext_Mutation_clearStashBoxDataCache(_ conte
 			}
 			return nil, fmt.Errorf("no field named %q was found under type StashBoxDataCacheStatus", field.Name)
 		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_stashMetadataScan(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Mutation_stashMetadataScan(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Mutation().StashMetadataScan(rctx, fc.Args["input"].(model.StashMetadataScanInput))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNID2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Mutation_stashMetadataScan(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_stashMetadataScan_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
 	}
 	return fc, nil
 }
@@ -49299,490 +48654,6 @@ func (ec *executionContext) fieldContext_PreparedTorrentDownload_expiresAt(_ con
 	return fc, nil
 }
 
-func (ec *executionContext) _QBTorrent_hash(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_hash(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Hash, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_hash(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_name(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_name(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Name, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_progress(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_progress(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Progress, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(float64)
-	fc.Result = res
-	return ec.marshalNFloat2float64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_progress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Float does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_state(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_state(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.State, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_state(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_dlspeed(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_dlspeed(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Dlspeed, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int64)
-	fc.Result = res
-	return ec.marshalNLong2int64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_dlspeed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Long does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_upspeed(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_upspeed(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Upspeed, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int64)
-	fc.Result = res
-	return ec.marshalNLong2int64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_upspeed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Long does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_size(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_size(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Size, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int64)
-	fc.Result = res
-	return ec.marshalNLong2int64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_size(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Long does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_eta(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_eta(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Eta, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int64)
-	fc.Result = res
-	return ec.marshalNLong2int64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_eta(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Long does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_category(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_category(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Category, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_category(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_tags(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_tags(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Tags, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_tags(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _QBTorrent_addedOn(ctx context.Context, field graphql.CollectedField, obj *model.QBTorrent) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_QBTorrent_addedOn(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.AddedOn, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(int64)
-	fc.Result = res
-	return ec.marshalNLong2int64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_QBTorrent_addedOn(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "QBTorrent",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Long does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _QBittorrentSettings_configured(ctx context.Context, field graphql.CollectedField, obj *model.QBittorrentSettings) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_QBittorrentSettings_configured(ctx, field)
 	if err != nil {
@@ -52433,78 +51304,6 @@ func (ec *executionContext) fieldContext_Query_settingsStatus(_ context.Context,
 	return fc, nil
 }
 
-func (ec *executionContext) _Query_stashJob(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Query_stashJob(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Query().StashJob(rctx, fc.Args["id"].(string))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*model.StashJob)
-	fc.Result = res
-	return ec.marshalOStashJob2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashJob(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Query_stashJob(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_StashJob_id(ctx, field)
-			case "status":
-				return ec.fieldContext_StashJob_status(ctx, field)
-			case "description":
-				return ec.fieldContext_StashJob_description(ctx, field)
-			case "progress":
-				return ec.fieldContext_StashJob_progress(ctx, field)
-			case "startTime":
-				return ec.fieldContext_StashJob_startTime(ctx, field)
-			case "endTime":
-				return ec.fieldContext_StashJob_endTime(ctx, field)
-			case "addTime":
-				return ec.fieldContext_StashJob_addTime(ctx, field)
-			case "error":
-				return ec.fieldContext_StashJob_error(ctx, field)
-			case "subTasks":
-				return ec.fieldContext_StashJob_subTasks(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type StashJob", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Query_stashJob_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Query_dashboardStats(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Query_dashboardStats(ctx, field)
 	if err != nil {
@@ -53379,85 +52178,6 @@ func (ec *executionContext) fieldContext_Query_subscriptionCheckHistory(_ contex
 	return fc, nil
 }
 
-func (ec *executionContext) _Query_qbittorrentTorrents(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Query_qbittorrentTorrents(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Query().QbittorrentTorrents(rctx, fc.Args["limit"].(*int))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]*model.QBTorrent)
-	fc.Result = res
-	return ec.marshalNQBTorrent2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQBTorrentᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Query_qbittorrentTorrents(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "hash":
-				return ec.fieldContext_QBTorrent_hash(ctx, field)
-			case "name":
-				return ec.fieldContext_QBTorrent_name(ctx, field)
-			case "progress":
-				return ec.fieldContext_QBTorrent_progress(ctx, field)
-			case "state":
-				return ec.fieldContext_QBTorrent_state(ctx, field)
-			case "dlspeed":
-				return ec.fieldContext_QBTorrent_dlspeed(ctx, field)
-			case "upspeed":
-				return ec.fieldContext_QBTorrent_upspeed(ctx, field)
-			case "size":
-				return ec.fieldContext_QBTorrent_size(ctx, field)
-			case "eta":
-				return ec.fieldContext_QBTorrent_eta(ctx, field)
-			case "category":
-				return ec.fieldContext_QBTorrent_category(ctx, field)
-			case "tags":
-				return ec.fieldContext_QBTorrent_tags(ctx, field)
-			case "addedOn":
-				return ec.fieldContext_QBTorrent_addedOn(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type QBTorrent", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Query_qbittorrentTorrents_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _Query_task(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Query_task(ctx, field)
 	if err != nil {
@@ -53947,113 +52667,6 @@ func (ec *executionContext) fieldContext_Query_taskPage(ctx context.Context, fie
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_taskPage_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Query_taskSummaries(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_Query_taskSummaries(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Query().TaskSummaries(rctx, fc.Args["ids"].([]string))
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.([]*model.TaskSummary)
-	fc.Result = res
-	return ec.marshalNTaskSummary2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTaskSummaryᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_Query_taskSummaries(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Query",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_TaskSummary_id(ctx, field)
-			case "version":
-				return ec.fieldContext_TaskSummary_version(ctx, field)
-			case "revision":
-				return ec.fieldContext_TaskSummary_revision(ctx, field)
-			case "source":
-				return ec.fieldContext_TaskSummary_source(ctx, field)
-			case "code":
-				return ec.fieldContext_TaskSummary_code(ctx, field)
-			case "stage":
-				return ec.fieldContext_TaskSummary_stage(ctx, field)
-			case "stageStatus":
-				return ec.fieldContext_TaskSummary_stageStatus(ctx, field)
-			case "stageLabel":
-				return ec.fieldContext_TaskSummary_stageLabel(ctx, field)
-			case "stageStatusLabel":
-				return ec.fieldContext_TaskSummary_stageStatusLabel(ctx, field)
-			case "stageErrorCode":
-				return ec.fieldContext_TaskSummary_stageErrorCode(ctx, field)
-			case "stageErrorMessage":
-				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
-			case "torrentName":
-				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
-			case "releaseDate":
-				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
-			case "progress":
-				return ec.fieldContext_TaskSummary_progress(ctx, field)
-			case "qbittorrentState":
-				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
-			case "stashSceneId":
-				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
-			case "stashIngestPhase":
-				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
-			case "sourcingNextCheckAt":
-				return ec.fieldContext_TaskSummary_sourcingNextCheckAt(ctx, field)
-			case "sourcingLastCheckedAt":
-				return ec.fieldContext_TaskSummary_sourcingLastCheckedAt(ctx, field)
-			case "sourcingCompletedAt":
-				return ec.fieldContext_TaskSummary_sourcingCompletedAt(ctx, field)
-			case "downloadCompletedAt":
-				return ec.fieldContext_TaskSummary_downloadCompletedAt(ctx, field)
-			case "ingestCompletedAt":
-				return ec.fieldContext_TaskSummary_ingestCompletedAt(ctx, field)
-			case "lastProgressAt":
-				return ec.fieldContext_TaskSummary_lastProgressAt(ctx, field)
-			case "createdAt":
-				return ec.fieldContext_TaskSummary_createdAt(ctx, field)
-			case "updatedAt":
-				return ec.fieldContext_TaskSummary_updatedAt(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type TaskSummary", field.Name)
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Query_taskSummaries_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -60789,387 +59402,6 @@ func (ec *executionContext) _StashBoxStatus_stashBoxesLoadError(ctx context.Cont
 func (ec *executionContext) fieldContext_StashBoxStatus_stashBoxesLoadError(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "StashBoxStatus",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_id(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_id(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.ID, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNID2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ID does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_status(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_status(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Status, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_description(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_description(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Description, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_progress(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_progress(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Progress, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*float64)
-	fc.Result = res
-	return ec.marshalOFloat2ᚖfloat64(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_progress(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type Float does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_startTime(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_startTime(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.StartTime, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_startTime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_endTime(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_endTime(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.EndTime, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_endTime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_addTime(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_addTime(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.AddTime, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return graphql.Null
-	}
-	res := resTmp.(string)
-	fc.Result = res
-	return ec.marshalNString2string(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_addTime(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_error(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_error(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.Error, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.(*string)
-	fc.Result = res
-	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_error(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type String does not have child fields")
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _StashJob_subTasks(ctx context.Context, field graphql.CollectedField, obj *model.StashJob) (ret graphql.Marshaler) {
-	fc, err := ec.fieldContext_StashJob_subTasks(ctx, field)
-	if err != nil {
-		return graphql.Null
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = graphql.Null
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return obj.SubTasks, nil
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return graphql.Null
-	}
-	if resTmp == nil {
-		return graphql.Null
-	}
-	res := resTmp.([]string)
-	fc.Result = res
-	return ec.marshalOString2ᚕstringᚄ(ctx, field.Selections, res)
-}
-
-func (ec *executionContext) fieldContext_StashJob_subTasks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "StashJob",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -84790,40 +83022,6 @@ func (ec *executionContext) unmarshalInputQBConnectionPatchInput(ctx context.Con
 	return it, nil
 }
 
-func (ec *executionContext) unmarshalInputQueueDiscoveredSceneInput(ctx context.Context, obj any) (model.QueueDiscoveredSceneInput, error) {
-	var it model.QueueDiscoveredSceneInput
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"sceneId", "stashBoxEndpoint"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "sceneId":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("sceneId"))
-			data, err := ec.unmarshalNID2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.SceneID = data
-		case "stashBoxEndpoint":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("stashBoxEndpoint"))
-			data, err := ec.unmarshalNString2string(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.StashBoxEndpoint = data
-		}
-	}
-
-	return it, nil
-}
-
 func (ec *executionContext) unmarshalInputQueuePerformerScenesInput(ctx context.Context, obj any) (model.QueuePerformerScenesInput, error) {
 	var it model.QueuePerformerScenesInput
 	asMap := map[string]any{}
@@ -85624,89 +83822,6 @@ func (ec *executionContext) unmarshalInputStashConnectionPatchInput(ctx context.
 				return it, err
 			}
 			it.APIKey = data
-		}
-	}
-
-	return it, nil
-}
-
-func (ec *executionContext) unmarshalInputStashMetadataScanInput(ctx context.Context, obj any) (model.StashMetadataScanInput, error) {
-	var it model.StashMetadataScanInput
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"paths", "rescan", "scanGenerateCovers", "scanGeneratePreviews", "scanGenerateImagePreviews", "scanGenerateSprites", "scanGeneratePhashes", "scanGenerateThumbnails", "scanGenerateClipPreviews"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "paths":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("paths"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Paths = data
-		case "rescan":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("rescan"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Rescan = data
-		case "scanGenerateCovers":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGenerateCovers"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGenerateCovers = data
-		case "scanGeneratePreviews":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGeneratePreviews"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGeneratePreviews = data
-		case "scanGenerateImagePreviews":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGenerateImagePreviews"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGenerateImagePreviews = data
-		case "scanGenerateSprites":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGenerateSprites"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGenerateSprites = data
-		case "scanGeneratePhashes":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGeneratePhashes"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGeneratePhashes = data
-		case "scanGenerateThumbnails":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGenerateThumbnails"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGenerateThumbnails = data
-		case "scanGenerateClipPreviews":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("scanGenerateClipPreviews"))
-			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ScanGenerateClipPreviews = data
 		}
 	}
 
@@ -91825,13 +89940,6 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "queueDiscoveredScene":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_queueDiscoveredScene(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
 		case "testServiceConnection":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_testServiceConnection(ctx, field)
@@ -91919,13 +90027,6 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 		case "clearStashBoxDataCache":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Mutation_clearStashBoxDataCache(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "stashMetadataScan":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_stashMetadataScan(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -92790,95 +90891,6 @@ func (ec *executionContext) _PreparedTorrentDownload(ctx context.Context, sel as
 	return out
 }
 
-var qBTorrentImplementors = []string{"QBTorrent"}
-
-func (ec *executionContext) _QBTorrent(ctx context.Context, sel ast.SelectionSet, obj *model.QBTorrent) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, qBTorrentImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("QBTorrent")
-		case "hash":
-			out.Values[i] = ec._QBTorrent_hash(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "name":
-			out.Values[i] = ec._QBTorrent_name(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "progress":
-			out.Values[i] = ec._QBTorrent_progress(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "state":
-			out.Values[i] = ec._QBTorrent_state(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "dlspeed":
-			out.Values[i] = ec._QBTorrent_dlspeed(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "upspeed":
-			out.Values[i] = ec._QBTorrent_upspeed(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "size":
-			out.Values[i] = ec._QBTorrent_size(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "eta":
-			out.Values[i] = ec._QBTorrent_eta(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "category":
-			out.Values[i] = ec._QBTorrent_category(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "tags":
-			out.Values[i] = ec._QBTorrent_tags(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "addedOn":
-			out.Values[i] = ec._QBTorrent_addedOn(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
 var qBittorrentSettingsImplementors = []string{"QBittorrentSettings"}
 
 func (ec *executionContext) _QBittorrentSettings(ctx context.Context, sel ast.SelectionSet, obj *model.QBittorrentSettings) graphql.Marshaler {
@@ -93688,25 +91700,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "stashJob":
-			field := field
-
-			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_stashJob(ctx, field)
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "dashboardStats":
 			field := field
 
@@ -93968,28 +91961,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "qbittorrentTorrents":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_qbittorrentTorrents(ctx, field)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "task":
 			field := field
 
@@ -94085,28 +92056,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_taskPage(ctx, field)
-				if res == graphql.Null {
-					atomic.AddUint32(&fs.Invalids, 1)
-				}
-				return res
-			}
-
-			rrm := func(ctx context.Context) graphql.Marshaler {
-				return ec.OperationContext.RootResolverMiddleware(ctx,
-					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
-			}
-
-			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
-		case "taskSummaries":
-			field := field
-
-			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
-				defer func() {
-					if r := recover(); r != nil {
-						ec.Error(ctx, ec.Recover(ctx, r))
-					}
-				}()
-				res = ec._Query_taskSummaries(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -95705,70 +93654,6 @@ func (ec *executionContext) _StashBoxStatus(ctx context.Context, sel ast.Selecti
 			}
 		case "stashBoxesLoadError":
 			out.Values[i] = ec._StashBoxStatus_stashBoxesLoadError(ctx, field, obj)
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
-
-	for label, dfs := range deferred {
-		ec.processDeferredGroup(graphql.DeferredGroup{
-			Label:    label,
-			Path:     graphql.GetPath(ctx),
-			FieldSet: dfs,
-			Context:  ctx,
-		})
-	}
-
-	return out
-}
-
-var stashJobImplementors = []string{"StashJob"}
-
-func (ec *executionContext) _StashJob(ctx context.Context, sel ast.SelectionSet, obj *model.StashJob) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, stashJobImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := make(map[string]*graphql.FieldSet)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("StashJob")
-		case "id":
-			out.Values[i] = ec._StashJob_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "status":
-			out.Values[i] = ec._StashJob_status(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "description":
-			out.Values[i] = ec._StashJob_description(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "progress":
-			out.Values[i] = ec._StashJob_progress(ctx, field, obj)
-		case "startTime":
-			out.Values[i] = ec._StashJob_startTime(ctx, field, obj)
-		case "endTime":
-			out.Values[i] = ec._StashJob_endTime(ctx, field, obj)
-		case "addTime":
-			out.Values[i] = ec._StashJob_addTime(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "error":
-			out.Values[i] = ec._StashJob_error(ctx, field, obj)
-		case "subTasks":
-			out.Values[i] = ec._StashJob_subTasks(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -101816,60 +99701,6 @@ func (ec *executionContext) unmarshalNProcessReleaseReviewsInput2githubᚗcomᚋ
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNQBTorrent2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQBTorrentᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.QBTorrent) graphql.Marshaler {
-	ret := make(graphql.Array, len(v))
-	var wg sync.WaitGroup
-	isLen1 := len(v) == 1
-	if !isLen1 {
-		wg.Add(len(v))
-	}
-	for i := range v {
-		i := i
-		fc := &graphql.FieldContext{
-			Index:  &i,
-			Result: &v[i],
-		}
-		ctx := graphql.WithFieldContext(ctx, fc)
-		f := func(i int) {
-			defer func() {
-				if r := recover(); r != nil {
-					ec.Error(ctx, ec.Recover(ctx, r))
-					ret = nil
-				}
-			}()
-			if !isLen1 {
-				defer wg.Done()
-			}
-			ret[i] = ec.marshalNQBTorrent2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQBTorrent(ctx, sel, v[i])
-		}
-		if isLen1 {
-			f(i)
-		} else {
-			go f(i)
-		}
-
-	}
-	wg.Wait()
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
-func (ec *executionContext) marshalNQBTorrent2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQBTorrent(ctx context.Context, sel ast.SelectionSet, v *model.QBTorrent) graphql.Marshaler {
-	if v == nil {
-		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
-			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
-		}
-		return graphql.Null
-	}
-	return ec._QBTorrent(ctx, sel, v)
-}
-
 func (ec *executionContext) marshalNQBittorrentSettings2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQBittorrentSettings(ctx context.Context, sel ast.SelectionSet, v *model.QBittorrentSettings) graphql.Marshaler {
 	if v == nil {
 		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
@@ -101888,11 +99719,6 @@ func (ec *executionContext) marshalNQBittorrentStats2ᚖgithubᚗcomᚋleothevan
 		return graphql.Null
 	}
 	return ec._QBittorrentStats(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNQueueDiscoveredSceneInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQueueDiscoveredSceneInput(ctx context.Context, v any) (model.QueueDiscoveredSceneInput, error) {
-	res, err := ec.unmarshalInputQueueDiscoveredSceneInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNQueuePerformerSceneResult2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐQueuePerformerSceneResultᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.QueuePerformerSceneResult) graphql.Marshaler {
@@ -102941,11 +100767,6 @@ func (ec *executionContext) marshalNStashLibrary2ᚖgithubᚗcomᚋleothevan2444
 		return graphql.Null
 	}
 	return ec._StashLibrary(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNStashMetadataScanInput2githubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashMetadataScanInput(ctx context.Context, v any) (model.StashMetadataScanInput, error) {
-	res, err := ec.unmarshalInputStashMetadataScanInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNStashPerformer2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashPerformerᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.StashPerformer) graphql.Marshaler {
@@ -105547,13 +103368,6 @@ func (ec *executionContext) unmarshalOStashConnectionPatchInput2ᚖgithubᚗcom�
 	}
 	res, err := ec.unmarshalInputStashConnectionPatchInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalOStashJob2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashJob(ctx context.Context, sel ast.SelectionSet, v *model.StashJob) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	return ec._StashJob(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOStashPatchInput2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐStashPatchInput(ctx context.Context, v any) (*model.StashPatchInput, error) {

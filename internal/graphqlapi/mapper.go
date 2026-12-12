@@ -4,9 +4,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
-	"github.com/leothevan2444/moji/internal/stashsync"
 	"github.com/leothevan2444/moji/internal/taskruntime"
-	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 func taskEventToModel(event *taskruntime.TaskEvent, includeTask ...bool) *model.TaskEvent {
@@ -37,22 +35,6 @@ func taskEventToModel(event *taskruntime.TaskEvent, includeTask ...bool) *model.
 		result.DashboardStats = nil
 	}
 	return result
-}
-
-func qbTorrentToModel(torrent qbittorrent.Torrent) *model.QBTorrent {
-	return &model.QBTorrent{
-		Hash:     torrent.Hash,
-		Name:     torrent.Name,
-		Progress: torrent.Progress,
-		State:    string(torrent.State),
-		Dlspeed:  torrent.DLSpeed,
-		Upspeed:  torrent.UPSpeed,
-		Size:     torrent.Size,
-		Eta:      torrent.ETA,
-		Category: torrent.Category,
-		Tags:     torrent.Tags,
-		AddedOn:  torrent.AddedOn,
-	}
 }
 
 func taskToModel(task *taskruntime.Task) *model.Task {
@@ -149,24 +131,6 @@ func candidateToModel(candidate taskruntime.Candidate) *model.DownloadCandidate 
 		Size:      candidate.Size,
 		Seeders:   candidate.Seeders,
 		Peers:     candidate.Peers,
-	}
-}
-
-func stashJobToModel(job *stashsync.Job) *model.StashJob {
-	if job == nil {
-		return nil
-	}
-
-	return &model.StashJob{
-		ID:          job.ID,
-		Status:      job.Status,
-		Description: job.Description,
-		Progress:    job.Progress,
-		StartTime:   formatOptionalTime(job.StartTime),
-		EndTime:     formatOptionalTime(job.EndTime),
-		AddTime:     formatTime(job.AddTime),
-		Error:       job.Error,
-		SubTasks:    job.SubTasks,
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 	"syscall"
 
 	"github.com/leothevan2444/moji/internal/config"
-	"github.com/leothevan2444/moji/internal/datamigration"
 	"github.com/leothevan2444/moji/internal/storage"
 )
 
@@ -25,14 +24,11 @@ func main() {
 }
 func run() error {
 	if len(os.Args) < 2 {
-		return fmt.Errorf("usage: moji-storage prepare|backup|verify-backup|restore|status|activate|repair-derived|compact [flags]")
+		return fmt.Errorf("usage: moji-storage backup|verify-backup|restore|status|activate|repair-derived|compact [flags]")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	flags := flag.NewFlagSet(os.Args[1], flag.ContinueOnError)
-	source := flags.String("source", "", "standalone consistent legacy core backup")
-	cache := flags.String("cache", "", "standalone consistent legacy cache backup")
-	destination := flags.String("destination", "", "new generation directory directly beneath the data root (must not exist)")
 	manifest := flags.String("manifest", "", "backup manifest path")
 	protectBackup := flags.Bool("protect", false, "retain this backup until explicitly removed")
 	backupReason := flags.String("reason", "manual", "reason recorded in the backup manifest")
@@ -72,15 +68,6 @@ func run() error {
 			return err
 		}
 		result = struct{ Role, PreviousRawBackup string }{*role, preserved}
-	case "prepare":
-		if *source == "" || *destination == "" {
-			return fmt.Errorf("prepare requires -source and -destination")
-		}
-		prepared, err := datamigration.Prepare(ctx, *source, *cache, *destination)
-		if err != nil {
-			return err
-		}
-		result = prepared
 	case "verify-backup":
 		if *manifest == "" {
 			return fmt.Errorf("verify-backup requires -manifest")

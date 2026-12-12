@@ -1140,8 +1140,6 @@ export type Mutation = {
   processReleaseReviews: ReleaseReviewPayload;
   /** Advance selected tasks through transfer and Stash ingest */
   processTaskIngest: TaskBatchPayload;
-  /** Queue a discovered StashBox scene into the standard download workflow */
-  queueDiscoveredScene: Task;
   /** Queue selected performer scenes into the standard Moji download workflow */
   queuePerformerScenes: QueuePerformerScenesPayload;
   refreshDownloader: Scalars['Boolean']['output'];
@@ -1183,8 +1181,6 @@ export type Mutation = {
   /** Start a background check. Omit ids to check all subscriptions. Duplicate active checks return the existing run. */
   startSubscriptionCheck: SubscriptionCheckRun;
   startTorrentSearch: TorrentSearch;
-  /** Start a Stash metadata scan */
-  stashMetadataScan: Scalars['ID']['output'];
   /** Mark a Stash performer as subscribed by Moji */
   subscribePerformer: SubscribedPerformer;
   /** Subscribe selected Stash performers */
@@ -1333,11 +1329,6 @@ export type MutationProcessTaskIngestArgs = {
 };
 
 
-export type MutationQueueDiscoveredSceneArgs = {
-  input: QueueDiscoveredSceneInput;
-};
-
-
 export type MutationQueuePerformerScenesArgs = {
   input: QueuePerformerScenesInput;
 };
@@ -1449,11 +1440,6 @@ export type MutationStartSubscriptionCheckArgs = {
 
 export type MutationStartTorrentSearchArgs = {
   input: StartTorrentSearchInput;
-};
-
-
-export type MutationStashMetadataScanArgs = {
-  input: StashMetadataScanInput;
 };
 
 
@@ -1771,21 +1757,6 @@ export type QbConnectionPatchInput = {
   username?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type QbTorrent = {
-  __typename?: 'QBTorrent';
-  addedOn: Scalars['Long']['output'];
-  category: Scalars['String']['output'];
-  dlspeed: Scalars['Long']['output'];
-  eta: Scalars['Long']['output'];
-  hash: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  progress: Scalars['Float']['output'];
-  size: Scalars['Long']['output'];
-  state: Scalars['String']['output'];
-  tags: Scalars['String']['output'];
-  upspeed: Scalars['Long']['output'];
-};
-
 export type QBittorrentSettings = {
   __typename?: 'QBittorrentSettings';
   category: Scalars['String']['output'];
@@ -1856,16 +1827,12 @@ export type Query = {
   performerSubscriptionStates: Array<PerformerSubscriptionState>;
   /** Load the actor list and subscription state from one Stash snapshot */
   performerWorkspace: PerformerWorkspaceSnapshot;
-  /** List torrents from qBittorrent */
-  qbittorrentTorrents: Array<QbTorrent>;
   releaseReviews: ReleaseReviewConnection;
   releaseWorkSummary: ReleaseWorkSummary;
   /** Get editable configuration for the Settings surface */
   settings: Settings;
   /** Get runtime state for the Settings surface */
   settingsStatus: SettingsStatus;
-  /** Get a Stash background job by id */
-  stashJob?: Maybe<StashJob>;
   /** Fetch Stash performer detail with Moji / StashBox context */
   stashPerformerDetail: StashPerformerDetail;
   /** Fetch basic performer information from Stash without external metadata requests */
@@ -1892,7 +1859,6 @@ export type Query = {
   taskPage: TaskPage;
   /** Read current Stash information for the scenes linked to a task. */
   taskStashScenes: Array<TaskStashScene>;
-  taskSummaries: Array<TaskSummary>;
   /** List Moji download tasks, newest first */
   tasks: Array<Task>;
   torrentPieces: TorrentPieceMap;
@@ -1975,18 +1941,8 @@ export type QueryPerformerWorkspaceArgs = {
 };
 
 
-export type QueryQbittorrentTorrentsArgs = {
-  limit?: InputMaybe<Scalars['Int']['input']>;
-};
-
-
 export type QueryReleaseReviewsArgs = {
   input: ReleaseReviewQueryInput;
-};
-
-
-export type QueryStashJobArgs = {
-  id: Scalars['ID']['input'];
 };
 
 
@@ -2054,11 +2010,6 @@ export type QueryTaskStashScenesArgs = {
 };
 
 
-export type QueryTaskSummariesArgs = {
-  ids: Array<Scalars['ID']['input']>;
-};
-
-
 export type QueryTorrentPiecesArgs = {
   hash: Scalars['String']['input'];
 };
@@ -2082,11 +2033,6 @@ export type QueryTrendingScenesArgs = {
 
 export type QueryUpcomingReleasesArgs = {
   input: UpcomingReleaseQueryInput;
-};
-
-export type QueueDiscoveredSceneInput = {
-  sceneId: Scalars['ID']['input'];
-  stashBoxEndpoint: Scalars['String']['input'];
 };
 
 export type QueuePerformerSceneResult = {
@@ -2526,34 +2472,9 @@ export type StashConnectionPatchInput = {
   url?: InputMaybe<Scalars['String']['input']>;
 };
 
-export type StashJob = {
-  __typename?: 'StashJob';
-  addTime: Scalars['String']['output'];
-  description: Scalars['String']['output'];
-  endTime?: Maybe<Scalars['String']['output']>;
-  error?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  progress?: Maybe<Scalars['Float']['output']>;
-  startTime?: Maybe<Scalars['String']['output']>;
-  status: Scalars['String']['output'];
-  subTasks?: Maybe<Array<Scalars['String']['output']>>;
-};
-
 export type StashLibrary = {
   __typename?: 'StashLibrary';
   path: Scalars['String']['output'];
-};
-
-export type StashMetadataScanInput = {
-  paths?: InputMaybe<Array<Scalars['String']['input']>>;
-  rescan?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGenerateClipPreviews?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGenerateCovers?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGenerateImagePreviews?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGeneratePhashes?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGeneratePreviews?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGenerateSprites?: InputMaybe<Scalars['Boolean']['input']>;
-  scanGenerateThumbnails?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type StashPatchInput = {

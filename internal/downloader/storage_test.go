@@ -271,24 +271,3 @@ func TestCleanupPolicyTableRemovedWithoutImportingConfiguration(t *testing.T) {
 		t.Fatal("saved YAML setting not observed", p, err)
 	}
 }
-
-func TestOfflineLegacySnapshotImportKeepsRemovalProvenanceAndConflict(t *testing.T) {
-	ctx := context.Background()
-	m, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer m.Close()
-	raw := `{"Torrents":[{"Hash":"` + testHash + `","TaskIDs":["one","two"],"TaskCodes":["ONE","TWO"],"AllCompleted":true,"CanDeleteFiles":true,"RemovalReason":"POLICY"}]}`
-	if err = ImportLegacyState(ctx, m, map[string]string{"snapshot": raw}); err != nil {
-		t.Fatal(err)
-	}
-	s := &Service{manager: m}
-	var snap Snapshot
-	if err = s.readManaged(ctx, "snapshot", &snap); err != nil {
-		t.Fatal(err)
-	}
-	if len(snap.Torrents) != 1 || snap.Torrents[0].RemovalReason != "POLICY" || !snap.Torrents[0].AssociationConflict || snap.Torrents[0].TaskID != "" || snap.Torrents[0].CanDeleteFiles {
-		t.Fatalf("legacy provenance or conflict lost: %+v", snap)
-	}
-}

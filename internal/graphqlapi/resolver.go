@@ -313,7 +313,6 @@ type PerformerService interface {
 
 type DiscoveryService interface {
 	Search(ctx context.Context, query string, limit int, sortBy discovery.Sort) (discovery.Page, error)
-	Queue(ctx context.Context, sceneID string, stashBoxEndpoint string) (*taskruntime.Task, error)
 }
 
 type SubscriptionCheckService interface {

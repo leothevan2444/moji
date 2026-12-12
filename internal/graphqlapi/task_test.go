@@ -491,32 +491,6 @@ func TestTriggerStashScansRequiresStash(t *testing.T) {
 	}
 }
 
-func TestStashMetadataScanRequiresStash(t *testing.T) {
-	resolver := NewResolver(nil, nil, nil, "test-version")
-
-	resp := executeGraphQL(t, resolver, `mutation {
-		stashMetadataScan(input: { paths: ["/library"] })
-	}`)
-	if len(resp.Errors) == 0 {
-		t.Fatal("expected stash configuration error")
-	}
-	if got := resp.Errors[0].Message; got != "stash client is not configured" {
-		t.Fatalf("unexpected error: %q", got)
-	}
-}
-
-func TestStashJobRequiresStash(t *testing.T) {
-	resolver := NewResolver(nil, nil, nil, "test-version")
-
-	resp := executeGraphQL(t, resolver, `{ stashJob(id: "job-1") { id } }`)
-	if len(resp.Errors) == 0 {
-		t.Fatal("expected stash configuration error")
-	}
-	if got := resp.Errors[0].Message; got != "stash client is not configured" {
-		t.Fatalf("unexpected error: %q", got)
-	}
-}
-
 func TestSettingsQueryReturnsRuntimeSnapshot(t *testing.T) {
 	resolver := NewResolver(nil, nil, nil, "test-version")
 	resolver.RuntimeSettings = &SettingsSnapshot{

@@ -11,7 +11,6 @@ import (
 	"github.com/leothevan2444/moji/internal/graphqlapi/generated"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	"github.com/leothevan2444/moji/internal/taskruntime"
-	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 // SyncTaskProgress is the resolver for the syncTaskProgress field.
@@ -234,29 +233,6 @@ func (r *mutationResolver) DeleteTasks(ctx context.Context, ids []string, delete
 		return nil, err
 	}
 	return taskBatchPayloadToModel(payload), nil
-}
-
-// QbittorrentTorrents is the resolver for the qbittorrentTorrents field.
-func (r *queryResolver) QbittorrentTorrents(ctx context.Context, limit *int) ([]*model.QBTorrent, error) {
-	if r.Torrent == nil {
-		return nil, errors.New("qBittorrent client is not configured")
-	}
-
-	var options *qbittorrent.TorrentListOptions
-	if limit != nil {
-		options = &qbittorrent.TorrentListOptions{Limit: limit}
-	}
-
-	torrents, err := r.Torrent.GetTorrentList(ctx, options)
-	if err != nil {
-		return nil, err
-	}
-
-	out := make([]*model.QBTorrent, 0, len(torrents))
-	for _, torrent := range torrents {
-		out = append(out, qbTorrentToModel(torrent))
-	}
-	return out, nil
 }
 
 // Task is the resolver for the task field.

@@ -23,7 +23,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 
 ## 生产 schema 与领域数据
 
-唯一生产注册表是 schema.go：当前 core 1–10、runtime 1–10、cache 1。`internal/subscription` 与 `internal/taskruntime` 的独立 `sqlite_schema.sql` 与独立 `NewSQLite*` 构造器已下线，测试与运行统一经由 `storage.Manager`；`internal/datamigration` 只读旧库导入与 `internal/stashboxcache` 独立缓存 schema 按各自契约保留。
+唯一生产注册表是 schema.go：当前 core 1–10、runtime 1–10、cache 1。`internal/subscription` 与 `internal/taskruntime` 的独立 `sqlite_schema.sql` 与独立 `NewSQLite*` 构造器已下线，测试与运行统一经由 `storage.Manager`；`internal/stashboxcache` 独立缓存 schema 按其缓存契约保留。
 
 | 数据 | 所有权与关键约束 |
 | --- | --- |
@@ -42,7 +42,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 
 schema_migrations 保存有序版本、名称与不可变 checksum。未知/未来版本、非法非空库或已应用内容变化拒绝启动，不 reset/drop。新增迁移更新注册、managed mapping 和升级/恢复测试；DDL/ledger 同事务，非空受支持升级前创建保护备份。
 
-开发期曾有部分历史 schema（如影片身份与活跃度）通过停机备份与显式人工转换迁移本地数据；这是历史例外，不构成后续跳过有序迁移的授权。旧 schema-16 的 prepare 导入不能替代后来影片关联要求；所有任务必须通过启动时有界身份验证。
+开发期曾有部分历史 schema（如影片身份与活跃度）通过停机备份与显式人工转换迁移本地数据；这是历史例外，不构成后续跳过有序迁移的授权。v1→v2 `moji-storage prepare` 离线迁移链路已退役；所有任务均须保留有效影片身份。
 
 ## 备份、恢复与资产
 

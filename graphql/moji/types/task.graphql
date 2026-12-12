@@ -1,7 +1,4 @@
 extend type Query {
-  "List torrents from qBittorrent"
-  qbittorrentTorrents(limit: Int): [QBTorrent!]!
-
   "Get a Moji download task by id"
   task(id: ID!): Task
 
@@ -49,24 +46,6 @@ type Mutation {
   "Delete selected tasks using the configured deletion policy"
   deleteTasks(ids: [ID!]!, deleteStashScene: Boolean! = false): TaskBatchPayload!
 }
-
-type QBTorrent {
-  hash: String!
-  name: String!
-  progress: Float!
-  state: String!
-  dlspeed: Long!
-  upspeed: Long!
-  size: Long!
-  eta: Long!
-  category: String!
-  tags: String!
-  addedOn: Long!
-}
-
-
-
-
 
 input ResolveBlockedSourcingTaskInput {
   "Provide exactly one URL or uploaded torrent file."

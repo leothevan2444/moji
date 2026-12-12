@@ -500,7 +500,3 @@ func nullableStringParam(value string) any {
 func nullableStringValue(value sql.NullString) string {
 	return storage.NullableStringValue(value)
 }
-
-// NewLegacyReader is used only by explicit migrations, with a mode=ro,
-// query_only connection. It does not initialize or alter the source schema.
-func NewLegacyReader(db *sqlx.DB) *SQLiteStore { return &SQLiteStore{db: db} }

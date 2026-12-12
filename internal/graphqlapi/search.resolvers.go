@@ -17,19 +17,6 @@ func (r *mutationResolver) RefreshTrendingScenes(ctx context.Context, input mode
 	return r.trendingScenes(ctx, input, true)
 }
 
-// QueueDiscoveredScene is the resolver for the queueDiscoveredScene field.
-func (r *mutationResolver) QueueDiscoveredScene(ctx context.Context, input model.QueueDiscoveredSceneInput) (*model.Task, error) {
-	if r.Discovery == nil {
-		return nil, errors.New("discovery service is not configured")
-	}
-	task, err := r.Discovery.Queue(ctx, input.SceneID, input.StashBoxEndpoint)
-	if task != nil {
-		r.synchronizeReleaseReviews(ctx)
-		return taskToModel(task), err
-	}
-	return nil, err
-}
-
 // DiscoverScenes is the resolver for the discoverScenes field.
 func (r *queryResolver) DiscoverScenes(ctx context.Context, input model.DiscoverScenesInput) (*model.DiscoverSceneConnection, error) {
 	if r.Discovery == nil {

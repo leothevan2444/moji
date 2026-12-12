@@ -1,6 +1,6 @@
 # 第三批技术债与中/高风险去重清单
 
-状态：待分批处理（未授权立即实施）；基线：`32bec7d`（2026-12-11）。本清单收录 2026-12-11 全仓审计中属于中/高风险或需要产品与兼容性确认的精简、接口下线和去重项；实施前需按具体条目评估影响并经用户确认。
+状态：已完成确认范围内全部分批执行（批次 3-A 至 3-E，其中 `C14b` 正式暂缓、`D8` 确认保留）；基线：`32bec7d`（2026-12-11）。本清单收录 2026-12-11 全仓审计中属于中/高风险或需要产品与兼容性确认的精简、接口下线和去重项；实施前均按具体条目评估影响并经用户确认。
 
 ## 1. 遗留存储与接口下线
 
@@ -17,15 +17,14 @@
 - **结果**：已将生产复用的 `sqliteTaskRow`、`taskSelectSQL`、`sqliteTaskParams`、`taskToSQLiteParams`、`translateTaskConstraintError` 与时间/可空字符串辅助函数拆出至 [task_row.go](../../internal/taskruntime/task_row.go)；移除 `SQLiteTaskStore` 及其独立建表与测试专属升级/轮询测试（保留 `ReadLegacyTasks`、`subscription.NewLegacyReader` 与 `LoadCheckRuns` 只读兼容路径供 `datamigration` 使用）；将 `internal/subscription`、`internal/taskruntime` 与 `internal/graphqlapi/home_test.go` 的测试统一迁至 `storage.Manager` 夹具（保留业务不变量测试并清理 `internal/storage/sqlite_helpers.go` 未再使用的 `ColumnExists`）。
 
 ### F10 · 评估并清理服务端 GraphQL 遗留端点
+- **状态**：已完成（批次 3-E）
 - **风险**：中–高
-- **现状**：`web/src/` 无调用的端点包括 [settings.graphql](../../graphql/moji/types/settings.graphql) 中 8 个旧设置 mutation（`updateAutomationSettings`、`updateIngestSettings`、`updateJackettSettings`、`updateQBittorrentSettings`、`updateSettingsSection`、`updateStashBoxCacheSettings`、`updateStashSettings`、`updateSystemSettings`，部分在 [docs/settings.md](../../docs/settings.md) 作为兼容契约保留且被 Go 测试调用），以及 `queueDiscoveredScene`、`refreshTrendingScenes`、`stashMetadataScan`、`qbittorrentTorrents`、`stashJob`、`taskSummaries`。
-- **关键边界**：`performerSubscriptionStates` 为提交 `eb7cb1f` 新增的 Companion 外部集成接口，**不可删除**。
-- **处理方向**：先确认对外 GraphQL 兼容性策略，再决定逐批废弃或迁移测试调用。
+- **结果**：按确认的兼容性策略保留 [settings.graphql](../../graphql/moji/types/settings.graphql) 中 8 个设置 mutation（`updateAutomationSettings`、`updateIngestSettings`、`updateJackettSettings`、`updateQBittorrentSettings`、`updateSettingsSection`、`updateStashBoxCacheSettings`、`updateStashSettings`、`updateSystemSettings`）、Companion 接口 `Query.performerSubscriptionStates` 以及显式刷新入口 `Mutation.refreshTrendingScenes`；已下线 5 个无契约且无前端引用的端点（`Mutation.queueDiscoveredScene`、`Mutation.stashMetadataScan`、`Query.stashJob`、`Query.qbittorrentTorrents`、`Query.taskSummaries`）及其 Schema 类型（`graphql/moji/types/stash.graphql`、`QueueDiscoveredSceneInput`、`QBTorrent`）、Resolver 映射、视觉测试夹具占用与对应测试，并重新生成服务端 `internal/graphqlapi/` 与前端 `web/src/graphql/generated/`。
 
-### F11 · 决定是否退役离线 v1→v2 数据库迁移链路
+### F11 · 退役离线 v1→v2 数据库迁移链路
+- **状态**：已完成（批次 3-E）
 - **风险**：高
-- **现状**：[internal/datamigration](../../internal/datamigration)、[legacy_import.go](../../internal/taskruntime/legacy_import.go) 与 `subscription.NewLegacyReader` 仅服务于 `cmd/moji-storage prepare` 的一次性 v1→v2 离线迁移。
-- **处理方向**：确认所有存量实例均已完成 v2 升级、不再需要从 v1 直接升级后，再整体退役。
+- **结果**：已确认无需 v1→v2 离线迁移链路后整体退役：移除 [moji-storage](../../cmd/moji-storage/main.go) 的 `prepare` 子命令、整个 `internal/datamigration/` 包、`internal/taskruntime/legacy_import.go`、`task_row.go` 中的 `taskSelectSQL`、`subscription.NewLegacyReader`、`check_store.go`/`release_review_store.go` 中的旧只读分支以及 `downloader.ImportLegacyState` 与对应测试，同步更新 [database-operations.md](../../docs/database-operations.md) 与存储架构文档。
 
 ## 2. 后端 Go 并发与领域去重
 
