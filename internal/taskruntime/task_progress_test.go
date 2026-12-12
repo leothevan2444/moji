@@ -2,7 +2,6 @@ package taskruntime
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -10,24 +9,25 @@ import (
 )
 
 func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
-	for _, kind := range []string{"memory", "sqlite"} {
+	for _, kind := range []string{"memory", "relational"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
-			var store interface {
-				Create(context.Context, *Task) error
-				Update(context.Context, *Task) error
-				Find(context.Context, string) (*Task, error)
-			}
+			var (
+				store interface {
+					Create(context.Context, *Task) error
+					Update(context.Context, *Task) error
+					Find(context.Context, string) (*Task, error)
+				}
+				storageDir string
+				closeStore func()
+			)
 			switch kind {
 			case "memory":
 				store = NewMemoryTaskStore()
-			case "sqlite":
-				s, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "tasks.db"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer s.db.Close()
-				store = s
+			case "relational":
+				storageDir = t.TempDir()
+				s, _, c := openRelationalStore(t, storageDir)
+				store, closeStore = s, c
 			}
 			clock := time.Date(2026, 10, 19, 1, 0, 0, 0, time.UTC)
 			task := &Task{ID: "progress", Stage: TaskStageDownloading, StageStatus: TaskStageStatusRunning, CreatedAt: clock, UpdatedAt: clock}
@@ -41,27 +41,29 @@ func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
 				name    string
 				mutate  func(*Task)
 				changed bool
+				updates bool
 			}{
-				{"unchanged download poll", func(*Task) {}, false},
-				{"download progress", func(x *Task) { x.Progress = .2 }, true},
-				{"downloader state", func(x *Task) { x.QBittorrentState = "stalledDL" }, true},
-				{"unchanged stalled poll", func(*Task) {}, false},
-				{"stage", func(x *Task) { setTaskStage(x, TaskStageScanning, TaskStageStatusRunning) }, true},
-				{"normalize initial scan", func(x *Task) { x.StashIngestPhase = StashIngestScan }, false},
-				{"ingest phase", func(x *Task) { x.StashIngestPhase = StashIngestGenerate }, true},
-				{"unchanged job poll", func(*Task) {}, false},
+				{"unchanged download poll", func(*Task) {}, false, false},
+				{"download progress", func(x *Task) { x.Progress = .2 }, true, true},
+				{"downloader state", func(x *Task) { x.QBittorrentState = "stalledDL" }, true, true},
+				{"unchanged stalled poll", func(*Task) {}, false, false},
+				{"stage", func(x *Task) { setTaskStage(x, TaskStageScanning, TaskStageStatusRunning) }, true, true},
+				{"normalize initial scan", func(x *Task) { x.StashIngestPhase = StashIngestScan }, false, true},
+				{"ingest phase", func(x *Task) { x.StashIngestPhase = StashIngestGenerate }, true, true},
+				{"unchanged job poll", func(*Task) {}, false, false},
 				{"blocked", func(x *Task) {
 					setTaskStage(x, TaskStageScanning, TaskStageStatusBlocked)
 					x.StageErrorCode = "FAILED"
 					x.StageErrorMessage = "unavailable"
-				}, true},
-				{"same error again", func(*Task) {}, false},
-				{"different failure", func(x *Task) { x.StageErrorMessage = "missing scene" }, true},
-				{"retry", func(x *Task) { setTaskStage(x, TaskStageScanning, TaskStageStatusRunning); clearTaskStageError(x) }, true},
-				{"complete", func(x *Task) { setTaskStage(x, TaskStageCompleted, TaskStageStatusDone) }, true},
-				{"metadata refresh", func(x *Task) { x.TorrentName = "metadata" }, false},
+				}, true, true},
+				{"same error again", func(*Task) {}, false, false},
+				{"different failure", func(x *Task) { x.StageErrorMessage = "missing scene" }, true, true},
+				{"retry", func(x *Task) { setTaskStage(x, TaskStageScanning, TaskStageStatusRunning); clearTaskStageError(x) }, true, true},
+				{"complete", func(x *Task) { setTaskStage(x, TaskStageCompleted, TaskStageStatusDone) }, true, true},
+				{"metadata refresh", func(x *Task) { x.TorrentName = "metadata" }, false, true},
 			}
 			expected := clock
+			expectedUpdated := clock
 			for _, step := range steps {
 				clock = clock.Add(time.Minute)
 				step.mutate(task)
@@ -72,11 +74,14 @@ func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
 				if step.changed {
 					expected = clock
 				}
+				if kind == "memory" || step.updates {
+					expectedUpdated = clock
+				}
 				if task.LastProgressAt == nil || !task.LastProgressAt.Equal(expected) {
 					t.Fatalf("%s: response timestamp %v expected %v", step.name, task.LastProgressAt, expected)
 				}
 				stored, err := store.Find(ctx, task.ID)
-				if err != nil || stored.LastProgressAt == nil || !stored.LastProgressAt.Equal(expected) || !stored.UpdatedAt.Equal(clock) {
+				if err != nil || stored.LastProgressAt == nil || !stored.LastProgressAt.Equal(expected) || !stored.UpdatedAt.Equal(expectedUpdated) {
 					t.Fatalf("%s: persisted task %+v %v", step.name, stored, err)
 				}
 				copy := cloneTask(stored)
@@ -85,17 +90,10 @@ func TestStoresTrackProgressAndIgnorePolling(t *testing.T) {
 					t.Fatal("progress timestamp shared across clones")
 				}
 			}
-			switch s := store.(type) {
-			case *SQLiteTaskStore:
-				var path string
-				if err := s.db.Get(&path, `SELECT file FROM pragma_database_list WHERE name='main'`); err != nil {
-					t.Fatal(err)
-				}
-				reopened, err := NewSQLiteTaskStore(path)
-				if err != nil {
-					t.Fatal(err)
-				}
-				defer reopened.db.Close()
+			switch store.(type) {
+			case *RelationalTaskStore:
+				closeStore()
+				reopened, _, _ := openRelationalStore(t, storageDir)
 				store = reopened
 			}
 			restored, err := store.Find(ctx, task.ID)
@@ -141,54 +139,6 @@ func TestDownloadPollingDoesNotAdvanceProgressClock(t *testing.T) {
 	}
 	if !third[0].LastProgressAt.Equal(clock) {
 		t.Fatal("new downloader progress was not recorded")
-	}
-}
-
-func TestSQLiteV11ProgressUpgradePreservesTasksAndHistory(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	now := time.Date(2026, 10, 19, 1, 0, 0, 0, time.UTC)
-	if err := store.Create(ctx, &Task{ID: "history", Stage: TaskStageDownloading, StageStatus: TaskStageStatusRunning, CreatedAt: now, UpdatedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`ALTER TABLE tasks DROP COLUMN last_progress_at`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`UPDATE task_store_meta SET value='11' WHERE key='schema_version'`); err != nil {
-		t.Fatal(err)
-	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
-	task, err := store.Find(ctx, "history")
-	if err != nil || task.LastProgressAt != nil {
-		t.Fatalf("historical timestamp was fabricated: %+v %v", task, err)
-	}
-	var count int
-	if err := store.db.Get(&count, `SELECT COUNT(*) FROM task_events WHERE task_id='history'`); err != nil || count != 1 {
-		t.Fatalf("history lost: %d %v", count, err)
-	}
-	task.UpdatedAt = now.Add(time.Minute)
-	if err := store.Update(ctx, task); err != nil {
-		t.Fatal(err)
-	}
-	if task.LastProgressAt != nil {
-		t.Fatal("polling fabricated a historical progress time")
-	}
-	task.Progress = .5
-	task.UpdatedAt = now.Add(2 * time.Minute)
-	if err := store.Update(ctx, task); err != nil {
-		t.Fatal(err)
-	}
-	if task.LastProgressAt == nil || !task.LastProgressAt.Equal(task.UpdatedAt) {
-		t.Fatal("new progress after migration was not recorded")
 	}
 }
 

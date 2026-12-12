@@ -2,18 +2,24 @@ package graphqlapi
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/storage"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
 func TestHomeOverviewGraphQLContract(t *testing.T) {
-	store, err := taskruntime.NewSQLiteTaskStore(filepath.Join(t.TempDir(), "home.db"))
+	manager, err := storage.OpenManager(context.Background(), storage.DefaultManagerOptions(t.TempDir()))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := manager.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	store := taskruntime.NewRelationalTaskStore(manager.Core, manager.Runtime, manager.Observations)
 	runtime := &homeGraphQLRuntime{store: store}
 	now := time.Now().UTC()
 	tasks := []*taskruntime.Task{
@@ -55,7 +61,7 @@ func TestHomeOverviewGraphQLContract(t *testing.T) {
 
 type homeGraphQLRuntime struct {
 	fakeTaskRuntime
-	store *taskruntime.SQLiteTaskStore
+	store *taskruntime.RelationalTaskStore
 }
 
 func (r *homeGraphQLRuntime) HomeOverview(ctx context.Context, now time.Time) (taskruntime.HomeOverview, error) {

@@ -12,7 +12,6 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/storage"
-	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
 type SQLiteStore struct {
@@ -26,18 +25,6 @@ func NewManagedStore(core *storage.Database) *SQLiteStore {
 }
 func (s *SQLiteStore) withWrite(ctx context.Context, work func(*sqlx.Tx) error) error {
 	return storage.WithWrite(ctx, s.core, s.db, work)
-}
-
-func NewSQLiteStore(path string) (*SQLiteStore, error) {
-	db, err := taskruntime.OpenSQLiteDatabase(path)
-	if err != nil {
-		return nil, err
-	}
-	if err := ensureSubscriptionSQLiteSchema(db); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
-	return &SQLiteStore{db: db}, nil
 }
 
 func (s *SQLiteStore) Get(ctx context.Context, performerID string) (*PerformerState, error) {
@@ -182,12 +169,6 @@ VALUES (:performer_id, :release_id, :linked_at) ON CONFLICT(performer_id,release
 			}
 		}
 
-		if s.core == nil {
-			if err := deleteOrphanReleaseEntities(ctx, tx); err != nil {
-				return err
-			}
-		}
-
 		return nil
 	})
 }
@@ -197,11 +178,6 @@ func (s *SQLiteStore) Delete(ctx context.Context, performerID string) error {
 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM subscription_performer_state WHERE performer_id = ?`, performerID); err != nil {
 			return fmt.Errorf("subscription: delete performer state %q: %w", performerID, err)
-		}
-		if s.core == nil {
-			if err := deleteOrphanReleaseEntities(ctx, tx); err != nil {
-				return err
-			}
 		}
 		return nil
 	})
@@ -452,17 +428,25 @@ func marshalPerformerNames(names []string) string {
 	return string(data)
 }
 
-func deleteOrphanReleaseEntities(ctx context.Context, tx *sqlx.Tx) error {
-	if _, err := tx.ExecContext(ctx, `
-DELETE FROM subscription_release_entities
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM subscription_performer_releases spr
-  WHERE spr.release_id = subscription_release_entities.id
-)`); err != nil {
-		return fmt.Errorf("subscription: delete orphan release entities: %w", err)
+func sqliteTaskExists(ctx context.Context, tx *sqlx.Tx, taskID string) (bool, error) {
+	taskID = strings.TrimSpace(taskID)
+	if taskID == "" {
+		return false, nil
 	}
-	return nil
+
+	tableExists, err := storage.TableExists(tx, "tasks")
+	if err != nil {
+		return false, fmt.Errorf("subscription: inspect sqlite table tasks in tx: %w", err)
+	}
+	if !tableExists {
+		return false, nil
+	}
+
+	var count int
+	if err := tx.GetContext(ctx, &count, `SELECT COUNT(1) FROM tasks WHERE id = ?`, taskID); err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
 
 func formatTimestamp(value time.Time) string {
@@ -511,6 +495,10 @@ func sortRecordedReleases(items []RecordedRelease) {
 
 func nullableStringParam(value string) any {
 	return storage.NullableStringParam(value)
+}
+
+func nullableStringValue(value sql.NullString) string {
+	return storage.NullableStringValue(value)
 }
 
 // NewLegacyReader is used only by explicit migrations, with a mode=ro,

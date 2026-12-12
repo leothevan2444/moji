@@ -3,7 +3,6 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -15,11 +14,8 @@ import (
 func TestResourcesAreTrackedAcrossMonthAndRestartUntilValidRelease(t *testing.T) {
 	ctx := context.Background()
 	clock := time.Date(2026, 10, 20, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "tracking.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	search := &queuedTracker{}
 	qbt := &fakeTorrentAdder{}
 	newService := func() *Service {
@@ -50,11 +46,8 @@ func TestResourcesAreTrackedAcrossMonthAndRestartUntilValidRelease(t *testing.T)
 		}
 		clock = clock.Add(time.Second)
 		if attempt == 15 {
-			store.db.Close()
-			store, err = NewSQLiteTaskStore(path)
-			if err != nil {
-				t.Fatal(err)
-			}
+			closeStore()
+			store, _, closeStore = openRelationalStore(t, dir)
 			s = newService()
 			restored, _ := store.Find(ctx, task.ID)
 			if restored.SourcingNextCheckAt == nil || !restored.SourcingNextCheckAt.Equal(clock) {
@@ -62,7 +55,6 @@ func TestResourcesAreTrackedAcrossMonthAndRestartUntilValidRelease(t *testing.T)
 			}
 		}
 	}
-	defer store.db.Close()
 	search.results = []indexer.SelectionCandidate{{Title: "abcd-123", MagnetURI: "magnet:?xt=urn:btih:6367C48DD193D56EA7B0BAAD25B19455E529F5EE&dn=ABCD-123"}}
 	if err := s.processQueuedSourcing(ctx, task.ID); err != nil {
 		t.Fatal(err)
@@ -225,39 +217,6 @@ func TestWorkerWakesWhenResourceCheckBecomesDue(t *testing.T) {
 	task = waitQueuedTask(t, store, task.ID, TaskStageDownloading)
 	if task.SourcingNextCheckAt != nil || search.calls.Load() != 2 {
 		t.Fatalf("due search did not download exactly once: %+v calls=%d", task, search.calls.Load())
-	}
-}
-
-func TestSchema13UpgradePreservesTasksAndAddsResourceSchedule(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "migration.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	task := &Task{ID: "retained", Code: "ABCD-123", Stage: TaskStageSourcing, StageStatus: TaskStageStatusBlocked, StageErrorCode: TaskStageErrorNoCandidate, CreatedAt: now, UpdatedAt: now}
-	if err := store.Create(context.Background(), task); err != nil {
-		t.Fatal(err)
-	}
-	for _, query := range []string{"ALTER TABLE tasks DROP COLUMN sourcing_last_checked_at", "ALTER TABLE tasks DROP COLUMN sourcing_next_check_at", "UPDATE task_store_meta SET value='13' WHERE key='schema_version'"} {
-		if _, err := store.db.Exec(query); err != nil {
-			t.Fatal(err)
-		}
-	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
-	task, err = store.Find(context.Background(), task.ID)
-	if err != nil || task.Code != "ABCD-123" || task.StageErrorCode != TaskStageErrorNoCandidate {
-		t.Fatalf("upgrade discarded task: %+v %v", task, err)
-	}
-	s, _ := NewService(fakeTracker{}, &fakeTorrentAdder{}, store)
-	task, err = s.prepareResourceTracking(context.Background(), task)
-	if err != nil || !waitingForResource(task) {
-		t.Fatalf("upgraded task cannot be tracked: %+v %v", task, err)
 	}
 }
 

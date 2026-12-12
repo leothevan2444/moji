@@ -2,7 +2,6 @@ package taskruntime
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -13,12 +12,7 @@ func TestHomeStatsBoundariesAndLifecycle(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 11, 11, 12, 0, 0, 0, time.UTC)
 	relational, _ := relationalStore(t)
-	sqlite, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "home.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { sqlite.db.Close() })
-	for name, store := range map[string]TaskStore{"relational": relational, "sqlite": sqlite, "memory": NewMemoryTaskStore()} {
+	for name, store := range map[string]TaskStore{"relational": relational, "memory": NewMemoryTaskStore()} {
 		t.Run(name, func(t *testing.T) {
 			bus := NewTaskEventBus(8)
 			defer bus.Close()

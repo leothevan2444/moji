@@ -3,7 +3,6 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -224,11 +223,7 @@ func TestTriggerTaskStashScanAllowsRetryAfterFailure(t *testing.T) {
 }
 
 func TestTriggerStashScansPersistsSQLiteUpdatesWithExtendedStashColumns(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatalf("NewSQLiteTaskStore failed: %v", err)
-	}
+	store, _ := relationalStore(t)
 
 	completedAt := time.Unix(200, 0).UTC()
 	if err := store.Create(context.Background(), &Task{
@@ -282,11 +277,7 @@ func TestTriggerStashScansPersistsSQLiteUpdatesWithExtendedStashColumns(t *testi
 }
 
 func TestTriggerStashScansPersistsScanToGenerateTransition(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks-completed.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatalf("NewSQLiteTaskStore failed: %v", err)
-	}
+	store, _ := relationalStore(t)
 
 	if err := store.Create(context.Background(), &Task{
 		ID:                 "task-scan-finished",

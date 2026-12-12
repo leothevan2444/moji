@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"math"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -117,11 +116,8 @@ func TestSchedulePreservesRatingOnFailureAndSeparatesTaskFailure(t *testing.T) {
 func TestDurableScheduleSurvivesReopenAndDispatchesOnlyDueActors(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 11, 9, 0, 0, 0, 0, time.UTC)
-	path := filepath.Join(t.TempDir(), "subscriptions.db")
-	store, err := NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openManagedSubscriptionStore(t, dir)
 	future := now.Add(7 * 24 * time.Hour)
 	past := now.Add(-time.Hour)
 	for id, next := range map[string]time.Time{"future": future, "due": past, "unsubscribed": past} {
@@ -130,12 +126,8 @@ func TestDurableScheduleSurvivesReopenAndDispatchesOnlyDueActors(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	store.db.Close()
-	store, err = NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	closeStore()
+	store, _, _ = openManagedSubscriptionStore(t, dir)
 	stash := &fakeStashClient{performers: map[string]*stashgraphql.PerformerFragment{}}
 	for _, id := range []string{"future", "due", "unsubscribed"} {
 		stash.performers[id] = &stashgraphql.PerformerFragment{ID: id, Name: id, CustomFields: map[string]any{DefaultCustomFieldKey: id != "unsubscribed"}}

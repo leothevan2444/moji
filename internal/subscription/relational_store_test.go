@@ -3,6 +3,7 @@ package subscription
 import (
 	"context"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -10,18 +11,28 @@ import (
 	"github.com/leothevan2444/moji/internal/storage"
 )
 
-func managedSubscriptionStore(t *testing.T) (*SQLiteStore, *storage.Manager) {
+func openManagedSubscriptionStore(t *testing.T, dir string) (*SQLiteStore, *storage.Manager, func()) {
 	t.Helper()
-	m, err := storage.OpenManager(context.Background(), storage.DefaultManagerOptions(t.TempDir()))
+	m, err := storage.OpenManager(context.Background(), storage.DefaultManagerOptions(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := m.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return NewManagedStore(m.Core), m
+	var once sync.Once
+	closeFn := func() {
+		once.Do(func() {
+			if err := m.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	t.Cleanup(closeFn)
+	return NewManagedStore(m.Core), m, closeFn
+}
+
+func managedSubscriptionStore(t *testing.T) (*SQLiteStore, *storage.Manager) {
+	t.Helper()
+	s, m, _ := openManagedSubscriptionStore(t, t.TempDir())
+	return s, m
 }
 func TestManagedSubscriptionDeltaAndIndependentDecisions(t *testing.T) {
 	s, m := managedSubscriptionStore(t)
@@ -118,5 +129,50 @@ func TestManagedCheckRunTypedItemsAndMembershipGuard(t *testing.T) {
 	runs, err = s.LoadCheckRuns(ctx)
 	if err != nil || !reflect.DeepEqual(runs[0], run) {
 		t.Fatalf("failed update was not atomic: %+v err=%v", runs, err)
+	}
+}
+
+func TestManagedSubscriptionGetMissingReturnsNil(t *testing.T) {
+	s, _ := managedSubscriptionStore(t)
+	state, err := s.Get(context.Background(), "missing")
+	if err != nil {
+		t.Fatalf("Get failed: %v", err)
+	}
+	if state != nil {
+		t.Fatalf("expected nil state for missing performer, got %#v", state)
+	}
+}
+
+func TestManagedSubscriptionPutDropsMissingTaskReference(t *testing.T) {
+	s, _ := managedSubscriptionStore(t)
+	ctx := context.Background()
+	now := time.Unix(600, 0).UTC()
+	state := &PerformerState{
+		PerformerID: "performer-1",
+		PendingReleases: []RecordedRelease{
+			{
+				Key:            "release-1",
+				Source:         "stash-box:test",
+				Title:          "Title",
+				Code:           "ABCD-123",
+				TaskID:         "missing-task",
+				SeenAt:         now,
+				PerformerCount: 1,
+				PerformerNames: []string{"Name"},
+			},
+		},
+	}
+	if err := s.Put(ctx, state); err != nil {
+		t.Fatalf("Put failed: %v", err)
+	}
+	loaded, err := s.Get(ctx, "performer-1")
+	if err != nil {
+		t.Fatalf("Get failed: %v", err)
+	}
+	if loaded == nil || len(loaded.PendingReleases) != 1 {
+		t.Fatalf("expected one pending release, got %#v", loaded)
+	}
+	if loaded.PendingReleases[0].TaskID != "" {
+		t.Fatalf("expected missing task reference to be dropped, got %q", loaded.PendingReleases[0].TaskID)
 	}
 }

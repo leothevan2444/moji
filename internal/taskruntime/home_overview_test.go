@@ -3,21 +3,17 @@ package taskruntime
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
+
+	"github.com/jmoiron/sqlx"
 )
 
 func TestHomeOverviewSeparatesAttentionAndAutomaticWork(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
-	sqlite, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "home.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sqlite.db.Close()
-	relational, _ := relationalStore(t)
+	relational, manager := relationalStore(t)
 	memory := NewMemoryTaskStore()
 	var fixture []*Task
 	add := func(id string, stage TaskStage, status TaskStageStatus, complete, next *time.Time) {
@@ -42,9 +38,6 @@ func TestHomeOverviewSeparatesAttentionAndAutomaticWork(t *testing.T) {
 	}
 	add("legacy-completed", TaskStageCompleted, TaskStageStatusDone, nil, nil)
 	for _, task := range fixture {
-		if err := sqlite.Create(ctx, task); err != nil {
-			t.Fatal(err)
-		}
 		if err := relational.Create(ctx, cloneTask(task)); err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +46,7 @@ func TestHomeOverviewSeparatesAttentionAndAutomaticWork(t *testing.T) {
 		}
 	}
 	var previous HomeOverview
-	for name, store := range map[string]TaskStore{"sqlite": sqlite, "memory": memory, "relational": relational} {
+	for name, store := range map[string]TaskStore{"memory": memory, "relational": relational} {
 		t.Run(name, func(t *testing.T) {
 			service := &Service{store: store}
 			got, err := service.HomeOverview(ctx, now)
@@ -85,25 +78,24 @@ func TestHomeOverviewSeparatesAttentionAndAutomaticWork(t *testing.T) {
 		})
 	}
 	// Corrupt an unsampled row to ensure the SQL path does not decode all history.
-	if _, err := sqlite.db.ExecContext(ctx, `UPDATE tasks SET file_plan_json = '{invalid' WHERE id = 'legacy-completed'`); err != nil {
+	if err := manager.Core.WithWrite(ctx, func(tx *sqlx.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE task_checkpoints SET payload_version = 999 WHERE task_id = 'legacy-completed'`)
+		return err
+	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := (&Service{store: sqlite}).HomeOverview(ctx, now); err != nil {
+	if _, err := (&Service{store: relational}).HomeOverview(ctx, now); err != nil {
 		t.Fatalf("must not decode unsampled history: %v", err)
 	}
 	canceled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := sqlite.HomeOverview(canceled, now); err == nil {
+	if _, err := relational.HomeOverview(canceled, now); err == nil {
 		t.Fatal("must honor cancellation")
 	}
 }
 
 func TestHomeOverviewEmptyStore(t *testing.T) {
-	store, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "empty.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	store, _ := relationalStore(t)
 	got, err := store.HomeOverview(context.Background(), time.Now())
 	if err != nil || got.Total != 0 || len(got.AttentionTasks) != 0 {
 		t.Fatalf("unexpected empty overview: %+v %v", got, err)

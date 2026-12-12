@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"sync"
 	"testing"
 	"time"
 
@@ -12,18 +13,28 @@ import (
 	"github.com/leothevan2444/moji/internal/storage"
 )
 
-func relationalStore(t *testing.T) (*RelationalTaskStore, *storage.Manager) {
+func openRelationalStore(t *testing.T, dir string) (*RelationalTaskStore, *storage.Manager, func()) {
 	t.Helper()
-	m, err := storage.OpenManager(context.Background(), storage.DefaultManagerOptions(t.TempDir()))
+	m, err := storage.OpenManager(context.Background(), storage.DefaultManagerOptions(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() {
-		if err := m.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return NewRelationalTaskStore(m.Core, m.Runtime, m.Observations), m
+	var once sync.Once
+	closeFn := func() {
+		once.Do(func() {
+			if err := m.Close(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	t.Cleanup(closeFn)
+	return NewRelationalTaskStore(m.Core, m.Runtime, m.Observations), m, closeFn
+}
+
+func relationalStore(t *testing.T) (*RelationalTaskStore, *storage.Manager) {
+	t.Helper()
+	s, m, _ := openRelationalStore(t, t.TempDir())
+	return s, m
 }
 func richRelationalTask() *Task {
 	now := time.Date(2026, 10, 27, 5, 2, 3, 123456789, time.UTC)

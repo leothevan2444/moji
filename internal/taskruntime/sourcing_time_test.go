@@ -3,7 +3,6 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -72,49 +71,5 @@ func TestSourcingCompletionRequiresSuccessfulTorrentSubmission(t *testing.T) {
 				t.Fatal("restarting sourcing retained an obsolete time")
 			}
 		})
-	}
-}
-
-func TestSQLiteV10SourcingTimeUpgradePreservesHistory(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	now := time.Date(2026, 10, 18, 3, 0, 0, 0, time.UTC)
-	if err := store.Create(ctx, &Task{ID: "historical", Stage: TaskStageCompleted, StageStatus: TaskStageStatusDone, IngestCompletedAt: &now, CreatedAt: now, UpdatedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`INSERT INTO task_events (task_id,event_type,message,created_at) VALUES ('historical','CREATED','original history','2026-10-18T03:00:00Z')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`ALTER TABLE tasks DROP COLUMN sourcing_completed_at`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`UPDATE task_store_meta SET value='10' WHERE key='schema_version'`); err != nil {
-		t.Fatal(err)
-	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
-	task, err := store.Find(ctx, "historical")
-	if err != nil || task.SourcingCompletedAt != nil || task.IngestCompletedAt == nil || !task.IngestCompletedAt.Equal(now) {
-		t.Fatalf("upgrade lost or fabricated timestamps: %+v %v", task, err)
-	}
-	var count int
-	if err := store.db.Get(&count, `SELECT COUNT(*) FROM task_events WHERE message='original history'`); err != nil || count != 1 {
-		t.Fatalf("history lost: %d %v", count, err)
-	}
-	task.SourcingCompletedAt = &now
-	if err := store.Update(ctx, task); err != nil {
-		t.Fatal(err)
-	}
-	task, err = store.Find(ctx, task.ID)
-	if err != nil || task.SourcingCompletedAt == nil || !task.SourcingCompletedAt.Equal(now) {
-		t.Fatalf("completion time not persisted: %+v %v", task, err)
 	}
 }

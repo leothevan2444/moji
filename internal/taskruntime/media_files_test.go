@@ -206,11 +206,8 @@ func TestPreparationFailureBlocksBeforeStashAndRetries(t *testing.T) {
 	waitPrepared(t, store, TaskStageScanning)
 }
 func TestFilePlanSurvivesSQLiteReload(t *testing.T) {
-	store, err := NewSQLiteTaskStore(filepath.Join(t.TempDir(), "tasks.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	now := time.Now().UTC()
 	task := &Task{ID: "saved", Stage: TaskStageDownloading, CreatedAt: now, UpdatedAt: now}
 	p := mediafiles.Classify("OFJE-329", []mediafiles.File{{Index: 8, Path: "OFJE-329-A.mp4"}, {Index: 14, Path: "OFJE-329-B.mp4"}}, true)
@@ -221,7 +218,9 @@ func TestFilePlanSurvivesSQLiteReload(t *testing.T) {
 	if err := store.Create(context.Background(), task); err != nil {
 		t.Fatal(err)
 	}
-	reloaded, err := store.Find(context.Background(), task.ID)
+	closeStore()
+	reopened, _, _ := openRelationalStore(t, dir)
+	reloaded, err := reopened.Find(context.Background(), task.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

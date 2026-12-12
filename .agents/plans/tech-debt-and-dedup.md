@@ -11,9 +11,10 @@
 - **结果**：已删除上述 3 个前端 GraphQL 操作、对应 [cache.ts](../../web/src/graphql/cache.ts) 更新器、[cache.test.ts](../../web/src/graphql/cache.test.ts) 与 [PerformersRoute.test.tsx](../../web/src/app/routes/PerformersRoute.test.tsx) 中的旧测试引用，并重新生成 `web/src/graphql/generated/`。
 
 ### F9 · 下线仅测试使用的旧独立 SQLite 建表与 CRUD
+- **状态**：已完成（批次 3-D）
 - **风险**：中–高
-- **现状**：生产环境已统一通过 `storage.Manager` 使用 `NewManagedStore` / `NewRelationalTaskStore`，但 [internal/subscription/sqlite_db.go](../../internal/subscription/sqlite_db.go)、[internal/subscription/sqlite_schema.sql](../../internal/subscription/sqlite_schema.sql)、[internal/taskruntime/sqlite_db.go](../../internal/taskruntime/sqlite_db.go)、[internal/taskruntime/sqlite_schema.sql](../../internal/taskruntime/sqlite_schema.sql) 与 [internal/taskruntime/sqlite_store.go](../../internal/taskruntime/sqlite_store.go) 中的独立 `NewSQLite*` CRUD 仍被约 16 个测试文件调用（注意 `sqlite_store.go` 内的 `sqliteTaskRow` 与 `taskSelectSQL` 仍被生产代码复用，不能直接整文件删除）。
-- **处理方向**：先将生产复用的行映射与查询 SQL 拆出，再分批将测试迁至 `storage.Manager` 夹具，最后下线旧独立 SQLite 建表与 CRUD。
+- **现状**：生产环境曾通过 `storage.Manager` 使用 `NewManagedStore` / `NewRelationalTaskStore`，但 `internal/subscription/sqlite_db.go`、`internal/subscription/sqlite_schema.sql`、`internal/taskruntime/sqlite_db.go`、`internal/taskruntime/sqlite_schema.sql` 与 `internal/taskruntime/sqlite_store.go` 中的独立 `NewSQLite*` CRUD 仍被约 16 个测试文件调用。
+- **结果**：已将生产复用的 `sqliteTaskRow`、`taskSelectSQL`、`sqliteTaskParams`、`taskToSQLiteParams`、`translateTaskConstraintError` 与时间/可空字符串辅助函数拆出至 [task_row.go](../../internal/taskruntime/task_row.go)；移除 `SQLiteTaskStore` 及其独立建表与测试专属升级/轮询测试（保留 `ReadLegacyTasks`、`subscription.NewLegacyReader` 与 `LoadCheckRuns` 只读兼容路径供 `datamigration` 使用）；将 `internal/subscription`、`internal/taskruntime` 与 `internal/graphqlapi/home_test.go` 的测试统一迁至 `storage.Manager` 夹具（保留业务不变量测试并清理 `internal/storage/sqlite_helpers.go` 未再使用的 `ColumnExists`）。
 
 ### F10 · 评估并清理服务端 GraphQL 遗留端点
 - **风险**：中–高

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -126,11 +125,8 @@ func TestQueueReturnsAndPublishesBeforeExternalWork(t *testing.T) {
 	}
 }
 func TestQueuedSourcingSurvivesRestartWithOptions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "queue.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	search := &queuedTracker{results: queuedResult()}
 	qbt := &fakeTorrentAdder{}
 	service, _ := NewService(search, qbt, store)
@@ -140,12 +136,8 @@ func TestQueuedSourcingSurvivesRestartWithOptions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	closeStore()
+	store, _, _ = openRelationalStore(t, dir)
 	restored, err := store.Find(context.Background(), task.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -266,11 +258,8 @@ func (f *interruptedQueueAdder) AddNewTorrent(ctx context.Context, _ qbittorrent
 	return ctx.Err()
 }
 func TestInterruptedSubmissionResumesTheSameValidatedTorrent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "submit.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	search := &queuedTracker{results: queuedResult()}
@@ -286,12 +275,8 @@ func TestInterruptedSubmissionResumesTheSameValidatedTorrent(t *testing.T) {
 	if err != nil || stored.Stage != TaskStageSourcing || stored.StageStatus != TaskStageStatusRunning || stored.TorrentURL == "" {
 		t.Fatalf("selection was not checkpointed: %+v %v", stored, err)
 	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	closeStore()
+	store, _, _ = openRelationalStore(t, dir)
 	recoveredSearch := &queuedTracker{}
 	service, _ = NewService(recoveredSearch, &fakeTorrentAdder{}, store)
 	if err := service.processQueuedSourcing(context.Background(), task.ID); err != nil {
@@ -303,37 +288,5 @@ func TestInterruptedSubmissionResumesTheSameValidatedTorrent(t *testing.T) {
 	recovered, _ := store.Find(context.Background(), task.ID)
 	if recovered.Stage != TaskStageDownloading || recovered.TorrentURL != stored.TorrentURL {
 		t.Fatalf("submission did not resume: %+v", recovered)
-	}
-}
-
-func TestSQLiteV12QueueUpgradePreservesExistingTasks(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "upgrade.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	now := time.Now().UTC()
-	if err := store.Create(context.Background(), &Task{ID: "existing", Code: "ABCD-123", Stage: TaskStageCompleted, StageStatus: TaskStageStatusDone, CreatedAt: now, UpdatedAt: now}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`ALTER TABLE tasks DROP COLUMN sourcing_request_json`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec(`UPDATE task_store_meta SET value='12' WHERE key='schema_version'`); err != nil {
-		t.Fatal(err)
-	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
-	task, err := store.Find(context.Background(), "existing")
-	if err != nil || task.Stage != TaskStageCompleted || task.SourcingRequestJSON != "" {
-		t.Fatalf("upgrade changed existing task: %+v %v", task, err)
-	}
-	var events int
-	if err := store.db.Get(&events, `SELECT COUNT(*) FROM task_events WHERE task_id='existing'`); err != nil || events != 1 {
-		t.Fatalf("upgrade lost history: %d %v", events, err)
 	}
 }

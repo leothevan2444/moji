@@ -92,10 +92,6 @@ func queryHomeStats(ctx context.Context, reader homeStatsReader, from string, no
 	return HomeStats{Total: counts.Total, Attention: counts.Attention, Waiting: counts.Waiting, Active: counts.Total - counts.Attention - counts.Waiting - counts.Completed, CompletedLast24Hours: counts.Recent}, nil
 }
 
-func (s *SQLiteTaskStore) HomeStats(ctx context.Context, now time.Time) (HomeStats, error) {
-	return queryHomeStats(ctx, s.db, "tasks", now)
-}
-
 func (s *RelationalTaskStore) HomeStats(ctx context.Context, now time.Time) (HomeStats, error) {
 	return queryHomeStats(ctx, s.core.Reader, "tasks t LEFT JOIN task_checkpoints k ON k.task_id=t.id", now)
 }

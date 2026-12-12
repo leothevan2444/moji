@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -14,11 +13,7 @@ import (
 
 func TestHomeSummaryUsesCurrentSubscriptionMembership(t *testing.T) {
 	ctx := context.Background()
-	sqlite, err := NewSQLiteStore(filepath.Join(t.TempDir(), "home.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sqlite.db.Close()
+	sqlite, _ := managedSubscriptionStore(t)
 	now := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
 	for name, store := range map[string]Store{"sqlite": sqlite, "memory": NewMemoryStore()} {
 		t.Run(name, func(t *testing.T) {

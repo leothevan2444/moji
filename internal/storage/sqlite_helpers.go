@@ -3,7 +3,6 @@ package storage
 import (
 	"context"
 	"database/sql"
-	"fmt"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
@@ -16,36 +15,6 @@ func TableExists(q sqlx.ExtContext, table string) (bool, error) {
 		return false, err
 	}
 	return count > 0, nil
-}
-
-// ColumnExists reports whether column exists on the given SQLite table.
-func ColumnExists(q sqlx.QueryerContext, table, column string) (bool, error) {
-	rows, err := q.QueryxContext(context.Background(), fmt.Sprintf("PRAGMA table_info(%s)", table))
-	if err != nil {
-		return false, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var (
-			cid        int
-			name       string
-			dataType   string
-			notNull    int
-			defaultVal any
-			pk         int
-		)
-		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultVal, &pk); err != nil {
-			return false, err
-		}
-		if name == column {
-			return true, nil
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return false, err
-	}
-	return false, nil
 }
 
 // NullableStringParam returns nil when value is blank, otherwise the trimmed string.

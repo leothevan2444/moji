@@ -68,44 +68,6 @@ func summarizeHomeTasks(tasks []*Task, now time.Time) HomeOverview {
 	return result
 }
 
-func (s *SQLiteTaskStore) HomeOverview(ctx context.Context, now time.Time) (HomeOverview, error) {
-	tx, err := s.db.BeginTxx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return HomeOverview{}, err
-	}
-	defer tx.Rollback()
-	counts, err := queryHomeStats(ctx, tx, "tasks", now)
-	if err != nil {
-		return HomeOverview{}, err
-	}
-	result := HomeOverview{HomeStats: counts}
-	queries := []struct {
-		suffix string
-		target *[]*Task
-	}{
-		{` WHERE stage != 'COMPLETED' AND stage_status = 'BLOCKED' ORDER BY created_at ASC, id ASC LIMIT 3`, &result.AttentionTasks},
-		{` WHERE stage != 'COMPLETED' AND stage_status != 'BLOCKED' AND NOT (stage = 'SOURCING' AND stage_status = 'PENDING' AND sourcing_next_check_at IS NOT NULL) ORDER BY created_at ASC, id ASC LIMIT 5`, &result.ActiveTasks},
-		{` WHERE stage = 'COMPLETED' AND ingest_completed_at IS NOT NULL ORDER BY julianday(ingest_completed_at) DESC, id ASC LIMIT 3`, &result.RecentTasks},
-	}
-	for _, query := range queries {
-		var rows []sqliteTaskRow
-		if err := tx.SelectContext(ctx, &rows, taskSelectSQL+query.suffix); err != nil {
-			return HomeOverview{}, err
-		}
-		for _, row := range rows {
-			task, err := row.toTask()
-			if err != nil {
-				return HomeOverview{}, err
-			}
-			*query.target = append(*query.target, task)
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return HomeOverview{}, err
-	}
-	return result, nil
-}
-
 func (s *RelationalTaskStore) HomeOverview(ctx context.Context, now time.Time) (HomeOverview, error) {
 	tx, err := s.core.Reader.BeginTxx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {

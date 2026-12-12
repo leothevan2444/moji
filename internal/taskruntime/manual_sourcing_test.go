@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -90,11 +89,8 @@ func TestBadManualResourcePreservesWaitingScheduleAndNeverSubmits(t *testing.T) 
 
 func TestUploadedTorrentSurvivesRestartAndRetriesAsAFile(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "uploads.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	task := createWaitingTask(t, store)
 	body := []byte(testTorrentFile("release", []string{"OFJE-657.mp4"}))
 	qbt := &fakeTorrentAdder{err: errors.New("downloader unavailable")}
@@ -102,12 +98,8 @@ func TestUploadedTorrentSurvivesRestartAndRetriesAsAFile(t *testing.T) {
 	if _, err := s.ResolveBlockedSourcingTask(ctx, task.ID, ResolveBlockedSourcingRequest{TorrentData: body}); err == nil {
 		t.Fatal("downloader failure was hidden")
 	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
+	closeStore()
+	store, _, _ = openRelationalStore(t, dir)
 	qbt = &fakeTorrentAdder{}
 	s, _ = NewService(fakeTracker{}, qbt, store)
 	resolved, err := s.RetryTask(ctx, task.ID, nil)
@@ -120,33 +112,5 @@ func TestUploadedTorrentSurvivesRestartAndRetriesAsAFile(t *testing.T) {
 	}
 	if resolved.Stage != TaskStageDownloading || resolved.StageStatus != TaskStageStatusRunning || len(qbt.options.URLs) != 0 || len(qbt.options.Torrents) != 1 || !bytes.Equal(qbt.options.Torrents[0].Data, body) {
 		t.Fatal("retry lost the uploaded torrent or downgraded it to a magnet")
-	}
-}
-
-func TestSchema14UpgradeRetainsResourceScheduleAndAddsTorrentStorage(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "migration.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	task := createWaitingTask(t, store)
-	for _, query := range []string{"ALTER TABLE tasks DROP COLUMN torrent_file_data", "UPDATE task_store_meta SET value='14' WHERE key='schema_version'"} {
-		if _, err := store.db.Exec(query); err != nil {
-			t.Fatal(err)
-		}
-	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.db.Close()
-	stored, err := store.Find(context.Background(), task.ID)
-	if err != nil || !waitingForResource(stored) || !stored.SourcingNextCheckAt.Equal(*task.SourcingNextCheckAt) {
-		t.Fatalf("upgrade damaged tracking: %+v %v", stored, err)
-	}
-	s, _ := NewService(fakeTracker{}, &fakeTorrentAdder{}, store)
-	if _, err := s.ResolveBlockedSourcingTask(context.Background(), task.ID, ResolveBlockedSourcingRequest{TorrentData: []byte(testTorrentFile("OFJE-657", []string{"OFJE-657.mp4"}))}); err != nil {
-		t.Fatal(err)
 	}
 }

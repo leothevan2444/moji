@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -163,11 +162,8 @@ func TestCheckAllTracksPartialFailureAndScheduledOrigin(t *testing.T) {
 }
 
 func TestSQLiteCheckHistorySurvivesRestartAndInterruptsActiveRuns(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "moji.db")
-	store, err := NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openManagedSubscriptionStore(t, dir)
 	now := time.Now().UTC()
 	for _, run := range []CheckRun{
 		{ID: "active", Trigger: "MANUAL", Scope: "SINGLE", Status: "RUNNING", StartedAt: now, Items: []CheckItem{{PerformerID: "p1", Status: "RUNNING"}}},
@@ -177,14 +173,8 @@ func TestSQLiteCheckHistorySurvivesRestartAndInterruptsActiveRuns(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if err := store.db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	reopened, err := NewSQLiteStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.db.Close()
+	closeStore()
+	reopened, _, _ := openManagedSubscriptionStore(t, dir)
 	service, err := newServiceForTest(&fakeStashClient{}, nil, nil, reopened)
 	if err != nil {
 		t.Fatal(err)
@@ -230,11 +220,7 @@ func TestCheckStartDoesNotAcceptExplicitEmptySelection(t *testing.T) {
 }
 
 func TestCheckHistoryRetentionKeepsActiveAndLatestScheduledRuns(t *testing.T) {
-	sqlite, err := NewSQLiteStore(filepath.Join(t.TempDir(), "moji.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer sqlite.db.Close()
+	sqlite, _ := managedSubscriptionStore(t)
 	for name, store := range map[string]CheckRunStore{"memory": NewMemoryStore(), "sqlite": sqlite} {
 		t.Run(name, func(t *testing.T) {
 			now := time.Now().UTC()

@@ -3,7 +3,6 @@ package taskruntime
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -103,11 +102,8 @@ func advanceIngest(t *testing.T, service *Service, scanner StashScanner) *Task {
 }
 
 func TestStashIngestRunsAllStepsAndSurvivesRestart(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "tasks.db")
-	store, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	createIngestTask(t, store)
 	files := &fakeFileOperator{}
 	scanner := readyIngestScanner()
@@ -121,12 +117,8 @@ func TestStashIngestRunsAllStepsAndSurvivesRestart(t *testing.T) {
 		t.Fatalf("scan must not complete ingest: %+v", task)
 	}
 	// Re-open storage to exercise real checkpoint serialization.
-	store.db.Close()
-	reopened, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.db.Close()
+	closeStore()
+	reopened, _, closeReopened := openRelationalStore(t, dir)
 	completedAt := time.Date(2026, 10, 18, 6, 30, 0, 0, time.UTC)
 	service, _ = NewService(fakeTracker{}, &fakeTorrentAdder{}, reopened, WithFileOperator(files), WithClock(func() time.Time { return completedAt }))
 	task = advanceIngest(t, service, scanner)
@@ -140,12 +132,8 @@ func TestStashIngestRunsAllStepsAndSurvivesRestart(t *testing.T) {
 	if task.IngestCompletedAt == nil || !task.IngestCompletedAt.Equal(completedAt) {
 		t.Fatalf("completion timestamp not recorded after verification: %+v", task)
 	}
-	reopened.db.Close()
-	reopened, err = NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reopened.db.Close()
+	closeReopened()
+	reopened, _, _ = openRelationalStore(t, dir)
 	stored, err := reopened.Find(context.Background(), "ingest")
 	if err != nil || stored.IngestCompletedAt == nil || !stored.IngestCompletedAt.Equal(completedAt) {
 		t.Fatalf("completion timestamp not persisted: %+v %v", stored, err)
@@ -376,12 +364,8 @@ func TestPartialSceneReplacementAndPathBoundary(t *testing.T) {
 }
 
 func TestSceneDisappearsAfterPreflightRecoversOnceAcrossRestart(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "recover.db")
-	store, err := NewSQLiteTaskStore(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { store.db.Close() }()
+	dir := t.TempDir()
+	store, _, closeStore := openRelationalStore(t, dir)
 	createIngestTask(t, store)
 	scanner := readyIngestScanner()
 	files := &fakeFileOperator{}
@@ -399,14 +383,11 @@ func TestSceneDisappearsAfterPreflightRecoversOnceAcrossRestart(t *testing.T) {
 	if got.StashSceneRecoveryCount != 1 || !reflect.DeepEqual(got.StashSceneIDs(), []string{"scene-2"}) {
 		t.Fatalf("race recovery failed: %+v", got)
 	}
-	store.db.Close()
-	store, err = NewSQLiteTaskStore(dbPath)
-	if err != nil {
-		t.Fatal(err)
-	}
+	closeStore()
+	store, _, _ = openRelationalStore(t, dir)
 	service, _ = NewService(fakeTracker{}, &fakeTorrentAdder{}, store, WithFileOperator(files))
 	// Another missing-scene failure must not automatically resubmit forever.
-	_, err = service.TriggerStashScans(context.Background(), scanner)
+	_, err := service.TriggerStashScans(context.Background(), scanner)
 	if err == nil {
 		t.Fatal("expected recovery limit")
 	}

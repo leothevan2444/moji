@@ -28,7 +28,13 @@ func (s *restartScanner) RemoveIngestScenes(_ context.Context, path string, ids 
 	return s.removeErr
 }
 
-func restartFixture(t *testing.T) (*Service, *SQLiteTaskStore, *fakeTorrentAdder, *Task, string) {
+func restartFixture(t *testing.T) (*Service, *RelationalTaskStore, *fakeTorrentAdder, *Task, string) {
+	t.Helper()
+	s, store, qbt, task, source, _ := restartFixtureInDir(t, t.TempDir())
+	return s, store, qbt, task, source
+}
+
+func restartFixtureInDir(t *testing.T, storageDir string) (*Service, *RelationalTaskStore, *fakeTorrentAdder, *Task, string, func()) {
 	t.Helper()
 	ctx := context.Background()
 	root := t.TempDir()
@@ -47,11 +53,7 @@ func restartFixture(t *testing.T) (*Service, *SQLiteTaskStore, *fakeTorrentAdder
 	if err != nil {
 		t.Fatal(err)
 	}
-	store, err := NewSQLiteTaskStore(filepath.Join(root, "tasks.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { store.db.Close() })
+	store, _, closeStore := openRelationalStore(t, storageDir)
 	qbt := &fakeTorrentAdder{}
 	s, err := NewService(fakeTracker{}, qbt, store, WithTaskDeletePolicyProvider(func() config.TaskDeletePolicy { return config.TaskDeletePolicyKeepOnly }))
 	if err != nil {
@@ -72,7 +74,7 @@ func restartFixture(t *testing.T) (*Service, *SQLiteTaskStore, *fakeTorrentAdder
 	if err := store.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}
-	return s, store, qbt, task, source
+	return s, store, qbt, task, source, closeStore
 }
 
 func TestRestartSourcingDeletesArtifactsAndReusesOriginalTask(t *testing.T) {
@@ -136,7 +138,8 @@ func TestRestartSourcingDeletesArtifactsAndReusesOriginalTask(t *testing.T) {
 
 func TestRestartCleanupResumesAfterSQLiteReload(t *testing.T) {
 	ctx := context.Background()
-	s, store, _, old, source := restartFixture(t)
+	storageDir := t.TempDir()
+	s, store, _, old, source, closeStore := restartFixtureInDir(t, storageDir)
 	scanner := &restartScanner{removeErr: errors.New("Stash offline")}
 	if _, err := s.RestartTaskSourcing(ctx, old.ID, scanner); !errors.Is(err, ErrRestartCleanup) {
 		t.Fatalf("expected cleanup failure: %v", err)
@@ -157,13 +160,8 @@ func TestRestartCleanupResumesAfterSQLiteReload(t *testing.T) {
 	if _, err := s.DeleteTask(ctx, old.ID); !errors.Is(err, ErrRestartCleanup) {
 		t.Fatal("deletion lost restart journal")
 	}
-	path := filepath.Join(filepath.Dir(filepath.Dir(old.MojiTransferPath)), "tasks.db")
-	store.db.Close()
-	reloaded, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer reloaded.db.Close()
+	closeStore()
+	reloaded, _, _ := openRelationalStore(t, storageDir)
 	s, _ = NewService(fakeTracker{}, &fakeTorrentAdder{}, reloaded)
 	scanner.removeErr = nil
 	// Source files are already gone. Retry must finish Stash and delivery cleanup.
@@ -215,40 +213,6 @@ func TestRestartRejectsCompletedActiveAndModifiedDelivery(t *testing.T) {
 				t.Fatal("rejected restart touched downloader")
 			}
 		})
-	}
-}
-
-func TestRestartSchemaUpgradePreservesVersion15TasksAndHistory(t *testing.T) {
-	ctx := context.Background()
-	_, store, _, old, _ := restartFixture(t)
-	path := filepath.Join(filepath.Dir(filepath.Dir(old.MojiTransferPath)), "tasks.db")
-	if _, err := store.db.Exec("ALTER TABLE tasks DROP COLUMN restart_state_json"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.db.Exec("UPDATE task_store_meta SET value='15' WHERE key='schema_version'"); err != nil {
-		t.Fatal(err)
-	}
-	store.db.Close()
-	upgraded, err := NewSQLiteTaskStore(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer upgraded.db.Close()
-	got, err := upgraded.Find(ctx, old.ID)
-	if err != nil || got.Code != old.Code || got.MojiTransferPath != old.MojiTransferPath || got.RestartStateJSON != "" {
-		t.Fatalf("schema upgrade lost task: %+v %v", got, err)
-	}
-	var events int
-	if err := upgraded.db.Get(&events, "SELECT COUNT(*) FROM task_events WHERE task_id=?", old.ID); err != nil || events == 0 {
-		t.Fatal("schema upgrade lost history", err)
-	}
-	got.RestartStateJSON = "{\"Version\":1}"
-	if err := upgraded.Update(ctx, got); err != nil {
-		t.Fatal(err)
-	}
-	got, err = upgraded.Find(ctx, old.ID)
-	if err != nil || got.RestartStateJSON == "" {
-		t.Fatal("new cleanup checkpoint did not persist", err)
 	}
 }
 
