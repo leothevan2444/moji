@@ -55,21 +55,29 @@ func VerifyManagedTorrent(ctx context.Context, client TorrentLister, check Manag
 	if matched == nil && !check.AllowAbsent {
 		return ManagedTorrentResult{}, ErrManagedTorrentMissing
 	}
-	if check.LookupTasks == nil {
-		return ManagedTorrentResult{}, ErrTorrentUnassociated
-	}
-	tasks, err := check.LookupTasks(lookupCtx, hash)
+	task, err := verifyManagedTaskBinding(lookupCtx, hash, check.ExpectedTaskID, check.LookupTasks)
 	if err != nil {
 		return ManagedTorrentResult{}, err
 	}
+	return ManagedTorrentResult{Torrent: matched, Task: task}, nil
+}
+
+func verifyManagedTaskBinding(ctx context.Context, hash, expectedTaskID string, lookup func(context.Context, string) ([]*Task, error)) (*Task, error) {
+	if lookup == nil {
+		return nil, ErrTorrentUnassociated
+	}
+	tasks, err := lookup(ctx, hash)
+	if err != nil {
+		return nil, err
+	}
 	unique := uniqueTasksByID(tasks)
 	if len(unique) == 0 {
-		return ManagedTorrentResult{}, ErrTorrentUnassociated
+		return nil, ErrTorrentUnassociated
 	}
-	if len(unique) != 1 || (check.ExpectedTaskID != "" && unique[0].ID != check.ExpectedTaskID) {
-		return ManagedTorrentResult{}, ErrDuplicateTorrentTask
+	if len(unique) != 1 || (expectedTaskID != "" && unique[0].ID != expectedTaskID) {
+		return nil, ErrDuplicateTorrentTask
 	}
-	return ManagedTorrentResult{Torrent: matched, Task: unique[0]}, nil
+	return unique[0], nil
 }
 
 func uniqueTasksByID(tasks []*Task) []*Task {
@@ -103,6 +111,41 @@ func (s *Service) managedTorrent(ctx context.Context, hash string, allowAbsent b
 		return nil, err
 	}
 	return result.Torrent, nil
+}
+
+func (s *Service) verifyObservedManagedTorrent(ctx context.Context, torrent *qbittorrent.Torrent, expectedTaskID string) error {
+	if torrent == nil {
+		return ErrTorrentUnassociated
+	}
+	hash := normalizeInfoHash(torrent.Hash)
+	if hash == "" {
+		return ErrTorrentUnassociated
+	}
+	if !HasManagedTorrentTag(torrent.Tags) {
+		return ErrManagementTagMissing
+	}
+	_, err := verifyManagedTaskBinding(ctx, hash, expectedTaskID, func(lookupCtx context.Context, targetHash string) ([]*Task, error) {
+		return downloaderTasksByHashes(lookupCtx, s.store, []string{targetHash})
+	})
+	return err
+}
+
+func (s *Service) getObservedTorrentContents(ctx context.Context, hash string, torrent *qbittorrent.Torrent, expectedTaskID string) ([]qbittorrent.TorrentContentFile, error) {
+	if torrent == nil {
+		client, err := s.torrentFiles()
+		if err != nil {
+			return nil, err
+		}
+		return client.GetTorrentContents(ctx, hash, nil)
+	}
+	client, ok := s.qbt.(TorrentFileClient)
+	if !ok {
+		return nil, errors.New("qBittorrent file-selection API is unavailable")
+	}
+	if err := s.verifyObservedManagedTorrent(ctx, torrent, expectedTaskID); err != nil {
+		return nil, err
+	}
+	return client.GetTorrentContents(ctx, torrent.Hash, nil)
 }
 
 type managedTorrentFiles struct {

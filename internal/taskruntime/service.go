@@ -213,6 +213,8 @@ type Service struct {
 	metadataHosts      map[string]*torrentMetadataHost
 	artifactCacheMu    sync.Mutex
 	artifactCache      map[string]cachedArtifact
+	monitorMu          sync.Mutex
+	monitorCursor      string
 	taskLocks          batch.KeyedLocker
 }
 
@@ -576,10 +578,11 @@ func (s *Service) SyncProgress(ctx context.Context) ([]*Task, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list torrents: %w", err)
 	}
+	byHash := indexTorrentsByHash(torrents)
 
 	updated := make([]*Task, 0, len(tasks))
 	for _, task := range tasks {
-		next, syncErr := s.syncTaskProgress(ctx, task, torrents)
+		next, syncErr := s.syncTaskProgress(ctx, task, byHash)
 		if syncErr != nil {
 			return updated, syncErr
 		}
@@ -589,7 +592,7 @@ func (s *Service) SyncProgress(ctx context.Context) ([]*Task, error) {
 	return updated, nil
 }
 
-func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents []qbittorrent.Torrent) (*Task, error) {
+func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, byHash map[string]qbittorrent.Torrent) (*Task, error) {
 	if pendingSelectedDownload(snapshot) {
 		return snapshot, nil
 	}
@@ -605,7 +608,7 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 	if task.RestartStateJSON != "" || task.Stage == TaskStageSourcing || taskHashForMonitoring(task) == "" && task.Stage != TaskStageDownloading {
 		return task, nil
 	}
-	torrent, ok := matchTaskTorrent(task, torrents)
+	torrent, ok := matchTaskTorrentByHash(task, byHash)
 	if task.Stage != TaskStageDownloading {
 		state := "missing"
 		if ok {
@@ -680,12 +683,15 @@ func (s *Service) syncTaskProgress(ctx context.Context, snapshot *Task, torrents
 		if task.StageStatus == TaskStageStatusBlocked && task.StageErrorCode == TaskStageErrorFileReview {
 			return task, nil
 		}
-		complete, fileErr := s.syncFileSelection(ctx, next)
+		complete, fileErr := s.syncFileSelectionForTorrent(ctx, next, &torrent)
 		switch torrent.State {
 		case qbittorrent.TorrentStateMoving, qbittorrent.TorrentStateCheckingDL, qbittorrent.TorrentStateCheckingUP, qbittorrent.TorrentStateCheckingResumeData:
 			complete = false
 		}
 		if fileErr != nil {
+			if isTransientContextError(fileErr) {
+				return task, fileErr
+			}
 			setTaskStage(next, TaskStageDownloading, TaskStageStatusRunning)
 			next.DownloadCompletedAt = nil
 			code := TaskStageErrorFileSelection
@@ -1179,10 +1185,33 @@ func infoHashFromMagnet(torrentURL string) string {
 	return ""
 }
 
-func matchTaskTorrent(task *Task, torrents []qbittorrent.Torrent) (qbittorrent.Torrent, bool) {
+func taskMatchHash(task *Task) string {
 	// A recorded binding is authoritative. Older tasks may recover an exact
 	// hash from their validated candidate or magnet, never from a display name.
-	hash := normalizeInfoHash(firstNonEmpty([]string{task.TorrentHash, task.TorrentIdentityHash, task.Candidate.InfoHash, infoHashFromMagnet(task.TorrentURL)}))
+	return normalizeInfoHash(firstNonEmpty([]string{task.TorrentHash, task.TorrentIdentityHash, task.Candidate.InfoHash, infoHashFromMagnet(task.TorrentURL)}))
+}
+
+func indexTorrentsByHash(torrents []qbittorrent.Torrent) map[string]qbittorrent.Torrent {
+	byHash := make(map[string]qbittorrent.Torrent, len(torrents))
+	for _, torrent := range torrents {
+		if hash := normalizeInfoHash(torrent.Hash); hash != "" {
+			byHash[hash] = torrent
+		}
+	}
+	return byHash
+}
+
+func matchTaskTorrentByHash(task *Task, byHash map[string]qbittorrent.Torrent) (qbittorrent.Torrent, bool) {
+	hash := taskMatchHash(task)
+	if hash == "" {
+		return qbittorrent.Torrent{}, false
+	}
+	torrent, ok := byHash[hash]
+	return torrent, ok
+}
+
+func matchTaskTorrent(task *Task, torrents []qbittorrent.Torrent) (qbittorrent.Torrent, bool) {
+	hash := taskMatchHash(task)
 	if hash == "" {
 		return qbittorrent.Torrent{}, false
 	}

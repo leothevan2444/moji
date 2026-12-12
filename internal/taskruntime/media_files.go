@@ -126,22 +126,40 @@ func (s *Service) applyFileSelection(ctx context.Context, t *Task, p *mediafiles
 	return nil
 }
 
+func isTorrentReadyForCompletionCheck(torrent qbittorrent.Torrent) bool {
+	switch torrent.State {
+	case qbittorrent.TorrentStateMoving,
+		qbittorrent.TorrentStateCheckingDL,
+		qbittorrent.TorrentStateCheckingUP,
+		qbittorrent.TorrentStateCheckingResumeData:
+		return false
+	}
+	return torrent.Progress >= 1 || torrent.CompletionOn > 0 || isCompletedTorrentState(torrent.State)
+}
+
+func isTransientContextError(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
+}
+
 // qB metadata may not exist on the first tick for a magnet. Do not infer file
 // contents or mark the task downloaded until a file plan has been applied.
 func (s *Service) syncFileSelection(ctx context.Context, t *Task) (bool, error) {
-	client, err := s.torrentFiles()
-	if err != nil {
-		return false, err
+	return s.syncFileSelectionForTorrent(ctx, t, nil)
+}
+
+func (s *Service) syncFileSelectionForTorrent(ctx context.Context, t *Task, observed *qbittorrent.Torrent) (bool, error) {
+	p := t.FilePlan()
+	s.updateFilePolicy(&p)
+	if observed != nil && len(p.Files) > 0 && p.Applied && p.Validate() == nil && !isTorrentReadyForCompletionCheck(*observed) {
+		return false, nil
 	}
-	files, err := client.GetTorrentContents(ctx, t.TorrentHash, nil)
+	files, err := s.getObservedTorrentContents(ctx, t.TorrentHash, observed, t.ID)
 	if err != nil {
 		return false, err
 	}
 	if len(files) == 0 {
 		return false, nil
 	}
-	p := t.FilePlan()
-	s.updateFilePolicy(&p)
 	if len(p.Files) == 0 {
 		entries := make([]mediafiles.File, 0, len(files))
 		for _, file := range files {
@@ -228,6 +246,9 @@ func (s *Service) retryFileDownload(ctx context.Context, task *Task) (*Task, err
 	clearTaskStageError(next)
 	_, err := s.syncFileSelection(ctx, next)
 	if err != nil {
+		if isTransientContextError(err) {
+			return task, err
+		}
 		code := TaskStageErrorFileSelection
 		if errors.Is(err, ErrManagementTagMissing) {
 			code = TaskStageErrorManagementTagMissing
@@ -275,6 +296,9 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 	if len(p.Files) == 0 || !p.Applied {
 		complete, err := s.syncFileSelection(ctx, task)
 		if err != nil {
+			if isTransientContextError(err) {
+				return task, err
+			}
 			setTaskStage(task, TaskStageDownloading, TaskStageStatusBlocked)
 			code := TaskStageErrorFileSelection
 			if errors.Is(err, mediafiles.ErrReview) {

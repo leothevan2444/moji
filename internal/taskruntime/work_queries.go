@@ -24,58 +24,82 @@ type taskWorkPager interface {
 }
 
 func walkTaskWork(ctx context.Context, store TaskStore, kind string, visit func(*Task) error) error {
+	_, err := walkTaskWorkRange(ctx, store, kind, "", "", visit)
+	return err
+}
+
+func walkTaskWorkRange(ctx context.Context, store TaskStore, kind, startAfter, stopAt string, visit func(*Task) error) (string, error) {
+	after := startAfter
 	if pager, ok := store.(taskWorkPageProvider); ok {
-		after := ""
 		for {
 			tasks, err := pager.TaskWorkPage(ctx, kind, after, workBatchSize)
 			if err != nil {
-				return err
+				return after, err
 			}
 			for _, task := range tasks {
+				if stopAt != "" && task.ID > stopAt {
+					return "", nil
+				}
 				if err := ctx.Err(); err != nil {
-					return err
+					return after, err
 				}
 				if err := visit(task); err != nil {
-					return err
+					return after, err
 				}
 				after = task.ID
 			}
 			if len(tasks) < workBatchSize {
-				return nil
+				return "", nil
 			}
 		}
 	}
 	if pager, ok := store.(taskWorkPager); ok {
-		after := ""
 		for {
 			ids, err := pager.TaskWorkIDs(ctx, kind, after, workBatchSize)
 			if err != nil {
-				return err
+				return after, err
 			}
 			for _, id := range ids {
+				if stopAt != "" && id > stopAt {
+					return "", nil
+				}
 				if err := ctx.Err(); err != nil {
-					return err
+					return after, err
 				}
 				if err := visit(&Task{ID: id}); err != nil {
-					return err
+					return after, err
 				}
 				after = id
 			}
 			if len(ids) < workBatchSize {
-				return nil
+				return "", nil
 			}
 		}
 	}
 	tasks, err := store.List(ctx)
 	if err != nil {
-		return err
+		return after, err
 	}
+	filtered := make([]*Task, 0, len(tasks))
 	for _, task := range tasks {
-		if err := visit(task); err != nil {
-			return err
+		if task == nil || task.ID <= startAfter || (stopAt != "" && task.ID > stopAt) {
+			continue
 		}
+		filtered = append(filtered, task)
 	}
-	return nil
+	sort.Slice(filtered, func(i, j int) bool {
+		return filtered[i].ID < filtered[j].ID
+	})
+	for _, task := range filtered {
+		if err := ctx.Err(); err != nil {
+			return after, err
+		}
+		if err := visit(task); err != nil {
+			return after, err
+		}
+		after = task.ID
+	}
+	return "", nil
 }
 func (s *RelationalTaskStore) TaskWorkIDs(ctx context.Context, kind, after string, limit int) ([]string, error) {
 	if limit < 1 || limit > workBatchSize {
@@ -119,20 +143,43 @@ func (s *Service) SyncActiveProgress(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	byHash := map[string]qbittorrent.Torrent{}
+	byHash := indexTorrentsByHash(torrents)
+	obsByHash := make(map[string]qbittorrent.Torrent, len(torrents))
 	for _, torrent := range torrents {
-		byHash[strings.ToLower(torrent.Hash)] = torrent
+		obsByHash[strings.ToLower(torrent.Hash)] = torrent
 	}
-	return walkTaskWork(ctx, s.store, "MONITOR", func(snapshot *Task) error {
+	visit := func(snapshot *Task) error {
 		if snapshot.Stage != "" && snapshot.Stage != TaskStageDownloading {
-			next := applyTorrentObservation(snapshot, byHash, s.now().UTC())
+			next := applyTorrentObservation(snapshot, obsByHash, s.now().UTC())
 			if sameTaskProgress(snapshot, next) && snapshot.ContentPath == next.ContentPath {
 				return nil
 			}
 		}
-		_, err := s.syncTaskProgress(ctx, snapshot, torrents)
+		_, err := s.syncTaskProgress(ctx, snapshot, byHash)
 		return err
-	})
+	}
+	s.monitorMu.Lock()
+	startAfter := s.monitorCursor
+	s.monitorMu.Unlock()
+
+	if lastID, err := walkTaskWorkRange(ctx, s.store, "MONITOR", startAfter, "", visit); err != nil {
+		s.monitorMu.Lock()
+		s.monitorCursor = lastID
+		s.monitorMu.Unlock()
+		return err
+	}
+	if startAfter != "" {
+		if lastID, err := walkTaskWorkRange(ctx, s.store, "MONITOR", "", startAfter, visit); err != nil {
+			s.monitorMu.Lock()
+			s.monitorCursor = lastID
+			s.monitorMu.Unlock()
+			return err
+		}
+	}
+	s.monitorMu.Lock()
+	s.monitorCursor = ""
+	s.monitorMu.Unlock()
+	return nil
 }
 
 func workPredicate(kind string) (string, error) {
