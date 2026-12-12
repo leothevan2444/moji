@@ -96,7 +96,8 @@ export function ReviewFilmCard({
     item.performers.map((actor) => actor.name).join("、");
   return (
     <article
-      className={`release-review__item selection-card${selecting ? " is-selection-mode" : ""}${checked ? " is-selected" : ""}${!selectable ? " is-unselectable" : ""}`}
+      className={`release-review__item selection-card${selecting ? " is-selection-mode" : ""}${checked ? " is-selected" : ""}${!selectable ? " is-unselectable" : ""}${busy ? " is-pending" : ""}`}
+      aria-busy={busy || undefined}
       onClick={() => {
         if (selecting && selectable && !busy) onToggle();
       }}

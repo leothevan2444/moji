@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   process: vi.fn(),
   refresh: vi.fn(),
   pushToast: vi.fn(),
+  empty: false,
 }));
 vi.mock("../../hooks/usePerformerSubscriptionEvents", () => ({
   usePerformerSubscriptionEvents: () => ({ event: null }),
@@ -31,20 +32,20 @@ vi.mock("urql", async (importOriginal) => ({
   }) => {
     const { page, view, key } = variables.input;
     const status = view === "HISTORY" ? "REJECTED" : view === "RETRY" ? "APPROVED" : "PENDING";
-    const ids = key ? [key] : page === 1 ? ["one", "two"] : ["three", "four"];
+    const ids = key ? [key] : mocks.empty ? [] : page === 1 ? ["one", "two"] : ["three", "four"];
     return [
       {
         fetching: false,
         error: null,
         data: {
           releaseReviews: {
-            totalCount: 4,
-            pendingCount: 4,
+            totalCount: mocks.empty ? 0 : 4,
+            pendingCount: mocks.empty ? 0 : 4,
             failedCount: 0,
             historyCount: 2,
             page,
             pageSize: 2,
-            totalPages: 2,
+            totalPages: mocks.empty ? 1 : 2,
             performers: [
               { id: "p1", name: "Actor" },
               { id: "p2", name: "Other actor" },
@@ -97,6 +98,7 @@ function setup(entry = "/?review=1") {
 }
 beforeEach(async () => {
   vi.clearAllMocks();
+  mocks.empty = false;
   await i18n.changeLanguage("en");
 });
 afterEach(cleanup);
@@ -265,5 +267,176 @@ describe("release review actions", () => {
         input: { keys: ["one"], action: "RECONSIDER" },
       }),
     );
+  });
+
+  it("removes an item immediately on single-card decision and keeps sibling nodes mounted with silent refresh", async () => {
+    mocks.process.mockResolvedValue({
+      data: {
+        processReleaseReviews: {
+          succeededCount: 1,
+          skippedCount: 0,
+          failedCount: 0,
+          results: [
+            {
+              key: "one",
+              outcome: "SUCCEEDED",
+              reasonCode: "UPDATED",
+              release: { key: "one", status: "REJECTED", error: null, taskId: null },
+            },
+          ],
+        },
+      },
+    });
+    const view = setup();
+    const cardsBefore = view.container.querySelectorAll(".release-review__item");
+    expect(cardsBefore).toHaveLength(2);
+    const secondCardNode = cardsBefore[1];
+
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "Do not download" }))[0],
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "one" })).toBeNull(),
+    );
+    const cardsAfter = view.container.querySelectorAll(".release-review__item");
+    expect(cardsAfter).toHaveLength(1);
+    expect(cardsAfter[0]).toBe(secondCardNode);
+    expect(screen.queryByRole("status", { name: "Loading page" })).toBeNull();
+    expect(mocks.refresh).toHaveBeenCalledWith({
+      requestPolicy: "network-only",
+    });
+  });
+
+  it("allows clicking the next card while a previous single-card decision is still in flight", async () => {
+    let resolveFirst!: (value: unknown) => void;
+    let resolveSecond!: (value: unknown) => void;
+    mocks.process
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveSecond = resolve;
+          }),
+      );
+
+    const view = setup();
+    const rejectButtons = await screen.findAllByRole("button", {
+      name: "Do not download",
+    });
+    fireEvent.click(rejectButtons[0]);
+
+    const cards = view.container.querySelectorAll(".release-review__item");
+    expect(cards[0].classList.contains("is-pending")).toBe(true);
+    expect((rejectButtons[0] as HTMLButtonElement).disabled).toBe(true);
+    expect(cards[1].classList.contains("is-pending")).toBe(false);
+    expect((rejectButtons[1] as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.click(rejectButtons[1]);
+    expect(mocks.process).toHaveBeenCalledTimes(2);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    resolveFirst({
+      data: {
+        processReleaseReviews: {
+          succeededCount: 1,
+          skippedCount: 0,
+          failedCount: 0,
+          results: [
+            {
+              key: "one",
+              outcome: "SUCCEEDED",
+              reasonCode: "UPDATED",
+              release: { key: "one", status: "REJECTED", error: null, taskId: null },
+            },
+          ],
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "one" })).toBeNull(),
+    );
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    resolveSecond({
+      data: {
+        processReleaseReviews: {
+          succeededCount: 1,
+          skippedCount: 0,
+          failedCount: 0,
+          results: [
+            {
+              key: "two",
+              outcome: "SUCCEEDED",
+              reasonCode: "UPDATED",
+              release: { key: "two", status: "REJECTED", error: null, taskId: null },
+            },
+          ],
+        },
+      },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "two" })).toBeNull(),
+    );
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).toHaveBeenCalledWith({
+      requestPolicy: "network-only",
+    });
+  });
+
+  it("retains failed single-card download item in place with inline error", async () => {
+    mocks.process.mockResolvedValue({
+      data: {
+        processReleaseReviews: {
+          succeededCount: 0,
+          skippedCount: 0,
+          failedCount: 1,
+          results: [
+            {
+              key: "one",
+              outcome: "FAILED",
+              reasonCode: "TASK_CREATION_FAILED",
+              release: {
+                key: "one",
+                status: "APPROVED",
+                error: "admission failed",
+                taskId: null,
+              },
+            },
+          ],
+        },
+      },
+    });
+    setup();
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "Download release" }))[0],
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.getByText("Task creation failed. Selection retained."),
+      ).toBeTruthy(),
+    );
+    expect(screen.getByRole("button", { name: "one" })).toBeTruthy();
+  });
+
+  it("shows Clear filters in empty state only when filters are active", async () => {
+    mocks.empty = true;
+    const first = setup("/?review=1");
+    expect(
+      await screen.findByText("No releases match these filters"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    first.unmount();
+
+    setup("/?review=1&review.q=abc");
+    expect(
+      await screen.findByRole("button", { name: "Clear filters" }),
+    ).toBeTruthy();
   });
 });

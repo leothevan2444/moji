@@ -20,11 +20,16 @@ test("review cards clamp text and keep compact decisions beside the code",async(
   await page.setViewportSize({width,height:1000});
   const dimensions=await card.evaluate(node=>{
    const title=node.querySelector<HTMLElement>(".release-review__title")!,actors=node.querySelector<HTMLElement>(".release-review__actors")!;
+   const cover=node.querySelector<HTMLElement>(".release-review__cover")!.getBoundingClientRect();
    const box=node.getBoundingClientRect(),buttons=node.querySelector(".release-review__actions")!.getBoundingClientRect(),code=node.querySelector("h3")!.getBoundingClientRect();
-   return {title:title.clientHeight,titleLine:parseFloat(getComputedStyle(title).lineHeight),actors:actors.clientHeight,actorLine:parseFloat(getComputedStyle(actors).lineHeight),top:buttons.top-box.top,right:box.right-buttons.right,aligned:buttons.top<=code.bottom&&buttons.bottom>=code.top,spacing:title.getBoundingClientRect().top-code.bottom,overflow:node.scrollWidth>node.clientWidth};
+   const firstBtn=node.querySelector<HTMLElement>(".release-review__decision")!.getBoundingClientRect();
+   return {title:title.clientHeight,titleLine:parseFloat(getComputedStyle(title).lineHeight),actors:actors.clientHeight,actorLine:parseFloat(getComputedStyle(actors).lineHeight),coverWidth:cover.width,coverHeight:cover.height,btnWidth:firstBtn.width,btnHeight:firstBtn.height,top:buttons.top-box.top,right:box.right-buttons.right,aligned:buttons.top<=code.bottom&&buttons.bottom>=code.top,spacing:title.getBoundingClientRect().top-code.bottom,overflow:node.scrollWidth>node.clientWidth};
   });
-  expect(dimensions.title).toBeLessThanOrEqual(dimensions.titleLine+1);
+  expect(dimensions.title).toBeLessThanOrEqual(dimensions.titleLine*2+1);
   expect(dimensions.actors).toBeLessThanOrEqual(dimensions.actorLine*2+1);
+  expect(dimensions.coverWidth).toBeGreaterThan(dimensions.coverHeight);
+  expect(dimensions.btnWidth).toBeGreaterThanOrEqual(38);
+  expect(dimensions.btnHeight).toBeGreaterThanOrEqual(38);
   expect(dimensions.overflow).toBe(false);
   expect(dimensions.top).toBeLessThanOrEqual(17);expect(dimensions.right).toBeLessThanOrEqual(17);expect(dimensions.aligned).toBe(true);
   expect(dimensions.spacing).toBeLessThanOrEqual(18);
