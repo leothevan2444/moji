@@ -12,7 +12,6 @@ import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { DownloaderSettingsDocumentDocument, SetDownloaderSpeedLimitDocumentDocument, UpdateDownloaderPolicyDocumentDocument, CapacityCleanupOrder, type DownloaderSettingsDocumentQuery } from "../../graphql/generated/graphql";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsSaveStatus, SettingsError, SettingsLoading } from "./SettingsTabCommon";
-import "../../styles/settings.scss";
 
 type Snapshot = DownloaderSettingsDocumentQuery["downloader"];
 interface PolicyDraft { enabled: boolean; afterIngest: boolean; capacityEnabled: boolean; minFreeGb: string; capacityOrder: CapacityCleanupOrder; deleteFiles: boolean }

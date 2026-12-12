@@ -49,9 +49,9 @@
 ## 3. 前端 Web 样式、Hook、组件与 GraphQL 去重
 
 ### C8 · 治理设置样式三份重复与现行 CSS 冲突（关联 [A-001](../TODO.md#a-001)）
+- **状态**：已完成（批次 3-C）
 - **风险**：高
-- **现状**：[settings.scss](../../web/src/styles/settings.scss)、[settings-shell.scss](../../web/src/styles/settings-shell.scss)、[settings-system.scss](../../web/src/styles/settings-system.scss) 在设置路由同时加载，重复定义 `.switch`、`.settings-field`、`.image-cache-*`、`.secret-input` 并已冲突（`.secret-input` 一处 `display: flex`、一处 `display: grid !important`；`.image-cache-confirm` 危险底色被覆盖；`.switch--sm` 漂移）。
-- **处理方向**：配合 [A-001](../TODO.md#a-001) 为每类基础控件确立唯一 SCSS 所有者并删除重复块，完成后在固定 Playwright 容器全量验证设置各页签、移动端及 `TorrentTable`。
+- **结果**：已确立三份设置样式表的唯一所有权边界：[settings-shell.scss](../../web/src/styles/settings-shell.scss) 唯一承载壳层、`.secret-input`（去除 `&__field` 上的 `!important` 冲突）、`.settings-feedback`、`.image-cache-management` 与独立危险视觉 `.image-cache-confirm`；[settings-system.scss](../../web/src/styles/settings-system.scss) 唯一承载 `.switch`（CSS 变量统一实现及 `--sm`/暗色变体）、`.switch-row`、`.image-cache-switch` 与 `.image-cache-config`；[settings.scss](../../web/src/styles/settings.scss) 仅保留策略与 StashBox 来源区独有样式并删除无引用死规则。同时移除 `DownloaderSettingsTab.tsx` 多余的 `settings.scss` 导入，并在 `DownloaderSwitch.tsx` 显式导入 `settings-system.scss`。
 
 ### C10 · 合并两族共 5 个 GraphQL 订阅 Hook
 - **状态**：已完成（批次 3-B）
@@ -69,10 +69,10 @@
 - **结果**：已抽取 [useFilmCandidateSearch.ts](../../web/src/components/discovery/useFilmCandidateSearch.ts)（含并发防竞态单测）与 [FilmSourceControls.tsx](../../web/src/components/discovery/FilmSourceControls.tsx)（`StashBoxSourceSelect`、`FilmSourceError`），收敛 [SelectionTargetPicker.tsx](../../web/src/components/discovery/SelectionTargetPicker.tsx) 与 [FilmTaskConfirmation.tsx](../../web/src/components/discovery/FilmTaskConfirmation.tsx)。
 
 ### C14 · 抽取高频 GraphQL Fragment（`C14b`）并迁出 `tasks.scss` 残留演员样式（`C14a`）
-- **状态**：`C14b` 已正式暂缓（用户确认暂缓）；`C14a` 待批次 3-C 处理
+- **状态**：`C14a` 已完成（批次 3-C）；`C14b` 已正式暂缓（用户确认暂缓）
 - **风险**：中
-- **现状**：`web/src/graphql/` 中 `StashPerformer` 重复 12 次、`SubscribedPerformer` 重复 7 次、`Task.files` 重复 5 次、`DiscoveredScene` 与 `torrentSelection` 各重复 2 次；[tasks.scss](../../web/src/styles/tasks.scss)（2,200+ 行）仍残留 `.performer-*` / `.profile-*` 规则并被 [performers.scss](../../web/src/styles/performers.scss) 覆盖。
-- **处理方向**：`C14b` 因 `fragment-masking` 全量改造成本高于收益已正式暂缓，仅在局部页面重写时按需引入 Fragment；`C14a` 于批次 3-C 将演员样式完整迁至 `performers.scss`。
+- **现状**：`web/src/graphql/` 中 `StashPerformer` 重复 12 次、`SubscribedPerformer` 重复 7 次、`Task.files` 重复 5 次、`DiscoveredScene` 与 `torrentSelection` 各重复 2 次；[tasks.scss](../../web/src/styles/tasks.scss) 原残留 `.performer-*` / `.profile-*` 规则并被 [performers.scss](../../web/src/styles/performers.scss) 覆盖。
+- **结果**：`C14a` 已将 `.profile-card`、`.avatar`、`.performer-detail-card`、`.profile-icon`、`.profile-check-meta`、`.performer-scene-card`、`.profile-actions`、`.profile-action-icon` 与 `.performer-detail-hero` 完整迁入 [performers.scss](../../web/src/styles/performers.scss)，保留任务详情与卡片的两处子选择器引用，清理 `tasks.scss` 与 `responsive.scss` 中 4 处无引用死规则；`C14b` 因 `fragment-masking` 全量改造成本高于收益已正式暂缓，仅在局部页面重写时按需引入 Fragment。
 
 ## 4. 可选依赖与打包碎片优化
 

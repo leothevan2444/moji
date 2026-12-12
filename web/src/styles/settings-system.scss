@@ -8,17 +8,54 @@
   input:disabled { cursor: not-allowed; background: color-mix(in srgb, var(--surface) 62%, var(--bg-2)); color: var(--muted-2); }
   &__note { margin: -2px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 }
+
 .switch {
-  position: relative; display: inline-flex; align-items: center; width: 38px; height: 22px; flex: 0 0 auto; cursor: pointer; user-select: none;
-  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  --switch-width: 38px;
+  --switch-height: 22px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  min-height: var(--switch-height);
+  padding: 0;
+  flex: 0 0 var(--switch-width);
+  cursor: pointer;
+  user-select: none;
+
+  > input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; opacity: 0; cursor: pointer; z-index: 1; }
   &__track { pointer-events: none; position: absolute; inset: 0; border-radius: $radius-full; background: var(--line-strong); transition: background $transition-base, box-shadow $transition-base; }
-  &__thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25); transition: transform $transition-base, box-shadow $transition-base; pointer-events: none; }
-  input:checked ~ .switch__track { background: var(--accent); }
-  input:checked ~ .switch__thumb { transform: translateX(16px); box-shadow: 0 1px 3px rgba(37, 99, 235, 0.4); }
-  input:focus-visible ~ .switch__track { @include focus-ring; }
-  &:hover input:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 35%, var(--line-strong)); }
-  &:hover input:checked:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 85%, var(--line-strong)); }
+  &__thumb { pointer-events: none; position: absolute; top: 3px; left: 3px; width: calc(var(--switch-height) - 6px); height: calc(var(--switch-height) - 6px); border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25); transition: transform $transition-base, box-shadow $transition-base; }
+  > input:checked ~ .switch__track { background: var(--accent); }
+  > input:checked ~ .switch__thumb { transform: translateX(calc(var(--switch-width) - var(--switch-height))); box-shadow: 0 1px 3px rgba(37, 99, 235, 0.4); }
+  > input:focus-visible ~ .switch__track { @include focus-ring; }
+  &:hover > input:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 35%, var(--line-strong)); }
+  &:hover > input:checked:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 85%, var(--line-strong)); }
+  > input:disabled ~ .switch__track { opacity: 0.5; }
+  > input:disabled { cursor: not-allowed; }
+  &.is-disabled { cursor: not-allowed; opacity: 0.55; }
+  &.switch--sm { --switch-width: 32px; --switch-height: 18px; }
 }
-.switch-row { display: inline-flex; align-items: center; gap: $space-2; font-size: 13px; color: var(--text); cursor: pointer; user-select: none; .switch { margin-left: auto; } &__label { font-weight: 600; } }
+
+.switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-2;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  user-select: none;
+  .switch { margin-left: auto; }
+  &__label { font-weight: 600; }
+}
 
 .developer-mode-switch .switch__track { pointer-events: none; }
+
+[data-theme="dark"] .switch {
+  &__track { background: rgba(148, 163, 184, 0.28); }
+  > input:checked ~ .switch__track { background: var(--accent); }
+  > input:focus-visible ~ .switch__track { @include focus-ring-dark; }
+  &:hover > input:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 45%, rgba(148, 163, 184, 0.28)); }
+  &:hover > input:checked:not(:disabled) ~ .switch__track { background: color-mix(in srgb, var(--accent) 85%, rgba(148, 163, 184, 0.28)); }
+  &__thumb { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.4); }
+}
