@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/taskruntime"
+	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 func TestConflictingBindingsNeverChooseAnOwnerOrDelete(t *testing.T) {
@@ -163,7 +164,7 @@ func TestMissingTagExcludesAutomaticCleanupAndTaggedOrphansCannotBeControlled(t 
 func TestDeletionRechecksPermissionBeforeRecordingAnExternalCommand(t *testing.T) {
 	s, q, _, _ := newTest(t)
 	q.torrents[0].Tags = ""
-	err := s.removeTorrent(context.Background(), testHash, false, "MANUAL")
+	err := s.removeTorrent(context.Background(), qbittorrent.Torrent{Hash: testHash}, false, "MANUAL")
 	if !errors.Is(err, ErrManagementUnavailable) || !errors.Is(err, taskruntime.ErrManagementTagMissing) || q.deleted != 0 {
 		t.Fatalf("late permission loss not distinguished: %v", err)
 	}

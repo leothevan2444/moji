@@ -19,6 +19,7 @@ import (
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/storage"
 	"github.com/leothevan2444/moji/internal/taskruntime"
+	"github.com/leothevan2444/moji/internal/torrentguard"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 	_ "modernc.org/sqlite"
 )
@@ -77,6 +78,7 @@ type Torrent struct {
 	ManagementTagMissing bool
 	TaskCompleted        bool
 	CanDeleteFiles       bool
+	FileBlock            *torrentguard.Block `json:",omitempty"`
 	Progress             float64
 	DownloadSpeed        int64
 	UploadSpeed          int64
@@ -244,8 +246,16 @@ func (s *Service) Snapshot(ctx context.Context) (Snapshot, error) {
 	return cloneSnapshot(s.snapshot), nil
 }
 func cloneSnapshot(v Snapshot) Snapshot {
+	if v.Cleanup.FileBlock != nil {
+		block := *v.Cleanup.FileBlock
+		v.Cleanup.FileBlock = &block
+	}
 	v.Torrents = append([]Torrent{}, v.Torrents...)
 	for i := range v.Torrents {
+		if v.Torrents[i].FileBlock != nil {
+			block := *v.Torrents[i].FileBlock
+			v.Torrents[i].FileBlock = &block
+		}
 		if v.Torrents[i].SeedsTotal != nil {
 			value := *v.Torrents[i].SeedsTotal
 			v.Torrents[i].SeedsTotal = &value
@@ -424,7 +434,7 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 	for _, t := range previous.Torrents {
 		old[t.Hash] = t
 	}
-	isolation := newContentIsolation(ctx, s.client, torrents)
+	isolation := torrentguard.New(ctx, s.client, torrents)
 	for _, raw := range torrents {
 		hash := strings.ToLower(raw.Hash)
 		seen[hash] = true
@@ -440,12 +450,12 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 		}
 		t.ManagementTagMissing = t.TaskID != "" && !taskruntime.HasManagedTorrentTag(raw.Tags)
 		t.CanDeleteFiles = t.CanDeleteFiles && !t.ManagementTagMissing && taskruntime.HasManagedTorrentTag(t.Tags)
-		independentCopy := t.CanDeleteFiles
-		isolated := contentIsolated
-		if independentCopy {
-			isolated = isolation.check(raw)
+		if t.CanDeleteFiles {
+			t.FileBlock = isolation.Check(raw)
+			t.CanDeleteFiles = t.FileBlock == nil
+		} else if t.TaskCompleted && !t.ManagementTagMissing && groupErr == nil {
+			t.FileBlock = torrentguard.Deny("LIBRARY_COPY_UNVERIFIED", raw)
 		}
-		t.CanDeleteFiles = independentCopy && isolated == contentIsolated
 		if serverErr != nil {
 			out.DownloadSpeed += raw.DLSpeed
 			out.UploadSpeed += raw.UPSpeed
@@ -493,6 +503,7 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 		saved.Present = false
 		saved.DownloadSpeed, saved.UploadSpeed = 0, 0
 		saved.CanDeleteFiles, saved.ManagementTagMissing = false, false
+		saved.FileBlock = nil
 		saved.State = "missing"
 		if saved.RemovalReason != "" {
 			saved.State = "removed"
@@ -504,7 +515,7 @@ func (s *Service) refresh(ctx context.Context, cleanup bool) error {
 		out.Torrents = append(out.Torrents, saved)
 	}
 
-	cleanupErr := s.advanceCleanup(ctx, &out, policy, cleanup && groupErr == nil && policyErr == nil, torrents, groupErr != nil || policyErr != nil, isolation)
+	cleanupErr := s.advanceCleanup(ctx, &out, policy, cleanup && groupErr == nil && policyErr == nil, torrents, groupErr != nil || policyErr != nil)
 	sort.Slice(out.Torrents, func(i, j int) bool { return out.Torrents[i].Hash < out.Torrents[j].Hash })
 	err = s.publishSnapshot(ctx, out)
 	// Keep only the latest listing while the task observer is busy.
@@ -633,26 +644,9 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 			return ErrIngestActive
 		}
 		if action == "REMOVE_FILES" {
-			all, lookupErr := s.client.GetTorrentList(ctx, nil)
-			if lookupErr != nil {
-				return lookupErr
+			if block := torrentguard.Recheck(ctx, s.client, current, func(t qbittorrent.Torrent) bool { return taskruntime.HasManagedTorrentTag(t.Tags) }); block != nil {
+				return errors.Join(ErrUnsafeFiles, block)
 			}
-			found := false
-			for _, latest := range all {
-				if !strings.EqualFold(latest.Hash, hash) {
-					continue
-				}
-				if latest.ContentPath != current.ContentPath || latest.SavePath != current.SavePath {
-					return ErrUnsafeFiles
-				}
-				current = latest
-				found = true
-				break
-			}
-			if !found {
-				return ErrNotFound
-			}
-			t.CanDeleteFiles = t.CanDeleteFiles && newContentIsolation(ctx, s.client, all).check(current) == contentIsolated
 		}
 		if action == "REMOVE_FILES" && !t.CanDeleteFiles {
 			return ErrUnsafeFiles
@@ -680,7 +674,7 @@ func (s *Service) Action(ctx context.Context, hash, action string) error {
 		if err = s.write(ctx, "snapshot", snapshot); err != nil {
 			return err
 		}
-		err = s.removeTorrent(ctx, hash, action == "REMOVE_FILES", "MANUAL")
+		err = s.removeTorrent(ctx, current, action == "REMOVE_FILES", "MANUAL")
 		if err != nil && (s.manager == nil || errors.Is(err, ErrManagementUnavailable)) {
 			for i := range snapshot.Torrents {
 				if snapshot.Torrents[i].Hash == hash {

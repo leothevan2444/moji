@@ -1146,7 +1146,7 @@
         "CONFIRMING": "Confirming cleanup result",
         "MANAGEMENT_TAG_MISSING": "Management tag missing. Add the moji tag in qB.",
         "NO_CANDIDATES": "No eligible torrents",
-        "CONTENT_PATH_UNKNOWN": "Cannot verify whether download files are shared",
+        "CONTENT_PATH_UNKNOWN": "Another torrent has an unknown content path and may share files",
         "CONTENT_CHECK_TIMEOUT": "File sharing verification timed out",
         "CONTENT_CHECK_FAILED": "Cannot read file sharing information",
         "SHARED_SOURCE_FILES": "Download files are shared by other torrents",
@@ -1157,8 +1157,14 @@
         "STATE_SAVE_FAILED": "Cannot save cleanup record",
         "DELETE_REJECTED": "qB rejected the cleanup request",
         "NO_SPACE_GAIN": "No space increase observed; further cleanup is paused",
-        "STATUS_UNKNOWN": "Cannot update cleanup status"
-      }
+        "STATUS_UNKNOWN": "Cannot update cleanup status",
+        "CONTENT_TARGET_UNKNOWN": "The download path to remove is unknown",
+        "CONTENT_TARGET_CHANGED": "The target path, state or management permissions changed",
+        "CONTENT_FILES_NULL": "The downloader returned a null file list",
+        "CONTENT_FILES_UNLOCATED": "Files were found but their location is unknown"
+      },
+      "target": "Removal target {{target}}",
+      "other": "Related torrent {{other}}"
     }
   },
   "checkDetails": {

@@ -26,6 +26,7 @@ import (
 	"github.com/leothevan2444/moji/internal/releasedate"
 	"github.com/leothevan2444/moji/internal/subscription"
 	"github.com/leothevan2444/moji/internal/taskruntime"
+	"github.com/leothevan2444/moji/internal/torrentguard"
 	"github.com/leothevan2444/moji/internal/torrentsearch"
 	"github.com/vektah/gqlparser/v2/ast"
 	"github.com/vektah/gqlparser/v2/gqlerror"
@@ -178,7 +179,7 @@ func classifyError(err error) string {
 		return "TORRENT_ASSOCIATION_CONFLICT"
 	case errors.Is(err, downloader.ErrIngestActive):
 		return "TORRENT_INGEST_ACTIVE"
-	case errors.Is(err, downloader.ErrUnsafeFiles):
+	case errors.Is(err, downloader.ErrUnsafeFiles), hasFileBlock(err):
 		return "TORRENT_FILES_PROTECTED"
 	case errors.Is(err, releasedate.ErrNotReleased):
 		return "RELEASE_NOT_AVAILABLE"
@@ -243,7 +244,13 @@ func classifyError(err error) string {
 }
 
 func errorParams(err error) map[string]any {
+	var block *torrentguard.Block
+	if errors.As(err, &block) {
+		return map[string]any{"reason": block.Reason, "targetHash": block.TargetHash, "otherHash": block.OtherHash}
+	}
 	// Params are deliberately conservative: never expose paths, URLs, upstream
 	// responses, credentials, or raw SQL details to clients.
 	return map[string]any{}
 }
+
+func hasFileBlock(err error) bool { var block *torrentguard.Block; return errors.As(err, &block) }

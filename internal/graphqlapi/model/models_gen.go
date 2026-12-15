@@ -153,12 +153,13 @@ type DownloadRootsPatchInput struct {
 }
 
 type DownloaderCleanupStatus struct {
-	Enabled   bool         `json:"enabled"`
-	Phase     CleanupPhase `json:"phase"`
-	Reason    string       `json:"reason"`
-	Hash      string       `json:"hash"`
-	Name      string       `json:"name"`
-	UpdatedAt string       `json:"updatedAt"`
+	FileBlock *TorrentFileBlock `json:"fileBlock,omitempty"`
+	Enabled   bool              `json:"enabled"`
+	Phase     CleanupPhase      `json:"phase"`
+	Reason    string            `json:"reason"`
+	Hash      string            `json:"hash"`
+	Name      string            `json:"name"`
+	UpdatedAt string            `json:"updatedAt"`
 }
 
 type DownloaderConnectionPatchInput struct {
@@ -858,41 +859,42 @@ type LogEvent struct {
 }
 
 type ManagedTorrent struct {
-	Hash                 string  `json:"hash"`
-	Name                 string  `json:"name"`
-	State                string  `json:"state"`
-	Present              bool    `json:"present"`
-	TaskID               string  `json:"taskId"`
-	TaskCode             string  `json:"taskCode"`
-	TaskCompleted        bool    `json:"taskCompleted"`
-	AssociationConflict  bool    `json:"associationConflict"`
-	ManagementTagMissing bool    `json:"managementTagMissing"`
-	CanDeleteFiles       bool    `json:"canDeleteFiles"`
-	Progress             float64 `json:"progress"`
-	DownloadSpeed        int64   `json:"downloadSpeed"`
-	UploadSpeed          int64   `json:"uploadSpeed"`
-	Size                 int64   `json:"size"`
-	CompletedBytes       int64   `json:"completedBytes"`
-	Downloaded           int64   `json:"downloaded"`
-	Uploaded             int64   `json:"uploaded"`
-	Ratio                float64 `json:"ratio"`
-	SeedingSeconds       int64   `json:"seedingSeconds"`
-	Eta                  int64   `json:"eta"`
-	Seeds                int64   `json:"seeds"`
-	Peers                int64   `json:"peers"`
-	SeedsTotal           *int64  `json:"seedsTotal,omitempty"`
-	PeersTotal           *int64  `json:"peersTotal,omitempty"`
-	ActiveSeconds        *int64  `json:"activeSeconds,omitempty"`
-	LastSeenCompleteAt   *string `json:"lastSeenCompleteAt,omitempty"`
-	Availability         float64 `json:"availability"`
-	SavePath             string  `json:"savePath"`
-	Category             string  `json:"category"`
-	Tags                 string  `json:"tags"`
-	LastSeenAt           string  `json:"lastSeenAt"`
-	RemovedAt            string  `json:"removedAt"`
-	RemovalReason        string  `json:"removalReason"`
-	CleanupError         bool    `json:"cleanupError"`
-	NeedsAttention       bool    `json:"needsAttention"`
+	Hash                 string            `json:"hash"`
+	Name                 string            `json:"name"`
+	State                string            `json:"state"`
+	Present              bool              `json:"present"`
+	TaskID               string            `json:"taskId"`
+	TaskCode             string            `json:"taskCode"`
+	TaskCompleted        bool              `json:"taskCompleted"`
+	AssociationConflict  bool              `json:"associationConflict"`
+	ManagementTagMissing bool              `json:"managementTagMissing"`
+	CanDeleteFiles       bool              `json:"canDeleteFiles"`
+	FileBlock            *TorrentFileBlock `json:"fileBlock,omitempty"`
+	Progress             float64           `json:"progress"`
+	DownloadSpeed        int64             `json:"downloadSpeed"`
+	UploadSpeed          int64             `json:"uploadSpeed"`
+	Size                 int64             `json:"size"`
+	CompletedBytes       int64             `json:"completedBytes"`
+	Downloaded           int64             `json:"downloaded"`
+	Uploaded             int64             `json:"uploaded"`
+	Ratio                float64           `json:"ratio"`
+	SeedingSeconds       int64             `json:"seedingSeconds"`
+	Eta                  int64             `json:"eta"`
+	Seeds                int64             `json:"seeds"`
+	Peers                int64             `json:"peers"`
+	SeedsTotal           *int64            `json:"seedsTotal,omitempty"`
+	PeersTotal           *int64            `json:"peersTotal,omitempty"`
+	ActiveSeconds        *int64            `json:"activeSeconds,omitempty"`
+	LastSeenCompleteAt   *string           `json:"lastSeenCompleteAt,omitempty"`
+	Availability         float64           `json:"availability"`
+	SavePath             string            `json:"savePath"`
+	Category             string            `json:"category"`
+	Tags                 string            `json:"tags"`
+	LastSeenAt           string            `json:"lastSeenAt"`
+	RemovedAt            string            `json:"removedAt"`
+	RemovalReason        string            `json:"removalReason"`
+	CleanupError         bool              `json:"cleanupError"`
+	NeedsAttention       bool              `json:"needsAttention"`
 }
 
 type MatchedStashBox struct {
@@ -2013,6 +2015,15 @@ type TestServiceConnectionInput struct {
 	APIKey   *string                   `json:"apiKey,omitempty"`
 	Username *string                   `json:"username,omitempty"`
 	Password *string                   `json:"password,omitempty"`
+}
+
+type TorrentFileBlock struct {
+	Reason     string `json:"reason"`
+	TargetHash string `json:"targetHash"`
+	TargetPath string `json:"targetPath"`
+	OtherHash  string `json:"otherHash"`
+	OtherName  string `json:"otherName"`
+	OtherPath  string `json:"otherPath"`
 }
 
 type TorrentPieceBucket struct {

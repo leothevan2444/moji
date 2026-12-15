@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/config"
+	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 type fakeSceneDeleter struct {
@@ -47,7 +48,7 @@ func TestStashDeletionOptionIsIndependentOfDownloaderPolicy(t *testing.T) {
 				if err := store.Create(context.Background(), deletionTask("task")); err != nil {
 					t.Fatal(err)
 				}
-				qbt := &fakeTorrentAdder{}
+				qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "torrent", Tags: "moji", ContentPath: "/downloads/movie"}}}
 				stash := &fakeSceneDeleter{}
 				s, _ := NewService(fakeTracker{}, qbt, store, WithTaskDeletePolicyProvider(func() config.TaskDeletePolicy { return policy }))
 				if _, err := s.DeleteTaskWithOptions(context.Background(), "task", DeleteTaskOptions{DeleteStashScene: enabled}, stash); err != nil {

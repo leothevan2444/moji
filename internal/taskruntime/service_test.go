@@ -58,6 +58,14 @@ func (f *fakeTorrentAdder) GetTorrentList(_ context.Context, _ *qbittorrent.Torr
 func (f *fakeTorrentAdder) DeleteTorrents(_ context.Context, hashes []string, deleteFiles bool) error {
 	f.deleteHashes = append([]string(nil), hashes...)
 	f.deleteFiles = deleteFiles
+	if f.deleteErr == nil {
+		for i, t := range f.torrents {
+			if strings.EqualFold(t.Hash, hashes[0]) {
+				f.torrents = append(f.torrents[:i], f.torrents[i+1:]...)
+				break
+			}
+		}
+	}
 	return f.deleteErr
 }
 
@@ -416,7 +424,7 @@ func TestDeleteTaskDeletesDownloadedFilesWhenPolicyRequestsIt(t *testing.T) {
 		t.Fatalf("Create failed: %v", err)
 	}
 
-	qbt := &fakeTorrentAdder{}
+	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "hash-delete-files", Tags: "moji", ContentPath: "/downloads/movie"}}}
 	service, err := NewService(
 		fakeTracker{},
 		qbt,

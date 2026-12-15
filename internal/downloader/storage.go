@@ -13,6 +13,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/storage"
+	"github.com/leothevan2444/moji/internal/torrentguard"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -100,9 +101,24 @@ func (s *Service) writeManaged(ctx context.Context, key string, value any) error
 
 // removeTorrent persists the intention before invoking qB. An error can mean
 // the response was lost after execution, so it remains UNCERTAIN until observed.
-func (s *Service) removeTorrent(ctx context.Context, hash string, deleteFiles bool, reason string) error {
-	if _, _, err := s.managedTorrent(ctx, hash); err != nil {
+func (s *Service) removeTorrent(ctx context.Context, expected qbittorrent.Torrent, deleteFiles bool, reason string) error {
+	hash := strings.ToLower(expected.Hash)
+	current, binding, err := s.managedTorrent(ctx, hash)
+	if err != nil {
 		return errors.Join(ErrManagementUnavailable, err)
+	}
+	var latest Torrent
+	attach(&latest, binding)
+	if !latest.TaskCompleted {
+		return errors.Join(ErrManagementUnavailable, ErrIngestActive)
+	}
+	if deleteFiles {
+		if !latest.CanDeleteFiles {
+			return errors.Join(ErrManagementUnavailable, torrentguard.Deny("LIBRARY_COPY_UNVERIFIED", expected))
+		}
+		if current.ContentPath != expected.ContentPath || current.SavePath != expected.SavePath {
+			return errors.Join(ErrManagementUnavailable, torrentguard.Deny(torrentguard.Changed, expected))
+		}
 	}
 	if s.manager == nil {
 		if reason == "POLICY" {

@@ -1144,7 +1144,7 @@
         "CONFIRMING": "正在确认清理结果",
         "MANAGEMENT_TAG_MISSING": "管理标签缺失，请在 qB 中手动添加 moji 标签。",
         "NO_CANDIDATES": "暂无可清理种子",
-        "CONTENT_PATH_UNKNOWN": "无法确认下载文件是否共用",
+        "CONTENT_PATH_UNKNOWN": "相关种子的内容路径未知，无法排除文件共用",
         "CONTENT_CHECK_TIMEOUT": "文件共用情况核验超时",
         "CONTENT_CHECK_FAILED": "无法读取文件共用情况",
         "SHARED_SOURCE_FILES": "下载文件被其他种子共用",
@@ -1155,8 +1155,14 @@
         "STATE_SAVE_FAILED": "无法保存清理记录",
         "DELETE_REJECTED": "qB 拒绝了清理请求",
         "NO_SPACE_GAIN": "未观察到空间回升，已暂停继续清理",
-        "STATUS_UNKNOWN": "无法更新清理状态"
-      }
+        "STATUS_UNKNOWN": "无法更新清理状态",
+        "CONTENT_TARGET_UNKNOWN": "无法确定待删除文件的路径",
+        "CONTENT_TARGET_CHANGED": "待清理种子的路径、状态或管理权限已变化",
+        "CONTENT_FILES_NULL": "下载器返回的文件列表无效",
+        "CONTENT_FILES_UNLOCATED": "已找到文件，但无法确定其保存路径"
+      },
+      "target": "清理目标 {{target}}",
+      "other": "相关种子 {{other}}"
     }
   },
   "checkDetails": {

@@ -177,6 +177,7 @@ type ComplexityRoot struct {
 
 	DownloaderCleanupStatus struct {
 		Enabled   func(childComplexity int) int
+		FileBlock func(childComplexity int) int
 		Hash      func(childComplexity int) int
 		Name      func(childComplexity int) int
 		Phase     func(childComplexity int) int
@@ -735,6 +736,7 @@ type ComplexityRoot struct {
 		DownloadSpeed        func(childComplexity int) int
 		Downloaded           func(childComplexity int) int
 		Eta                  func(childComplexity int) int
+		FileBlock            func(childComplexity int) int
 		Hash                 func(childComplexity int) int
 		LastSeenAt           func(childComplexity int) int
 		LastSeenCompleteAt   func(childComplexity int) int
@@ -1734,6 +1736,15 @@ type ComplexityRoot struct {
 		UnderWeek  func(childComplexity int) int
 	}
 
+	TorrentFileBlock struct {
+		OtherHash  func(childComplexity int) int
+		OtherName  func(childComplexity int) int
+		OtherPath  func(childComplexity int) int
+		Reason     func(childComplexity int) int
+		TargetHash func(childComplexity int) int
+		TargetPath func(childComplexity int) int
+	}
+
 	TorrentPieceBucket struct {
 		Count       func(childComplexity int) int
 		Downloaded  func(childComplexity int) int
@@ -2654,6 +2665,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DownloaderCleanupStatus.Enabled(childComplexity), true
+
+	case "DownloaderCleanupStatus.fileBlock":
+		if e.complexity.DownloaderCleanupStatus.FileBlock == nil {
+			break
+		}
+
+		return e.complexity.DownloaderCleanupStatus.FileBlock(childComplexity), true
 
 	case "DownloaderCleanupStatus.hash":
 		if e.complexity.DownloaderCleanupStatus.Hash == nil {
@@ -5384,6 +5402,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ManagedTorrent.Eta(childComplexity), true
+
+	case "ManagedTorrent.fileBlock":
+		if e.complexity.ManagedTorrent.FileBlock == nil {
+			break
+		}
+
+		return e.complexity.ManagedTorrent.FileBlock(childComplexity), true
 
 	case "ManagedTorrent.hash":
 		if e.complexity.ManagedTorrent.Hash == nil {
@@ -11079,6 +11104,48 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.TaskWaitingReview.UnderWeek(childComplexity), true
 
+	case "TorrentFileBlock.otherHash":
+		if e.complexity.TorrentFileBlock.OtherHash == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.OtherHash(childComplexity), true
+
+	case "TorrentFileBlock.otherName":
+		if e.complexity.TorrentFileBlock.OtherName == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.OtherName(childComplexity), true
+
+	case "TorrentFileBlock.otherPath":
+		if e.complexity.TorrentFileBlock.OtherPath == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.OtherPath(childComplexity), true
+
+	case "TorrentFileBlock.reason":
+		if e.complexity.TorrentFileBlock.Reason == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.Reason(childComplexity), true
+
+	case "TorrentFileBlock.targetHash":
+		if e.complexity.TorrentFileBlock.TargetHash == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.TargetHash(childComplexity), true
+
+	case "TorrentFileBlock.targetPath":
+		if e.complexity.TorrentFileBlock.TargetPath == nil {
+			break
+		}
+
+		return e.complexity.TorrentFileBlock.TargetPath(childComplexity), true
+
 	case "TorrentPieceBucket.count":
 		if e.complexity.TorrentPieceBucket.Count == nil {
 			break
@@ -12075,6 +12142,7 @@ type ManagedTorrent {
   associationConflict: Boolean!
   managementTagMissing: Boolean!
   canDeleteFiles: Boolean!
+  fileBlock: TorrentFileBlock
   progress: Float!
   downloadSpeed: Long!
   uploadSpeed: Long!
@@ -12141,7 +12209,17 @@ input DownloaderTransferPreferencesInput {
 }
 
 enum CleanupPhase { IDLE RUNNING WARNING ERROR }
+type TorrentFileBlock {
+  reason: String!
+  targetHash: String!
+  targetPath: String!
+  otherHash: String!
+  otherName: String!
+  otherPath: String!
+}
+
 type DownloaderCleanupStatus {
+ fileBlock: TorrentFileBlock
  enabled: Boolean!
  phase: CleanupPhase!
  reason: String!
@@ -22619,6 +22697,61 @@ func (ec *executionContext) fieldContext_DownloadCandidate_peers(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _DownloaderCleanupStatus_fileBlock(ctx context.Context, field graphql.CollectedField, obj *model.DownloaderCleanupStatus) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_DownloaderCleanupStatus_fileBlock(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FileBlock, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.TorrentFileBlock)
+	fc.Result = res
+	return ec.marshalOTorrentFileBlock2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentFileBlock(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_DownloaderCleanupStatus_fileBlock(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DownloaderCleanupStatus",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "reason":
+				return ec.fieldContext_TorrentFileBlock_reason(ctx, field)
+			case "targetHash":
+				return ec.fieldContext_TorrentFileBlock_targetHash(ctx, field)
+			case "targetPath":
+				return ec.fieldContext_TorrentFileBlock_targetPath(ctx, field)
+			case "otherHash":
+				return ec.fieldContext_TorrentFileBlock_otherHash(ctx, field)
+			case "otherName":
+				return ec.fieldContext_TorrentFileBlock_otherName(ctx, field)
+			case "otherPath":
+				return ec.fieldContext_TorrentFileBlock_otherPath(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type TorrentFileBlock", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _DownloaderCleanupStatus_enabled(ctx context.Context, field graphql.CollectedField, obj *model.DownloaderCleanupStatus) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_DownloaderCleanupStatus_enabled(ctx, field)
 	if err != nil {
@@ -23098,6 +23231,8 @@ func (ec *executionContext) fieldContext_DownloaderOverview_cleanup(_ context.Co
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			switch field.Name {
+			case "fileBlock":
+				return ec.fieldContext_DownloaderCleanupStatus_fileBlock(ctx, field)
 			case "enabled":
 				return ec.fieldContext_DownloaderCleanupStatus_enabled(ctx, field)
 			case "phase":
@@ -23657,6 +23792,8 @@ func (ec *executionContext) fieldContext_DownloaderOverview_torrents(_ context.C
 				return ec.fieldContext_ManagedTorrent_managementTagMissing(ctx, field)
 			case "canDeleteFiles":
 				return ec.fieldContext_ManagedTorrent_canDeleteFiles(ctx, field)
+			case "fileBlock":
+				return ec.fieldContext_ManagedTorrent_fileBlock(ctx, field)
 			case "progress":
 				return ec.fieldContext_ManagedTorrent_progress(ctx, field)
 			case "downloadSpeed":
@@ -40729,6 +40866,61 @@ func (ec *executionContext) fieldContext_ManagedTorrent_canDeleteFiles(_ context
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ManagedTorrent_fileBlock(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_fileBlock(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FileBlock, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*model.TorrentFileBlock)
+	fc.Result = res
+	return ec.marshalOTorrentFileBlock2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentFileBlock(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ManagedTorrent_fileBlock(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ManagedTorrent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "reason":
+				return ec.fieldContext_TorrentFileBlock_reason(ctx, field)
+			case "targetHash":
+				return ec.fieldContext_TorrentFileBlock_targetHash(ctx, field)
+			case "targetPath":
+				return ec.fieldContext_TorrentFileBlock_targetPath(ctx, field)
+			case "otherHash":
+				return ec.fieldContext_TorrentFileBlock_otherHash(ctx, field)
+			case "otherName":
+				return ec.fieldContext_TorrentFileBlock_otherName(ctx, field)
+			case "otherPath":
+				return ec.fieldContext_TorrentFileBlock_otherPath(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type TorrentFileBlock", field.Name)
 		},
 	}
 	return fc, nil
@@ -79202,6 +79394,270 @@ func (ec *executionContext) fieldContext_TaskWaitingReview_overMonth(_ context.C
 	return fc, nil
 }
 
+func (ec *executionContext) _TorrentFileBlock_reason(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_reason(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Reason, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TorrentFileBlock_targetHash(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_targetHash(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TargetHash, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_targetHash(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TorrentFileBlock_targetPath(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_targetPath(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.TargetPath, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_targetPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TorrentFileBlock_otherHash(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_otherHash(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.OtherHash, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_otherHash(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TorrentFileBlock_otherName(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_otherName(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.OtherName, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_otherName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TorrentFileBlock_otherPath(ctx context.Context, field graphql.CollectedField, obj *model.TorrentFileBlock) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TorrentFileBlock_otherPath(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.OtherPath, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TorrentFileBlock_otherPath(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TorrentFileBlock",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TorrentPieceBucket_start(ctx context.Context, field graphql.CollectedField, obj *model.TorrentPieceBucket) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_TorrentPieceBucket_start(ctx, field)
 	if err != nil {
@@ -90406,6 +90862,8 @@ func (ec *executionContext) _DownloaderCleanupStatus(ctx context.Context, sel as
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("DownloaderCleanupStatus")
+		case "fileBlock":
+			out.Values[i] = ec._DownloaderCleanupStatus_fileBlock(ctx, field, obj)
 		case "enabled":
 			out.Values[i] = ec._DownloaderCleanupStatus_enabled(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -94070,6 +94528,8 @@ func (ec *executionContext) _ManagedTorrent(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "fileBlock":
+			out.Values[i] = ec._ManagedTorrent_fileBlock(ctx, field, obj)
 		case "progress":
 			out.Values[i] = ec._ManagedTorrent_progress(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -101255,6 +101715,70 @@ func (ec *executionContext) _TaskWaitingReview(ctx context.Context, sel ast.Sele
 			}
 		case "overMonth":
 			out.Values[i] = ec._TaskWaitingReview_overMonth(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var torrentFileBlockImplementors = []string{"TorrentFileBlock"}
+
+func (ec *executionContext) _TorrentFileBlock(ctx context.Context, sel ast.SelectionSet, obj *model.TorrentFileBlock) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, torrentFileBlockImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("TorrentFileBlock")
+		case "reason":
+			out.Values[i] = ec._TorrentFileBlock_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "targetHash":
+			out.Values[i] = ec._TorrentFileBlock_targetHash(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "targetPath":
+			out.Values[i] = ec._TorrentFileBlock_targetPath(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "otherHash":
+			out.Values[i] = ec._TorrentFileBlock_otherHash(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "otherName":
+			out.Values[i] = ec._TorrentFileBlock_otherName(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "otherPath":
+			out.Values[i] = ec._TorrentFileBlock_otherPath(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -109030,6 +109554,13 @@ func (ec *executionContext) unmarshalOTasksPatchInput2ᚖgithubᚗcomᚋleotheva
 	}
 	res, err := ec.unmarshalInputTasksPatchInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOTorrentFileBlock2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentFileBlock(ctx context.Context, sel ast.SelectionSet, v *model.TorrentFileBlock) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._TorrentFileBlock(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalOTorrentSearchParameterInput2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentSearchParameterInputᚄ(ctx context.Context, v any) ([]*model.TorrentSearchParameterInput, error) {

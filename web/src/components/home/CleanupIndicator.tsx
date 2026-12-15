@@ -1,3 +1,4 @@
+import { fileBlockMessage } from "../downloader/fileBlock";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -15,7 +16,7 @@ export function CleanupIndicator({ status, unavailable }: { status: Status; unav
   const phase = unavailable ? "WARNING" : status.phase;
   const reason = unavailable ? "STATUS_UNKNOWN" : status.reason;
   const label = t(`downloader.cleanupUi.phases.${phase}`);
-  const detail = reason ? t(`downloader.cleanupUi.reasons.${reason}`) : t("downloader.cleanupUi.enabled");
+  const detail = (!unavailable && fileBlockMessage(t, status.fileBlock)) || (reason ? t(`downloader.cleanupUi.reasons.${reason}`) : t("downloader.cleanupUi.enabled"));
 
   return (
     <Tooltip

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/leothevan2444/moji/internal/taskruntime"
+	"github.com/leothevan2444/moji/internal/torrentguard"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -23,6 +24,7 @@ const (
 var ErrCleanupPersistence = errors.New("cleanup state could not be saved")
 
 type CleanupStatus struct {
+	FileBlock *torrentguard.Block `json:",omitempty"`
 	Enabled   bool
 	Phase     string
 	Reason    string
@@ -113,7 +115,7 @@ func confirmRemoved(v *Snapshot, hash, now string) {
 	}
 }
 
-func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, execute bool, all []qbittorrent.Torrent, stateUnavailable bool, isolation *contentIsolation) error {
+func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, execute bool, all []qbittorrent.Torrent, stateUnavailable bool) error {
 	c := cleanupControl{}
 	if err := s.read(ctx, "cleanup", &c); err != nil {
 		v.Cleanup = CleanupStatus{Enabled: p.Enabled, Phase: "WARNING", Reason: "STATE_UNAVAILABLE"}
@@ -324,6 +326,7 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 		observed[v.Torrents[i].Hash] = &v.Torrents[i]
 	}
 	reason := ""
+	var block *torrentguard.Block
 
 	for _, raw := range candidates {
 		t := observed[strings.ToLower(raw.Hash)]
@@ -341,12 +344,9 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 			continue
 		}
 		if p.DeleteFiles && !t.CanDeleteFiles {
-			if reason == "" {
-				if r := isolation.check(raw); r != contentIsolated {
-					reason = string(r)
-				} else {
-					reason = "LIBRARY_COPY_UNVERIFIED"
-				}
+			if reason == "" && t.FileBlock != nil {
+				block = t.FileBlock
+				reason = block.Reason
 			}
 			continue
 		}
@@ -362,14 +362,19 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 			return nil
 		}
 		if p.DeleteFiles && !verified.CanDeleteFiles {
-			reason = "LIBRARY_COPY_UNVERIFIED"
+			block = torrentguard.Deny("LIBRARY_COPY_UNVERIFIED", raw)
+			reason = block.Reason
 			continue
 		}
 		if p.DeleteFiles {
-			if r := s.recheckFileRemoval(ctx, raw, p.AfterIngest); r != contentIsolated {
+			if r := torrentguard.Recheck(ctx, s.client, raw, func(current qbittorrent.Torrent) bool {
+				return taskruntime.HasManagedTorrentTag(current.Tags) && (removableState(string(current.State)) || p.AfterIngest && current.State == qbittorrent.TorrentStateMissingFiles) && (p.AfterIngest || current.Progress >= 1)
+			}); r != nil {
+				block = r
+				t.FileBlock = r
 				t.CanDeleteFiles = false
-				reason = string(r)
-				if r != contentShared {
+				reason = r.Reason
+				if r.Reason != torrentguard.Shared {
 					break
 				}
 				continue
@@ -406,7 +411,7 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 		if err := s.write(ctx, "snapshot", *v); err != nil {
 			return abortPreparation(err)
 		}
-		err = s.removeTorrent(ctx, t.Hash, p.DeleteFiles, "POLICY")
+		err = s.removeTorrent(ctx, raw, p.DeleteFiles, "POLICY")
 		c.Step = "CONFIRMING"
 		c.Reason = "CONFIRMING"
 		if err != nil {
@@ -418,6 +423,13 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 					return e
 				}
 				reason := "STATE_UNAVAILABLE"
+				var changed *torrentguard.Block
+				if errors.As(err, &changed) {
+					reason = changed.Reason
+					v.Cleanup.FileBlock = changed
+					t.CanDeleteFiles = false
+					t.FileBlock = changed
+				}
 				if errors.Is(err, taskruntime.ErrManagementTagMissing) {
 					reason = "MANAGEMENT_TAG_MISSING"
 					t.ManagementTagMissing = true
@@ -475,6 +487,9 @@ func (s *Service) advanceCleanup(ctx context.Context, v *Snapshot, p Policy, exe
 	}
 	if reason != "" {
 		markCleanup(v, "WARNING", reason)
+		if block != nil && reason == block.Reason {
+			v.Cleanup.FileBlock = block
+		}
 	} else if p.CapacityEnabled {
 		markCleanup(v, "WARNING", "NO_CANDIDATES")
 	}

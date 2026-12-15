@@ -37,7 +37,15 @@ function describeCodedBackendError(error: { extensions?: Record<string, unknown>
   if (!code) return "";
   const correlationId = typeof error.extensions?.correlationId === "string" ? error.extensions.correlationId : "";
   const key = i18n.exists(`errors.backend.${code}`) ? `errors.backend.${code}` : i18n.exists(`errorExtra.${code}`) ? `errorExtra.${code}` : i18n.exists(`errorSpecial.${code}`) ? `errorSpecial.${code}` : i18n.exists(`indexerErrors.${code}`) ? `indexerErrors.${code}` : "errors.unknown";
-  const translated = i18n.t(key, (error.extensions?.params as Record<string, unknown>) ?? {});
+  const params = (error.extensions?.params as Record<string, unknown>) ?? {};
+  let translated = i18n.t(key, params);
+  if (code === "TORRENT_FILES_PROTECTED" && typeof params.reason === "string" && i18n.exists(`downloader.cleanupUi.reasons.${params.reason}`)) {
+    translated = [
+      i18n.t(`downloader.cleanupUi.reasons.${params.reason}`),
+      params.targetHash && i18n.t("downloader.cleanupUi.target", { target: params.targetHash }),
+      params.otherHash && i18n.t("downloader.cleanupUi.other", { other: params.otherHash }),
+    ].filter(Boolean).join(" · ");
+  }
   return correlationId ? `${translated} (${i18n.t("errorCorrelation", { id: correlationId })})` : translated;
 }
 

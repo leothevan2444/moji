@@ -118,7 +118,7 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		if task.MojiTransferPath != "" {
 			state.Delivery, err = mediafiles.PlanDeliveryRemoval(ctx, task.ID, task.Code, task.MojiTransferPath)
 			if err != nil {
-				return task, fmt.Errorf("%w: %v", ErrRestartCleanup, err)
+				return task, fmt.Errorf("%w: %w", ErrRestartCleanup, err)
 			}
 			if task.StashScanPath != "" {
 				if _, ok := scanner.(restartSceneCleaner); !ok {
@@ -130,7 +130,7 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		}
 		state.Downloads, err = s.planRestartDownloads(ctx, task)
 		if err != nil {
-			return task, fmt.Errorf("%w: %v", ErrRestartCleanup, err)
+			return task, fmt.Errorf("%w: %w", ErrRestartCleanup, err)
 		}
 		// A new durable generation invalidates old worker/file-selection snapshots.
 		// Legacy development stores have no revision protocol; imports start at zero.
@@ -150,7 +150,7 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		if persistErr := s.store.Update(ctx, task); persistErr != nil {
 			return task, persistErr
 		}
-		return task, fmt.Errorf("%w: %v", ErrRestartCleanup, err)
+		return task, fmt.Errorf("%w: %w", ErrRestartCleanup, err)
 	}
 	if !state.DownloaderRemoved {
 		if hash := restartTorrentHash(task); hash != "" {
@@ -171,6 +171,9 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		}
 	}
 	if state.Downloads != nil {
+		if err := s.checkRestartFiles(ctx, task, *state.Downloads); err != nil {
+			return fail(err)
+		}
 		if err := mediafiles.RemoveDownloads(ctx, *state.Downloads); err != nil {
 			return fail(err)
 		}

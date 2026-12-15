@@ -45,6 +45,7 @@ type ManagedTorrent {
   associationConflict: Boolean!
   managementTagMissing: Boolean!
   canDeleteFiles: Boolean!
+  fileBlock: TorrentFileBlock
   progress: Float!
   downloadSpeed: Long!
   uploadSpeed: Long!
@@ -111,7 +112,17 @@ input DownloaderTransferPreferencesInput {
 }
 
 enum CleanupPhase { IDLE RUNNING WARNING ERROR }
+type TorrentFileBlock {
+  reason: String!
+  targetHash: String!
+  targetPath: String!
+  otherHash: String!
+  otherName: String!
+  otherPath: String!
+}
+
 type DownloaderCleanupStatus {
+ fileBlock: TorrentFileBlock
  enabled: Boolean!
  phase: CleanupPhase!
  reason: String!

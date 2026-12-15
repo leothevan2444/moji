@@ -407,8 +407,14 @@ func (s *Service) DeleteTaskWithOptions(ctx context.Context, id string, options 
 		policy = config.NormalizeTaskDeletePolicy(string(s.taskDeletePolicy()))
 	}
 	if hash := strings.TrimSpace(task.TorrentHash); hash != "" && policy != config.TaskDeletePolicyKeepOnly {
-		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+		current, err := s.managedTorrent(ctx, hash, true, task.ID)
+		if err != nil {
 			return nil, err
+		}
+		if options.DeleteStashScene && policy == config.TaskDeletePolicyRemoveTorrentAndFiles && current != nil {
+			if err := s.checkTorrentRemoval(ctx, *current); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if options.DeleteStashScene {

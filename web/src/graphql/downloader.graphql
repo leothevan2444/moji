@@ -1,9 +1,9 @@
 query DownloaderDocument($offset: Int = 0, $limit: Int = 50, $search: String, $taskId: ID, $attentionOnly: Boolean = false) {
   downloader(offset: $offset, limit: $limit, search: $search, taskId: $taskId, attentionOnly: $attentionOnly) {
-    checkedAt connected stale storageAvailable cleanup {enabled phase reason} freeSpace downloadSpeed uploadSpeed downloadLimit uploadLimit connectionStatus dhtNodes completedBytes remainingBytes total attentionCount
+    checkedAt connected stale storageAvailable cleanup {enabled phase reason fileBlock { ...TorrentFileBlockFields }} freeSpace downloadSpeed uploadSpeed downloadLimit uploadLimit connectionStatus dhtNodes completedBytes remainingBytes total attentionCount
     policy { enabled deleteFiles afterIngest capacityEnabled minFreeGb capacityOrder }
     torrents {
-      hash name state present taskId taskCode associationConflict managementTagMissing taskCompleted canDeleteFiles progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
+      hash name state present taskId taskCode associationConflict managementTagMissing taskCompleted canDeleteFiles fileBlock { ...TorrentFileBlockFields } progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
     }
   }
 }
@@ -14,7 +14,7 @@ mutation SetDownloaderSpeedLimitDocument($upload: Boolean!, $kibPerSecond: Int!)
 
 query DownloaderSummaryDocument {
  downloader {
-  checkedAt connected stale storageAvailable cleanup {enabled phase reason} freeSpace downloadSpeed uploadSpeed completedBytes remainingBytes total attentionCount connectionStatus
+  checkedAt connected stale storageAvailable cleanup {enabled phase reason fileBlock { ...TorrentFileBlockFields }} freeSpace downloadSpeed uploadSpeed completedBytes remainingBytes total attentionCount connectionStatus
  }
 }
 query DownloaderSettingsDocument {
@@ -34,3 +34,5 @@ queueingEnabled maxActiveDownloads maxActiveUploads maxActiveTorrents dontCountS
 query TorrentPiecesDocument($hash:String!) {
  torrentPieces(hash:$hash) {hash total observedAt buckets {start count missing downloading downloaded}}
 }
+
+fragment TorrentFileBlockFields on TorrentFileBlock { reason targetHash targetPath otherHash otherName otherPath }

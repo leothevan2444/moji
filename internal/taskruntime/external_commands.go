@@ -51,8 +51,17 @@ type taskCommandJournal interface {
 
 func (s *Service) runTaskCommand(ctx context.Context, task *Task, kind, hash string, payload map[string]any, action func() error) error {
 	if kind == "TASK_ADD" || kind == "TASK_DELETE" || kind == "TASK_RESTART_DELETE" {
-		if _, err := s.managedTorrent(ctx, hash, true, task.ID); err != nil {
+		current, err := s.managedTorrent(ctx, hash, true, task.ID)
+		if err != nil {
 			return err
+		}
+		if kind != "TASK_ADD" && payload["delete_files"] == true {
+			if current == nil {
+				return nil
+			}
+			if err := s.checkTorrentRemoval(ctx, *current); err != nil {
+				return err
+			}
 		}
 	}
 	if journal, ok := s.store.(taskCommandJournal); ok {

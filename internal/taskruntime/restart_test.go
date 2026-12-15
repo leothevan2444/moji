@@ -54,7 +54,7 @@ func restartFixtureInDir(t *testing.T, storageDir string) (*Service, *Relational
 		t.Fatal(err)
 	}
 	store, _, closeStore := openRelationalStore(t, storageDir)
-	qbt := &fakeTorrentAdder{}
+	qbt := &fakeTorrentAdder{torrents: []qbittorrent.Torrent{{Hash: "old-hash", Tags: "moji", ContentPath: "/downloads/SNOS-184.mp4"}}}
 	s, err := NewService(fakeTracker{}, qbt, store, WithTaskDeletePolicyProvider(func() config.TaskDeletePolicy { return config.TaskDeletePolicyKeepOnly }))
 	if err != nil {
 		t.Fatal(err)
@@ -222,6 +222,7 @@ func TestRestartBeforeFirstDownloadPollRemovesValidatedTorrentIdentity(t *testin
 	now := time.Now().UTC()
 	task := &Task{ID: "new-download", Code: "SNOS-184", Stage: TaskStageDownloading, StageStatus: TaskStageStatusRunning,
 		TorrentIdentityHash: "AFCEA9F1DCF016458F16AF62462CEE91F45B0651", TorrentURL: "magnet:?xt=urn:btih:AFCEA9F1DCF016458F16AF62462CEE91F45B0651", CreatedAt: now, UpdatedAt: now}
+	qbt.torrents = []qbittorrent.Torrent{{Hash: task.TorrentIdentityHash, Tags: "moji", ContentPath: "/downloads/movie"}}
 	if err := store.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}
@@ -263,11 +264,11 @@ type delayedRemovalTorrent struct {
 
 func (q *delayedRemovalTorrent) GetTorrentList(_ context.Context, opts *qbittorrent.TorrentListOptions) ([]qbittorrent.Torrent, error) {
 	if opts != nil {
-		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash"}}, nil
+		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash", ContentPath: "/downloads/SNOS-184.mp4"}}, nil
 	}
 	q.checks++
-	if q.checks == 1 {
-		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash"}}, nil
+	if q.checks <= 2 {
+		return []qbittorrent.Torrent{{Tags: "moji", Hash: "old-hash", ContentPath: "/downloads/SNOS-184.mp4"}}, nil
 	}
 	return nil, nil
 }
@@ -281,7 +282,7 @@ func TestRestartWaitsForDownloaderRemovalBeforeResetting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if qbt.checks != 2 || !qbt.deleteFiles || next.StageErrorCode != "" || next.StageStatus != TaskStageStatusPending {
+	if qbt.checks != 4 || !qbt.deleteFiles || next.StageErrorCode != "" || next.StageStatus != TaskStageStatusPending {
 		t.Fatal("task reset before downloader removal completed")
 	}
 }
@@ -334,6 +335,7 @@ func TestRestartResumesAfterDeliveryFilesAndReceiptWereDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Simulate a crash after the filesystem side effects but before task reset.
+	qbt.torrents = []qbittorrent.Torrent{}
 	if err := mediafiles.RemoveDownloads(ctx, *downloads); err != nil {
 		t.Fatal(err)
 	}
@@ -374,6 +376,7 @@ func TestRestartUsesDownloaderFileListBeforeFileSelection(t *testing.T) {
 	if err := store.Create(ctx, task); err != nil {
 		t.Fatal(err)
 	}
+	qbt.torrents = []qbittorrent.Torrent{{Hash: "old-hash", Tags: "moji", ContentPath: "/q/downloads/subfolder/torrent"}}
 	cfg := stashsync.IntegrationConfig{Downloads: stashsync.DownloadsPathConfig{QBRoot: "/q/downloads", MojiRoot: root}}
 	s, _ := NewService(fakeTracker{}, qbt, store, WithMediaPreparation(func() stashsync.IntegrationConfig { return cfg }, nil))
 	if _, err := s.RestartTaskSourcing(ctx, task.ID, nil); err != nil {
