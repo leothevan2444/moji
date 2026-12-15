@@ -116,7 +116,53 @@ const rootValue = {
   taskFilmSources: [{name:"Test source",endpoint:"https://metadata.example/graphql"}],
   trendingScenes: ({input}:any) => ({batchId:"initial-ranking",items:[],source:{name:"Test source",endpoint:input.endpoint||"https://metadata.example/graphql"},page:input.page??1,pageSize:input.pageSize??24,totalCount:0,totalPages:0}),
   discoverScenes: { items: [], usedStashBox: null, fallbackCount: 0, searchedQuery: "" },
-  dashboardStats: { total: 0, active: 0, completed: 0, downloading: 0, pendingScans: 0, failed: 0 },
+  taskReview: ({ days = 30 }: { days?: number }) => ({
+    rangeStartedAt: "2026-01-01T00:00:00Z",
+    rangeEndedAt: now,
+    timezone: "Asia/Shanghai",
+    days: Array.from({ length: days }, (_, index) => ({
+      date: new Date(Date.UTC(2026, 0, index + 1)).toISOString().slice(0, 10),
+      manual: 0,
+      search: 0,
+      subscription: 0,
+      bytes: 0
+    })),
+    deliveredCount: 0,
+    deliveredBytes: 0,
+    durations: { total: null, sourcing: null, downloading: null, delivering: null },
+    subscriptionCompleted: 0,
+    subscriptionAutomatic: 0,
+    blockedReasons: [],
+    waiting: { count: 0, underDay: 0, underWeek: 0, underMonth: 0, overMonth: 0 }
+  }),
+  subscriptionReview: () => ({
+    rangeStartedAt: "2026-01-01T00:00:00Z",
+    rangeEndedAt: now,
+    discovered: 0,
+    autoQueued: 0,
+    sentToReview: 0,
+    policySkipped: 0,
+    undecided: 0,
+    reviewApproved: 0,
+    reviewRejected: 0,
+    checkRuns: 0,
+    checkSucceeded: 0,
+    checkFailed: 0,
+    checkSkipped: 0,
+    checkCoverageStartedAt: null
+  }),
+  libraryGrowth: () => ({
+    rangeStartedAt: "2026-01-01T00:00:00Z",
+    rangeEndedAt: now,
+    firstSampledOn: null,
+    samples: []
+  }),
+  indexerReview: () => ({
+    windowStartedAt: "2026-01-01T00:00:00Z",
+    windowEndedAt: now,
+    statisticsErrorCode: "",
+    sites: []
+  }),
   releaseWorkSummary: { pendingCount: 2, upcomingCount: 3 },
   releaseReviews: ({ input }: { input: { status?: string; page?: number } }) => ({
     totalCount: 2, pendingCount: 2, failedCount: 0, historyCount: 0, page: input.page ?? 1, pageSize: 24, totalPages: 1,

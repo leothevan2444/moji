@@ -9,7 +9,7 @@ import { faMagnifyingGlass, faArrowRight, faCheck, faCircleExclamation, faRotate
 import { HomeSubscriptions, type HomeChecksView } from "../components/home/HomeSubscriptions";
 import { HomeStash } from "../components/home/HomeStash";
 import { TaskPrimaryAction } from "../components/tasks/TaskPrimaryAction";
-import { formatDateTime, formatRelative, taskFailureSummary, taskPresentation, taskSummary, type DashboardTask } from "../utils";
+import { formatDateTime, formatRelative, taskFailureSummary, taskPresentation, taskSourceLabel, taskSummary, type DashboardTask } from "../utils";
 import type { GraphQLConnectionStatus } from "../graphql/client";
 import type { SettingsTab } from "../types";
 import type { HomePageDocumentQuery, HomeServiceStatusQuery, HomeSubscriptionSummaryQuery } from "../graphql/generated/graphql";
@@ -98,6 +98,7 @@ export function HomePage(props: HomePageProps) {
         {!overview ? !props.overviewError && loading : overview.attentionTasks.length ? <><div className="home-task-list">{overview.attentionTasks.map(task => <HomeTaskRow key={task.id} task={task} attention {...props} />)}</div><Link className="home-more" to="/tasks?status=failed">{t("workbench.allAttention")}<FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link></> : <p className="home-empty home-empty--compact">{t("workbench.noAttention")}</p>}
       </section>
 
+      <div className="home-task-columns">
       <section className="home-panel home-active" aria-labelledby="home-active-title">
         <div className="home-panel-heading"><h2 id="home-active-title">{t("workbench.active")}</h2><Link to="/tasks?status=active">{t("workbench.allTasks")} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></Link></div>
         {!overview ? !props.overviewError && loading : overview.activeTasks.length ? <div className="home-task-list">{overview.activeTasks.map(task => <HomeTaskRow key={task.id} task={task} {...props} />)}</div> : <div className="home-empty"><FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" /><strong>{t(overview.waiting ? "workbench.waitingTitle" : "workbench.emptyTitle")}</strong><p>{t(overview.waiting ? "workbench.waitingDetail" : "workbench.emptyDetail")}</p><button type="button" className="ghost-button" onClick={() => searchRoot.current?.querySelector("input")?.focus()}>{t("workbench.findMovie")} <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" /></button></div>}
@@ -109,9 +110,10 @@ export function HomePage(props: HomePageProps) {
           const base = settings?.stash.url;
           const sceneId = task.stashSceneIds[0];
           const url = base && /^https?:\/\//i.test(base) && sceneId ? `${base.replace(/\/$/, "")}/scenes/${encodeURIComponent(sceneId)}` : null;
-          return <div key={task.id} className="home-task-row"><span className="home-complete-icon"><FontAwesomeIcon icon={faCheck} aria-hidden="true" /></span><div className="home-task-copy"><button type="button" className="home-task-title" data-task-id={task.id} onClick={() => props.onOpenTask(task.id)}>{taskSummary(task)}</button><time className="home-muted" dateTime={task.ingestCompletedAt ?? undefined} title={formatDateTime(task.ingestCompletedAt)}>{t("workbench.completedAt", { time: formatRelative(task.ingestCompletedAt) })}</time></div>{url ? <a className="home-stash-link" href={url} target="_blank" rel="noopener noreferrer">{t("workbench.openStash")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" /></a> : null}</div>;
+          return <div key={task.id} className="home-task-row"><span className="home-complete-icon"><FontAwesomeIcon icon={faCheck} aria-hidden="true" /></span><div className="home-task-copy"><div className="home-task-title-line"><button type="button" className="home-task-title" data-task-id={task.id} onClick={() => props.onOpenTask(task.id)}>{taskSummary(task)}</button><span className="home-task-source">{taskSourceLabel(task.source)}</span></div><time className="home-muted" dateTime={task.ingestCompletedAt ?? undefined} title={formatDateTime(task.ingestCompletedAt)}>{t("workbench.completedAt", { time: formatRelative(task.ingestCompletedAt) })}</time></div>{url ? <a className="home-stash-link" href={url} target="_blank" rel="noopener noreferrer">{t("workbench.openStash")}<FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" /></a> : null}</div>;
         })}</div> : <p className="home-empty home-empty--compact">{t("workbench.noRecent")}</p>}
       </section>
+      </div>
 
       </div>
       <aside className="home-sidebar">
@@ -126,12 +128,38 @@ export function HomePage(props: HomePageProps) {
 
 function HomeTaskRow({ task, attention = false, onOpenTask, onConfirmFiles, onRetryTask, onResolveTask, pendingTaskRetryId }: Pick<HomePageProps, "onOpenTask" | "onConfirmFiles" | "onRetryTask" | "onResolveTask" | "pendingTaskRetryId"> & { task: DashboardTask; attention?: boolean }) {
   const { t, i18n } = useTranslation();
+  const title = taskSummary(task);
   const issueKey = `workbench.issues.${task.stageErrorCode ?? ""}`;
   const failure = i18n.exists(issueKey) ? t(issueKey) : taskFailureSummary(task).title;
   const presentation = taskPresentation(task);
+  const trimmedTorrent = task.torrentName?.trim() ?? "";
+  const torrentTitle = trimmedTorrent && trimmedTorrent !== title ? trimmedTorrent : null;
   return <div className={`home-task-row ${attention ? "home-task-row--attention" : ""}`}>
     <span className={`home-task-marker ${attention ? "home-warning" : ""}`}><FontAwesomeIcon icon={attention ? faCircleExclamation : faBolt} aria-hidden="true" /></span>
-    <div className="home-task-copy"><button type="button" data-task-id={task.id} className="home-task-title" onClick={() => onOpenTask(task.id)}>{taskSummary(task)}</button><span className="home-muted">{attention ? failure : presentation.label}</span>{!attention && presentation.showDownloadProgress ? <div className="home-progress" role="progressbar" aria-label={t("taskModel.states.downloading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={presentation.progressPercent}><span style={{ width: `${presentation.progressPercent}%` }} /></div> : null}</div>
-    {attention ? <TaskPrimaryAction task={task} pendingRetry={pendingTaskRetryId === task.id} onResolve={onResolveTask} onFiles={onConfirmFiles} onRetry={onRetryTask} /> : presentation.showDownloadProgress ? <span className="home-progress-value">{presentation.progressPercent}%</span> : <button className="home-inline-button" type="button" aria-label={t("taskUi.card.aria", { task: taskSummary(task), status: presentation.label })} onClick={() => onOpenTask(task.id)}><FontAwesomeIcon icon={faArrowRight} /></button>}
+    <div className="home-task-copy">
+      {attention ? <>
+        <div className="home-task-primary">
+          <div className="home-task-title-line">
+            <button type="button" data-task-id={task.id} className="home-task-title" onClick={() => onOpenTask(task.id)}>{title}</button>
+            <span className="home-task-source">{taskSourceLabel(task.source)}</span>
+          </div>
+        </div>
+        <div className="home-task-context">
+          <span className="home-muted">{failure}</span>
+          <div className="home-task-meta">
+            <time dateTime={task.createdAt} title={formatDateTime(task.createdAt)}>{t("taskExperience.created", { time: formatRelative(task.createdAt) })}</time>
+            {torrentTitle ? <span className="home-task-torrent" title={torrentTitle}>{torrentTitle}</span> : null}
+          </div>
+        </div>
+      </> : <>
+        <div className="home-task-title-line">
+          <button type="button" data-task-id={task.id} className="home-task-title" onClick={() => onOpenTask(task.id)}>{title}</button>
+          <span className="home-task-source">{taskSourceLabel(task.source)}</span>
+        </div>
+        <span className="home-muted">{presentation.label}</span>
+        {presentation.showDownloadProgress ? <div className="home-progress" role="progressbar" aria-label={t("taskModel.states.downloading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={presentation.progressPercent}><span style={{ width: `${presentation.progressPercent}%` }} /></div> : null}
+      </>}
+    </div>
+    {attention ? <TaskPrimaryAction task={task} pendingRetry={pendingTaskRetryId === task.id} onResolve={onResolveTask} onFiles={onConfirmFiles} onRetry={onRetryTask} /> : presentation.showDownloadProgress ? <span className="home-progress-value">{presentation.progressPercent}%</span> : <button className="home-inline-button" type="button" aria-label={t("taskUi.card.aria", { task: title, status: presentation.label })} onClick={() => onOpenTask(task.id)}><FontAwesomeIcon icon={faArrowRight} /></button>}
   </div>;
 }

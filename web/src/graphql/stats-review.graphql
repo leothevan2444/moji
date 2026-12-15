@@ -1,0 +1,101 @@
+query TaskReview($days: Int!) {
+  taskReview(days: $days) {
+    rangeStartedAt
+    rangeEndedAt
+    timezone
+    days {
+      date
+      manual
+      search
+      subscription
+      bytes
+    }
+    deliveredCount
+    deliveredBytes
+    durations {
+      total {
+        sampleCount
+        medianSeconds
+        p90Seconds
+      }
+      sourcing {
+        sampleCount
+        medianSeconds
+        p90Seconds
+      }
+      downloading {
+        sampleCount
+        medianSeconds
+        p90Seconds
+      }
+      delivering {
+        sampleCount
+        medianSeconds
+        p90Seconds
+      }
+    }
+    subscriptionCompleted
+    subscriptionAutomatic
+    blockedReasons {
+      stage
+      code
+      count
+    }
+    waiting {
+      count
+      underDay
+      underWeek
+      underMonth
+      overMonth
+    }
+  }
+}
+
+query SubscriptionReview($days: Int!) {
+  subscriptionReview(days: $days) {
+    rangeStartedAt
+    rangeEndedAt
+    discovered
+    autoQueued
+    sentToReview
+    policySkipped
+    undecided
+    reviewApproved
+    reviewRejected
+    checkRuns
+    checkSucceeded
+    checkFailed
+    checkSkipped
+    checkCoverageStartedAt
+  }
+}
+
+query LibraryGrowth($days: Int!) {
+  libraryGrowth(days: $days) {
+    rangeStartedAt
+    rangeEndedAt
+    firstSampledOn
+    samples {
+      date
+      sceneCount
+      scenesBytes
+      scenesDurationSeconds
+      performerCount
+    }
+  }
+}
+
+query IndexerReview($days: Int!) {
+  indexerReview(days: $days) {
+    windowStartedAt
+    windowEndedAt
+    statisticsErrorCode
+    sites {
+      instanceId
+      name
+      searches
+      successRate
+      averageElapsedMs
+    }
+  }
+}

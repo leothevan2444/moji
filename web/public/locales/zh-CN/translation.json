@@ -1820,6 +1820,7 @@
       "DUPLICATE_CODE_TASK": "同一个番号已经存在 Moji 任务，当前请求被严格去重拦截。",
       "DUPLICATE_LIBRARY_CODE": "Stash 库中已存在相同番号的影片，当前请求被拦截。",
       "TASK_CODE_REQUIRED": "任务创建前必须解析出影片番号，但当前输入无法稳定提取 code。",
+      "STATS_RANGE_INVALID": "统计范围仅支持 7 天、30 天或 90 天。",
       "TASK_BATCH_EMPTY": "请至少选择一个任务。",
       "TASK_BATCH_TOO_LARGE": "单次批量操作最多处理 100 个任务。",
       "PERFORMER_BATCH_EMPTY": "请至少选择一位演员。",
@@ -1846,14 +1847,117 @@
     "resolved": "（当前显示：{{theme}}）"
   },
   "stats": {
-    "title": "运行概览",
-    "loadFailed": "统计加载失败",
-    "active": "活跃任务",
-    "completed": "完成任务",
-    "pending": "待扫描",
-    "failed": "失败",
-    "placeholder": "指标占位",
-    "placeholderDetail": "后续可在这里接入速度、队列、成功率和时段趋势图。"
+    "title": "运行回顾",
+    "rangeLabel": "统计时间范围",
+    "ranges": {
+      "7": "7 天",
+      "30": "30 天",
+      "90": "90 天"
+    },
+    "units": {
+      "seconds": "{{value}} 秒",
+      "minutes": "{{value}} 分钟",
+      "hours": "{{value}} 小时",
+      "days": "{{value}} 天"
+    },
+    "summary": {
+      "delivered": "入库影片",
+      "deliveredBytes": "入库体积",
+      "medianDuration": "创建至入库中位耗时",
+      "subscriptionAuto": "订阅全自动率",
+      "autoRatio": "{{auto}} / {{total}} 部自动完成"
+    },
+    "throughput": {
+      "title": "每日入库产出",
+      "empty": "所选范围内暂无已入库影片。",
+      "chartSummary": "每日入库数量柱状图，共 {{count}} 部影片。",
+      "date": "日期",
+      "total": "合计",
+      "sources": {
+        "SUBSCRIPTION": "订阅",
+        "SEARCH": "搜索",
+        "MANUAL": "手动"
+      }
+    },
+    "durations": {
+      "title": "阶段耗时",
+      "note": "寻源耗时包含等待可用资源的时间；各阶段仅统计已完成且有时间戳的任务。",
+      "empty": "所选范围内暂无足够的阶段耗时记录。",
+      "median": "中位数",
+      "p90": "P90",
+      "samples": "{{count}} 项",
+      "stages": {
+        "total": "全流程",
+        "sourcing": "寻源",
+        "downloading": "下载",
+        "delivering": "整理入库"
+      }
+    },
+    "blocked": {
+      "title": "当前阻塞原因",
+      "note": "仅统计当前处于阻塞状态的任务。",
+      "empty": "当前没有阻塞任务。",
+      "viewTasks": "查看待处理任务",
+      "stages": {
+        "SOURCING": "寻源",
+        "DOWNLOADING": "下载",
+        "PENDING_INGEST": "等待整理",
+        "TRANSFERRING": "转移文件",
+        "SCANNING": "Stash 入库"
+      },
+      "unknownReason": "{{stage}}阻塞"
+    },
+    "subscriptions": {
+      "title": "订阅与复核决策",
+      "discovered": "发现发行",
+      "autoQueued": "自动下载",
+      "sentToReview": "进入复核",
+      "policySkipped": "策略跳过",
+      "undecided": "未决定",
+      "approved": "已批准",
+      "rejected": "已拒绝",
+      "checks": "订阅检查",
+      "checkRuns": "已结束检查次数",
+      "checkSucceeded": "演员成功",
+      "checkFailed": "演员异常",
+      "checkSkipped": "演员跳过",
+      "checkCoverage": "检查历史最多保留 100 次运行；当前统计覆盖自 {{time}}。",
+      "checkEmpty": "所选范围内暂无已结束的订阅检查。"
+    },
+    "waiting": {
+      "title": "资源等待",
+      "note": "当前等待重新搜源的任务总数：{{count}}",
+      "viewWaiting": "查看等待任务",
+      "empty": "当前没有等待资源的任务。",
+      "buckets": {
+        "underDay": "< 1 天",
+        "underWeek": "1–7 天",
+        "underMonth": "7–30 天",
+        "overMonth": "≥ 30 天"
+      }
+    },
+    "library": {
+      "title": "媒体库增长",
+      "startedOn": "从 {{date}} 开始记录。",
+      "empty": "尚未记录媒体库采样数据。连接 Stash 后每小时更新当天记录。",
+      "emptyInRange": "所选范围内暂无媒体库采样记录。",
+      "scenes": "场景数",
+      "delta": "区间净变化",
+      "totalSize": "媒体库体积",
+      "duration": "总时长",
+      "performers": "演员数",
+      "chartSummary": "媒体库场景数变化曲线，共 {{count}} 个采样日。"
+    },
+    "indexers": {
+      "title": "索引器表现",
+      "retentionNote": "执行记录保留最近 14 天；当前展示最近 14 天的统计。",
+      "empty": "尚未配置索引站点。",
+      "unavailable": "暂时无法读取索引统计。",
+      "site": "站点",
+      "searches": "搜索次数",
+      "successRate": "成功率",
+      "avgElapsed": "平均耗时"
+    }
   },
   "toast": {
     "success": "成功",
@@ -2630,7 +2734,7 @@
     "performers": "演员 · Moji",
     "discover": "发现 · Moji",
     "settings": "设置 · Moji",
-    "stats": "统计 · Moji",
+    "stats": "运行回顾 · Moji",
     "home": "Moji"
   }
 }

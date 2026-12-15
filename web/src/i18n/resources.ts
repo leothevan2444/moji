@@ -73,10 +73,93 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
       logsUi: {"following":"正在跟随最新日志","readingHistory":"正在阅读历史","pauseFollow":"暂停跟随","resumeFollow":"恢复跟随","scope":"从旧到新显示最近 200 条匹配日志；下载包含当前文件的全部级别，不包含轮转备份。","refreshing":"刷新中...","refresh":"刷新日志","copy":"复制当前列表","downloading":"下载中...","download":"下载日志文件","loaded":"已加载：{{count}}","empty":"没有符合筛选条件的日志","downloadHttpError":"下载失败：HTTP {{status}}","downloadFailed":"下载当前日志文件失败。","level":"日志级别"},
       performance: {"title": "性能监控", "stale": "等待更新", "since": "累计计数自进程启动（{{time}}），速率及平均耗时取最近采样间隔。", "roles": {"core": "核心数据库", "runtime": "运行数据库", "cache": "缓存数据库"}, "writeRate": "写事务 / 秒", "writeSlots": "写入槽位（含执行中）", "databaseSize": "数据库大小", "walSize": "WAL 大小", "averageWait": "平均写入等待", "averageExecution": "平均写事务耗时", "freeSpace": "可复用空间", "writeAttempts": "累计写事务", "writeErrors": "写事务失败", "busyRetries": "锁繁忙重试", "queueRejected": "写入容量拒绝", "queueCanceled": "排队取消", "pools": "连接池", "pool": "类型", "connections": "打开 / 上限", "inUse": "使用中", "poolWaits": "累计等待次数", "poolWaitTime": "累计等待时间", "reader": "读取", "writer": "写入", "totalWait": "累计写入等待", "totalExecution": "累计写事务耗时", "scope": "平均写事务耗时包含开始事务、锁重试、执行与提交。连接池等待时间不代表查询执行时间。数据保存在内存中，进程重启后重新累计。"},
 
-      errors: { notFoundTitle: "页面不存在", notFoundDetail: "这个地址没有对应的 Moji 页面。", returnHome: "返回主页", routeTitle: "页面加载失败", moduleLoad: "页面模块加载失败", unknown: "请求失败，请稍后重试。", withId: "请求失败，请稍后重试。关联 ID：{{id}}", network: "网络请求失败：{{message}}", backend: { LOCAL_SEARCH_UNAVAILABLE: "此来源暂时无法搜索，请重试或检查服务连接。", DUPLICATE_TORRENT_TASK: "同一个 torrent 或 magnet 已存在对应的 Moji 任务。", DUPLICATE_CODE_TASK: "同一个番号已经存在 Moji 任务，当前请求被严格去重拦截。", DUPLICATE_LIBRARY_CODE: "Stash 库中已存在相同番号的影片，当前请求被拦截。", TASK_CODE_REQUIRED: "任务创建前必须解析出影片番号，但当前输入无法稳定提取 code。", TASK_BATCH_EMPTY: "请至少选择一个任务。", TASK_BATCH_TOO_LARGE: "单次批量操作最多处理 100 个任务。", PERFORMER_BATCH_EMPTY: "请至少选择一位演员。", PERFORMER_BATCH_TOO_LARGE: "单次批量操作最多处理 100 位演员。", PERFORMER_SCENE_BATCH_EMPTY: "请至少选择一个演员作品。", PERFORMER_SCENE_BATCH_TOO_LARGE: "单次最多处理 100 个演员作品。", TRACKER_NOT_CONFIGURED: "索引器未配置，请检查 Jackett 连接。", DOWNLOADER_NOT_CONFIGURED: "下载器未配置，请检查 qBittorrent 连接。", SCAN_PATH_REQUIRED: "缺少可供 Stash 扫描的路径。", INTERNAL_ERROR: "服务器处理请求时发生错误。" } },
+      errors: { notFoundTitle: "页面不存在", notFoundDetail: "这个地址没有对应的 Moji 页面。", returnHome: "返回主页", routeTitle: "页面加载失败", moduleLoad: "页面模块加载失败", unknown: "请求失败，请稍后重试。", withId: "请求失败，请稍后重试。关联 ID：{{id}}", network: "网络请求失败：{{message}}", backend: { LOCAL_SEARCH_UNAVAILABLE: "此来源暂时无法搜索，请重试或检查服务连接。", DUPLICATE_TORRENT_TASK: "同一个 torrent 或 magnet 已存在对应的 Moji 任务。", DUPLICATE_CODE_TASK: "同一个番号已经存在 Moji 任务，当前请求被严格去重拦截。", DUPLICATE_LIBRARY_CODE: "Stash 库中已存在相同番号的影片，当前请求被拦截。", TASK_CODE_REQUIRED: "任务创建前必须解析出影片番号，但当前输入无法稳定提取 code。", STATS_RANGE_INVALID: "统计范围仅支持 7 天、30 天或 90 天。", TASK_BATCH_EMPTY: "请至少选择一个任务。", TASK_BATCH_TOO_LARGE: "单次批量操作最多处理 100 个任务。", PERFORMER_BATCH_EMPTY: "请至少选择一位演员。", PERFORMER_BATCH_TOO_LARGE: "单次批量操作最多处理 100 位演员。", PERFORMER_SCENE_BATCH_EMPTY: "请至少选择一个演员作品。", PERFORMER_SCENE_BATCH_TOO_LARGE: "单次最多处理 100 个演员作品。", TRACKER_NOT_CONFIGURED: "索引器未配置，请检查 Jackett 连接。", DOWNLOADER_NOT_CONFIGURED: "下载器未配置，请检查 qBittorrent 连接。", SCAN_PATH_REQUIRED: "缺少可供 Stash 扫描的路径。", INTERNAL_ERROR: "服务器处理请求时发生错误。" } },
       nsfwMask: { label: "NSFW 图片打码", enable: "开启图片打码", disable: "关闭图片打码" },
       theme: { label: "主题：{{theme}}", choose: "选择主题", light: "浅色", dark: "深色", auto: "自动", resolved: "（当前显示：{{theme}}）" },
-      stats: { title: "运行概览", loadFailed: "统计加载失败", active: "活跃任务", completed: "完成任务", pending: "待扫描", failed: "失败", placeholder: "指标占位", placeholderDetail: "后续可在这里接入速度、队列、成功率和时段趋势图。" },
+      stats: {
+        title: "运行回顾",
+        rangeLabel: "统计时间范围",
+        ranges: { "7": "7 天", "30": "30 天", "90": "90 天" },
+        units: { seconds: "{{value}} 秒", minutes: "{{value}} 分钟", hours: "{{value}} 小时", days: "{{value}} 天" },
+        summary: {
+          delivered: "入库影片",
+          deliveredBytes: "入库体积",
+          medianDuration: "创建至入库中位耗时",
+          subscriptionAuto: "订阅全自动率",
+          autoRatio: "{{auto}} / {{total}} 部自动完成"
+        },
+        throughput: {
+          title: "每日入库产出",
+          empty: "所选范围内暂无已入库影片。",
+          chartSummary: "每日入库数量柱状图，共 {{count}} 部影片。",
+          date: "日期",
+          total: "合计",
+          sources: { SUBSCRIPTION: "订阅", SEARCH: "搜索", MANUAL: "手动" }
+        },
+        durations: {
+          title: "阶段耗时",
+          note: "寻源耗时包含等待可用资源的时间；各阶段仅统计已完成且有时间戳的任务。",
+          empty: "所选范围内暂无足够的阶段耗时记录。",
+          median: "中位数",
+          p90: "P90",
+          samples: "{{count}} 项",
+          stages: { total: "全流程", sourcing: "寻源", downloading: "下载", delivering: "整理入库" }
+        },
+        blocked: {
+          title: "当前阻塞原因",
+          note: "仅统计当前处于阻塞状态的任务。",
+          empty: "当前没有阻塞任务。",
+          viewTasks: "查看待处理任务",
+          stages: { SOURCING: "寻源", DOWNLOADING: "下载", PENDING_INGEST: "等待整理", TRANSFERRING: "转移文件", SCANNING: "Stash 入库" },
+          unknownReason: "{{stage}}阻塞"
+        },
+        subscriptions: {
+          title: "订阅与复核决策",
+          discovered: "发现发行",
+          autoQueued: "自动下载",
+          sentToReview: "进入复核",
+          policySkipped: "策略跳过",
+          undecided: "未决定",
+          approved: "已批准",
+          rejected: "已拒绝",
+          checks: "订阅检查",
+          checkRuns: "已结束检查次数",
+          checkSucceeded: "演员成功",
+          checkFailed: "演员异常",
+          checkSkipped: "演员跳过",
+          checkCoverage: "检查历史最多保留 100 次运行；当前统计覆盖自 {{time}}。",
+          checkEmpty: "所选范围内暂无已结束的订阅检查。"
+        },
+        waiting: {
+          title: "资源等待",
+          note: "当前等待重新搜源的任务总数：{{count}}",
+          viewWaiting: "查看等待任务",
+          empty: "当前没有等待资源的任务。",
+          buckets: { underDay: "< 1 天", underWeek: "1–7 天", underMonth: "7–30 天", overMonth: "≥ 30 天" }
+        },
+        library: {
+          title: "媒体库增长",
+          startedOn: "从 {{date}} 开始记录。",
+          empty: "尚未记录媒体库采样数据。连接 Stash 后每小时更新当天记录。",
+          emptyInRange: "所选范围内暂无媒体库采样记录。",
+          scenes: "场景数",
+          delta: "区间净变化",
+          totalSize: "媒体库体积",
+          duration: "总时长",
+          performers: "演员数",
+          chartSummary: "媒体库场景数变化曲线，共 {{count}} 个采样日。"
+        },
+        indexers: {
+          title: "索引器表现",
+          retentionNote: "执行记录保留最近 14 天；当前展示最近 14 天的统计。",
+          empty: "尚未配置索引站点。",
+          unavailable: "暂时无法读取索引统计。",
+          site: "站点",
+          searches: "搜索次数",
+          successRate: "成功率",
+          avgElapsed: "平均耗时"
+        }
+      },
       toast: { success: "成功", error: "错误", info: "提示", close: "关闭消息", copyFailed: "复制失败，请检查浏览器剪贴板权限。" },
       localeUi: { loadFailed: "语言资源加载失败，已保留当前语言。", retry: "重试" },
       errorSpecial: {"STASHBOX_FILM_REQUIRED":"请先选择具有完整番号的 StashBox 影片。","FILM_CONFIRMATION_CHANGED":"影片资料已变化，请重新选择并确认影片。","RESOURCE_CONFIRMATION_REQUIRED":"请先确认资源对应所选影片。", SUBSCRIPTION_CHECK_IN_PROGRESS: "所选演员已有检查正在运行，请在作品检查中查看进度。", STASH_NOT_CONFIGURED: "Stash 未配置，请检查连接设置。" },
@@ -114,7 +197,7 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
       performerUi: {
       upcoming: "待发行",
       releaseProcessing: "发行处理中", selectScenes: "多选作品", exitSceneSelection: "退出多选", firstPage: "首页", lastPage: "尾页", targetPage: "跳转页码", jumpToPage: "跳转", downloadProgress: "下载 {{progress}}%", dualSource: "双源", detail: "演员详情", back: "返回列表", favorite: "Stash 已收藏", notFavorite: "Stash 未收藏", removeSubscription: "取消 Moji 订阅", addSubscription: "添加 Moji 订阅", unsubscribeName: "取消订阅 {{name}}", subscribeName: "订阅 {{name}}", subscribed: "已订阅", unsubscribed: "未订阅", preferredBox: "首选 StashBox", noPreferredBox: "未匹配到首选 StashBox", unmatched: "未匹配", checkNow: "检查更新", checkUpdatesHelp: "检查作品更新，并按订阅规则处理", checkAllHelp: "检查全部已订阅演员的作品更新，并按订阅规则处理", checkName: "检查 {{name}} 的作品更新", stashHome: "前往 Stash 主页", stashHomeName: "前往 {{name}} 的 Stash 主页", aliases: "别名", none: "暂无", description: "说明", noDescription: "无补充说明", profile: "资料", latest: "最近发行", lastCheck: "上次检查", neverChecked: "尚未检查", checkStatus: "检查状态", failed: "检查失败", normal: "正常", pendingReleases: "未创建任务的发行记录", processedReleases: "已处理发行", deduped: "去重后", sceneSearch: "搜索影片标题、番号、片商", allSources: "全部来源", allStates: "全部状态", inLibrary: "已入库", notInLibrary: "未入库", pageSize: "每页 {{size}}", selectPage: "全选本页（{{count}}）", clearSelection: "清空选择", creatingMany: "正在创建 {{count}} 个任务…", createMany: "创建下载任务（{{count}}）", createDownload: "创建下载任务", pageItems: "当前页条目：{{count}}", pagination: "分页：{{page}} / {{pages}}", state: "状态：{{state}}", loading: "加载中", ready: "已就绪", source: "来源：{{sources}}", deselectName: "取消选择 {{name}}", selectName: "选择 {{name}}", deselect: "取消选择", selectScene: "选择影片", noDate: "无日期", unknownStudio: "未知工作室", noTitle: "无标题", cast: "参演演员：{{names}}", castCount: "{{count}} 位参演演员", tags: "标签：{{names}}", tagCount: "{{count}} 个标签", sceneInLibrary: "影片已入库", taskTitle: "{{stage}} · {{status}}，点击查看任务", createScene: "为当前影片创建下载任务", creating: "创建中…", createTask: "创建任务", original: "查看原始页", originalName: "查看 {{name}} 的原始页", noScenes: "没有匹配影片", noScenesDetail: "调整搜索词或筛选条件后再试。", previous: "上一页", next: "下一页", page: "第 {{page}} / {{pages}} 页", detailMissing: "未找到演员详情", detailMissingHelp: "可以返回列表后重新选择演员。", list: "演员列表", search: "按名称或别名搜索 Stash 演员", pageSizeRows: "每页 {{size}} 条", refresh: "刷新列表", reloadFromStash: "从 Stash 重新加载", reloadHint: "重新获取演员资料和订阅标记，不检查最新发行", updatedAt: "列表更新于 {{time}}", checking: "正在检查更新…", moreActions: "更多操作", checkAll: "检查全部演员的作品更新", checkAllSubscribed: "检查全部", noPerformers: "没有找到匹配的演员", noPerformersDetail: "可以尝试修改关键词，或先确认 Stash 已正确返回演员数据。", subscribe: "订阅", unsubscribe: "取消订阅", works: "作品", recent: "最近记录：{{release}} · {{date}}", waitingFirst: "已订阅，等待首次检查结果。", notSubscribed: "尚未订阅。", lastChecked: "最近检查：{{time}}" },
-      titles: { tasks: "任务 · Moji", performers: "演员 · Moji", discover: "发现 · Moji", settings: "设置 · Moji", stats: "统计 · Moji", home: "Moji" }
+      titles: { tasks: "任务 · Moji", performers: "演员 · Moji", discover: "发现 · Moji", settings: "设置 · Moji", stats: "运行回顾 · Moji", home: "Moji" }
     }
   },
   en: {
@@ -191,10 +274,93 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
       logsUi: {"following":"Following latest logs","readingHistory":"Reading history","pauseFollow":"Pause following","resumeFollow":"Resume following","scope":"Oldest first, up to 200 recent matching entries. Download includes all levels in the current file, excluding rotated backups.","refreshing":"Refreshing...","refresh":"Refresh logs","copy":"Copy current list","downloading":"Downloading...","download":"Download log file","loaded":"Loaded: {{count}}","empty":"No logs match the filter","downloadHttpError":"Download failed: HTTP {{status}}","downloadFailed":"Failed to download the current log file.","level":"Log level"},
       performance: {"title": "Performance monitoring", "stale": "Awaiting update", "since": "Counters since process start ({{time}}). Rates and averages cover the latest sample interval.", "roles": {"core": "Core database", "runtime": "Runtime database", "cache": "Cache database"}, "writeRate": "Write transactions / second", "writeSlots": "Write slots (including active)", "databaseSize": "Database size", "walSize": "WAL size", "averageWait": "Average write wait", "averageExecution": "Average write duration", "freeSpace": "Reusable space", "writeAttempts": "Total write transactions", "writeErrors": "Failed writes", "busyRetries": "Lock retries", "queueRejected": "Capacity rejections", "queueCanceled": "Canceled waits", "pools": "Connection pools", "pool": "Type", "connections": "Open / limit", "inUse": "In use", "poolWaits": "Total waits", "poolWaitTime": "Total wait time", "reader": "Reader", "writer": "Writer", "totalWait": "Total write wait", "totalExecution": "Total write duration", "scope": "Write duration includes transaction admission to SQLite, lock retries, execution and commit. Connection pool wait time is not query execution time. Metrics are held in memory and reset when the process restarts."},
 
-      errors: { notFoundTitle: "Page not found", notFoundDetail: "There is no Moji page at this address.", returnHome: "Return home", routeTitle: "Page failed to load", moduleLoad: "Page module failed to load", unknown: "The request failed. Try again later.", withId: "The request failed. Try again later. Correlation ID: {{id}}", network: "Network request failed: {{message}}", backend: { LOCAL_SEARCH_UNAVAILABLE: "This source could not be searched. Retry or check the service connection.", DUPLICATE_TORRENT_TASK: "Another Moji task already uses this torrent or magnet.", DUPLICATE_CODE_TASK: "Another Moji task already uses this code, so strict deduplication rejected the request.", DUPLICATE_LIBRARY_CODE: "A scene with this code already exists in the Stash library.", TASK_CODE_REQUIRED: "A stable scene code must be extracted before creating a task.", TASK_BATCH_EMPTY: "Select at least one task.", TASK_BATCH_TOO_LARGE: "A batch can contain at most 100 tasks.", PERFORMER_BATCH_EMPTY: "Select at least one performer.", PERFORMER_BATCH_TOO_LARGE: "A batch can contain at most 100 performers.", PERFORMER_SCENE_BATCH_EMPTY: "Select at least one performer scene.", PERFORMER_SCENE_BATCH_TOO_LARGE: "A batch can contain at most 100 performer scenes.", TRACKER_NOT_CONFIGURED: "No indexer is configured. Check the Jackett connection.", DOWNLOADER_NOT_CONFIGURED: "No downloader is configured. Check the qBittorrent connection.", SCAN_PATH_REQUIRED: "No path is available for the Stash scan.", INTERNAL_ERROR: "The server encountered an error while processing the request." } },
+      errors: { notFoundTitle: "Page not found", notFoundDetail: "There is no Moji page at this address.", returnHome: "Return home", routeTitle: "Page failed to load", moduleLoad: "Page module failed to load", unknown: "The request failed. Try again later.", withId: "The request failed. Try again later. Correlation ID: {{id}}", network: "Network request failed: {{message}}", backend: { LOCAL_SEARCH_UNAVAILABLE: "This source could not be searched. Retry or check the service connection.", DUPLICATE_TORRENT_TASK: "Another Moji task already uses this torrent or magnet.", DUPLICATE_CODE_TASK: "Another Moji task already uses this code, so strict deduplication rejected the request.", DUPLICATE_LIBRARY_CODE: "A scene with this code already exists in the Stash library.", TASK_CODE_REQUIRED: "A stable scene code must be extracted before creating a task.", STATS_RANGE_INVALID: "Statistics range must be 7, 30, or 90 days.", TASK_BATCH_EMPTY: "Select at least one task.", TASK_BATCH_TOO_LARGE: "A batch can contain at most 100 tasks.", PERFORMER_BATCH_EMPTY: "Select at least one performer.", PERFORMER_BATCH_TOO_LARGE: "A batch can contain at most 100 performers.", PERFORMER_SCENE_BATCH_EMPTY: "Select at least one performer scene.", PERFORMER_SCENE_BATCH_TOO_LARGE: "A batch can contain at most 100 performer scenes.", TRACKER_NOT_CONFIGURED: "No indexer is configured. Check the Jackett connection.", DOWNLOADER_NOT_CONFIGURED: "No downloader is configured. Check the qBittorrent connection.", SCAN_PATH_REQUIRED: "No path is available for the Stash scan.", INTERNAL_ERROR: "The server encountered an error while processing the request." } },
       nsfwMask: { label: "NSFW image masking", enable: "Mask images", disable: "Show images" },
       theme: { label: "Theme: {{theme}}", choose: "Choose theme", light: "Light", dark: "Dark", auto: "Automatic", resolved: "(Currently showing: {{theme}})" },
-      stats: { title: "Runtime overview", loadFailed: "Statistics failed to load", active: "Active tasks", completed: "Completed tasks", pending: "Pending scans", failed: "Failed", placeholder: "Metrics placeholder", placeholderDetail: "Speed, queue, success-rate, and time-series charts can be added here later." },
+      stats: {
+        title: "Automation review",
+        rangeLabel: "Review window",
+        ranges: { "7": "7 days", "30": "30 days", "90": "90 days" },
+        units: { seconds: "{{value}}s", minutes: "{{value}}m", hours: "{{value}}h", days: "{{value}}d" },
+        summary: {
+          delivered: "Delivered scenes",
+          deliveredBytes: "Delivered size",
+          medianDuration: "Median total time",
+          subscriptionAuto: "Subscription auto rate",
+          autoRatio: "{{auto}} / {{total}} automatic"
+        },
+        throughput: {
+          title: "Daily deliveries",
+          empty: "No delivered scenes in this window.",
+          chartSummary: "Daily deliveries chart showing {{count}} delivered scenes.",
+          date: "Date",
+          total: "Total",
+          sources: { SUBSCRIPTION: "Subscription", SEARCH: "Search", MANUAL: "Manual" }
+        },
+        durations: {
+          title: "Stage durations",
+          note: "Sourcing time includes waiting for available resources; only completed tasks with recorded timestamps are included.",
+          empty: "No stage duration samples in this window.",
+          median: "Median",
+          p90: "P90",
+          samples: "{{count}} samples",
+          stages: { total: "End-to-end", sourcing: "Sourcing", downloading: "Downloading", delivering: "Organizing & import" }
+        },
+        blocked: {
+          title: "Currently blocked",
+          note: "Counts currently blocked tasks only.",
+          empty: "No tasks are currently blocked.",
+          viewTasks: "View blocked tasks",
+          stages: { SOURCING: "Sourcing", DOWNLOADING: "Downloading", PENDING_INGEST: "Pending organize", TRANSFERRING: "Transferring", SCANNING: "Stash import" },
+          unknownReason: "{{stage}} blocked"
+        },
+        subscriptions: {
+          title: "Subscription decisions",
+          discovered: "Discovered",
+          autoQueued: "Auto-queued",
+          sentToReview: "Sent to review",
+          policySkipped: "Skipped by policy",
+          undecided: "Undecided",
+          approved: "Approved",
+          rejected: "Rejected",
+          checks: "Subscription checks",
+          checkRuns: "Finished runs",
+          checkSucceeded: "Succeeded",
+          checkFailed: "Issues",
+          checkSkipped: "Skipped",
+          checkCoverage: "Check history retains up to 100 runs; current range covers checks since {{time}}.",
+          checkEmpty: "No finished subscription checks in this window."
+        },
+        waiting: {
+          title: "Waiting for resources",
+          note: "Tasks currently waiting to re-search: {{count}}",
+          viewWaiting: "View waiting tasks",
+          empty: "No tasks are waiting for resources.",
+          buckets: { underDay: "< 1 day", underWeek: "1–7 days", underMonth: "7–30 days", overMonth: "≥ 30 days" }
+        },
+        library: {
+          title: "Library growth",
+          startedOn: "Recording since {{date}}.",
+          empty: "No library samples recorded yet. Samples update hourly once Stash is reachable.",
+          emptyInRange: "No library samples in this window.",
+          scenes: "Scenes",
+          delta: "Net change",
+          totalSize: "Library size",
+          duration: "Total duration",
+          performers: "Performers",
+          chartSummary: "Library scene count series across {{count}} sampled days."
+        },
+        indexers: {
+          title: "Indexer performance",
+          retentionNote: "Execution records are retained for the last 14 days; showing the latest 14-day window.",
+          empty: "No indexer sites configured.",
+          unavailable: "Indexer statistics are currently unavailable.",
+          site: "Site",
+          searches: "Searches",
+          successRate: "Success rate",
+          avgElapsed: "Avg time"
+        }
+      },
       toast: { success: "Success", error: "Error", info: "Notice", close: "Dismiss message", copyFailed: "Copy failed. Check the browser's clipboard permission." },
       localeUi: { loadFailed: "The language resource failed to load. The current language was kept.", retry: "Retry" },
       errorSpecial: {"STASHBOX_FILM_REQUIRED":"Select a StashBox film with a complete code first.","FILM_CONFIRMATION_CHANGED":"The film details changed. Select and confirm the film again.","RESOURCE_CONFIRMATION_REQUIRED":"Confirm that the resource belongs to the selected film.", SUBSCRIPTION_CHECK_IN_PROGRESS: "A check is already running for the selected performers. Follow its progress in Release checks.", STASH_NOT_CONFIGURED: "Stash is not configured. Check the connection settings." },
@@ -232,7 +398,7 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
       performerUi: {
       upcoming: "Upcoming",
       releaseProcessing: "Processing release", selectScenes: "Select scenes", exitSceneSelection: "Exit selection", firstPage: "First page", lastPage: "Last page", targetPage: "Page number", jumpToPage: "Go", downloadProgress: "Downloading {{progress}}%", dualSource: "Dual source", detail: "Performer details", back: "Back to list", favorite: "Favorited in Stash", notFavorite: "Not favorited in Stash", removeSubscription: "Remove Moji subscription", addSubscription: "Add Moji subscription", unsubscribeName: "Unsubscribe from {{name}}", subscribeName: "Subscribe to {{name}}", subscribed: "Subscribed", unsubscribed: "Not subscribed", preferredBox: "Preferred StashBox", noPreferredBox: "No preferred StashBox match", unmatched: "No match", checkNow: "Check for updates", checkUpdatesHelp: "Check for scene updates and apply subscription rules", checkAllHelp: "Check all subscribed performers for scene updates and apply subscription rules", checkName: "Check {{name}} for updates", stashHome: "Open Stash profile", stashHomeName: "Open {{name}} in Stash", aliases: "Aliases", none: "None", description: "Description", noDescription: "No additional description", profile: "Profile", latest: "Latest release", lastCheck: "Last check", neverChecked: "Never checked", checkStatus: "Check status", failed: "Check failed", normal: "Healthy", pendingReleases: "Release records without tasks", processedReleases: "Processed releases", deduped: "After deduplication", sceneSearch: "Search scene titles, codes, or studios", allSources: "All sources", allStates: "All states", inLibrary: "In library", notInLibrary: "Not in library", pageSize: "{{size}} per page", selectPage: "Select this page ({{count}})", clearSelection: "Clear selection", creatingMany: "Creating {{count}} tasks…", createMany: "Create download tasks ({{count}})", createDownload: "Create download tasks", pageItems: "Page items: {{count}}", pagination: "Pages: {{page}} / {{pages}}", state: "Status: {{state}}", loading: "Loading", ready: "Ready", source: "Sources: {{sources}}", deselectName: "Deselect {{name}}", selectName: "Select {{name}}", deselect: "Deselect", selectScene: "Select scene", noDate: "No date", unknownStudio: "Unknown studio", noTitle: "Untitled", cast: "Performers: {{names}}", castCount: "{{count}} performer", castCount_other: "{{count}} performers", tags: "Tags: {{names}}", tagCount_other: "{{count}} tags", tagCount: "{{count}} tag", sceneInLibrary: "Scene is in the library", taskTitle: "{{stage}} · {{status}}; open task", createScene: "Create a download task for this scene", creating: "Creating…", createTask: "Create task", original: "View original page", originalName: "View the original page for {{name}}", noScenes: "No matching scenes", noScenesDetail: "Adjust the search or filters and try again.", previous: "Previous", next: "Next", page: "Page {{page}} / {{pages}}", detailMissing: "Performer details not found", detailMissingHelp: "Return to the list and select the performer again.", list: "Performers", search: "Search Stash performers by name or alias", pageSizeRows: "{{size}} per page", refresh: "Refresh list", reloadFromStash: "Reload from Stash", reloadHint: "Reload performer details and subscription markers without checking releases", updatedAt: "List updated at {{time}}", checking: "Checking for updates…", moreActions: "More actions", checkAll: "Check all performers for updates", checkAllSubscribed: "Check all for updates", noPerformers: "No matching performers", noPerformersDetail: "Try a different query or confirm that Stash returns performer data.", subscribe: "Subscribe", unsubscribe: "Unsubscribe", works: "Scenes", recent: "Latest record: {{release}} · {{date}}", waitingFirst: "Subscribed; waiting for the first check.", notSubscribed: "Not subscribed.", lastChecked: "Last checked: {{time}}" },
-      titles: { tasks: "Tasks · Moji", performers: "Performers · Moji", discover: "Discover · Moji", settings: "Settings · Moji", stats: "Statistics · Moji", home: "Moji" }
+      titles: { tasks: "Tasks · Moji", performers: "Performers · Moji", discover: "Discover · Moji", settings: "Settings · Moji", stats: "Automation review · Moji", home: "Moji" }
     }
   }
 } as const;

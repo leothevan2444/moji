@@ -22,10 +22,6 @@
       grid-template-columns: minmax(220px, 1.3fr) repeat(4, minmax(120px, 160px)) auto auto;
     }
   }
-
-  .stat-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 860px) {
@@ -67,8 +63,7 @@
   }
 
   .task-meta,
-  .settings-grid,
-  .stat-strip {
+  .settings-grid {
     grid-template-columns: 1fr;
   }
 

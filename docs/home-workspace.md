@@ -13,7 +13,7 @@ recorded `ingestCompletedAt` falls within the previous 24 hours contribute to
 
 SQLite computes counts in an aggregate query and reads bounded task samples in
 the same transaction: three oldest blocked tasks, five oldest active tasks, and
-three most recently completed tasks with recorded ingest timestamps. The Home
+five most recently completed tasks with recorded ingest timestamps. The Home
 query does not materialize the full task table. JSON and memory stores retain
 compatible development behavior.
 

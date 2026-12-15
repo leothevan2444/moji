@@ -268,7 +268,6 @@
 .utility-group,
 .chip-row,
 .toolbar-inline,
-.stat-strip,
 .settings-tabs,
 .help-tabs {
   display: flex;
@@ -472,7 +471,6 @@
 .empty-card,
 .profile-card,
 .drawer-card,
-.stat-card,
 .preview-panel {
   @include card-base;
 }
@@ -481,8 +479,7 @@
 .candidate-card,
 .empty-card,
 .profile-card,
-.drawer-card,
-.stat-card {
+.drawer-card {
   padding: $space-4;
 }
 

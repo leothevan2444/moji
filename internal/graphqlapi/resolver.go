@@ -383,6 +383,8 @@ type Resolver struct {
 	RuntimeSettings                  *SettingsSnapshot
 	RuntimeStatus                    *SettingsStatusSnapshot
 	Stats                            StatsProvider
+	LibrarySamples                   *stats.LibrarySampleStore
+	Timezone                         func() string
 	ImageCache                       ImageCacheService
 	StashBoxDataCache                StashBoxDataCacheService
 	AppVersion                       string

@@ -52,7 +52,10 @@ const (
 	ErrorPerformerBatchTooLarge      = "PERFORMER_BATCH_TOO_LARGE"
 	ErrorPerformerSceneBatchEmpty    = "PERFORMER_SCENE_BATCH_EMPTY"
 	ErrorPerformerSceneBatchTooLarge = "PERFORMER_SCENE_BATCH_TOO_LARGE"
+	ErrorStatsRangeInvalid           = "STATS_RANGE_INVALID"
 )
+
+var errStatsRangeInvalid = errors.New("stats range must be 7, 30, or 90 days")
 
 // ConfigureGraphQLServer installs the production error contract in one place.
 func ConfigureGraphQLServer(server *handler.Server) {
@@ -147,6 +150,8 @@ func classifyError(err error) string {
 		return code
 	}
 	switch {
+	case errors.Is(err, errStatsRangeInvalid):
+		return ErrorStatsRangeInvalid
 	case errors.Is(err, access.ErrKeyNotFound):
 		return "API_KEY_NOT_FOUND"
 	case errors.Is(err, config.ErrInvalidSettings):

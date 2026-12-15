@@ -1,29 +1,88 @@
-import { LoadingIndicator } from "../../components/common/LoadingIndicator";
-
+import { useCallback } from "react";
+import { useSearchParams } from "react-router";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
-import { StatsPageDocumentDocument } from "../../graphql/generated/graphql";
+import {
+  IndexerReviewDocument,
+  LibraryGrowthDocument,
+  SubscriptionReviewDocument,
+  TaskReviewDocument
+} from "../../graphql/generated/graphql";
 import { describeQueryError } from "../../services/queryError";
-import { StatsDrawer } from "../../components/drawers/StatsDrawer";
-import { useTranslation } from "react-i18next";
+import { StatsPage, type StatsRangeDays } from "../../pages/StatsPage";
+
+function parseRangeDays(raw: string | null): StatsRangeDays {
+  if (raw === "7") return 7;
+  if (raw === "90") return 90;
+  return 30;
+}
 
 export function Component() {
-  const { t } = useTranslation();
-  const [{ data, fetching, error }, refresh] = useQuery({
-    query: StatsPageDocumentDocument,
+  const [params, setParams] = useSearchParams();
+  const days = parseRangeDays(params.get("range"));
+
+  const onChangeDays = useCallback(
+    (nextDays: StatsRangeDays) => {
+      setParams(
+        prev => {
+          const next = new URLSearchParams(prev);
+          next.set("range", String(nextDays));
+          return next;
+        },
+        { preventScrollReset: true }
+      );
+    },
+    [setParams]
+  );
+
+  const [taskRes, refreshTask] = useQuery({
+    query: TaskReviewDocument,
+    variables: { days },
     requestPolicy: "cache-and-network"
   });
-  const stats = data?.dashboardStats;
+  const [subRes, refreshSub] = useQuery({
+    query: SubscriptionReviewDocument,
+    variables: { days },
+    requestPolicy: "cache-and-network"
+  });
+  const [libRes, refreshLib] = useQuery({
+    query: LibraryGrowthDocument,
+    variables: { days },
+    requestPolicy: "cache-and-network"
+  });
+  const [idxRes, refreshIdx] = useQuery({
+    query: IndexerReviewDocument,
+    variables: { days },
+    requestPolicy: "cache-and-network"
+  });
 
   return (
-    <section className="section-band">
-      <div className="band-head"><div><h2 tabIndex={-1}>{t("stats.title")}</h2></div></div>
-      {error ? (
-        <div className="empty-card"><h3>{t("stats.loadFailed")}</h3><p>{describeQueryError(error)}</p><button type="button" onClick={() => refresh({ requestPolicy: "network-only" })}>{t("common.retry")}</button></div>
-      ) : fetching ? (
-        <LoadingIndicator label={t("common.loading")} />
-      ) : (
-        <StatsDrawer active={stats?.active ?? 0} completed={stats?.completed ?? 0} pendingScans={stats?.pendingScans ?? 0} failed={stats?.failed ?? 0} />
-      )}
-    </section>
+    <StatsPage
+      days={days}
+      onChangeDays={onChangeDays}
+      taskReview={{
+        data: taskRes.data?.taskReview ?? null,
+        fetching: taskRes.fetching,
+        error: taskRes.error ? describeQueryError(taskRes.error) : null,
+        onRetry: () => refreshTask({ requestPolicy: "network-only" })
+      }}
+      subscriptionReview={{
+        data: subRes.data?.subscriptionReview ?? null,
+        fetching: subRes.fetching,
+        error: subRes.error ? describeQueryError(subRes.error) : null,
+        onRetry: () => refreshSub({ requestPolicy: "network-only" })
+      }}
+      libraryGrowth={{
+        data: libRes.data?.libraryGrowth ?? null,
+        fetching: libRes.fetching,
+        error: libRes.error ? describeQueryError(libRes.error) : null,
+        onRetry: () => refreshLib({ requestPolicy: "network-only" })
+      }}
+      indexerReview={{
+        data: idxRes.data?.indexerReview ?? null,
+        fetching: idxRes.fetching,
+        error: idxRes.error ? describeQueryError(idxRes.error) : null,
+        onRetry: () => refreshIdx({ requestPolicy: "network-only" })
+      }}
+    />
   );
 }

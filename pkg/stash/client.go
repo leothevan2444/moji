@@ -148,6 +148,32 @@ func (c *Client) GetSceneCount(ctx context.Context) (int, error) {
 	return inner.GetCount(), nil
 }
 
+// LibraryStats holds aggregate library size and count metrics from Stash.
+type LibraryStats struct {
+	SceneCount            int
+	ScenesBytes           int64
+	ScenesDurationSeconds float64
+	PerformerCount        int
+}
+
+// GetLibraryStats queries Stash library totals for periodic growth sampling.
+func (c *Client) GetLibraryStats(ctx context.Context) (LibraryStats, error) {
+	resp, err := c.resolve().LibraryStats(ctx)
+	if err != nil {
+		return LibraryStats{}, err
+	}
+	stats := resp.GetStats()
+	if stats == nil {
+		return LibraryStats{}, nil
+	}
+	return LibraryStats{
+		SceneCount:            max(0, stats.GetSceneCount()),
+		ScenesBytes:           max(int64(0), int64(stats.GetScenesSize())),
+		ScenesDurationSeconds: max(0.0, stats.GetScenesDuration()),
+		PerformerCount:        max(0, stats.GetPerformerCount()),
+	}, nil
+}
+
 // StashBoxEndpoint describes a Stash-Box instance configured in the Stash server.
 type StashBoxEndpoint struct {
 	Name                 string

@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leothevan2444/moji/internal/apptime"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/jackett"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
@@ -111,12 +112,24 @@ type Collector struct {
 	logger         *slog.Logger
 	eventPublisher ServiceStatusEventPublisher
 
+	librarySamples        *LibrarySampleStore
+	timezone              func() string
+	now                   func() time.Time
+	lastLibrarySampleAt   time.Time
+	librarySampleInterval time.Duration
+
 	// searchHookInstalled guards against double-install.
 	hookOnce sync.Once
 }
 
 func (c *Collector) SetEventPublisher(publisher ServiceStatusEventPublisher) {
 	c.eventPublisher = publisher
+}
+
+// SetLibrarySampling enables hourly local-date Stash library growth sampling.
+func (c *Collector) SetLibrarySampling(store *LibrarySampleStore, timezone func() string) {
+	c.librarySamples = store
+	c.timezone = timezone
 }
 
 // NewCollector wires a collector with the given clients. Any client may be nil
@@ -132,14 +145,16 @@ func NewCollector(
 		logger = slog.Default()
 	}
 	return &Collector{
-		Snapshot:      &Snapshot{},
-		stashClient:   stashClient,
-		jackettClient: jackettClient,
-		qbittClient:   qbittClient,
-		taskLister:    taskLister,
-		intervalFast:  10 * time.Second,
-		intervalSlow:  120 * time.Second,
-		logger:        logger,
+		Snapshot:              &Snapshot{},
+		stashClient:           stashClient,
+		jackettClient:         jackettClient,
+		qbittClient:           qbittClient,
+		taskLister:            taskLister,
+		intervalFast:          10 * time.Second,
+		intervalSlow:          120 * time.Second,
+		librarySampleInterval: time.Hour,
+		now:                   time.Now,
+		logger:                logger,
 	}
 }
 
@@ -227,6 +242,7 @@ func (c *Collector) refreshSlow(ctx context.Context) error {
 	before := c.SnapshotView()
 	if c.stashClient != nil {
 		c.refreshStash(ctx)
+		c.maybeSampleLibrary(ctx)
 	}
 	if c.jackettClient != nil {
 		c.refreshJackettIndexers(ctx)
@@ -236,6 +252,47 @@ func (c *Collector) refreshSlow(ctx context.Context) error {
 		ExternalServiceJackett,
 	})
 	return nil
+}
+
+func (c *Collector) maybeSampleLibrary(ctx context.Context) {
+	if c.librarySamples == nil || c.stashClient == nil {
+		return
+	}
+	nowFn := c.now
+	if nowFn == nil {
+		nowFn = time.Now
+	}
+	interval := c.librarySampleInterval
+	if interval <= 0 {
+		interval = time.Hour
+	}
+	now := nowFn()
+	if !c.lastLibrarySampleAt.IsZero() && now.Sub(c.lastLibrarySampleAt) < interval {
+		return
+	}
+	libStats, err := c.stashClient.GetLibraryStats(ctx)
+	if err != nil {
+		c.logger.Warn("stats: library sample failed", slog.Any("error", err))
+		return
+	}
+	tz := ""
+	if c.timezone != nil {
+		tz = c.timezone()
+	}
+	loc := apptime.Location(apptime.EffectiveTimezone(tz))
+	sample := LibrarySample{
+		Date:                  now.In(loc).Format("2006-01-02"),
+		SceneCount:            libStats.SceneCount,
+		ScenesBytes:           libStats.ScenesBytes,
+		ScenesDurationSeconds: libStats.ScenesDurationSeconds,
+		PerformerCount:        libStats.PerformerCount,
+		SampledAt:             now.UTC().Format(time.RFC3339Nano),
+	}
+	if err := c.librarySamples.Upsert(ctx, sample); err != nil {
+		c.logger.Warn("stats: save library sample failed", slog.Any("error", err))
+		return
+	}
+	c.lastLibrarySampleAt = now
 }
 
 func (c *Collector) publishSnapshotChanges(before, after Snapshot, candidates []ExternalService) {

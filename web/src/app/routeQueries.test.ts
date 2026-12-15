@@ -9,7 +9,10 @@ import {
   HomeServiceStatusDocument,
   LibraryDeliverySettingsDocument,
   PerformersConfigDocumentDocument,
-  StatsPageDocumentDocument,
+  TaskReviewDocument,
+  SubscriptionReviewDocument,
+  LibraryGrowthDocument,
+  IndexerReviewDocument,
   SystemSettingsTabDocument,
   TasksWorkspaceDocument
 } from "../graphql/generated/graphql";
@@ -30,7 +33,10 @@ describe("route-owned GraphQL operations", () => {
     expect(rootFields(SettingsPolicySectionDocument)).toEqual(["settings", "settingsStatus"]);
     expect(rootFields(SystemSettingsTabDocument)).toEqual(["settings", "settingsStatus"]);
     expect(rootFields(AboutSettingsTabDocument)).toEqual(["version"]);
-    expect(rootFields(StatsPageDocumentDocument)).toEqual(["dashboardStats"]);
+    expect(rootFields(TaskReviewDocument)).toEqual(["taskReview"]);
+    expect(rootFields(SubscriptionReviewDocument)).toEqual(["subscriptionReview"]);
+    expect(rootFields(LibraryGrowthDocument)).toEqual(["libraryGrowth"]);
+    expect(rootFields(IndexerReviewDocument)).toEqual(["indexerReview"]);
     expect(rootFields(DiscoverConfigDocumentDocument)).toEqual(["settings"]);
     expect(rootFields(PerformersConfigDocumentDocument)).toEqual(["settings"]);
   });

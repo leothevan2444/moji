@@ -363,7 +363,14 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 	)
 	serviceStatusEventBus := stats.NewServiceStatusEventBus(8)
 	statsCollector.SetEventPublisher(serviceStatusEventBus)
+	var librarySampleStore *stats.LibrarySampleStore
+	if manager != nil {
+		librarySampleStore = stats.NewLibrarySampleStore(manager.Core)
+		statsCollector.SetLibrarySampling(librarySampleStore, timezone)
+	}
 	resolver := graphqlapi.NewResolver(torrentClient, taskRuntimeService, stashService, version)
+	resolver.LibrarySamples = librarySampleStore
+	resolver.Timezone = timezone
 	if indexers != nil {
 		resolver.DefinitionLibrary = indexers.definitions
 		resolver.IndexerAdmin = indexers.admin

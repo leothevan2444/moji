@@ -13,12 +13,3 @@ query PerformersConfigDocument {
     }
   }
 }
-
-query StatsPageDocument {
-  dashboardStats {
-    active
-    completed
-    pendingScans
-    failed
-  }
-}

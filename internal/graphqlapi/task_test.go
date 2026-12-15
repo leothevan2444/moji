@@ -583,36 +583,6 @@ func TestSettingsQueryReturnsRuntimeSnapshot(t *testing.T) {
 	}
 }
 
-func TestDashboardStatsQueryAggregatesTasks(t *testing.T) {
-	taskRuntime := &fakeTaskRuntime{
-		listTasks: []*taskruntime.Task{
-			{ID: "task-1", Stage: taskruntime.TaskStageDownloading, StageStatus: taskruntime.TaskStageStatusRunning},
-			{ID: "task-2", Stage: taskruntime.TaskStageScanning, StageStatus: taskruntime.TaskStageStatusRunning, StashScanJobID: "job-2"},
-			{ID: "task-3", Stage: taskruntime.TaskStageDownloading, StageStatus: taskruntime.TaskStageStatusBlocked},
-			{ID: "task-4", Stage: taskruntime.TaskStageCompleted, StageStatus: taskruntime.TaskStageStatusDone},
-		},
-	}
-	resolver := NewResolver(nil, taskRuntime, nil, "test-version")
-
-	resp := executeGraphQL(t, resolver, `{
-		dashboardStats {
-			total
-			active
-			completed
-			downloading
-			pendingScans
-			failed
-		}
-	}`)
-	if len(resp.Errors) > 0 {
-		t.Fatalf("expected no errors, got %+v", resp.Errors)
-	}
-	stats := resp.Data.DashboardStats
-	if stats.Total != 4 || stats.Active != 3 || stats.Completed != 1 || stats.Downloading != 1 || stats.PendingScans != 1 || stats.Failed != 1 {
-		t.Fatalf("unexpected dashboard stats: %+v", stats)
-	}
-}
-
 func TestSettingsQueryUsesSettingsEditorSnapshot(t *testing.T) {
 	resolver := NewResolver(nil, nil, nil, "test-version")
 	resolver.SettingsEditor = &fakeSettingsEditor{
@@ -1198,14 +1168,6 @@ type graphQLTaskResponse struct {
 			Level   string `json:"level"`
 			Message string `json:"message"`
 		} `json:"logs"`
-		DashboardStats struct {
-			Total        int `json:"total"`
-			Active       int `json:"active"`
-			Completed    int `json:"completed"`
-			Downloading  int `json:"downloading"`
-			PendingScans int `json:"pendingScans"`
-			Failed       int `json:"failed"`
-		} `json:"dashboardStats"`
 		UpdateStashSettings struct {
 			Stash struct {
 				URL              string `json:"url"`

@@ -452,7 +452,7 @@ func readHomeTaskSnapshot(ctx context.Context, store TaskStore) (HomeTaskSnapsho
 		return result, err
 	}
 	result.ActiveTasks = active.Items
-	recent, err := readTaskPage(ctx, store, TaskPageInput{PageSize: 3, Status: "COMPLETED", Sort: "INGESTED"})
+	recent, err := readTaskPage(ctx, store, TaskPageInput{PageSize: 5, Status: "COMPLETED", Sort: "INGESTED"})
 	if err != nil {
 		return result, err
 	}

@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes("node_modules")) return undefined;
+            if (id.includes("echarts") || id.includes("zrender")) return "vendor-echarts";
             if (id.includes("i18next")) return "vendor-i18n";
             if (id.includes("urql") || id.includes("wonka") || id.includes("graphql")) return "vendor-graphql";
             if (id.includes("/react/") || id.includes("react-dom") || id.includes("react-router") || id.includes("scheduler")) return "vendor-react";

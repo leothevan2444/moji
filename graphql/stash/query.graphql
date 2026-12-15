@@ -169,6 +169,15 @@ query FindSceneCount {
   }
 }
 
+query LibraryStats {
+  stats {
+    scene_count
+    scenes_size
+    scenes_duration
+    performer_count
+  }
+}
+
 mutation MetadataGenerate($input: GenerateMetadataInput!) {
   metadataGenerate(input: $input)
 }

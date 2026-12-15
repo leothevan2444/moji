@@ -6,50 +6,196 @@ package graphqlapi
 
 import (
 	"context"
+	"fmt"
+	"time"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/indexer"
+	"github.com/leothevan2444/moji/internal/indexeradmin"
+	"github.com/leothevan2444/moji/internal/subscription"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
-// DashboardStats is the resolver for the dashboardStats field.
-func (r *queryResolver) DashboardStats(ctx context.Context) (*model.DashboardStats, error) {
-	if r.TaskRuntime == nil {
-		return &model.DashboardStats{}, nil
-	}
-
-	if source, ok := r.TaskRuntime.(taskruntime.TaskStatsProvider); ok {
-		stats, err := source.TaskStats(ctx)
-		return workspaceStatsToModel(stats), err
-	}
-	tasks, err := r.TaskRuntime.ListTasks(ctx)
+// TaskReview is the resolver for the taskReview field.
+func (r *queryResolver) TaskReview(ctx context.Context, days int) (*model.TaskReview, error) {
+	start, end, tz, loc, err := r.statsRange(days)
 	if err != nil {
 		return nil, err
 	}
-
-	stats := &model.DashboardStats{
-		Total: len(tasks),
+	if r.TaskRuntime == nil {
+		emptyDays := make([]*model.TaskReviewDay, 0, days)
+		for i := 0; i < days; i++ {
+			emptyDays = append(emptyDays, &model.TaskReviewDay{Date: start.AddDate(0, 0, i).In(loc).Format("2006-01-02")})
+		}
+		return &model.TaskReview{
+			RangeStartedAt: start.UTC().Format(time.RFC3339Nano),
+			RangeEndedAt:   end.UTC().Format(time.RFC3339Nano),
+			Timezone:       tz,
+			Days:           emptyDays,
+			Durations:      &model.TaskDurationReview{},
+			BlockedReasons: []*model.TaskBlockedReason{},
+			Waiting:        &model.TaskWaitingReview{},
+		}, nil
 	}
-	for _, task := range tasks {
-		if task == nil {
-			continue
-		}
-
-		if task.Stage != taskruntime.TaskStageCompleted {
-			stats.Active++
-		}
-		if task.Stage == taskruntime.TaskStageCompleted {
-			stats.Completed++
-		}
-		if task.Stage == taskruntime.TaskStageDownloading && task.StageStatus == taskruntime.TaskStageStatusRunning {
-			stats.Downloading++
-		}
-		if task.Stage == taskruntime.TaskStagePendingIngest || task.Stage == taskruntime.TaskStageTransferring || task.Stage == taskruntime.TaskStageScanning {
-			stats.PendingScans++
-		}
-		if task.StageStatus == taskruntime.TaskStageStatusBlocked {
-			stats.Failed++
-		}
+	provider, ok := r.TaskRuntime.(interface {
+		TaskReview(context.Context, int, time.Time, *time.Location) (taskruntime.TaskReview, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("task review unavailable")
 	}
+	review, err := provider.TaskReview(ctx, days, end, loc)
+	if err != nil {
+		return nil, err
+	}
+	outDays := make([]*model.TaskReviewDay, 0, len(review.Days))
+	for _, day := range review.Days {
+		outDays = append(outDays, &model.TaskReviewDay{
+			Date:         day.Date,
+			Manual:       day.Manual,
+			Search:       day.Search,
+			Subscription: day.Subscription,
+			Bytes:        day.Bytes,
+		})
+	}
+	reasons := make([]*model.TaskBlockedReason, 0, len(review.BlockedReasons))
+	for _, reason := range review.BlockedReasons {
+		reasons = append(reasons, &model.TaskBlockedReason{
+			Stage: reason.Stage,
+			Code:  reason.Code,
+			Count: reason.Count,
+		})
+	}
+	return &model.TaskReview{
+		RangeStartedAt: review.RangeStartedAt.UTC().Format(time.RFC3339Nano),
+		RangeEndedAt:   review.RangeEndedAt.UTC().Format(time.RFC3339Nano),
+		Timezone:       tz,
+		Days:           outDays,
+		DeliveredCount: review.DeliveredCount,
+		DeliveredBytes: review.DeliveredBytes,
+		Durations: &model.TaskDurationReview{
+			Total:       durationStatToModel(review.Durations.Total),
+			Sourcing:    durationStatToModel(review.Durations.Sourcing),
+			Downloading: durationStatToModel(review.Durations.Downloading),
+			Delivering:  durationStatToModel(review.Durations.Delivering),
+		},
+		SubscriptionCompleted: review.SubscriptionCompleted,
+		SubscriptionAutomatic: review.SubscriptionAutomatic,
+		BlockedReasons:        reasons,
+		Waiting: &model.TaskWaitingReview{
+			Count:      review.Waiting.Count,
+			UnderDay:   review.Waiting.UnderDay,
+			UnderWeek:  review.Waiting.UnderWeek,
+			UnderMonth: review.Waiting.UnderMonth,
+			OverMonth:  review.Waiting.OverMonth,
+		},
+	}, nil
+}
 
-	return stats, nil
+// SubscriptionReview is the resolver for the subscriptionReview field.
+func (r *queryResolver) SubscriptionReview(ctx context.Context, days int) (*model.SubscriptionReview, error) {
+	start, end, _, _, err := r.statsRange(days)
+	if err != nil {
+		return nil, err
+	}
+	if r.PerformerSubscription == nil {
+		return &model.SubscriptionReview{
+			RangeStartedAt: start.UTC().Format(time.RFC3339Nano),
+			RangeEndedAt:   end.UTC().Format(time.RFC3339Nano),
+		}, nil
+	}
+	provider, ok := r.PerformerSubscription.(interface {
+		SubscriptionReview(context.Context, time.Time, time.Time) (subscription.SubscriptionReview, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("subscription review unavailable")
+	}
+	review, err := provider.SubscriptionReview(ctx, start.UTC(), end.UTC())
+	if err != nil {
+		return nil, err
+	}
+	return &model.SubscriptionReview{
+		RangeStartedAt:         review.RangeStartedAt.UTC().Format(time.RFC3339Nano),
+		RangeEndedAt:           review.RangeEndedAt.UTC().Format(time.RFC3339Nano),
+		Discovered:             review.Discovered,
+		AutoQueued:             review.AutoQueued,
+		SentToReview:           review.SentToReview,
+		PolicySkipped:          review.PolicySkipped,
+		Undecided:              review.Undecided,
+		ReviewApproved:         review.ReviewApproved,
+		ReviewRejected:         review.ReviewRejected,
+		CheckRuns:              review.CheckRuns,
+		CheckSucceeded:         review.CheckSucceeded,
+		CheckFailed:            review.CheckFailed,
+		CheckSkipped:           review.CheckSkipped,
+		CheckCoverageStartedAt: formatOptionalTimeNano(review.CheckCoverageStartedAt),
+	}, nil
+}
+
+// LibraryGrowth is the resolver for the libraryGrowth field.
+func (r *queryResolver) LibraryGrowth(ctx context.Context, days int) (*model.LibraryGrowth, error) {
+	start, end, _, loc, err := r.statsRange(days)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.LibraryGrowth{
+		RangeStartedAt: start.UTC().Format(time.RFC3339Nano),
+		RangeEndedAt:   end.UTC().Format(time.RFC3339Nano),
+		Samples:        []*model.LibrarySample{},
+	}
+	if r.LibrarySamples == nil {
+		return out, nil
+	}
+	fromDate := start.In(loc).Format("2006-01-02")
+	toDate := end.In(loc).Format("2006-01-02")
+	samples, err := r.LibrarySamples.Range(ctx, fromDate, toDate)
+	if err != nil {
+		return nil, err
+	}
+	out.FirstSampledOn = samples.FirstSampledOn
+	for _, sample := range samples.Samples {
+		out.Samples = append(out.Samples, &model.LibrarySample{
+			Date:                  sample.Date,
+			SceneCount:            sample.SceneCount,
+			ScenesBytes:           float64(sample.ScenesBytes),
+			ScenesDurationSeconds: sample.ScenesDurationSeconds,
+			PerformerCount:        sample.PerformerCount,
+		})
+	}
+	return out, nil
+}
+
+// IndexerReview is the resolver for the indexerReview field.
+func (r *queryResolver) IndexerReview(ctx context.Context, days int) (*model.IndexerReview, error) {
+	if err := validateStatsDays(days); err != nil {
+		return nil, err
+	}
+	if r.HomeIndexers == nil {
+		return nil, indexer.ErrNotConfigured
+	}
+	provider, ok := r.HomeIndexers.(interface {
+		Review(context.Context, int) (indexeradmin.ReviewSummary, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("indexer review unavailable")
+	}
+	summary, err := provider.Review(ctx, days)
+	if err != nil {
+		return nil, err
+	}
+	sites := make([]*model.IndexerSiteReview, 0, len(summary.Sites))
+	for _, site := range summary.Sites {
+		sites = append(sites, &model.IndexerSiteReview{
+			InstanceID:       site.InstanceID,
+			Name:             site.Name,
+			Searches:         site.Searches,
+			SuccessRate:      site.SuccessRate,
+			AverageElapsedMs: site.AverageElapsedMs,
+		})
+	}
+	return &model.IndexerReview{
+		WindowStartedAt:     indexerTime(summary.WindowStartedAt),
+		WindowEndedAt:       indexerTime(summary.WindowEndedAt),
+		StatisticsErrorCode: summary.StatisticsErrorCode,
+		Sites:               sites,
+	}, nil
 }

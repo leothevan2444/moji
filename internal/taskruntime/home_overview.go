@@ -64,7 +64,7 @@ func summarizeHomeTasks(tasks []*Task, now time.Time) HomeOverview {
 	})
 	result.AttentionTasks = result.AttentionTasks[:min(3, len(result.AttentionTasks))]
 	result.ActiveTasks = result.ActiveTasks[:min(5, len(result.ActiveTasks))]
-	result.RecentTasks = result.RecentTasks[:min(3, len(result.RecentTasks))]
+	result.RecentTasks = result.RecentTasks[:min(5, len(result.RecentTasks))]
 	return result
 }
 
@@ -85,7 +85,7 @@ func (s *RelationalTaskStore) HomeOverview(ctx context.Context, now time.Time) (
 	}{
 		{` WHERE stage != 'COMPLETED' AND stage_status = 'BLOCKED' ORDER BY created_at ASC, id ASC LIMIT 3`, &result.AttentionTasks},
 		{` WHERE stage != 'COMPLETED' AND stage_status != 'BLOCKED' AND NOT (stage = 'SOURCING' AND stage_status = 'PENDING' AND sourcing_next_check_at IS NOT NULL) ORDER BY created_at ASC, id ASC LIMIT 5`, &result.ActiveTasks},
-		{` WHERE stage = 'COMPLETED' AND ingest_completed_at IS NOT NULL ORDER BY julianday(ingest_completed_at) DESC, id ASC LIMIT 3`, &result.RecentTasks},
+		{` WHERE stage = 'COMPLETED' AND ingest_completed_at IS NOT NULL ORDER BY julianday(ingest_completed_at) DESC, id ASC LIMIT 5`, &result.RecentTasks},
 	}
 	for _, query := range queries {
 		var rows []sqliteTaskRow

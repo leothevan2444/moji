@@ -1825,6 +1825,7 @@
       "DUPLICATE_CODE_TASK": "Another Moji task already uses this code, so strict deduplication rejected the request.",
       "DUPLICATE_LIBRARY_CODE": "A scene with this code already exists in the Stash library.",
       "TASK_CODE_REQUIRED": "A stable scene code must be extracted before creating a task.",
+      "STATS_RANGE_INVALID": "Statistics range must be 7, 30, or 90 days.",
       "TASK_BATCH_EMPTY": "Select at least one task.",
       "TASK_BATCH_TOO_LARGE": "A batch can contain at most 100 tasks.",
       "PERFORMER_BATCH_EMPTY": "Select at least one performer.",
@@ -1851,14 +1852,117 @@
     "resolved": "(Currently showing: {{theme}})"
   },
   "stats": {
-    "title": "Runtime overview",
-    "loadFailed": "Statistics failed to load",
-    "active": "Active tasks",
-    "completed": "Completed tasks",
-    "pending": "Pending scans",
-    "failed": "Failed",
-    "placeholder": "Metrics placeholder",
-    "placeholderDetail": "Speed, queue, success-rate, and time-series charts can be added here later."
+    "title": "Automation review",
+    "rangeLabel": "Review window",
+    "ranges": {
+      "7": "7 days",
+      "30": "30 days",
+      "90": "90 days"
+    },
+    "units": {
+      "seconds": "{{value}}s",
+      "minutes": "{{value}}m",
+      "hours": "{{value}}h",
+      "days": "{{value}}d"
+    },
+    "summary": {
+      "delivered": "Delivered scenes",
+      "deliveredBytes": "Delivered size",
+      "medianDuration": "Median total time",
+      "subscriptionAuto": "Subscription auto rate",
+      "autoRatio": "{{auto}} / {{total}} automatic"
+    },
+    "throughput": {
+      "title": "Daily deliveries",
+      "empty": "No delivered scenes in this window.",
+      "chartSummary": "Daily deliveries chart showing {{count}} delivered scenes.",
+      "date": "Date",
+      "total": "Total",
+      "sources": {
+        "SUBSCRIPTION": "Subscription",
+        "SEARCH": "Search",
+        "MANUAL": "Manual"
+      }
+    },
+    "durations": {
+      "title": "Stage durations",
+      "note": "Sourcing time includes waiting for available resources; only completed tasks with recorded timestamps are included.",
+      "empty": "No stage duration samples in this window.",
+      "median": "Median",
+      "p90": "P90",
+      "samples": "{{count}} samples",
+      "stages": {
+        "total": "End-to-end",
+        "sourcing": "Sourcing",
+        "downloading": "Downloading",
+        "delivering": "Organizing & import"
+      }
+    },
+    "blocked": {
+      "title": "Currently blocked",
+      "note": "Counts currently blocked tasks only.",
+      "empty": "No tasks are currently blocked.",
+      "viewTasks": "View blocked tasks",
+      "stages": {
+        "SOURCING": "Sourcing",
+        "DOWNLOADING": "Downloading",
+        "PENDING_INGEST": "Pending organize",
+        "TRANSFERRING": "Transferring",
+        "SCANNING": "Stash import"
+      },
+      "unknownReason": "{{stage}} blocked"
+    },
+    "subscriptions": {
+      "title": "Subscription decisions",
+      "discovered": "Discovered",
+      "autoQueued": "Auto-queued",
+      "sentToReview": "Sent to review",
+      "policySkipped": "Skipped by policy",
+      "undecided": "Undecided",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "checks": "Subscription checks",
+      "checkRuns": "Finished runs",
+      "checkSucceeded": "Succeeded",
+      "checkFailed": "Issues",
+      "checkSkipped": "Skipped",
+      "checkCoverage": "Check history retains up to 100 runs; current range covers checks since {{time}}.",
+      "checkEmpty": "No finished subscription checks in this window."
+    },
+    "waiting": {
+      "title": "Waiting for resources",
+      "note": "Tasks currently waiting to re-search: {{count}}",
+      "viewWaiting": "View waiting tasks",
+      "empty": "No tasks are waiting for resources.",
+      "buckets": {
+        "underDay": "< 1 day",
+        "underWeek": "1–7 days",
+        "underMonth": "7–30 days",
+        "overMonth": "≥ 30 days"
+      }
+    },
+    "library": {
+      "title": "Library growth",
+      "startedOn": "Recording since {{date}}.",
+      "empty": "No library samples recorded yet. Samples update hourly once Stash is reachable.",
+      "emptyInRange": "No library samples in this window.",
+      "scenes": "Scenes",
+      "delta": "Net change",
+      "totalSize": "Library size",
+      "duration": "Total duration",
+      "performers": "Performers",
+      "chartSummary": "Library scene count series across {{count}} sampled days."
+    },
+    "indexers": {
+      "title": "Indexer performance",
+      "retentionNote": "Execution records are retained for the last 14 days; showing the latest 14-day window.",
+      "empty": "No indexer sites configured.",
+      "unavailable": "Indexer statistics are currently unavailable.",
+      "site": "Site",
+      "searches": "Searches",
+      "successRate": "Success rate",
+      "avgElapsed": "Avg time"
+    }
   },
   "toast": {
     "success": "Success",
@@ -2638,7 +2742,7 @@
     "performers": "Performers · Moji",
     "discover": "Discover · Moji",
     "settings": "Settings · Moji",
-    "stats": "Statistics · Moji",
+    "stats": "Automation review · Moji",
     "home": "Moji"
   }
 }

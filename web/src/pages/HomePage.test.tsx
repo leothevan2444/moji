@@ -58,6 +58,23 @@ describe("Home workspace", () => {
     expect(props.onOpenQueue).toHaveBeenCalledOnce();
   });
 
+  it("places in-progress and recently added side by side and surfaces attention task context", () => {
+    const blocked = { ...baseTask, id: "task-blocked", source: "SUBSCRIPTION", code: "DEMO-105", torrentName: "DEMO-105.4K.mp4", stage: "SOURCING", stageStatus: "BLOCKED", stageErrorCode: "NO_TORRENT_CANDIDATE" } as DashboardTask;
+    const recent = { ...baseTask, id: "task-recent", source: "SEARCH", code: "DEMO-202", stage: "COMPLETED", stageStatus: "DONE", ingestCompletedAt: "2026-10-22T11:55:00Z", stashSceneIds: ["88"] } as DashboardTask;
+    setup({ overview: { ...overview, attention: 1, attentionTasks: [blocked], recentTasks: [recent] } });
+
+    const columns = document.querySelector(".home-task-columns");
+    expect(columns).toBeTruthy();
+    expect(within(columns as HTMLElement).getByRole("region", { name: "In progress" })).toBeTruthy();
+    expect(within(columns as HTMLElement).getByRole("region", { name: "Recently added" })).toBeTruthy();
+
+    const attentionRegion = screen.getByRole("region", { name: /Needs attention/ });
+    expect(attentionRegion.closest(".home-task-columns")).toBeNull();
+    expect(within(attentionRegion).getByText("Subscription")).toBeTruthy();
+    expect(within(attentionRegion).getByText("DEMO-105.4K.mp4")).toBeTruthy();
+    expect(within(attentionRegion).getByText(/Created /)).toBeTruthy();
+  });
+
   it("shows release counts without confusing unknown upcoming scope with zero", () => {
     setup({ releaseSummary: { pendingCount: 37, upcomingCount: null } });
     const links = within(screen.getByLabelText("Task overview")).getAllByRole("link");

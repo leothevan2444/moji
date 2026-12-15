@@ -799,22 +799,6 @@ a.release-review-link {
   .drawer--confirm button { min-height: 44px; }
 }
 
-.stat-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-bottom: 2px;
-}
-
-.stat-card {
-  min-height: 92px;
-
-  strong {
-    display: block;
-    margin-top: $space-2;
-    font-size: 24px;
-  }
-}
-
 .task-group-section {
   margin-top: 14px;
   padding: $space-4;

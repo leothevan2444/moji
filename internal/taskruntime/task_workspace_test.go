@@ -263,3 +263,45 @@ func TestWorkspaceSortFieldsDirectionsAndUnknownDates(t *testing.T) {
 		t.Fatal("invalid direction accepted")
 	}
 }
+
+func TestReadHomeTaskSnapshotBoundsRecentTasksToFive(t *testing.T) {
+	ctx := context.Background()
+	base := time.Date(2026, 10, 23, 12, 0, 0, 0, time.UTC)
+	relational, _ := relationalStore(t)
+	memory := NewMemoryTaskStore()
+
+	for i := 0; i < 6; i++ {
+		completedAt := base.Add(time.Duration(i) * time.Minute)
+		task := &Task{
+			ID:                fmt.Sprintf("recent-%02d", i),
+			Source:            TaskSourceManual,
+			Code:              fmt.Sprintf("REC-%02d", i),
+			Stage:             TaskStageCompleted,
+			StageStatus:       TaskStageStatusDone,
+			CreatedAt:         base.Add(-time.Hour),
+			UpdatedAt:         base,
+			IngestCompletedAt: &completedAt,
+		}
+		if err := relational.Create(ctx, cloneTask(task)); err != nil {
+			t.Fatal(err)
+		}
+		if err := memory.Create(ctx, task); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for name, store := range map[string]TaskStore{"memory": memory, "relational": relational} {
+		t.Run(name, func(t *testing.T) {
+			home, err := readHomeTaskSnapshot(ctx, store)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(home.RecentTasks) != 5 {
+				t.Fatalf("expected 5 recent tasks, got %d", len(home.RecentTasks))
+			}
+			if home.RecentTasks[0].ID != "recent-05" || home.RecentTasks[4].ID != "recent-01" {
+				t.Fatalf("unexpected recent tasks order: %s .. %s", home.RecentTasks[0].ID, home.RecentTasks[4].ID)
+			}
+		})
+	}
+}

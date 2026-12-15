@@ -22,6 +22,7 @@ type StashGraphQLClient interface {
 	FindJob(ctx context.Context, input FindJobInput, interceptors ...clientv2.RequestInterceptor) (*FindJob, error)
 	Configuration(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*Configuration, error)
 	FindSceneCount(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*FindSceneCount, error)
+	LibraryStats(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*LibraryStats, error)
 	MetadataGenerate(ctx context.Context, input GenerateMetadataInput, interceptors ...clientv2.RequestInterceptor) (*MetadataGenerate, error)
 	MetadataIdentify(ctx context.Context, input IdentifyMetadataInput, interceptors ...clientv2.RequestInterceptor) (*MetadataIdentify, error)
 	IngestDefaults(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*IngestDefaults, error)
@@ -1197,6 +1198,38 @@ func (t *FindSceneCount_FindScenes) GetCount() int {
 		t = &FindSceneCount_FindScenes{}
 	}
 	return t.Count
+}
+
+type LibraryStats_Stats struct {
+	PerformerCount int     "json:\"performer_count\" graphql:\"performer_count\""
+	SceneCount     int     "json:\"scene_count\" graphql:\"scene_count\""
+	ScenesDuration float64 "json:\"scenes_duration\" graphql:\"scenes_duration\""
+	ScenesSize     float64 "json:\"scenes_size\" graphql:\"scenes_size\""
+}
+
+func (t *LibraryStats_Stats) GetPerformerCount() int {
+	if t == nil {
+		t = &LibraryStats_Stats{}
+	}
+	return t.PerformerCount
+}
+func (t *LibraryStats_Stats) GetSceneCount() int {
+	if t == nil {
+		t = &LibraryStats_Stats{}
+	}
+	return t.SceneCount
+}
+func (t *LibraryStats_Stats) GetScenesDuration() float64 {
+	if t == nil {
+		t = &LibraryStats_Stats{}
+	}
+	return t.ScenesDuration
+}
+func (t *LibraryStats_Stats) GetScenesSize() float64 {
+	if t == nil {
+		t = &LibraryStats_Stats{}
+	}
+	return t.ScenesSize
 }
 
 type IngestDefaults_Configuration_Defaults_Identify_Sources_Source struct {
@@ -2985,6 +3018,17 @@ func (t *FindSceneCount) GetFindScenes() *FindSceneCount_FindScenes {
 	return &t.FindScenes
 }
 
+type LibraryStats struct {
+	Stats LibraryStats_Stats "json:\"stats\" graphql:\"stats\""
+}
+
+func (t *LibraryStats) GetStats() *LibraryStats_Stats {
+	if t == nil {
+		t = &LibraryStats{}
+	}
+	return &t.Stats
+}
+
 type MetadataGenerate struct {
 	MetadataGenerate string "json:\"metadataGenerate\" graphql:\"metadataGenerate\""
 }
@@ -3676,6 +3720,31 @@ func (c *Client) FindSceneCount(ctx context.Context, interceptors ...clientv2.Re
 
 	var res FindSceneCount
 	if err := c.Client.Post(ctx, "FindSceneCount", FindSceneCountDocument, &res, vars, interceptors...); err != nil {
+		if c.Client.ParseDataWhenErrors {
+			return &res, err
+		}
+
+		return nil, err
+	}
+
+	return &res, nil
+}
+
+const LibraryStatsDocument = `query LibraryStats {
+	stats {
+		scene_count
+		scenes_size
+		scenes_duration
+		performer_count
+	}
+}
+`
+
+func (c *Client) LibraryStats(ctx context.Context, interceptors ...clientv2.RequestInterceptor) (*LibraryStats, error) {
+	vars := map[string]any{}
+
+	var res LibraryStats
+	if err := c.Client.Post(ctx, "LibraryStats", LibraryStatsDocument, &res, vars, interceptors...); err != nil {
 		if c.Client.ParseDataWhenErrors {
 			return &res, err
 		}
@@ -4515,6 +4584,7 @@ var DocumentOperationNames = map[string]string{
 	FindJobDocument:                     "FindJob",
 	ConfigurationDocument:               "Configuration",
 	FindSceneCountDocument:              "FindSceneCount",
+	LibraryStatsDocument:                "LibraryStats",
 	MetadataGenerateDocument:            "MetadataGenerate",
 	MetadataIdentifyDocument:            "MetadataIdentify",
 	IngestDefaultsDocument:              "IngestDefaults",

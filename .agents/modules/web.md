@@ -17,7 +17,7 @@
 | `/?search=<关键词>` | 全局聚合搜索窗口（影片 / 演员 / 任务与种子），`search.remote.*` 管理扩展远程搜索 |
 | `/?upcoming=1` | 全局待发行窗口（`upcoming*` 参数保存筛选、排序与分页） |
 | `/discover` | StashBox 影片／资源搜索、按来源浏览近期热门与资源链接创建 |
-| `/stats` | 统计 |
+| `/stats` | 自动化运行回顾（`range=7\|30\|90`，四项独立查询：任务产出/耗时/阻塞/等待、订阅决策与检查、媒体库采样增长、索引器最近 14 天表现） |
 | `/settings/:section` | `indexers`/`downloader`/`stash`/`tasks`/`system`/`logs`/`about`；默认 `indexers`；旧 `connections`/`ingest`/`automation` 重定向 |
 | 帮助、种子列表、数据库性能 | 共享抽屉；性能入口受已保存开发者模式控制 |
 
@@ -82,7 +82,9 @@
 
 全局下载复核工作台由任意页面 `/?review=1` 挂载 [ReleaseReviewWorkbench](../../web/src/components/reviews/ReleaseReviewWorkbench.tsx)，通过 [reviewLocation](../../web/src/components/reviews/reviewLocation.ts) 的 `review.*` 参数管理 `PENDING`/`RETRY`/`HISTORY` 视图、关键词、多选演员、原因筛选、排序分页与 `ReviewFilmDetail` 抽屉；支持跨页选择及按当前视图授权的批量批准/拒绝/重新考虑操作，关闭抽屉仅清除 `review` 与 `review.*` 参数并保留来源页。
 
-Home“我的订阅”保留大号订阅数、最近检查异常数（链接 `/performers?filter=error`）与管理入口；检查状态行右侧保留 `History` 抽屉入口，空闲只展示下次检查安排。Stash、索引器、下载器各自独立加载与失败隔离。
+Home 桌面左栏采用“需要处理”置顶通栏（展示来源、失败原因、种子名与创建时间）及下方“正在进行”与“最近入库”两列并排（`< 1160px` 回落单列，`< 960px` 保持移动端既有顺序）；侧栏“我的订阅”保留大号订阅数、最近检查异常数（链接 `/performers?filter=error`）与管理入口，检查状态行右侧保留 `History` 抽屉入口，空闲只展示下次检查安排。Stash、索引器、下载器各自独立加载与失败隔离。
+
+`/stats`（`StatsRoute` + `StatsPage`）通过 URL 参数 `range` 切换 7/30/90 天窗口（默认 30），以四项独立 `useFreshQuery` 分别读取 `taskReview`、`subscriptionReview`、`libraryGrowth` 与 `indexerReview`；图表由按需引入的 ECharts（`SVGRenderer`，独立懒加载 chunk）渲染并跟随主题切换，切换范围保留旧数据并隔离单区失败与重试，无数据时显示 `—` 或空状态，索引器明确标注 14 天保留上限。
 
 资源选择设置在 `SettingsPolicySection` 下分规则库与规则组两张卡片，通过 [ResourceSelectionEditor](../../web/src/components/settings/ResourceSelectionEditor.tsx) 编辑 v7 规则（仅 `TITLE`/`SIZE`/`SEEDERS` 与正向 ID 列表）：支持 `useListReorder` 拖放/键盘排序、整卡编辑（`initialFocus=panel`）、前置与层级互斥约束、独立 `fallback` 开关，以及经过 `ConfirmationDialog` 的引用影响提示与删除清理。
 

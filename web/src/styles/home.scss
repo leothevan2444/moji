@@ -28,9 +28,10 @@
 .home-metric--attention > strong { color: var(--home-warning); }
 .home-metric--active > strong { color: var(--accent); }
 .home-metric--completed > strong { color: var(--home-success); }
-.home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 20px; align-items: start; }
 .home-panel { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .home-main, .home-sidebar { min-width: 0; display: grid; gap: 20px; align-content: start; }
+.home-task-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; min-width: 0; }
 .home-panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 20px 22px; }
 .home-panel-heading h2 { display: flex; align-items: center; gap: 9px; font-size: 16px; margin: 0; }
 .home-panel-heading > a, .home-panel-heading > button { font-size: 12px; color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 10px; }
@@ -40,6 +41,13 @@
 .home-task-list { padding-inline: 22px; }
 .home-task-row { display: flex; align-items: center; gap: 14px; padding-block: 18px; min-height: 84px; border-block-start: 1px solid var(--line); }
 .home-task-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.home-task-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 100%; }
+.home-task-source { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; background: var(--bg-2); color: var(--muted); font-size: 11px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
+.home-task-row--attention .home-task-copy { display: grid; grid-template-columns: minmax(150px, auto) minmax(0, 1fr); align-items: center; gap: 6px 20px; }
+.home-task-primary, .home-task-context { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.home-task-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; color: var(--muted-2); min-width: 0; max-width: 100%; }
+.home-task-meta time { white-space: nowrap; }
+.home-task-torrent { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-task-title { padding: 0; min-height: 0; border: 0; background: none; box-shadow: none; color: var(--text); font-size: 14px; font-weight: 650; text-align: start; overflow-wrap: anywhere; }
 .home-task-title:hover { background: transparent; color: var(--accent); transform: none; }
 .home-task-marker, .home-complete-icon { flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--bg-2); color: var(--accent); font-size: 13px; }
@@ -48,7 +56,7 @@
 .home-task-row .task-primary-action { flex-shrink: 0; padding: 8px 12px; font-size: 12px; max-width: 45%; white-space: normal; }
 .home-task-row--attention .task-primary-action { border: 1px solid color-mix(in srgb, var(--home-warning) 28%, transparent); background: color-mix(in srgb, var(--home-warning) 7%, transparent); color: var(--home-warning); }
 .home-muted { font-size: 12px; color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
-.home-progress { width: min(260px, 100%); height: 4px; border-radius: 8px; overflow: hidden; background: var(--bg-2); margin-block-start: 3px; }
+.home-progress { width: 100%; max-width: 240px; height: 4px; border-radius: 8px; overflow: hidden; background: var(--bg-2); margin-block-start: 3px; }
 .home-progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 300ms ease; }
 .home-progress-value { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--accent); }
 .home-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 22px; padding-block: 15px; border-block-start: 1px solid var(--line); color: var(--muted); font-size: 12px; text-decoration: none; }
@@ -65,7 +73,7 @@
 .home-warning { color: var(--home-warning); }
 .home-inline-button { border: 0; padding: 2px 0; min-height: 24px; background: transparent; box-shadow: none; color: var(--muted); font-size: 12px; }
 .home-inline-button:hover { color: var(--accent); background: transparent; }
-.home-stash-link { display: inline-flex; gap: 8px; align-items: center; font-size: 12px; text-decoration: none; color: var(--muted); }
+.home-stash-link { display: inline-flex; gap: 8px; align-items: center; flex-shrink: 0; white-space: nowrap; font-size: 12px; text-decoration: none; color: var(--muted); }
 .home-alert { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--home-warning) 28%, transparent); background: color-mix(in srgb, var(--home-warning) 5%, var(--surface-strong)); border-radius: 10px; color: var(--home-warning); }
 .home-alert > div { flex: 1; min-width: 0; }
 .home-alert strong { font-size: 13px; }
@@ -80,10 +88,13 @@
 .home-workspace a:focus-visible, .home-workspace button:focus-visible, .home-workspace summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 @keyframes home-appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 1160px) {
+  .home-task-columns { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 960px) {
   .home-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attention" "active" "subscriptions" "recent" "stash" "indexers" "downloader"; }
-  .home-main, .home-sidebar { display: contents; }
+  .home-main, .home-sidebar, .home-task-columns { display: contents; }
   .home-attention { grid-area: attention; }
   .home-active { grid-area: active; }
   .home-recent { grid-area: recent; }
@@ -91,6 +102,9 @@
   .home-stash { grid-area: stash; }
   .home-indexers { grid-area: indexers; }
   .home-downloader { grid-area: downloader; }
+}
+@media (max-width: 720px) {
+  .home-task-row--attention .home-task-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 }
 @media (max-width: 560px) {
   .home-workspace { gap: 16px; }

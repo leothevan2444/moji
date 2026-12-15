@@ -356,6 +356,13 @@ export type DownloadsIngestSettingsInput = {
   qbRoot: Scalars['String']['input'];
 };
 
+export type DurationStat = {
+  __typename?: 'DurationStat';
+  medianSeconds: Scalars['Float']['output'];
+  p90Seconds: Scalars['Float']['output'];
+  sampleCount: Scalars['Int']['output'];
+};
+
 export enum ExternalService {
   Jackett = 'JACKETT',
   Qbittorrent = 'QBITTORRENT',
@@ -869,6 +876,14 @@ export type IndexerRecentExecutions = {
   latestFailed: Scalars['Boolean']['output'];
 };
 
+export type IndexerReview = {
+  __typename?: 'IndexerReview';
+  sites: Array<IndexerSiteReview>;
+  statisticsErrorCode: Scalars['String']['output'];
+  windowEndedAt: Scalars['String']['output'];
+  windowStartedAt: Scalars['String']['output'];
+};
+
 export type IndexerSearchCachePatchInput = {
   emptyTtlSeconds?: InputMaybe<Scalars['Int']['input']>;
   enabled?: InputMaybe<Scalars['Boolean']['input']>;
@@ -911,6 +926,15 @@ export type IndexerSettingValueInput = {
   boolean?: InputMaybe<Scalars['Boolean']['input']>;
   number?: InputMaybe<Scalars['Float']['input']>;
   string?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type IndexerSiteReview = {
+  __typename?: 'IndexerSiteReview';
+  averageElapsedMs?: Maybe<Scalars['Float']['output']>;
+  instanceId: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  searches: Scalars['Int']['output'];
+  successRate?: Maybe<Scalars['Float']['output']>;
 };
 
 export enum IndexerSourceKind {
@@ -980,6 +1004,14 @@ export enum LibraryFilter {
   NotInLibrary = 'NOT_IN_LIBRARY'
 }
 
+export type LibraryGrowth = {
+  __typename?: 'LibraryGrowth';
+  firstSampledOn?: Maybe<Scalars['String']['output']>;
+  rangeEndedAt: Scalars['String']['output'];
+  rangeStartedAt: Scalars['String']['output'];
+  samples: Array<LibrarySample>;
+};
+
 export type LibraryIngestSettings = {
   __typename?: 'LibraryIngestSettings';
   mojiRoot: Scalars['String']['output'];
@@ -994,6 +1026,15 @@ export type LibraryIngestSettingsInput = {
 export type LibraryRootsPatchInput = {
   moji_root?: InputMaybe<Scalars['String']['input']>;
   stash_root?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type LibrarySample = {
+  __typename?: 'LibrarySample';
+  date: Scalars['String']['output'];
+  performerCount: Scalars['Int']['output'];
+  sceneCount: Scalars['Int']['output'];
+  scenesBytes: Scalars['Float']['output'];
+  scenesDurationSeconds: Scalars['Float']['output'];
 };
 
 export type LocalSearchItem = {
@@ -1802,8 +1843,6 @@ export type Query = {
   __typename?: 'Query';
   /** Account and integration access settings. Secrets and hashes are never returned. */
   accessSettings: AccessSettings;
-  /** Get aggregate task stats for the dashboard and task center */
-  dashboardStats: DashboardStats;
   /** Search scene metadata from preferred StashBox sources */
   discoverScenes: DiscoverSceneConnection;
   downloader: DownloaderOverview;
@@ -1827,6 +1866,8 @@ export type Query = {
   indexerInstances: IndexerInstances;
   indexerLogin?: Maybe<IndexerLoginReport>;
   indexerNetworkSettings: IndexerNetworkSettings;
+  indexerReview: IndexerReview;
+  libraryGrowth: LibraryGrowth;
   /** Bounded, read-only search. DOWNLOADS includes only present torrents tagged moji. */
   localSearch?: Maybe<LocalSearchPage>;
   /** Retrieve recent Moji logs for troubleshooting */
@@ -1857,6 +1898,7 @@ export type Query = {
   subscriptionCheckActivity: SubscriptionCheckActivity;
   /** At most 100 retained runs; full actor results are loaded only on opening a run. */
   subscriptionCheckHistory: Array<HomeSubscriptionCheckRun>;
+  subscriptionReview: SubscriptionReview;
   /** Get a Moji download task by id */
   task?: Maybe<Task>;
   /** A stable oldest-first review session, independent of list filters/pages. */
@@ -1866,6 +1908,7 @@ export type Query = {
   taskFilmCandidates: Array<TaskFilm>;
   taskFilmSources: Array<TaskFilmSource>;
   taskPage: TaskPage;
+  taskReview: TaskReview;
   /** Read current Stash information for the scenes linked to a task. */
   taskStashScenes: Array<TaskStashScene>;
   /** List Moji download tasks, newest first */
@@ -1915,6 +1958,16 @@ export type QueryIndexerDiagnosticsArgs = {
 
 export type QueryIndexerLoginArgs = {
   input: IndexerLoginInput;
+};
+
+
+export type QueryIndexerReviewArgs = {
+  days: Scalars['Int']['input'];
+};
+
+
+export type QueryLibraryGrowthArgs = {
+  days: Scalars['Int']['input'];
 };
 
 
@@ -1988,6 +2041,11 @@ export type QuerySubscriptionCheckActivityArgs = {
 };
 
 
+export type QuerySubscriptionReviewArgs = {
+  days: Scalars['Int']['input'];
+};
+
+
 export type QueryTaskArgs = {
   id: Scalars['ID']['input'];
 };
@@ -2011,6 +2069,11 @@ export type QueryTaskFilmCandidatesArgs = {
 
 export type QueryTaskPageArgs = {
   input: TaskPageInput;
+};
+
+
+export type QueryTaskReviewArgs = {
+  days: Scalars['Int']['input'];
 };
 
 
@@ -2832,6 +2895,24 @@ export type SubscriptionReleasePolicyInput = {
   vrBehavior?: InputMaybe<SubscriptionReleaseBehavior>;
 };
 
+export type SubscriptionReview = {
+  __typename?: 'SubscriptionReview';
+  autoQueued: Scalars['Int']['output'];
+  checkCoverageStartedAt?: Maybe<Scalars['String']['output']>;
+  checkFailed: Scalars['Int']['output'];
+  checkRuns: Scalars['Int']['output'];
+  checkSkipped: Scalars['Int']['output'];
+  checkSucceeded: Scalars['Int']['output'];
+  discovered: Scalars['Int']['output'];
+  policySkipped: Scalars['Int']['output'];
+  rangeEndedAt: Scalars['String']['output'];
+  rangeStartedAt: Scalars['String']['output'];
+  reviewApproved: Scalars['Int']['output'];
+  reviewRejected: Scalars['Int']['output'];
+  sentToReview: Scalars['Int']['output'];
+  undecided: Scalars['Int']['output'];
+};
+
 export type SystemPatchInput = {
   developer_mode?: InputMaybe<Scalars['Boolean']['input']>;
   image_cache?: InputMaybe<ImageCachePatchInput>;
@@ -2943,6 +3024,13 @@ export type TaskBatchSummary = {
   succeededCount: Scalars['Int']['output'];
 };
 
+export type TaskBlockedReason = {
+  __typename?: 'TaskBlockedReason';
+  code: Scalars['String']['output'];
+  count: Scalars['Int']['output'];
+  stage: Scalars['String']['output'];
+};
+
 export enum TaskDeletePolicy {
   KeepOnly = 'KEEP_ONLY',
   RemoveTorrent = 'REMOVE_TORRENT',
@@ -2954,6 +3042,14 @@ export type TaskDetailSnapshot = {
   sequence: Scalars['Int']['output'];
   streamId: Scalars['String']['output'];
   task?: Maybe<Task>;
+};
+
+export type TaskDurationReview = {
+  __typename?: 'TaskDurationReview';
+  delivering?: Maybe<DurationStat>;
+  downloading?: Maybe<DurationStat>;
+  sourcing?: Maybe<DurationStat>;
+  total?: Maybe<DurationStat>;
 };
 
 export type TaskEvent = {
@@ -3071,6 +3167,30 @@ export enum TaskProcessingFrequency {
   Medium = 'MEDIUM'
 }
 
+export type TaskReview = {
+  __typename?: 'TaskReview';
+  blockedReasons: Array<TaskBlockedReason>;
+  days: Array<TaskReviewDay>;
+  deliveredBytes: Scalars['Float']['output'];
+  deliveredCount: Scalars['Int']['output'];
+  durations: TaskDurationReview;
+  rangeEndedAt: Scalars['String']['output'];
+  rangeStartedAt: Scalars['String']['output'];
+  subscriptionAutomatic: Scalars['Int']['output'];
+  subscriptionCompleted: Scalars['Int']['output'];
+  timezone: Scalars['String']['output'];
+  waiting: TaskWaitingReview;
+};
+
+export type TaskReviewDay = {
+  __typename?: 'TaskReviewDay';
+  bytes: Scalars['Float']['output'];
+  date: Scalars['String']['output'];
+  manual: Scalars['Int']['output'];
+  search: Scalars['Int']['output'];
+  subscription: Scalars['Int']['output'];
+};
+
 export type TaskSettingsInput = {
   sourcingRetryIntervalHours: Scalars['Int']['input'];
   subscriptionReleasePolicy: SubscriptionReleasePolicyInput;
@@ -3140,6 +3260,15 @@ export type TaskSummary = {
   torrentName?: Maybe<Scalars['String']['output']>;
   updatedAt: Scalars['String']['output'];
   version: Scalars['String']['output'];
+};
+
+export type TaskWaitingReview = {
+  __typename?: 'TaskWaitingReview';
+  count: Scalars['Int']['output'];
+  overMonth: Scalars['Int']['output'];
+  underDay: Scalars['Int']['output'];
+  underMonth: Scalars['Int']['output'];
+  underWeek: Scalars['Int']['output'];
 };
 
 export type TasksPatchInput = {
@@ -4091,11 +4220,6 @@ export type PerformersConfigDocumentQueryVariables = Exact<{ [key: string]: neve
 
 export type PerformersConfigDocumentQuery = { __typename?: 'Query', settings: { __typename?: 'Settings', stash: { __typename?: 'StashSettings', url: string } } };
 
-export type StatsPageDocumentQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type StatsPageDocumentQuery = { __typename?: 'Query', dashboardStats: { __typename?: 'DashboardStats', active: number, completed: number, pendingScans: number, failed: number } };
-
 export type DiscoverScenesDocumentQueryVariables = Exact<{
   input: DiscoverScenesInput;
 }>;
@@ -4179,6 +4303,34 @@ export type PatchSettingsMutationVariables = Exact<{
 
 
 export type PatchSettingsMutation = { __typename?: 'Mutation', patchSettings: { __typename?: 'Settings', system: { __typename?: 'SystemSettings', language: string, developerMode: boolean } } };
+
+export type TaskReviewQueryVariables = Exact<{
+  days: Scalars['Int']['input'];
+}>;
+
+
+export type TaskReviewQuery = { __typename?: 'Query', taskReview: { __typename?: 'TaskReview', rangeStartedAt: string, rangeEndedAt: string, timezone: string, deliveredCount: number, deliveredBytes: number, subscriptionCompleted: number, subscriptionAutomatic: number, days: Array<{ __typename?: 'TaskReviewDay', date: string, manual: number, search: number, subscription: number, bytes: number }>, durations: { __typename?: 'TaskDurationReview', total?: { __typename?: 'DurationStat', sampleCount: number, medianSeconds: number, p90Seconds: number } | null, sourcing?: { __typename?: 'DurationStat', sampleCount: number, medianSeconds: number, p90Seconds: number } | null, downloading?: { __typename?: 'DurationStat', sampleCount: number, medianSeconds: number, p90Seconds: number } | null, delivering?: { __typename?: 'DurationStat', sampleCount: number, medianSeconds: number, p90Seconds: number } | null }, blockedReasons: Array<{ __typename?: 'TaskBlockedReason', stage: string, code: string, count: number }>, waiting: { __typename?: 'TaskWaitingReview', count: number, underDay: number, underWeek: number, underMonth: number, overMonth: number } } };
+
+export type SubscriptionReviewQueryVariables = Exact<{
+  days: Scalars['Int']['input'];
+}>;
+
+
+export type SubscriptionReviewQuery = { __typename?: 'Query', subscriptionReview: { __typename?: 'SubscriptionReview', rangeStartedAt: string, rangeEndedAt: string, discovered: number, autoQueued: number, sentToReview: number, policySkipped: number, undecided: number, reviewApproved: number, reviewRejected: number, checkRuns: number, checkSucceeded: number, checkFailed: number, checkSkipped: number, checkCoverageStartedAt?: string | null } };
+
+export type LibraryGrowthQueryVariables = Exact<{
+  days: Scalars['Int']['input'];
+}>;
+
+
+export type LibraryGrowthQuery = { __typename?: 'Query', libraryGrowth: { __typename?: 'LibraryGrowth', rangeStartedAt: string, rangeEndedAt: string, firstSampledOn?: string | null, samples: Array<{ __typename?: 'LibrarySample', date: string, sceneCount: number, scenesBytes: number, scenesDurationSeconds: number, performerCount: number }> } };
+
+export type IndexerReviewQueryVariables = Exact<{
+  days: Scalars['Int']['input'];
+}>;
+
+
+export type IndexerReviewQuery = { __typename?: 'Query', indexerReview: { __typename?: 'IndexerReview', windowStartedAt: string, windowEndedAt: string, statisticsErrorCode: string, sites: Array<{ __typename?: 'IndexerSiteReview', instanceId: string, name: string, searches: number, successRate?: number | null, averageElapsedMs?: number | null }> } };
 
 export type SubscriptionCheckFieldsFragment = { __typename?: 'SubscriptionCheckRun', id: string, trigger: SubscriptionCheckTrigger, scope: SubscriptionCheckScope, status: SubscriptionCheckStatus, startedAt: string, finishedAt?: string | null, error?: string | null, totalCount: number, completedCount: number, succeededCount: number, failedCount: number, skippedCount: number, items: Array<{ __typename?: 'SubscriptionCheckItem', performerId: string, name: string, status: SubscriptionCheckStatus, error?: string | null, startedAt?: string | null, finishedAt?: string | null, details?: { __typename?: 'SubscriptionCheckDetails', phase: string, catalogStatus: string, catalogErrorCode: string, catalogSource: string, catalogMode: string, catalogStopReason: string, catalogPages: number, catalogPagesWithResults: number, catalogScenes: number, catalogReleases: number, newCount: number, knownCount: number, upcomingCount: number, inLibraryCount: number, queuedCount: number, reviewCount: number, skippedCount: number, creationFailedCount: number, retryTotal: number, retryAttempted: number, retrySucceeded: number, retryFailed: number, retryDeferred: number, omittedResults: number, results: Array<{ __typename?: 'SubscriptionCheckReleaseResult', key: string, code: string, title: string, phase: string, outcome: string, reasonCode: string, errorCode: string, error: string, taskId?: string | null, nextRetryAt?: string | null }> } | null }> } & { ' $fragmentName'?: 'SubscriptionCheckFieldsFragment' };
 
@@ -4615,7 +4767,6 @@ export const ProcessReleaseReviewsDocument = {"kind":"Document","definitions":[{
 export const ReleaseWorkSummaryDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"ReleaseWorkSummary"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"releaseWorkSummary"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"pendingCount"}},{"kind":"Field","name":{"kind":"Name","value":"upcomingCount"}}]}}]}}]} as unknown as DocumentNode<ReleaseWorkSummaryQuery, ReleaseWorkSummaryQueryVariables>;
 export const DiscoverConfigDocumentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"DiscoverConfigDocument"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"settings"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"automation"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"torrentSelection"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"version"}},{"kind":"Field","name":{"kind":"Name","value":"activeGroup"}},{"kind":"Field","name":{"kind":"Name","value":"rules"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"conditions"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"scope"}},{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"minimum"}},{"kind":"Field","name":{"kind":"Name","value":"maximum"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"groups"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"fallback"}},{"kind":"Field","name":{"kind":"Name","value":"require"}},{"kind":"Field","name":{"kind":"Name","value":"exclude"}},{"kind":"Field","name":{"kind":"Name","value":"tiers"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"rules"}}]}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<DiscoverConfigDocumentQuery, DiscoverConfigDocumentQueryVariables>;
 export const PerformersConfigDocumentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"PerformersConfigDocument"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"settings"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"stash"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"url"}}]}}]}}]}}]} as unknown as DocumentNode<PerformersConfigDocumentQuery, PerformersConfigDocumentQueryVariables>;
-export const StatsPageDocumentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"StatsPageDocument"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"dashboardStats"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"active"}},{"kind":"Field","name":{"kind":"Name","value":"completed"}},{"kind":"Field","name":{"kind":"Name","value":"pendingScans"}},{"kind":"Field","name":{"kind":"Name","value":"failed"}}]}}]}}]} as unknown as DocumentNode<StatsPageDocumentQuery, StatsPageDocumentQueryVariables>;
 export const DiscoverScenesDocumentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"DiscoverScenesDocument"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"DiscoverScenesInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"discoverScenes"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"items"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"taskId"}},{"kind":"Field","name":{"kind":"Name","value":"inLibrary"}},{"kind":"Field","name":{"kind":"Name","value":"stashSceneUrl"}},{"kind":"Field","name":{"kind":"Name","value":"upcomingState"}},{"kind":"Field","name":{"kind":"Name","value":"reviewStatus"}},{"kind":"Field","name":{"kind":"Name","value":"sceneId"}},{"kind":"Field","name":{"kind":"Name","value":"stashBoxEndpoint"}},{"kind":"Field","name":{"kind":"Name","value":"stashBoxName"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"durationSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"code"}},{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"studioName"}},{"kind":"Field","name":{"kind":"Name","value":"imageUrl"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"performerNames"}},{"kind":"Field","name":{"kind":"Name","value":"derivedQuery"}}]}},{"kind":"Field","name":{"kind":"Name","value":"usedStashBox"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"endpoint"}},{"kind":"Field","name":{"kind":"Name","value":"performerId"}},{"kind":"Field","name":{"kind":"Name","value":"performerName"}}]}},{"kind":"Field","name":{"kind":"Name","value":"fallbackCount"}},{"kind":"Field","name":{"kind":"Name","value":"searchedQuery"}}]}}]}}]} as unknown as DocumentNode<DiscoverScenesDocumentQuery, DiscoverScenesDocumentQueryVariables>;
 export const ServiceStatusEventsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"subscription","name":{"kind":"Name","value":"ServiceStatusEvents"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"serviceStatusEvents"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sequence"}},{"kind":"Field","name":{"kind":"Name","value":"services"}},{"kind":"Field","name":{"kind":"Name","value":"observedAt"}}]}}]}}]} as unknown as DocumentNode<ServiceStatusEventsSubscription, ServiceStatusEventsSubscriptionVariables>;
 export const ServiceConnectionSettingsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"ServiceConnectionSettings"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"settings"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"stash"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configured"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"apiKeyConfigured"}},{"kind":"Field","name":{"kind":"Name","value":"apiKey"}}]}},{"kind":"Field","name":{"kind":"Name","value":"jackett"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configured"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"apiKeyConfigured"}},{"kind":"Field","name":{"kind":"Name","value":"apiKey"}},{"kind":"Field","name":{"kind":"Name","value":"passwordConfigured"}},{"kind":"Field","name":{"kind":"Name","value":"password"}}]}},{"kind":"Field","name":{"kind":"Name","value":"qbittorrent"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"configured"}},{"kind":"Field","name":{"kind":"Name","value":"url"}},{"kind":"Field","name":{"kind":"Name","value":"username"}},{"kind":"Field","name":{"kind":"Name","value":"usernameConfigured"}},{"kind":"Field","name":{"kind":"Name","value":"passwordConfigured"}},{"kind":"Field","name":{"kind":"Name","value":"password"}},{"kind":"Field","name":{"kind":"Name","value":"defaultSavePath"}},{"kind":"Field","name":{"kind":"Name","value":"category"}},{"kind":"Field","name":{"kind":"Name","value":"tags"}}]}}]}}]}}]} as unknown as DocumentNode<ServiceConnectionSettingsQuery, ServiceConnectionSettingsQueryVariables>;
@@ -4631,6 +4782,10 @@ export const ClearStashBoxDataCacheDocumentDocument = {"kind":"Document","defini
 export const RefreshStashBoxesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"RefreshStashBoxes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"refreshStashBoxes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"automation"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sourcingRetryIntervalHours"}},{"kind":"Field","name":{"kind":"Name","value":"stashBoxEndpoints"}}]}}]}}]}}]} as unknown as DocumentNode<RefreshStashBoxesMutation, RefreshStashBoxesMutationVariables>;
 export const LogsDocumentDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"LogsDocument"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"minLevel"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"LogLevel"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"logs"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"minLevel"},"value":{"kind":"Variable","name":{"kind":"Name","value":"minLevel"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sequence"}},{"kind":"Field","name":{"kind":"Name","value":"time"}},{"kind":"Field","name":{"kind":"Name","value":"level"}},{"kind":"Field","name":{"kind":"Name","value":"message"}}]}}]}}]} as unknown as DocumentNode<LogsDocumentQuery, LogsDocumentQueryVariables>;
 export const PatchSettingsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"PatchSettings"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"SettingsPatchInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"patchSettings"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"system"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"language"}},{"kind":"Field","name":{"kind":"Name","value":"developerMode"}}]}}]}}]}}]} as unknown as DocumentNode<PatchSettingsMutation, PatchSettingsMutationVariables>;
+export const TaskReviewDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"TaskReview"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"days"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"taskReview"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"days"},"value":{"kind":"Variable","name":{"kind":"Name","value":"days"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"rangeStartedAt"}},{"kind":"Field","name":{"kind":"Name","value":"rangeEndedAt"}},{"kind":"Field","name":{"kind":"Name","value":"timezone"}},{"kind":"Field","name":{"kind":"Name","value":"days"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"manual"}},{"kind":"Field","name":{"kind":"Name","value":"search"}},{"kind":"Field","name":{"kind":"Name","value":"subscription"}},{"kind":"Field","name":{"kind":"Name","value":"bytes"}}]}},{"kind":"Field","name":{"kind":"Name","value":"deliveredCount"}},{"kind":"Field","name":{"kind":"Name","value":"deliveredBytes"}},{"kind":"Field","name":{"kind":"Name","value":"durations"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"total"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sampleCount"}},{"kind":"Field","name":{"kind":"Name","value":"medianSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"p90Seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"sourcing"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sampleCount"}},{"kind":"Field","name":{"kind":"Name","value":"medianSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"p90Seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"downloading"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sampleCount"}},{"kind":"Field","name":{"kind":"Name","value":"medianSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"p90Seconds"}}]}},{"kind":"Field","name":{"kind":"Name","value":"delivering"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"sampleCount"}},{"kind":"Field","name":{"kind":"Name","value":"medianSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"p90Seconds"}}]}}]}},{"kind":"Field","name":{"kind":"Name","value":"subscriptionCompleted"}},{"kind":"Field","name":{"kind":"Name","value":"subscriptionAutomatic"}},{"kind":"Field","name":{"kind":"Name","value":"blockedReasons"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"stage"}},{"kind":"Field","name":{"kind":"Name","value":"code"}},{"kind":"Field","name":{"kind":"Name","value":"count"}}]}},{"kind":"Field","name":{"kind":"Name","value":"waiting"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"count"}},{"kind":"Field","name":{"kind":"Name","value":"underDay"}},{"kind":"Field","name":{"kind":"Name","value":"underWeek"}},{"kind":"Field","name":{"kind":"Name","value":"underMonth"}},{"kind":"Field","name":{"kind":"Name","value":"overMonth"}}]}}]}}]}}]} as unknown as DocumentNode<TaskReviewQuery, TaskReviewQueryVariables>;
+export const SubscriptionReviewDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SubscriptionReview"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"days"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"subscriptionReview"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"days"},"value":{"kind":"Variable","name":{"kind":"Name","value":"days"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"rangeStartedAt"}},{"kind":"Field","name":{"kind":"Name","value":"rangeEndedAt"}},{"kind":"Field","name":{"kind":"Name","value":"discovered"}},{"kind":"Field","name":{"kind":"Name","value":"autoQueued"}},{"kind":"Field","name":{"kind":"Name","value":"sentToReview"}},{"kind":"Field","name":{"kind":"Name","value":"policySkipped"}},{"kind":"Field","name":{"kind":"Name","value":"undecided"}},{"kind":"Field","name":{"kind":"Name","value":"reviewApproved"}},{"kind":"Field","name":{"kind":"Name","value":"reviewRejected"}},{"kind":"Field","name":{"kind":"Name","value":"checkRuns"}},{"kind":"Field","name":{"kind":"Name","value":"checkSucceeded"}},{"kind":"Field","name":{"kind":"Name","value":"checkFailed"}},{"kind":"Field","name":{"kind":"Name","value":"checkSkipped"}},{"kind":"Field","name":{"kind":"Name","value":"checkCoverageStartedAt"}}]}}]}}]} as unknown as DocumentNode<SubscriptionReviewQuery, SubscriptionReviewQueryVariables>;
+export const LibraryGrowthDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"LibraryGrowth"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"days"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"libraryGrowth"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"days"},"value":{"kind":"Variable","name":{"kind":"Name","value":"days"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"rangeStartedAt"}},{"kind":"Field","name":{"kind":"Name","value":"rangeEndedAt"}},{"kind":"Field","name":{"kind":"Name","value":"firstSampledOn"}},{"kind":"Field","name":{"kind":"Name","value":"samples"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"sceneCount"}},{"kind":"Field","name":{"kind":"Name","value":"scenesBytes"}},{"kind":"Field","name":{"kind":"Name","value":"scenesDurationSeconds"}},{"kind":"Field","name":{"kind":"Name","value":"performerCount"}}]}}]}}]}}]} as unknown as DocumentNode<LibraryGrowthQuery, LibraryGrowthQueryVariables>;
+export const IndexerReviewDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"IndexerReview"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"days"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"indexerReview"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"days"},"value":{"kind":"Variable","name":{"kind":"Name","value":"days"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"windowStartedAt"}},{"kind":"Field","name":{"kind":"Name","value":"windowEndedAt"}},{"kind":"Field","name":{"kind":"Name","value":"statisticsErrorCode"}},{"kind":"Field","name":{"kind":"Name","value":"sites"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"instanceId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"searches"}},{"kind":"Field","name":{"kind":"Name","value":"successRate"}},{"kind":"Field","name":{"kind":"Name","value":"averageElapsedMs"}}]}}]}}]}}]} as unknown as DocumentNode<IndexerReviewQuery, IndexerReviewQueryVariables>;
 export const SubscriptionCheckActivityDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SubscriptionCheckActivity"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"ids"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"subscriptionCheckActivity"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"ids"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"activeCount"}},{"kind":"Field","name":{"kind":"Name","value":"allRunId"}},{"kind":"Field","name":{"kind":"Name","value":"performers"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"performerId"}},{"kind":"Field","name":{"kind":"Name","value":"runId"}},{"kind":"Field","name":{"kind":"Name","value":"status"}}]}}]}}]}}]} as unknown as DocumentNode<SubscriptionCheckActivityQuery, SubscriptionCheckActivityQueryVariables>;
 export const SubscriptionCheckDetailDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SubscriptionCheckDetail"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"subscriptionCheck"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"FragmentSpread","name":{"kind":"Name","value":"SubscriptionCheckFields"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"SubscriptionCheckFields"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"SubscriptionCheckRun"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"trigger"}},{"kind":"Field","name":{"kind":"Name","value":"scope"}},{"kind":"Field","name":{"kind":"Name","value":"status"}},{"kind":"Field","name":{"kind":"Name","value":"startedAt"}},{"kind":"Field","name":{"kind":"Name","value":"finishedAt"}},{"kind":"Field","name":{"kind":"Name","value":"error"}},{"kind":"Field","name":{"kind":"Name","value":"totalCount"}},{"kind":"Field","name":{"kind":"Name","value":"completedCount"}},{"kind":"Field","name":{"kind":"Name","value":"succeededCount"}},{"kind":"Field","name":{"kind":"Name","value":"failedCount"}},{"kind":"Field","name":{"kind":"Name","value":"skippedCount"}},{"kind":"Field","name":{"kind":"Name","value":"items"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"performerId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"status"}},{"kind":"Field","name":{"kind":"Name","value":"error"}},{"kind":"Field","name":{"kind":"Name","value":"startedAt"}},{"kind":"Field","name":{"kind":"Name","value":"finishedAt"}},{"kind":"Field","name":{"kind":"Name","value":"details"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"phase"}},{"kind":"Field","name":{"kind":"Name","value":"catalogStatus"}},{"kind":"Field","name":{"kind":"Name","value":"catalogErrorCode"}},{"kind":"Field","name":{"kind":"Name","value":"catalogSource"}},{"kind":"Field","name":{"kind":"Name","value":"catalogMode"}},{"kind":"Field","name":{"kind":"Name","value":"catalogStopReason"}},{"kind":"Field","name":{"kind":"Name","value":"catalogPages"}},{"kind":"Field","name":{"kind":"Name","value":"catalogPagesWithResults"}},{"kind":"Field","name":{"kind":"Name","value":"catalogScenes"}},{"kind":"Field","name":{"kind":"Name","value":"catalogReleases"}},{"kind":"Field","name":{"kind":"Name","value":"newCount"}},{"kind":"Field","name":{"kind":"Name","value":"knownCount"}},{"kind":"Field","name":{"kind":"Name","value":"upcomingCount"}},{"kind":"Field","name":{"kind":"Name","value":"inLibraryCount"}},{"kind":"Field","name":{"kind":"Name","value":"queuedCount"}},{"kind":"Field","name":{"kind":"Name","value":"reviewCount"}},{"kind":"Field","name":{"kind":"Name","value":"skippedCount"}},{"kind":"Field","name":{"kind":"Name","value":"creationFailedCount"}},{"kind":"Field","name":{"kind":"Name","value":"retryTotal"}},{"kind":"Field","name":{"kind":"Name","value":"retryAttempted"}},{"kind":"Field","name":{"kind":"Name","value":"retrySucceeded"}},{"kind":"Field","name":{"kind":"Name","value":"retryFailed"}},{"kind":"Field","name":{"kind":"Name","value":"retryDeferred"}},{"kind":"Field","name":{"kind":"Name","value":"omittedResults"}},{"kind":"Field","name":{"kind":"Name","value":"results"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"key"}},{"kind":"Field","name":{"kind":"Name","value":"code"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"phase"}},{"kind":"Field","name":{"kind":"Name","value":"outcome"}},{"kind":"Field","name":{"kind":"Name","value":"reasonCode"}},{"kind":"Field","name":{"kind":"Name","value":"errorCode"}},{"kind":"Field","name":{"kind":"Name","value":"error"}},{"kind":"Field","name":{"kind":"Name","value":"taskId"}},{"kind":"Field","name":{"kind":"Name","value":"nextRetryAt"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SubscriptionCheckDetailQuery, SubscriptionCheckDetailQueryVariables>;
 export const StartSubscriptionCheckDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"StartSubscriptionCheck"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"ids"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ID"}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"startSubscriptionCheck"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"ids"},"value":{"kind":"Variable","name":{"kind":"Name","value":"ids"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}}]}}]}}]} as unknown as DocumentNode<StartSubscriptionCheckMutation, StartSubscriptionCheckMutationVariables>;

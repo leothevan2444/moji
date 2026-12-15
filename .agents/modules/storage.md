@@ -23,7 +23,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 
 ## 生产 schema 与领域数据
 
-唯一生产注册表是 schema.go：当前 core 1–10、runtime 1–11、cache 1。`internal/subscription` 与 `internal/taskruntime` 的独立 `sqlite_schema.sql` 与独立 `NewSQLite*` 构造器已下线，测试与运行统一经由 `storage.Manager`；`internal/stashboxcache` 独立缓存 schema 按其缓存契约保留。
+唯一生产注册表是 schema.go：当前 core 1–11、runtime 1–11、cache 1。`internal/subscription` 与 `internal/taskruntime` 的独立 `sqlite_schema.sql` 与独立 `NewSQLite*` 构造器已下线，测试与运行统一经由 `storage.Manager`；`internal/stashboxcache` 独立缓存 schema 按其缓存契约保留。
 
 | 数据 | 所有权与关键约束 |
 | --- | --- |
@@ -32,6 +32,7 @@ OS 锁保证单实例/维护所有权。新目录完成初始化、验证、fsyn
 | 活跃度和截止时间 | subscription_performer_state；activity_json 与独立 next_check_at/check_failures，专用更新不重写影片关联，到期 keyset 每批最多 128 |
 | 规则包与选定来源 | core v4–v6；manifest、active/previous、持久 pin 和获取前私密来源，同任务接收原子提交 |
 | 清理执行 | downloader_cleanup_state 与 external_commands；core v9 已删除 download_policies，策略只在 YAML |
+| 媒体库增长采样 | core v11 的 stash_library_samples；按应用时区本地日期主键（`YYYY-MM-DD`）每小时至多由 Stash `stats` 刷新当天一条（场景数、体积、时长、演员数），不回填历史 |
 | 交互搜索 | runtime v5；取消落盘保留结果，重启标记中断；具体预算归[索引器](indexers.md) |
 | 资源选择报告 | 完全属于 runtime diagnostics（component=resource-selection-report），按 task_id 关联最新记录，保存任务 revision/generation 和来源摘要，避免显示未来状态或旧来源报告。核心不保存独立选择摘要或报告引用；已选来源、附件和恢复状态仍在核心表。旧 v3 只读。v4 增加候选 ID，runtime v11 的 selection_report_candidates 通过诊断记录外键级联清理，仅保存资源定位信息，不复制实例账号快照。换源原位更新关联，保留原始到期时间。报告保留紧凑摘要（顶层冻结组与版本，候选含标题/大小/做种、状态、层级、原因及命中排除规则名，选中项用索引关联），不再存储或读取逐规则/逐条件结果；v1/v2 解码已移除且不在启动时自动转换。报告在核心操作成功后尽力写入（250ms 预算），失败/过期/repair 不阻断任务；core v10 既有物理列 `selection_report_json` 清空且停止读写，DDL/迁移校验和保留；runtime v8/v9 历史迁移保留 |
 | API Key 使用日期 | runtime v10 的 api_key_usage；按稳定 Key ID 存最近成功认证时间，单调更新；API Key 哈希/名称/掩码/创建时间仍在 YAML。runtime 重建可以丢失观测，不能改变授权 |

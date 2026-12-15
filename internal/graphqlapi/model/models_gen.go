@@ -252,6 +252,12 @@ type DownloadsIngestSettingsInput struct {
 	MojiRoot string `json:"mojiRoot"`
 }
 
+type DurationStat struct {
+	SampleCount   int     `json:"sampleCount"`
+	MedianSeconds float64 `json:"medianSeconds"`
+	P90Seconds    float64 `json:"p90Seconds"`
+}
+
 // Basic service health
 type Health struct {
 	Ok      bool   `json:"ok"`
@@ -667,6 +673,13 @@ type IndexerRecentExecutions struct {
 	LatestFailed bool `json:"latestFailed"`
 }
 
+type IndexerReview struct {
+	WindowStartedAt     string               `json:"windowStartedAt"`
+	WindowEndedAt       string               `json:"windowEndedAt"`
+	StatisticsErrorCode string               `json:"statisticsErrorCode"`
+	Sites               []*IndexerSiteReview `json:"sites"`
+}
+
 type IndexerSearchCachePatchInput struct {
 	Enabled         *bool `json:"enabled,omitempty"`
 	TTLSeconds      *int  `json:"ttlSeconds,omitempty"`
@@ -706,6 +719,14 @@ type IndexerSettingValueInput struct {
 	String  *string  `json:"string,omitempty"`
 	Boolean *bool    `json:"boolean,omitempty"`
 	Number  *float64 `json:"number,omitempty"`
+}
+
+type IndexerSiteReview struct {
+	InstanceID       string   `json:"instanceId"`
+	Name             string   `json:"name"`
+	Searches         int      `json:"searches"`
+	SuccessRate      *float64 `json:"successRate,omitempty"`
+	AverageElapsedMs *float64 `json:"averageElapsedMs,omitempty"`
 }
 
 type IndexersPatchInput struct {
@@ -760,6 +781,13 @@ type JackettStats struct {
 	OkAt *string `json:"okAt,omitempty"`
 }
 
+type LibraryGrowth struct {
+	RangeStartedAt string           `json:"rangeStartedAt"`
+	RangeEndedAt   string           `json:"rangeEndedAt"`
+	FirstSampledOn *string          `json:"firstSampledOn,omitempty"`
+	Samples        []*LibrarySample `json:"samples"`
+}
+
 type LibraryIngestSettings struct {
 	MojiRoot  string `json:"mojiRoot"`
 	StashRoot string `json:"stashRoot"`
@@ -773,6 +801,14 @@ type LibraryIngestSettingsInput struct {
 type LibraryRootsPatchInput struct {
 	MojiRoot  *string `json:"moji_root,omitempty"`
 	StashRoot *string `json:"stash_root,omitempty"`
+}
+
+type LibrarySample struct {
+	Date                  string  `json:"date"`
+	SceneCount            int     `json:"sceneCount"`
+	ScenesBytes           float64 `json:"scenesBytes"`
+	ScenesDurationSeconds float64 `json:"scenesDurationSeconds"`
+	PerformerCount        int     `json:"performerCount"`
 }
 
 type LocalSearchItem struct {
@@ -1656,6 +1692,23 @@ type SubscriptionReleasePolicyInput struct {
 	ReleaseDateRange       SubscriptionReleaseDateRange `json:"releaseDateRange"`
 }
 
+type SubscriptionReview struct {
+	RangeStartedAt         string  `json:"rangeStartedAt"`
+	RangeEndedAt           string  `json:"rangeEndedAt"`
+	Discovered             int     `json:"discovered"`
+	AutoQueued             int     `json:"autoQueued"`
+	SentToReview           int     `json:"sentToReview"`
+	PolicySkipped          int     `json:"policySkipped"`
+	Undecided              int     `json:"undecided"`
+	ReviewApproved         int     `json:"reviewApproved"`
+	ReviewRejected         int     `json:"reviewRejected"`
+	CheckRuns              int     `json:"checkRuns"`
+	CheckSucceeded         int     `json:"checkSucceeded"`
+	CheckFailed            int     `json:"checkFailed"`
+	CheckSkipped           int     `json:"checkSkipped"`
+	CheckCoverageStartedAt *string `json:"checkCoverageStartedAt,omitempty"`
+}
+
 type SystemPatchInput struct {
 	Timezone      *string               `json:"timezone,omitempty"`
 	Language      *string               `json:"language,omitempty"`
@@ -1755,10 +1808,23 @@ type TaskBatchSummary struct {
 	FailedCount    int `json:"failedCount"`
 }
 
+type TaskBlockedReason struct {
+	Stage string `json:"stage"`
+	Code  string `json:"code"`
+	Count int    `json:"count"`
+}
+
 type TaskDetailSnapshot struct {
 	Task     *Task  `json:"task,omitempty"`
 	Sequence int    `json:"sequence"`
 	StreamID string `json:"streamId"`
+}
+
+type TaskDurationReview struct {
+	Total       *DurationStat `json:"total,omitempty"`
+	Sourcing    *DurationStat `json:"sourcing,omitempty"`
+	Downloading *DurationStat `json:"downloading,omitempty"`
+	Delivering  *DurationStat `json:"delivering,omitempty"`
 }
 
 type TaskEvent struct {
@@ -1842,6 +1908,28 @@ type TaskPageInput struct {
 	CompletedWithin24Hours *bool           `json:"completedWithin24Hours,omitempty"`
 }
 
+type TaskReview struct {
+	RangeStartedAt        string               `json:"rangeStartedAt"`
+	RangeEndedAt          string               `json:"rangeEndedAt"`
+	Timezone              string               `json:"timezone"`
+	Days                  []*TaskReviewDay     `json:"days"`
+	DeliveredCount        int                  `json:"deliveredCount"`
+	DeliveredBytes        float64              `json:"deliveredBytes"`
+	Durations             *TaskDurationReview  `json:"durations"`
+	SubscriptionCompleted int                  `json:"subscriptionCompleted"`
+	SubscriptionAutomatic int                  `json:"subscriptionAutomatic"`
+	BlockedReasons        []*TaskBlockedReason `json:"blockedReasons"`
+	Waiting               *TaskWaitingReview   `json:"waiting"`
+}
+
+type TaskReviewDay struct {
+	Date         string  `json:"date"`
+	Manual       int     `json:"manual"`
+	Search       int     `json:"search"`
+	Subscription int     `json:"subscription"`
+	Bytes        float64 `json:"bytes"`
+}
+
 type TaskSettingsInput struct {
 	TaskProcessingFrequency    TaskProcessingFrequency         `json:"taskProcessingFrequency"`
 	SourcingRetryIntervalHours int                             `json:"sourcingRetryIntervalHours"`
@@ -1887,6 +1975,14 @@ type TaskSummary struct {
 	LastProgressAt        *string         `json:"lastProgressAt,omitempty"`
 	CreatedAt             string          `json:"createdAt"`
 	UpdatedAt             string          `json:"updatedAt"`
+}
+
+type TaskWaitingReview struct {
+	Count      int `json:"count"`
+	UnderDay   int `json:"underDay"`
+	UnderWeek  int `json:"underWeek"`
+	UnderMonth int `json:"underMonth"`
+	OverMonth  int `json:"overMonth"`
 }
 
 type TasksPatchInput struct {

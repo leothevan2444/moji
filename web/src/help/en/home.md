@@ -21,7 +21,7 @@ Needs attention shows the three oldest blocked tasks with a direct next action. 
 
 Review queue opens the task center workbench for all attention items. Unsubmitted choices remain available while switching within the session. Successful actions show a result before you continue to the next item. Closing returns to Home.
 
-In progress shows up to five tasks. Download percentages use real progress; other stages show their current step. Recently added shows the latest three tasks with recorded ingest completion times. Linked scenes can open in Stash in a new tab.
+In progress shows up to five tasks. Download percentages use real progress; other stages show their current step. Recently added shows the latest five tasks with recorded ingest completion times. Linked scenes can open in Stash in a new tab.
 
 ## Subscriptions and Stash
 

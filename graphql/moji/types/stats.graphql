@@ -1,6 +1,8 @@
 extend type Query {
-  "Get aggregate task stats for the dashboard and task center"
-  dashboardStats: DashboardStats!
+  taskReview(days: Int!): TaskReview!
+  subscriptionReview(days: Int!): SubscriptionReview!
+  libraryGrowth(days: Int!): LibraryGrowth!
+  indexerReview(days: Int!): IndexerReview!
 }
 
 type DashboardStats {
@@ -12,4 +14,100 @@ type DashboardStats {
   downloading: Int!
   pendingScans: Int!
   failed: Int!
+}
+
+type TaskReview {
+  rangeStartedAt: String!
+  rangeEndedAt: String!
+  timezone: String!
+  days: [TaskReviewDay!]!
+  deliveredCount: Int!
+  deliveredBytes: Float!
+  durations: TaskDurationReview!
+  subscriptionCompleted: Int!
+  subscriptionAutomatic: Int!
+  blockedReasons: [TaskBlockedReason!]!
+  waiting: TaskWaitingReview!
+}
+
+type TaskReviewDay {
+  date: String!
+  manual: Int!
+  search: Int!
+  subscription: Int!
+  bytes: Float!
+}
+
+type TaskDurationReview {
+  total: DurationStat
+  sourcing: DurationStat
+  downloading: DurationStat
+  delivering: DurationStat
+}
+
+type DurationStat {
+  sampleCount: Int!
+  medianSeconds: Float!
+  p90Seconds: Float!
+}
+
+type TaskBlockedReason {
+  stage: String!
+  code: String!
+  count: Int!
+}
+
+type TaskWaitingReview {
+  count: Int!
+  underDay: Int!
+  underWeek: Int!
+  underMonth: Int!
+  overMonth: Int!
+}
+
+type SubscriptionReview {
+  rangeStartedAt: String!
+  rangeEndedAt: String!
+  discovered: Int!
+  autoQueued: Int!
+  sentToReview: Int!
+  policySkipped: Int!
+  undecided: Int!
+  reviewApproved: Int!
+  reviewRejected: Int!
+  checkRuns: Int!
+  checkSucceeded: Int!
+  checkFailed: Int!
+  checkSkipped: Int!
+  checkCoverageStartedAt: String
+}
+
+type LibraryGrowth {
+  rangeStartedAt: String!
+  rangeEndedAt: String!
+  firstSampledOn: String
+  samples: [LibrarySample!]!
+}
+
+type LibrarySample {
+  date: String!
+  sceneCount: Int!
+  scenesBytes: Float!
+  scenesDurationSeconds: Float!
+  performerCount: Int!
+}
+
+type IndexerReview {
+  windowStartedAt: String!
+  windowEndedAt: String!
+  statisticsErrorCode: String!
+  sites: [IndexerSiteReview!]!
+}
+
+type IndexerSiteReview {
+  instanceId: String!
+  name: String!
+  searches: Int!
+  successRate: Float
+  averageElapsedMs: Float
 }
