@@ -2,9 +2,16 @@ package taskruntime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/leothevan2444/moji/internal/indexer"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
@@ -104,5 +111,97 @@ func TestAdoptionReusesVerifiedTorrentAndChecksExpectedTask(t *testing.T) {
 	}
 	if _, err = s.managedTorrent(ctx, "hash", false, "different-task"); !errors.Is(err, ErrDuplicateTorrentTask) {
 		t.Fatalf("expected owner check lost: %v", err)
+	}
+}
+
+func TestTorrentIdentityExtractsHashFromCandidateMagnet(t *testing.T) {
+	hash := strings.Repeat("a", 40)
+	magnet := "magnet:?xt=urn:btih:" + hash + "&dn=DEMO-202&tr=udp%3A%2F%2Ftracker.example%3A80"
+	got := torrentIdentityFromCandidate(Candidate{MagnetURI: magnet}, "indexer-resource:site/item")
+	wantHash := strings.ToUpper(hash)
+	if got.InfoHash != wantHash {
+		t.Fatalf("expected InfoHash %q, got %q", wantHash, got.InfoHash)
+	}
+	if got.MagnetURI != "magnet:?xt=urn:btih:"+wantHash {
+		t.Fatalf("unexpected normalized MagnetURI %q", got.MagnetURI)
+	}
+}
+
+func TestSubmitPreparedMagnetPopulatesIdentityHashForDeferredResource(t *testing.T) {
+	ctx := context.Background()
+	lowerHash := strings.Repeat("b", 40)
+	upperHash := strings.ToUpper(lowerHash)
+	resolvedMagnet := "magnet:?xt=urn:btih:" + lowerHash + "&dn=DEMO-303"
+
+	var addCalls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/torrents/info":
+			_ = json.NewEncoder(w).Encode([]qbittorrent.Torrent{})
+		case "/api/v2/torrents/add":
+			addCalls.Add(1)
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte("Ok."))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := qbittorrent.NewClient(func() qbittorrent.Config { return qbittorrent.Config{URL: server.URL} })
+	store, _, closeStore := openRelationalStore(t, t.TempDir())
+	defer closeStore()
+
+	now := time.Now().UTC()
+	task := &Task{
+		ID:          "deferred-magnet",
+		Code:        "DEMO-303",
+		Source:      TaskSourceManual,
+		Stage:       TaskStageSourcing,
+		StageStatus: TaskStageStatusRunning,
+		SavePath:    "/downloads",
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	if err := ensureSourcingRequest(task); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := NewService(nil, client, store, WithIndexers(&indexer.Service{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Simulate the deferred indexer resolution branch where MagnetURI is populated
+	// without Candidate.InfoHash while the original URL remains "indexer-resource:...".
+	candidate := Candidate{Title: "DEMO-303 release", MagnetURI: resolvedMagnet}
+	prepared, err := s.prepareTorrentWithMetadata(ctx, task.Code, candidate, resolvedMagnet, nil)
+	if err != nil {
+		t.Fatalf("prepareTorrentWithMetadata failed: %v", err)
+	}
+	task.Candidate = prepared.candidate
+	originalURL := "indexer-resource:site/item"
+	identity := torrentIdentityFromCandidate(task.Candidate, originalURL)
+	if identity.InfoHash != upperHash {
+		t.Fatalf("expected identity InfoHash %q, got %q", upperHash, identity.InfoHash)
+	}
+	task.TorrentIdentityHash = identity.InfoHash
+	task.TorrentIdentityMagnet = identity.MagnetURI
+
+	if err := s.submitPreparedTaskTorrent(ctx, task, originalURL, prepared, task.SavePath, task.Category, task.Tags, nil); err != nil {
+		t.Fatalf("submitPreparedTaskTorrent failed: %v", err)
+	}
+	if addCalls.Load() != 1 {
+		t.Fatalf("expected 1 torrent add call, got %d", addCalls.Load())
+	}
+	saved, err := store.Find(ctx, task.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.TorrentIdentityHash != upperHash || saved.TorrentURL != resolvedMagnet {
+		t.Fatalf("unexpected persisted task identity: hash=%q url=%q", saved.TorrentIdentityHash, saved.TorrentURL)
 	}
 }

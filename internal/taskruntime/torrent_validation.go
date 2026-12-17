@@ -96,6 +96,9 @@ func (s *Service) prepareTorrentWithMetadata(ctx context.Context, code string, c
 		if !matched {
 			return preparedTorrent{}, candidateError(TaskStageErrorCandidateUnverified, "unable to verify magnet code from its title or display name")
 		}
+		if candidate.InfoHash == "" {
+			candidate.InfoHash = normalizeInfoHash(infoHashFromMagnet(torrentURL))
+		}
 		return preparedTorrent{candidate: candidate, options: qbittorrent.AddTorrentOptions{URLs: []string{torrentURL}}}, nil
 	}
 	if parsed.Scheme != "http" && parsed.Scheme != "https" {

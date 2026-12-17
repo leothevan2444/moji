@@ -1038,6 +1038,12 @@ func (s *Service) submitPreparedTaskTorrent(ctx context.Context, task *Task, tor
 	if len(addOptions.URLs) > 0 && strings.HasPrefix(addOptions.URLs[0], "magnet:") {
 		task.TorrentURL = addOptions.URLs[0]
 		torrentURL = addOptions.URLs[0]
+		if task.TorrentIdentityHash == "" {
+			task.TorrentIdentityHash = normalizeInfoHash(infoHashFromMagnet(torrentURL))
+		}
+		if task.TorrentIdentityMagnet == "" {
+			task.TorrentIdentityMagnet = normalizeMagnetURI(torrentURL)
+		}
 	}
 	if s.mediaConfig != nil {
 		stopCondition := "MetadataReceived"

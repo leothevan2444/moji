@@ -2,6 +2,7 @@ package torrentguard
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,5 +57,73 @@ func TestPathBoundariesAndKnownOverlapPrecedence(t *testing.T) {
 		if b := New(context.Background(), nil, nil).Check(qbittorrent.Torrent{ContentPath: path}); b == nil || b.Reason != TargetUnknown {
 			t.Fatal("unsafe target", path)
 		}
+	}
+}
+
+func TestMetadataOnlyTargetAllowedForRemoval(t *testing.T) {
+	ctx := context.Background()
+	hash := strings.Repeat("d", 40)
+	var filesBody atomic.Value
+	filesBody.Store("[]")
+	var filesStatus atomic.Int32
+	filesStatus.Store(http.StatusOK)
+
+	target := qbittorrent.Torrent{
+		Hash:        hash,
+		State:       "metaDL",
+		Tags:        "moji",
+		ContentPath: "",
+		SavePath:    "/downloads",
+		TotalSize:   -1,
+	}
+	var listed atomic.Value
+	listed.Store(target)
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/torrents/info":
+			cur := listed.Load().(qbittorrent.Torrent)
+			_ = json.NewEncoder(w).Encode([]qbittorrent.Torrent{cur})
+		case "/api/v2/torrents/files":
+			if status := int(filesStatus.Load()); status != http.StatusOK {
+				http.Error(w, "upstream error", status)
+				return
+			}
+			_, _ = w.Write([]byte(filesBody.Load().(string)))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := qbittorrent.NewClient(func() qbittorrent.Config { return qbittorrent.Config{URL: server.URL} })
+
+	if block := New(ctx, client, []qbittorrent.Torrent{target}).Check(target); block != nil {
+		t.Fatalf("expected metaDL target with empty files to pass, got %v", block)
+	}
+	if block := Recheck(ctx, client, target, func(cur qbittorrent.Torrent) bool { return cur.Tags == "moji" }); block != nil {
+		t.Fatalf("expected Recheck to allow metaDL target, got %v", block)
+	}
+
+	for name, patch := range map[string]func(*qbittorrent.Torrent){
+		"nonzero progress": func(item *qbittorrent.Torrent) { item.Progress = 0.01 },
+		"nonzero size":     func(item *qbittorrent.Torrent) { item.Size = 1024 },
+	} {
+		bad := target
+		patch(&bad)
+		if block := New(ctx, client, []qbittorrent.Torrent{bad}).Check(bad); block == nil || block.Reason != TargetUnknown {
+			t.Fatalf("%s: expected %s, got %v", name, TargetUnknown, block)
+		}
+	}
+
+	filesBody.Store(`[{"index":0,"name":"movie.mp4","size":1024}]`)
+	if block := New(ctx, client, []qbittorrent.Torrent{target}).Check(target); block == nil || block.Reason != TargetUnknown {
+		t.Fatalf("non-empty files must be rejected with %s, got %v", TargetUnknown, block)
+	}
+
+	filesBody.Store("[]")
+	filesStatus.Store(http.StatusInternalServerError)
+	if block := New(ctx, client, []qbittorrent.Torrent{target}).Check(target); block == nil || block.Reason != TargetUnknown {
+		t.Fatalf("failed files lookup must be rejected with %s, got %v", TargetUnknown, block)
 	}
 }

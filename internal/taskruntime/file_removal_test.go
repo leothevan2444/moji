@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/leothevan2444/moji/internal/config"
 	"github.com/leothevan2444/moji/internal/indexer"
@@ -91,5 +92,81 @@ func TestFileRemovalAgainstDownloaderListing(t *testing.T) {
 	err = s.checkRestartFiles(ctx, task, plan)
 	if !errors.As(err, &b) || b.OtherHash != other.Hash {
 		t.Fatal("new reference missed on restart", err)
+	}
+}
+
+func TestRestartTaskSourcingAllowsMetadataOnlyTorrent(t *testing.T) {
+	ctx := context.Background()
+	target := qbittorrent.Torrent{
+		Hash:        strings.Repeat("e", 40),
+		Name:        "DEMO-101",
+		State:       "metaDL",
+		Tags:        "moji",
+		ContentPath: "",
+		SavePath:    "/downloads",
+		TotalSize:   -1,
+	}
+	var deleted atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v2/torrents/info":
+			list := []qbittorrent.Torrent{}
+			if !deleted.Load() {
+				list = append(list, target)
+			}
+			_ = json.NewEncoder(w).Encode(list)
+		case "/api/v2/torrents/files":
+			_, _ = w.Write([]byte("[]"))
+		case "/api/v2/torrents/delete":
+			if r.FormValue("hashes") != target.Hash || r.FormValue("deleteFiles") != "true" {
+				http.Error(w, "invalid removal", 400)
+				return
+			}
+			deleted.Store(true)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	client := qbittorrent.NewClient(func() qbittorrent.Config { return qbittorrent.Config{URL: server.URL} })
+	store, _, closeStore := openRelationalStore(t, t.TempDir())
+	defer closeStore()
+
+	now := time.Now().UTC()
+	task := &Task{
+		ID:                  "meta-restart",
+		Code:                "DEMO-101",
+		Source:              TaskSourceManual,
+		Stage:               TaskStageDownloading,
+		StageStatus:         TaskStageStatusRunning,
+		TorrentHash:         target.Hash,
+		TorrentIdentityHash: strings.ToUpper(target.Hash),
+		TorrentURL:          "magnet:?xt=urn:btih:" + target.Hash,
+		SavePath:            target.SavePath,
+		Tags:                "moji",
+		CreatedAt:           now,
+		UpdatedAt:           now,
+	}
+	if err := ensureSourcingRequest(task); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := NewService(nil, client, store, WithIndexers(&indexer.Service{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.RestartTaskSourcing(ctx, task.ID, nil)
+	if err != nil {
+		t.Fatalf("expected RestartTaskSourcing to succeed for metaDL torrent, got %v", err)
+	}
+	if !deleted.Load() {
+		t.Fatal("expected qBittorrent delete to be invoked")
+	}
+	if next.Stage != TaskStageSourcing || next.StageStatus != TaskStageStatusPending || next.RestartStateJSON != "" || next.StageErrorCode != "" {
+		t.Fatalf("unexpected task state after restart: %+v", next)
 	}
 }

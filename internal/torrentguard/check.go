@@ -112,6 +112,12 @@ func contains(root, path string) bool {
 
 func (l *Listing) Check(target qbittorrent.Torrent) *Block {
 	path := target.ContentPath
+	if path == "" {
+		if reason := l.verify(target); reason == "" {
+			return nil
+		}
+		return Deny(TargetUnknown, target)
+	}
 	if !filepath.IsAbs(path) || filepath.Clean(path) == string(filepath.Separator) {
 		return Deny(TargetUnknown, target)
 	}

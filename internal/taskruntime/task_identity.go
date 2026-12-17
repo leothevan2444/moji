@@ -77,6 +77,9 @@ func firstNonEmpty(values []string) string {
 func torrentIdentityFromCandidate(candidate Candidate, torrentURL string) torrentIdentity {
 	infoHash := normalizeInfoHash(candidate.InfoHash)
 	if infoHash == "" {
+		infoHash = normalizeInfoHash(infoHashFromMagnet(candidate.MagnetURI))
+	}
+	if infoHash == "" {
 		infoHash = normalizeInfoHash(infoHashFromMagnet(torrentURL))
 	}
 	magnet := normalizeMagnetURI(candidate.MagnetURI)
