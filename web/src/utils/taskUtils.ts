@@ -408,7 +408,29 @@ export function taskProgressPercent(task: DashboardTask) {
   return Math.max(0, Math.min(100, Math.round(task.progress * 100)));
 }
 
-type TaskPrimaryStateInput = Pick<DashboardTask, "stage" | "stageStatus"> & Partial<Pick<DashboardTask, "sourcingNextCheckAt" | "stashIngestPhase">>;
+type TaskPrimaryStateInput = Pick<DashboardTask, "stage" | "stageStatus"> & Partial<Pick<DashboardTask, "sourcingNextCheckAt" | "stashIngestPhase" | "qbittorrentState">>;
+
+function downloadSubstateTone(state: string): TaskPresentation["tone"] {
+  switch (state) {
+    case "downloading":
+    case "forceddl":
+    case "metadl":
+    case "forcedmetadl":
+    case "uploading":
+    case "forcedup":
+      return "tone-info";
+    case "stalleddl":
+    case "stalledup":
+      return "tone-warn";
+    case "error":
+    case "missingfiles":
+    case "missing":
+    case "removed":
+      return "tone-danger";
+    default:
+      return "tone-neutral";
+  }
+}
 
 export function taskPrimaryState(task: TaskPrimaryStateInput): Pick<TaskPresentation, "phase" | "label" | "tone"> {
   if (isWaitingForResource(task)) return { phase: "queued", label: tr("resourceTracking.waiting"), tone: "tone-neutral" };
@@ -438,6 +460,10 @@ export function taskPrimaryState(task: TaskPrimaryStateInput): Pick<TaskPresenta
   }
 
   if (stageValue(task) === "downloading" || isTaskActive(task)) {
+    const rawState = task.qbittorrentState?.trim();
+    if (stageValue(task) === "downloading" && rawState) {
+      return { phase: "downloading", label: qbittorrentStateLabel(rawState), tone: downloadSubstateTone(normalizeStatus(rawState)) };
+    }
     return { phase: "downloading", label: tr("taskModel.states.downloading"), tone: "tone-info" as const };
   }
 

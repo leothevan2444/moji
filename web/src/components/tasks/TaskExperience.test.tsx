@@ -391,3 +391,31 @@ describe("selection report candidate emphasis",()=>{
   expect(within(candidates[1] as HTMLElement).getByRole("img",{name:"Does not meet selection conditions"}).textContent).toBe("");
  });
 });
+
+describe("task card qBittorrent substate badge", () => {
+  it.each([
+    ["downloading", "Downloading", "tone-info"],
+    ["forcedDL", "[F] Downloading", "tone-info"],
+    ["stalledDL", "Stalled", "tone-warn"],
+    ["metaDL", "Downloading metadata", "tone-info"],
+    ["pausedDL", "Paused", "tone-neutral"],
+    ["stoppedDL", "Stopped", "tone-neutral"],
+    ["queuedDL", "Queued", "tone-neutral"],
+    ["checkingDL", "Checking", "tone-neutral"],
+    ["", "Downloading", "tone-info"]
+  ])("shows official qBittorrent substate %s on active download cards", (qbittorrentState, expectedLabel, expectedTone) => {
+    const { container } = render(<TaskCard task={{ ...task, qbittorrentState: qbittorrentState || null }} onOpen={vi.fn()} />);
+    const chips = container.querySelectorAll(".profile-card__icons .status-chip");
+    const statusChip = chips[1];
+    expect(statusChip?.textContent).toBe(expectedLabel);
+    expect(statusChip?.classList.contains(expectedTone)).toBe(true);
+  });
+
+  it("preserves blocked and completed card badges instead of qBittorrent substates", () => {
+    const { container, rerender } = render(<TaskCard task={{ ...task, stageStatus: TaskStageStatus.Blocked, qbittorrentState: "stalledDL" }} onOpen={vi.fn()} />);
+    expect(container.querySelectorAll(".profile-card__icons .status-chip")[1]?.textContent).toBe("Blocked");
+
+    rerender(<TaskCard task={{ ...task, stage: TaskStage.Completed, stageStatus: TaskStageStatus.Done, qbittorrentState: "stalledUP" }} onOpen={vi.fn()} />);
+    expect(container.querySelectorAll(".profile-card__icons .status-chip")[1]?.textContent).toBe("Completed");
+  });
+});
