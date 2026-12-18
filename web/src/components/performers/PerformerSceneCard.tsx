@@ -12,13 +12,14 @@ import {
 } from "../../graphql/generated/graphql";
 import i18n from "../../i18n/i18n";
 import {
+  progressPercent,
   taskPrimaryState
 } from "../../utils";
 
 import type { PerformersPageProps, StashPerformerSceneEntry } from "./types";
 function performerSceneTaskLabel(task: NonNullable<StashPerformerSceneEntry["mojiTask"]>) {
   const state = taskPrimaryState(task);
-  if (task.stage === TaskStage.Downloading && task.stageStatus !== TaskStageStatus.Blocked && task.progress > 0) return i18n.t("performerUi.downloadProgress", { progress: Math.min(100, Math.max(0, Math.round(task.progress * 100))) });
+  if (task.stage === TaskStage.Downloading && task.stageStatus !== TaskStageStatus.Blocked && task.progress > 0) return i18n.t("performerUi.downloadProgress", { progress: progressPercent(task.progress) });
   return state.label;
 }
 function performerSceneTaskTone(task: NonNullable<StashPerformerSceneEntry["mojiTask"]>) { return taskPrimaryState(task).tone; }

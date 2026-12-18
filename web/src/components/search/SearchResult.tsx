@@ -17,7 +17,7 @@ import {
   faCircleInfo,
 } from "@fortawesome/free-solid-svg-icons";
 import { SceneArtwork } from "../common/SceneArtwork";
-import { taskPrimaryState } from "../../utils/taskUtils";
+import { progressPercent, taskPrimaryState } from "../../utils/taskUtils";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { reviewHref } from "../reviews/reviewLocation";
 import type { SearchCategory, SearchItem } from "./searchResultsModel";
@@ -63,7 +63,7 @@ export function SearchResult({
     category === "films" ? Boolean(item.stashHref) : item.external;
   const taskState = item.task ? taskPrimaryState(item.task).label : null;
   const torrentState = item.state
-    ? `${qbittorrentStateLabel(item.state, t)}${item.progress != null ? ` · ${Math.round(item.progress * 100)}%` : ""}`
+    ? `${qbittorrentStateLabel(item.state, t)}${item.progress != null ? ` · ${progressPercent(item.progress)}%` : ""}`
     : null;
   const matchedResource =
     category === "work" && item.taskHref ? item.detail : "";

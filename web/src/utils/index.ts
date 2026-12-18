@@ -31,6 +31,7 @@ export {
   taskBatchEligibility,
   mergeTaskSelection,
   taskFailureSummary,
+  progressPercent,
   taskProgressPercent,
   taskPrimaryState,
   taskMetaLine,

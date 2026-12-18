@@ -403,9 +403,15 @@ function describeTaskFailure(taskError: string): TaskFailureSummary | null {
   };
 }
 
+export function progressPercent(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  if (value >= 1) return 100;
+  return Math.min(99, Math.floor(value * 100 + 1e-9));
+}
+
 export function taskProgressPercent(task: DashboardTask) {
   if (stageValue(task) === "completed") return 100;
-  return Math.max(0, Math.min(100, Math.round(task.progress * 100)));
+  return progressPercent(task.progress);
 }
 
 type TaskPrimaryStateInput = Pick<DashboardTask, "stage" | "stageStatus"> & Partial<Pick<DashboardTask, "sourcingNextCheckAt" | "stashIngestPhase" | "qbittorrentState">>;

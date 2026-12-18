@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { TorrentAction } from "../../graphql/generated/graphql";
 import { formatBytesRate } from "../../utils/formatters";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
+import { progressPercent } from "../../utils/taskUtils";
 import { TorrentDetails, type Torrent } from "./TorrentDetails";
 import "../../styles/settings-shell.scss";
 
@@ -26,7 +27,7 @@ function TorrentRow({ initiallyExpanded, torrent, disabled, pending, onAction }:
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [confirm, setConfirm] = useState<TorrentAction | null>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
-  const progress = Math.round(Math.max(0, Math.min(1, torrent.progress)) * 100);
+  const progress = progressPercent(torrent.progress);
   const stateLabel = qbittorrentStateLabel(torrent.state, t);
   useEffect(() => { if (confirm) confirmRef.current?.querySelector<HTMLButtonElement>("button")?.focus(); }, [confirm]);
   return <Fragment>

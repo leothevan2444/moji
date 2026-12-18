@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../../i18n/i18n";
 import { TaskStage, TaskStageStatus } from "../../graphql/generated/graphql";
-import { taskLifecycle, taskFailureSummary, type DashboardTask } from "../../utils";
+import { progressPercent, taskLifecycle, taskFailureSummary, type DashboardTask } from "../../utils";
 import { TaskCard } from "./TaskCard";
 import { TaskDetail } from "./TaskDetail";
 
@@ -417,5 +417,23 @@ describe("task card qBittorrent substate badge", () => {
 
     rerender(<TaskCard task={{ ...task, stage: TaskStage.Completed, stageStatus: TaskStageStatus.Done, qbittorrentState: "stalledUP" }} onOpen={vi.fn()} />);
     expect(container.querySelectorAll(".profile-card__icons .status-chip")[1]?.textContent).toBe("Completed");
+  });
+});
+
+describe("download progress rounding", () => {
+  it.each([
+    [0, 0],
+    [0.29, 29],
+    [0.995, 99],
+    [0.9999, 99],
+    [1, 100]
+  ])("truncates incomplete progress %s to %s without rounding up to 100", (value, expected) => {
+    expect(progressPercent(value)).toBe(expected);
+  });
+
+  it("displays 99% instead of 100% on task cards when progress is 0.996", () => {
+    render(<TaskCard task={{ ...task, progress: 0.996 }} onOpen={vi.fn()} />);
+    expect(screen.getByText("Download progress 99%")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("99");
   });
 });
