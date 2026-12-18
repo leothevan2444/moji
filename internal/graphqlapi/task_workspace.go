@@ -45,6 +45,8 @@ func taskSummaryToModel(t *taskruntime.Task) *model.TaskSummary {
 		QbittorrentState:      nilIfEmpty(t.QBittorrentState),
 		StallSeconds:          t.StallSeconds,
 		StallCounting:         t.StallCounting,
+		DeadScore:             t.DeadScore,
+		DeadReasons:           nonNilStrings(t.DeadReasons),
 		StashIngestPhase:      nilIfEmpty(t.StashIngestPhase),
 		SourcingNextCheckAt:   formatOptionalTime(t.SourcingNextCheckAt),
 		SourcingLastCheckedAt: formatOptionalTime(t.SourcingLastCheckedAt),

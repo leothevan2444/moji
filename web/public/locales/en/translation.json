@@ -1630,6 +1630,16 @@
     "scanError": "Raw Stash error",
     "downloadProgress": "Download progress {{progress}}%",
     "stalledFor": "Stalled {{duration}}",
+    "deadScore": "Dead score {{score}}",
+    "deadReasons": {
+      "STALLED": "No download progress",
+      "META_STALLED": "Metadata unavailable",
+      "NO_SEEDS": "No active seeds",
+      "SEEDS_UNREACHABLE": "Seeds unreachable",
+      "NO_COMPLETE_COPY": "No complete copy available",
+      "NEVER_SEEN_COMPLETE": "Never seen complete",
+      "STALE_COMPLETE": "Long unseen complete"
+    },
     "stallDurationMinutes": "{{minutes}}m",
     "stallDurationHours": "{{hours}}h",
     "stallDurationHoursMinutes": "{{hours}}h {{minutes}}m",
@@ -2070,7 +2080,8 @@
       "createdAt": "Creation time",
       "releaseDate": "Film release date",
       "progress": "Progress",
-      "stalledDuration": "Stall duration"
+      "stalledDuration": "Stall duration",
+      "deadScore": "Dead score"
     },
     "actions": {
       "sync": "Sync progress",

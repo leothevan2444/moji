@@ -1626,6 +1626,16 @@
     "scanError": "Stash 原始错误",
     "downloadProgress": "下载进度 {{progress}}%",
     "stalledFor": "已停滞 {{duration}}",
+    "deadScore": "死种指数 {{score}}",
+    "deadReasons": {
+      "STALLED": "长时间无下载进展",
+      "META_STALLED": "长期未获取到元数据",
+      "NO_SEEDS": "当前无可用做种",
+      "SEEDS_UNREACHABLE": "存在做种记录但无法连接",
+      "NO_COMPLETE_COPY": "可用副本不完整",
+      "NEVER_SEEN_COMPLETE": "从未见到完整副本",
+      "STALE_COMPLETE": "长期未见完整副本"
+    },
     "stallDurationMinutes": "{{minutes}} 分钟",
     "stallDurationHours": "{{hours}} 小时",
     "stallDurationHoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
@@ -2065,7 +2075,8 @@
       "createdAt": "创建时间",
       "releaseDate": "影片发布时间",
       "progress": "进度",
-      "stalledDuration": "停滞时长"
+      "stalledDuration": "停滞时长",
+      "deadScore": "死种指数"
     },
     "actions": {
       "sync": "同步进度",

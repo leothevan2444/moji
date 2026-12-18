@@ -189,4 +189,24 @@ describe("TasksPage task controls", () => {
     expect(callbacks.onSortChange).toHaveBeenCalledWith("stalledDuration");
   });
 
+  it("supports sorting by dead score while keeping stalled duration available", async () => {
+    const callbacks = renderPage({
+      taskSort: "deadScore",
+      taskDirection: "desc",
+      tasks: [
+        { ...task, id: "zero", code: "ZERO-1", deadScore: 0, stallSeconds: 9999 },
+        { ...task, id: "tie-short", code: "TIE-S", deadScore: 60, stallSeconds: 300 },
+        { ...task, id: "tie-long", code: "TIE-L", deadScore: 60, stallSeconds: 3600 },
+        { ...task, id: "highest", code: "HIGH-1", deadScore: 88, stallSeconds: 1800 }
+      ]
+    });
+    const order = () => screen.getAllByRole("button", { name: /Open details/i }).map(el => el.textContent);
+    expect(order()).toEqual(["HIGH-1", "TIE-L", "TIE-S", "ZERO-1"]);
+    const select = screen.getByRole("combobox", { name: "Task sort order" });
+    expect(within(select).getByRole("option", { name: "Stall duration" })).toBeTruthy();
+    expect(within(select).getByRole("option", { name: "Dead score" })).toBeTruthy();
+    await userEvent.setup().selectOptions(select, "deadScore");
+    expect(callbacks.onSortChange).toHaveBeenCalledWith("deadScore");
+  });
+
 });

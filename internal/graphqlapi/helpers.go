@@ -19,6 +19,15 @@ func nilIfEmpty(value string) *string {
 	return &value
 }
 
+func nonNilStrings(values []string) []string {
+	if len(values) == 0 {
+		return []string{}
+	}
+	out := make([]string, len(values))
+	copy(out, values)
+	return out
+}
+
 func formatOptionalTime(t *time.Time) *string {
 	if t == nil {
 		return nil

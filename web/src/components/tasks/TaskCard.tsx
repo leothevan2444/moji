@@ -2,7 +2,7 @@ import { CardSelectionControl } from "../common/CardSelectionControl";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { memo, useSyncExternalStore } from "react";
 import {
-  formatDateTime, formatRelative, taskFailureSummary, taskCardPresentation,
+  formatDateTime, formatDeadReasons, formatRelative, taskFailureSummary, taskCardPresentation,
   taskSourceLabel, taskSummary, type DashboardTask
 } from "../../utils";
 import { taskProgressTime } from "../../utils/taskProgressTime";
@@ -47,6 +47,8 @@ export const TaskCard = memo(function TaskCard({ task, compact = false, pendingR
   const cardTime = progressTime ?? task.createdAt;
   const timeLabel = progressTime ? "taskExperience.updated" : "taskExperience.created";
   const blocked = task.stageStatus === "BLOCKED";
+  const deadScore = !blocked && (task.deadScore ?? 0) >= 30 ? task.deadScore! : null;
+  const deadReasonText = deadScore !== null ? formatDeadReasons(task.deadReasons, t) : "";
   const activateCard = () => selectionMode && onToggleSelection ? onToggleSelection(task.id) : onOpen(task.id);
   const selectionLabel = t(selected ? "taskBatch.deselectTask" : "taskBatch.selectTask", { task: taskSummary(task) });
 
@@ -80,7 +82,10 @@ export const TaskCard = memo(function TaskCard({ task, compact = false, pendingR
       </div> : presentation.showDownloadProgress ? <div className="task-status-progress">
         <div className="task-status-progress__copy">
           <strong>{presentation.progressLabel}</strong>
-          {(task.stallSeconds ?? 0) >= 60 || task.stallCounting ? <TaskStallDuration className="task-status-progress__stall" stallSeconds={task.stallSeconds} stallCounting={task.stallCounting} version={task.version} /> : null}
+          {(task.stallSeconds ?? 0) >= 60 || task.stallCounting || deadScore !== null ? <span className="task-status-progress__meta">
+            {(task.stallSeconds ?? 0) >= 60 || task.stallCounting ? <TaskStallDuration className="task-status-progress__stall" stallSeconds={task.stallSeconds} stallCounting={task.stallCounting} version={task.version} /> : null}
+            {deadScore !== null ? <span className={`task-dead-score${deadScore >= 60 ? " is-high" : ""}`} title={deadReasonText || undefined}>{t("taskExperience.deadScore", { score: deadScore })}</span> : null}
+          </span> : null}
         </div>
         <div className="progress-shell" role="progressbar" aria-label={t("taskModel.states.downloading")}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={presentation.progressPercent}>

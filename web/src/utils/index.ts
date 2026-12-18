@@ -50,4 +50,4 @@ export {
 export { performerInitials, performerImageURL, performerThumbnailURL, stashPerformerURL, mergePerformerSelection, performerBatchEligibility } from "./performerUtils";
 export { mergeSelection } from "./selection";
 export { safeCandidateUrl, safeHttpUrl } from "./url";
-export { effectiveStallSeconds, formatStallDuration } from "./stallDuration";
+export { effectiveStallSeconds, formatStallDuration, formatDeadReasons } from "./stallDuration";

@@ -21,6 +21,10 @@ type TaskObservation struct {
 	StallAccumulatedSeconds int64   `db:"stall_accumulated_seconds"`
 	StallSegmentStartedAt   *string `db:"stall_segment_started_at"`
 	StallLastObservedAt     *string `db:"stall_last_observed_at"`
+	DeadScore               int     `db:"dead_score"`
+	DeadEnvScore            int     `db:"dead_env_score"`
+	DeadIsMetadata          bool    `db:"dead_is_metadata"`
+	DeadReasons             string  `db:"dead_reasons"`
 }
 type observationEntry struct {
 	value    TaskObservation
@@ -38,7 +42,7 @@ type ObservationStore struct {
 
 func NewObservationStore(ctx context.Context, db *Database) (*ObservationStore, error) {
 	var rows []TaskObservation
-	if err := db.Reader.SelectContext(ctx, &rows, "SELECT task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at FROM task_observations"); err != nil {
+	if err := db.Reader.SelectContext(ctx, &rows, "SELECT task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at,dead_score,dead_env_score,dead_is_metadata,dead_reasons FROM task_observations"); err != nil {
 		return nil, err
 	}
 	s := &ObservationStore{db: db, values: map[string]TaskObservation{}, dirty: map[string]observationEntry{}}
@@ -80,7 +84,7 @@ func (s *ObservationStore) Put(value TaskObservation) {
 	s.values[value.TaskID] = value
 	s.dirty[value.TaskID] = observationEntry{value: value, sequence: s.sequence}
 }
-func (s *ObservationStore) UpdateStall(taskID string, progressBytes, accumulatedSeconds int64, segmentStartedAt, lastObservedAt *string, observedAt string) {
+func (s *ObservationStore) updateFields(taskID, observedAt string, mutate func(*TaskObservation)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	value, exists := s.values[taskID]
@@ -88,10 +92,7 @@ func (s *ObservationStore) UpdateStall(taskID string, progressBytes, accumulated
 		value = TaskObservation{TaskID: taskID, ObservedAt: observedAt}
 	}
 	next := cloneObservation(value)
-	next.DownloadProgressBytes = progressBytes
-	next.StallAccumulatedSeconds = accumulatedSeconds
-	next.StallSegmentStartedAt = cloneOptionalString(segmentStartedAt)
-	next.StallLastObservedAt = cloneOptionalString(lastObservedAt)
+	mutate(&next)
 	if next.ObservedAt == "" {
 		next.ObservedAt = observedAt
 	}
@@ -103,6 +104,26 @@ func (s *ObservationStore) UpdateStall(taskID string, progressBytes, accumulated
 	s.sequence++
 	s.values[taskID] = next
 	s.dirty[taskID] = observationEntry{value: next, sequence: s.sequence}
+}
+func (s *ObservationStore) UpdateStall(taskID string, progressBytes, accumulatedSeconds int64, segmentStartedAt, lastObservedAt *string, observedAt string) {
+	s.updateFields(taskID, observedAt, func(next *TaskObservation) {
+		next.DownloadProgressBytes = progressBytes
+		next.StallAccumulatedSeconds = accumulatedSeconds
+		next.StallSegmentStartedAt = cloneOptionalString(segmentStartedAt)
+		next.StallLastObservedAt = cloneOptionalString(lastObservedAt)
+	})
+}
+func (s *ObservationStore) UpdateDownloadHealth(taskID string, progressBytes, accumulatedSeconds int64, segmentStartedAt, lastObservedAt *string, deadScore, deadEnvScore int, deadIsMetadata bool, deadReasons, observedAt string) {
+	s.updateFields(taskID, observedAt, func(next *TaskObservation) {
+		next.DownloadProgressBytes = progressBytes
+		next.StallAccumulatedSeconds = accumulatedSeconds
+		next.StallSegmentStartedAt = cloneOptionalString(segmentStartedAt)
+		next.StallLastObservedAt = cloneOptionalString(lastObservedAt)
+		next.DeadScore = deadScore
+		next.DeadEnvScore = deadEnvScore
+		next.DeadIsMetadata = deadIsMetadata
+		next.DeadReasons = deadReasons
+	})
 }
 func (s *ObservationStore) Delete(id string) {
 	s.mu.Lock()
@@ -139,8 +160,8 @@ func (s *ObservationStore) Flush(ctx context.Context) error {
 				}
 				continue
 			}
-			if _, err := tx.NamedExecContext(ctx, `INSERT INTO task_observations(task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at) VALUES(:task_id,:torrent_name,:progress,:qbittorrent_state,:content_path,:last_progress_at,:observed_at,:download_progress_bytes,:stall_accumulated_seconds,:stall_segment_started_at,:stall_last_observed_at)
-    ON CONFLICT(task_id) DO UPDATE SET torrent_name=excluded.torrent_name,progress=excluded.progress,qbittorrent_state=excluded.qbittorrent_state,content_path=excluded.content_path,last_progress_at=excluded.last_progress_at,observed_at=excluded.observed_at,download_progress_bytes=excluded.download_progress_bytes,stall_accumulated_seconds=excluded.stall_accumulated_seconds,stall_segment_started_at=excluded.stall_segment_started_at,stall_last_observed_at=excluded.stall_last_observed_at`, entry.value); err != nil {
+			if _, err := tx.NamedExecContext(ctx, `INSERT INTO task_observations(task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at,dead_score,dead_env_score,dead_is_metadata,dead_reasons) VALUES(:task_id,:torrent_name,:progress,:qbittorrent_state,:content_path,:last_progress_at,:observed_at,:download_progress_bytes,:stall_accumulated_seconds,:stall_segment_started_at,:stall_last_observed_at,:dead_score,:dead_env_score,:dead_is_metadata,:dead_reasons)
+    ON CONFLICT(task_id) DO UPDATE SET torrent_name=excluded.torrent_name,progress=excluded.progress,qbittorrent_state=excluded.qbittorrent_state,content_path=excluded.content_path,last_progress_at=excluded.last_progress_at,observed_at=excluded.observed_at,download_progress_bytes=excluded.download_progress_bytes,stall_accumulated_seconds=excluded.stall_accumulated_seconds,stall_segment_started_at=excluded.stall_segment_started_at,stall_last_observed_at=excluded.stall_last_observed_at,dead_score=excluded.dead_score,dead_env_score=excluded.dead_env_score,dead_is_metadata=excluded.dead_is_metadata,dead_reasons=excluded.dead_reasons`, entry.value); err != nil {
 				return err
 			}
 		}

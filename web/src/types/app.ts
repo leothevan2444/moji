@@ -19,4 +19,4 @@ export type SettingsTab = "indexers" | "stash" | "tasks" | "downloader" | "syste
 
 export type TaskStatusFilter = "all" | "running" | "completed" | "failed" | "waiting";
 export type SortDirection = "asc" | "desc";
-export type TaskSortKey = "title" | "createdAt" | "releaseDate" | "progress" | "stalledDuration";
+export type TaskSortKey = "title" | "createdAt" | "releaseDate" | "progress" | "stalledDuration" | "deadScore";

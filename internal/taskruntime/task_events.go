@@ -190,9 +190,9 @@ func NewEventingTaskStore(store TaskStore, publisher TaskEventPublisher, options
 	return next, nil
 }
 
-func (s *EventingTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+func (s *EventingTaskStore) SetStallProvider(provider downloadHealthProvider) {
 	if setter, ok := s.store.(interface {
-		SetStallProvider(func(string) (int64, bool, bool))
+		SetStallProvider(downloadHealthProvider)
 	}); ok {
 		setter.SetStallProvider(provider)
 	}
@@ -297,6 +297,8 @@ func taskChangedBeyondProgress(previous, next *Task) bool {
 	left.IndexerResource, right.IndexerResource = nil, nil
 	left.Progress, right.Progress = 0, 0
 	left.StallSeconds, right.StallSeconds = 0, 0
+	left.DeadScore, right.DeadScore = 0, 0
+	left.DeadReasons, right.DeadReasons = nil, nil
 	left.UpdatedAt, right.UpdatedAt = time.Time{}, time.Time{}
 	left.LastProgressAt, right.LastProgressAt = nil, nil
 	return !reflect.DeepEqual(left, right)

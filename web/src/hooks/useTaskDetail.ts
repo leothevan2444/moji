@@ -35,7 +35,7 @@ export function useTaskDetail(id: string | null | undefined) {
   const full = candidate?.id === id ? candidate : undefined;
   const stale = full && event?.task && Number(event.task.revision) > full.revision;
   const progressPatch = event?.task ? Object.fromEntries(
-    ["version", "progress", "torrentName", "qbittorrentState", "stallSeconds", "stallCounting", "lastProgressAt", "updatedAt"]
+    ["version", "progress", "torrentName", "qbittorrentState", "stallSeconds", "stallCounting", "deadScore", "deadReasons", "lastProgressAt", "updatedAt"]
       .filter(field => field in event.task!).map(field => [field, event.task![field]])
   ) : {};
   const task = event?.type === "DELETED" ? null : full && !stale && event?.task && event.task.version > full.version

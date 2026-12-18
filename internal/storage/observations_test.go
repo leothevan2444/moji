@@ -152,3 +152,38 @@ func TestObservationStallFieldsAndUpdateStall(t *testing.T) {
 		t.Fatalf("unexpected stall timestamps: %+v", got)
 	}
 }
+
+func TestObservationDeadScoreFieldsAndUpdateDownloadHealth(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	m, err := OpenManager(ctx, DefaultManagerOptions(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Observations.Put(TaskObservation{
+		TaskID:           "d1",
+		TorrentName:      "Dead sample",
+		Progress:         0.5,
+		QBittorrentState: "pausedDL",
+		ObservedAt:       "2026-10-27T01:00:00.000000000Z",
+	})
+	m.Observations.UpdateDownloadHealth("d1", 2<<20, 7200, nil, nil, 74, 50, true, "META_STALLED,NO_SEEDS", "2026-10-27T03:00:00.000000000Z")
+	if err := m.Observations.FlushAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenManager(ctx, DefaultManagerOptions(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	got, ok := reopened.Observations.Get("d1")
+	if !ok {
+		t.Fatal("missing observation after reopen")
+	}
+	if got.DeadScore != 74 || got.DeadEnvScore != 50 || !got.DeadIsMetadata || got.DeadReasons != "META_STALLED,NO_SEEDS" {
+		t.Fatalf("unexpected dead score persistence: %+v", got)
+	}
+}

@@ -52,7 +52,7 @@ TaskSummary 默认每页 24、可选 12/24/48/96，API 上限 100；完整文件
 
 `taskPage.filterCounts` 在搜索、ID 范围及额外完成时间条件内统计全部与四个互斥状态，先统计再应用当前状态和分页；`stats` 保留全局口径，不能用于关键词范围的筛选数字。普通列表沿用全局聚合，带范围条件时增加 SQL 聚合；搜索仍扫描轻量 headers 并叠加最新观测，列表与统计共用搜索谓词。
 
-排序字段与 ASC/DESC 方向独立，默认 CREATED/DESC；对外支持 TITLE/CREATED/RELEASE_DATE/PROGRESS/STALLED_DURATION。标题依据卡片显示的 code、torrent name 和 ID 回退并按数字自然顺序比较；发行日期从持久 film_json 提取到轻量摘要，不读取完整检查点。缺失或空白发行日期及无停滞时长的任务始终后置；标题/搜索/进度/停滞时长可能扫描轻量 headers，发行日期和创建时间沿用 SQL 分页。前端分组默认关闭，仅重排当前页展示，不参与后端查询。下载阶段种子停滞时长由 `taskruntime` 在观测周期内以分段锚点累加有效停滞时间（`stalledDL`/`metaDL`/`forcedMetaDL` 及无 256 KiB 实质进展的 `downloading`/`forcedDL` 计入；暂停、排队、校验、阻塞与断连豁免；低频落盘 `runtime.db` 并在退出时结算），仅记录与展示，不自动切换任务阶段或换源。
+排序字段与 ASC/DESC 方向独立，默认 CREATED/DESC；对外支持 TITLE/CREATED/RELEASE_DATE/PROGRESS/STALLED_DURATION/DEAD_SCORE。标题依据卡片显示的 code、torrent name 和 ID 回退并按数字自然顺序比较；发行日期从持久 film_json 提取到轻量摘要，不读取完整检查点。缺失或空白发行日期、无停滞时长及死种指数为 0 的任务始终后置；标题/搜索/进度/停滞时长/死种指数可能扫描轻量 headers，发行日期和创建时间沿用 SQL 分页。前端分组默认关闭，仅重排当前页展示，不参与后端查询。下载阶段种子停滞时长由 `taskruntime` 在观测周期内以分段锚点累加有效停滞时间（`stalledDL`/`metaDL`/`forcedMetaDL` 及无 256 KiB 实质进展的 `downloading`/`forcedDL` 计入；暂停、排队、校验、阻塞与断连豁免；低频落盘 `runtime.db` 并在退出时结算），并结合做种数、可用度与历史完整可见时间计算 0–100 死种指数及客观原因码（暂停/排队冻结进入豁免态前的指数与环境快照），仅记录与展示，不自动切换任务阶段或换源。
 
 Home 使用聚合及有限样本；[HomeStats](../../internal/taskruntime/home_stats.go)由首页与 Widget 共用，Widget 只执行聚合，不加载详情或联网，不支持统计的 store 不回退全量 List。四项口径与界面见[主页](../../docs/home-workspace.md)。
 

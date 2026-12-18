@@ -1519,6 +1519,8 @@ type ComplexityRoot struct {
 		Code                  func(childComplexity int) int
 		ContentPath           func(childComplexity int) int
 		CreatedAt             func(childComplexity int) int
+		DeadReasons           func(childComplexity int) int
+		DeadScore             func(childComplexity int) int
 		DownloadCompletedAt   func(childComplexity int) int
 		Files                 func(childComplexity int) int
 		Film                  func(childComplexity int) int
@@ -1705,6 +1707,8 @@ type ComplexityRoot struct {
 	TaskSummary struct {
 		Code                  func(childComplexity int) int
 		CreatedAt             func(childComplexity int) int
+		DeadReasons           func(childComplexity int) int
+		DeadScore             func(childComplexity int) int
 		DownloadCompletedAt   func(childComplexity int) int
 		ID                    func(childComplexity int) int
 		IngestCompletedAt     func(childComplexity int) int
@@ -9981,6 +9985,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Task.CreatedAt(childComplexity), true
 
+	case "Task.deadReasons":
+		if e.complexity.Task.DeadReasons == nil {
+			break
+		}
+
+		return e.complexity.Task.DeadReasons(childComplexity), true
+
+	case "Task.deadScore":
+		if e.complexity.Task.DeadScore == nil {
+			break
+		}
+
+		return e.complexity.Task.DeadScore(childComplexity), true
+
 	case "Task.downloadCompletedAt":
 		if e.complexity.Task.DownloadCompletedAt == nil {
 			break
@@ -10925,6 +10943,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TaskSummary.CreatedAt(childComplexity), true
+
+	case "TaskSummary.deadReasons":
+		if e.complexity.TaskSummary.DeadReasons == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.DeadReasons(childComplexity), true
+
+	case "TaskSummary.deadScore":
+		if e.complexity.TaskSummary.DeadScore == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.DeadScore(childComplexity), true
 
 	case "TaskSummary.downloadCompletedAt":
 		if e.complexity.TaskSummary.DownloadCompletedAt == nil {
@@ -14363,6 +14395,8 @@ type Task {
   qbittorrentState: String
   stallSeconds: Long!
   stallCounting: Boolean!
+  deadScore: Int!
+  deadReasons: [String!]!
   contentPath: String
   "Time when a selected torrent was successfully submitted to the downloader; null when not recorded."
   sourcingCompletedAt: String
@@ -14494,7 +14528,7 @@ type Subscription {
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/task_workspace.graphql", Input: `enum TaskListStatus { ALL ATTENTION ACTIVE WAITING COMPLETED }
 enum SortDirection { ASC DESC }
-enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS STALLED_DURATION }
+enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS STALLED_DURATION DEAD_SCORE }
 input TaskPageInput {
   ids: [ID!]
   search: String
@@ -14524,6 +14558,8 @@ type TaskSummary {
   qbittorrentState: String
   stallSeconds: Long!
   stallCounting: Boolean!
+  deadScore: Int!
+  deadReasons: [String!]!
   stashSceneId: ID
   stashIngestPhase: String
   sourcingNextCheckAt: String
@@ -25803,6 +25839,10 @@ func (ec *executionContext) fieldContext_HomeOverview_attentionTasks(_ context.C
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -25945,6 +25985,10 @@ func (ec *executionContext) fieldContext_HomeOverview_activeTasks(_ context.Cont
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -26087,6 +26131,10 @@ func (ec *executionContext) fieldContext_HomeOverview_recentTasks(_ context.Cont
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -27900,6 +27948,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_attentionTasks(_ conte
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -28000,6 +28052,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_activeTasks(_ context.
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -28100,6 +28156,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_recentTasks(_ context.
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -39926,6 +39986,10 @@ func (ec *executionContext) fieldContext_LocalSearchItem_task(_ context.Context,
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -42345,6 +42409,10 @@ func (ec *executionContext) fieldContext_Mutation_syncTaskProgress(_ context.Con
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42487,6 +42555,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerTaskStashScan(ctx conte
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42640,6 +42712,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerStashScans(_ context.Co
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42782,6 +42858,10 @@ func (ec *executionContext) fieldContext_Mutation_retryTask(ctx context.Context,
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42935,6 +43015,10 @@ func (ec *executionContext) fieldContext_Mutation_selectTaskReportCandidate(ctx 
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43088,6 +43172,10 @@ func (ec *executionContext) fieldContext_Mutation_restartTaskSourcing(ctx contex
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43241,6 +43329,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveBlockedSourcingTask(ctx
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43394,6 +43486,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskFiles(ctx context.C
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43547,6 +43643,10 @@ func (ec *executionContext) fieldContext_Mutation_deleteTask(ctx context.Context
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -44514,6 +44614,10 @@ func (ec *executionContext) fieldContext_Mutation_createFilmTask(ctx context.Con
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -48134,6 +48238,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskSourcingCandidate(c
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -54832,6 +54940,10 @@ func (ec *executionContext) fieldContext_Query_task(ctx context.Context, field g
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -55058,6 +55170,10 @@ func (ec *executionContext) fieldContext_Query_tasks(_ context.Context, field gr
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -55892,6 +56008,10 @@ func (ec *executionContext) fieldContext_QueuePerformerSceneResult_task(_ contex
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -56075,6 +56195,10 @@ func (ec *executionContext) fieldContext_QueuePerformerScenesPayload_queuedTasks
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -72913,6 +73037,94 @@ func (ec *executionContext) fieldContext_Task_stallCounting(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Task_deadScore(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_deadScore(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.DeadScore, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_deadScore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Task_deadReasons(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_deadReasons(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.DeadReasons, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_deadReasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Task_contentPath(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Task_contentPath(ctx, field)
 	if err != nil {
@@ -73897,6 +74109,10 @@ func (ec *executionContext) fieldContext_TaskAttentionQueue_items(_ context.Cont
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -74384,6 +74600,10 @@ func (ec *executionContext) fieldContext_TaskBatchResult_task(_ context.Context,
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -74831,6 +75051,10 @@ func (ec *executionContext) fieldContext_TaskDetailSnapshot_task(_ context.Conte
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -75324,6 +75548,10 @@ func (ec *executionContext) fieldContext_TaskEvent_summary(_ context.Context, fi
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -75571,6 +75799,10 @@ func (ec *executionContext) fieldContext_TaskEvent_task(_ context.Context, field
 				return ec.fieldContext_Task_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_Task_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_Task_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_Task_deadReasons(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -76851,6 +77083,10 @@ func (ec *executionContext) fieldContext_TaskPage_items(_ context.Context, field
 				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
 			case "stallCounting":
 				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+			case "deadScore":
+				return ec.fieldContext_TaskSummary_deadScore(ctx, field)
+			case "deadReasons":
+				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -79077,6 +79313,94 @@ func (ec *executionContext) fieldContext_TaskSummary_stallCounting(_ context.Con
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_deadScore(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_deadScore(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.DeadScore, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_deadScore(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_deadReasons(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_deadReasons(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.DeadReasons, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_deadReasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -100865,6 +101189,16 @@ func (ec *executionContext) _Task(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "deadScore":
+			out.Values[i] = ec._Task_deadScore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deadReasons":
+			out.Values[i] = ec._Task_deadReasons(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "contentPath":
 			out.Values[i] = ec._Task_contentPath(ctx, field, obj)
 		case "sourcingCompletedAt":
@@ -101974,6 +102308,16 @@ func (ec *executionContext) _TaskSummary(ctx context.Context, sel ast.SelectionS
 			}
 		case "stallCounting":
 			out.Values[i] = ec._TaskSummary_stallCounting(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deadScore":
+			out.Values[i] = ec._TaskSummary_deadScore(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "deadReasons":
+			out.Values[i] = ec._TaskSummary_deadReasons(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

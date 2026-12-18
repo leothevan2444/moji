@@ -23,14 +23,14 @@ type RelationalTaskStore struct {
 	core          *storage.Database
 	runtime       *storage.Database
 	observations  *storage.ObservationStore
-	stallProvider func(string) (int64, bool, bool)
+	stallProvider downloadHealthProvider
 }
 
 func NewRelationalTaskStore(core, runtime *storage.Database, observations *storage.ObservationStore) *RelationalTaskStore {
 	return &RelationalTaskStore{core: core, runtime: runtime, observations: observations}
 }
 
-func (s *RelationalTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+func (s *RelationalTaskStore) SetStallProvider(provider downloadHealthProvider) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stallProvider = provider
@@ -47,7 +47,7 @@ func (s *RelationalTaskStore) SaveStallObservation(record stallPersistRecord) {
 	if s.observations == nil {
 		return
 	}
-	s.observations.UpdateStall(record.TaskID, record.ProgressBytes, record.AccumulatedSeconds, record.SegmentStartedAt, record.LastObservedAt, record.ObservedAt)
+	s.observations.UpdateDownloadHealth(record.TaskID, record.ProgressBytes, record.AccumulatedSeconds, record.SegmentStartedAt, record.LastObservedAt, record.DeadScore, record.DeadEnvScore, record.DeadIsMetadata, record.DeadReasons, record.ObservedAt)
 }
 
 func (s *RelationalTaskStore) read(ctx context.Context, db sqlx.ExtContext, where string, args ...any) (*Task, error) {
@@ -147,6 +147,8 @@ func sameDurableTask(a, b *Task) bool {
 		t.QBittorrentState = ""
 		t.StallSeconds = 0
 		t.StallCounting = false
+		t.DeadScore = 0
+		t.DeadReasons = nil
 		t.LastProgressAt = nil
 		t.UpdatedAt = time.Time{}
 	}
@@ -164,6 +166,10 @@ func (s *RelationalTaskStore) remember(task *Task) {
 			value.StallAccumulatedSeconds = existing.StallAccumulatedSeconds
 			value.StallSegmentStartedAt = existing.StallSegmentStartedAt
 			value.StallLastObservedAt = existing.StallLastObservedAt
+			value.DeadScore = existing.DeadScore
+			value.DeadEnvScore = existing.DeadEnvScore
+			value.DeadIsMetadata = existing.DeadIsMetadata
+			value.DeadReasons = existing.DeadReasons
 		}
 	}
 	s.observations.Put(value)

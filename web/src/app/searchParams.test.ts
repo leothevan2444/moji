@@ -30,6 +30,9 @@ describe("task search params", () => {
     const stalled = parseTaskSearchParams(new URLSearchParams("sort=stalled_duration"));
     expect(stalled.sort).toBe("stalledDuration");
     expect(serializeTaskSearchParams(stalled).toString()).toBe("sort=stalled_duration");
+    const dead = parseTaskSearchParams(new URLSearchParams("sort=dead_score"));
+    expect(dead.sort).toBe("deadScore");
+    expect(serializeTaskSearchParams(dead).toString()).toBe("sort=dead_score");
   });
 });
 

@@ -35,3 +35,15 @@ export function formatStallDuration(seconds: number, t: TFunction): string | nul
   }
   return t("taskExperience.stalledFor", { duration });
 }
+
+export function formatDeadReasons(reasons: readonly string[] | null | undefined, t: TFunction): string {
+  if (!reasons?.length) return "";
+  return reasons
+    .map(reason => {
+      const key = `taskExperience.deadReasons.${reason}`;
+      const translated = t(key);
+      return translated === key ? reason : translated;
+    })
+    .filter(Boolean)
+    .join(" · ");
+}

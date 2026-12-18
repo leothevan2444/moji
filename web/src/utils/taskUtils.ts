@@ -12,7 +12,7 @@ const tr = (key: string, options?: Record<string, unknown>) => i18n.t(key, optio
 
 // ── Re-usable type aliases ──────────────────────────────────────────
 
-export type DashboardTask = {releaseDate?:string|null} & Omit<NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>, "selectionReport" | "candidate" | "revision" | "version" | "film" | "sourcingMode" | "stallSeconds" | "stallCounting"> & { selectionReport?: NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>["selectionReport"]; revision?: number; version?: string; film?: NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>["film"]; sourcingMode?: string; stallSeconds?: number; stallCounting?: boolean };
+export type DashboardTask = {releaseDate?:string|null} & Omit<NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>, "selectionReport" | "candidate" | "revision" | "version" | "film" | "sourcingMode" | "stallSeconds" | "stallCounting" | "deadScore" | "deadReasons"> & { selectionReport?: NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>["selectionReport"]; revision?: number; version?: string; film?: NonNullable<TaskDetailDocumentQuery["taskDetailSnapshot"]["task"]>["film"]; sourcingMode?: string; stallSeconds?: number; stallCounting?: boolean; deadScore?: number; deadReasons?: string[] };
 
 export type TaskGroupKey = "attention" | "waiting" | "active" | "completed";
 

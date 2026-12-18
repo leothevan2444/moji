@@ -150,3 +150,68 @@ func TestTaskWorkspaceStalledDurationSortAndFields(t *testing.T) {
 		t.Fatalf("unexpected detail stall fields: %+v", result.Data.Detail.Task)
 	}
 }
+
+func TestTaskWorkspaceDeadScoreSortAndFields(t *testing.T) {
+	ctx := context.Background()
+	manager, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	bus := taskruntime.NewTaskEventBus(8)
+	defer bus.Close()
+	rawStore := taskruntime.NewRelationalTaskStore(manager.Core, manager.Runtime, manager.Observations)
+	store, err := taskruntime.NewEventingTaskStore(rawStore, bus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	for i, id := range []string{"low", "high", "zero"} {
+		if err := store.Create(ctx, &taskruntime.Task{
+			ID:          id,
+			Source:      taskruntime.TaskSourceManual,
+			Code:        id,
+			Stage:       taskruntime.TaskStageDownloading,
+			StageStatus: taskruntime.TaskStageStatusRunning,
+			Progress:    0.4,
+			CreatedAt:   now.Add(time.Duration(i) * time.Minute),
+			UpdatedAt:   now.Add(time.Duration(i) * time.Minute),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manager.Observations.UpdateDownloadHealth("low", 100, 7200, nil, nil, 0, 12, false, "SEEDS_UNREACHABLE", now.Format(time.RFC3339Nano))
+	manager.Observations.UpdateDownloadHealth("high", 100, 14400, nil, nil, 0, 55, true, "META_STALLED,NO_SEEDS,NEVER_SEEN_COMPLETE", now.Format(time.RFC3339Nano))
+
+	resolver := NewResolver(nil, &workspaceGraphQLRuntime{store: store}, nil, "test")
+	var result struct {
+		Data struct {
+			Page struct {
+				Items []struct {
+					ID          string
+					DeadScore   int
+					DeadReasons []string
+				}
+			} `json:"taskPage"`
+			Detail struct {
+				Task *struct {
+					ID          string
+					DeadScore   int
+					DeadReasons []string
+				}
+			} `json:"taskDetailSnapshot"`
+		}
+		Errors []any
+	}
+	executeGraphQLInto(t, resolver, `{taskPage(input:{sort:DEAD_SCORE,direction:DESC,pageSize:10}){items{id deadScore deadReasons}} taskDetailSnapshot(id:"high"){task{id deadScore deadReasons}}}`, &result)
+	if len(result.Errors) > 0 {
+		t.Fatalf("GraphQL errors: %+v", result.Errors)
+	}
+	items := result.Data.Page.Items
+	if len(items) != 3 || items[0].ID != "high" || items[0].DeadScore <= items[1].DeadScore || items[1].ID != "low" || items[2].ID != "zero" || items[2].DeadScore != 0 {
+		t.Fatalf("unexpected DEAD_SCORE page order/fields: %+v", items)
+	}
+	if result.Data.Detail.Task == nil || result.Data.Detail.Task.DeadScore != items[0].DeadScore || len(result.Data.Detail.Task.DeadReasons) == 0 {
+		t.Fatalf("unexpected detail dead fields: %+v", result.Data.Detail.Task)
+	}
+}

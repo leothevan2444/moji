@@ -140,6 +140,11 @@ export function TasksPage({
         const leftActive = left > 0, rightActive = right > 0;
         if (leftActive !== rightActive) return leftActive ? -1 : 1;
         comparison = left - right;
+      } else if(taskSort==="deadScore") {
+        const left = a.deadScore ?? 0, right = b.deadScore ?? 0;
+        const leftActive = left > 0, rightActive = right > 0;
+        if (leftActive !== rightActive) return leftActive ? -1 : 1;
+        comparison = left - right || (a.stallSeconds ?? 0) - (b.stallSeconds ?? 0);
       } else if(taskSort==="releaseDate") {
         const left=a.releaseDate??a.film?.date??"",right=b.releaseDate??b.film?.date??"";
         if(Boolean(left)!==Boolean(right)) return left?-1:1;
@@ -198,7 +203,7 @@ export function TasksPage({
         selectionLabel={t("taskBatch.selectionActions")}
         normal={{
           search: { label: t("tasks.searchPlaceholder"), value: taskSearch, onChange: onSearchChange }, filters: [
-            { id: "sort", label: t("tasks.sortLabel"), value: taskSort, onChange: value => onSortChange(value as TaskSortKey), accessory:sortDirectionAction(t,t(`tasks.sorts.${taskSort}`),taskDirection,direction=>onDirectionChange?.(direction)), options: (["title", "createdAt", "releaseDate", "progress", "stalledDuration"] as const).map(value => ({ value, label: t(`tasks.sorts.${value}`) })) },
+            { id: "sort", label: t("tasks.sortLabel"), value: taskSort, onChange: value => onSortChange(value as TaskSortKey), accessory:sortDirectionAction(t,t(`tasks.sorts.${taskSort}`),taskDirection,direction=>onDirectionChange?.(direction)), options: (["title", "createdAt", "releaseDate", "progress", "stalledDuration", "deadScore"] as const).map(value => ({ value, label: t(`tasks.sorts.${value}`) })) },
           ], actions: [
             {id:"group",label:t(grouped?"tasks.disableGrouping":"tasks.enableGrouping"),icon:workspaceToolbarIcons.group,pressed:grouped,onClick:toggleGrouping},
             { id: "refresh", label: t("common.refresh"), icon: workspaceToolbarIcons.refresh, onClick: onRefresh, disabled: refreshing, busy: refreshing },

@@ -106,6 +106,8 @@ type Task struct {
 	QBittorrentState        string
 	StallSeconds            int64
 	StallCounting           bool
+	DeadScore               int
+	DeadReasons             []string
 	ContentPath             string
 	SourcingCompletedAt     *time.Time
 	DownloadCompletedAt     *time.Time
@@ -320,7 +322,7 @@ func NewService(tr tracker.Tracker, qbt TorrentClient, store TaskStore, options 
 		return nil, errors.New("taskruntime: indexer is required")
 	}
 	if setter, ok := s.store.(interface {
-		SetStallProvider(func(string) (int64, bool, bool))
+		SetStallProvider(downloadHealthProvider)
 	}); ok {
 		setter.SetStallProvider(s.stallSnapshotByID)
 	}
@@ -1324,14 +1326,14 @@ func newTaskID() string {
 type MemoryTaskStore struct {
 	mu            sync.RWMutex
 	tasks         map[string]*Task
-	stallProvider func(string) (int64, bool, bool)
+	stallProvider downloadHealthProvider
 }
 
 func NewMemoryTaskStore() *MemoryTaskStore {
 	return &MemoryTaskStore{tasks: make(map[string]*Task)}
 }
 
-func (s *MemoryTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+func (s *MemoryTaskStore) SetStallProvider(provider downloadHealthProvider) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stallProvider = provider
@@ -1477,6 +1479,7 @@ func cloneTask(task *Task) *Task {
 		cp.Candidate.Source = &source
 	}
 	cp.TorrentFileData = append([]byte(nil), task.TorrentFileData...)
+	cp.DeadReasons = append([]string(nil), task.DeadReasons...)
 	cp.SourcingLastCheckedAt = cloneTime(task.SourcingLastCheckedAt)
 	cp.SourcingNextCheckAt = cloneTime(task.SourcingNextCheckAt)
 	cp.LastProgressAt = cloneTime(task.LastProgressAt)

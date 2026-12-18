@@ -3,7 +3,7 @@ import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCircleCheck, faClock, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
-import { formatDateTime, transferActionLabel, type TaskLifecycleStep, type TaskPresentation } from "../../utils";
+import { formatDateTime, formatDeadReasons, transferActionLabel, type TaskLifecycleStep, type TaskPresentation } from "../../utils";
 
 import { TaskValue } from "./TaskValue";
 import { TaskStallDuration } from "./TaskStallDuration";
@@ -57,7 +57,7 @@ interface TaskTimelineProps extends StageInformation {
   action?: ReactNode;
   sourcingDetails?: ReactNode;
   schedule?: {last?:string|null;next?:string|null};
-  downloadProgress?: { percent: number; label: string; active?: boolean; stallSeconds?: number | null; stallCounting?: boolean | null; version?: string | null };
+  downloadProgress?: { percent: number; label: string; active?: boolean; stallSeconds?: number | null; stallCounting?: boolean | null; deadScore?: number | null; deadReasons?: readonly string[] | null; version?: string | null };
 }
 
 export function TaskTimeline({ steps, downloadProgress, transfer, onCopy, status, schedule, action, sourcingDetails, animateIngest }: TaskTimelineProps) {
@@ -99,6 +99,10 @@ export function TaskTimeline({ steps, downloadProgress, transfer, onCopy, status
               aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadProgress.percent}>
               <div className={`progress-fill${downloadProgress.active ? " is-animating" : ""}`} style={{ width: `${downloadProgress.percent}%` }} />
             </div>
+            {(downloadProgress.deadScore ?? 0) >= 30 ? <p className={`task-detail-dead-score${(downloadProgress.deadScore ?? 0) >= 60 ? " is-high" : ""}`}>
+              <strong>{t("taskExperience.deadScore", { score: downloadProgress.deadScore })}</strong>
+              {formatDeadReasons(downloadProgress.deadReasons, t) ? <span> · {formatDeadReasons(downloadProgress.deadReasons, t)}</span> : null}
+            </p> : null}
           </div> : null}
         </> : null}
         {step.key === "sourcing" && schedule?.next ? <dl className="settings-grid task-detail-dates task-detail-schedule">

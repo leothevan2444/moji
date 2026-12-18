@@ -23,6 +23,8 @@ query TaskDetailDocument($id: ID!) {
     qbittorrentState
     stallSeconds
     stallCounting
+    deadScore
+    deadReasons
     contentPath
     torrentHash
     savePath
@@ -79,6 +81,8 @@ mutation RetryTaskDocument($id: ID!) {
     qbittorrentState
     stallSeconds
     stallCounting
+    deadScore
+    deadReasons
     sourcingCompletedAt ingestCompletedAt
     updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
   }
@@ -128,6 +132,8 @@ mutation ResolveBlockedSourcingTaskDocument($id: ID!, $input: ResolveBlockedSour
     qbittorrentState
     stallSeconds
     stallCounting
+    deadScore
+    deadReasons
     sourcingCompletedAt ingestCompletedAt
     updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
   }
@@ -167,6 +173,8 @@ mutation RestartTaskSourcingDocument($id: ID!) {
     qbittorrentState
     stallSeconds
     stallCounting
+    deadScore
+    deadReasons
     contentPath
     torrentHash
     savePath

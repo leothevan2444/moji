@@ -54,7 +54,7 @@ export function Component() {
   const [deleteGeneration, setDeleteGeneration] = useState(0);
   const input = useMemo(() => ({ search, page: filter.page ?? 1, pageSize: filter.pageSize ?? 24,
     status: ({ all: TaskListStatus.All, running: TaskListStatus.Active, failed: TaskListStatus.Attention, waiting: TaskListStatus.Waiting, completed: TaskListStatus.Completed })[filter.status],
-    sort: ({ title:TaskListSort.Title, createdAt: TaskListSort.Created, releaseDate:TaskListSort.ReleaseDate, progress: TaskListSort.Progress, stalledDuration: TaskListSort.StalledDuration })[filter.sort],
+    sort: ({ title:TaskListSort.Title, createdAt: TaskListSort.Created, releaseDate:TaskListSort.ReleaseDate, progress: TaskListSort.Progress, stalledDuration: TaskListSort.StalledDuration, deadScore: TaskListSort.DeadScore })[filter.sort],
     direction:filter.direction==="asc"?SortDirection.Asc:SortDirection.Desc,
     completedWithin24Hours: searchParams.get("completedWithin") === "24h"
   }), [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, searchParams]);
@@ -85,7 +85,7 @@ export function Component() {
     const deleted = new Set(events.filter(e => e.type === "DELETED").map(e => e.taskId));
     if (deleted.size) { setSelectedTaskIds(ids => ids.filter(id => !deleted.has(id))); setDeleteGeneration(value => value+1); }
     const affectsMembership = events.some(event => event.listChanged);
-    const dynamicSort = state.input.sort === TaskListSort.Progress || state.input.sort === TaskListSort.StalledDuration;
+    const dynamicSort = state.input.sort === TaskListSort.Progress || state.input.sort === TaskListSort.StalledDuration || state.input.sort === TaskListSort.DeadScore;
     if (!affectsMembership && !dynamicSort) return;
     deferredRefresh.current = true;
     if (!state.pending && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
@@ -108,7 +108,7 @@ export function Component() {
     if (!pending && !error && (deferredRefresh.current || needsRecovery) && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
       refreshTimer.current = null;
       if (!recoveryRef.current.pending) { deferredRefresh.current = false; recoveryBoundary.current = null; recoveryRef.current.refresh({ requestPolicy: "network-only", silent: true }); }
-    }, input.sort === TaskListSort.Progress || input.sort === TaskListSort.StalledDuration ? 1000 : 300);
+    }, input.sort === TaskListSort.Progress || input.sort === TaskListSort.StalledDuration || input.sort === TaskListSort.DeadScore ? 1000 : 300);
   }, [data, pending, error, recoveryGeneration, refresh, refreshSelection, selectionIDs]);
   useEffect(() => {
     if (!data?.taskPage || fetching || data.taskPage.page === (filter.page ?? 1)) return;
@@ -206,5 +206,5 @@ function TaskQueueLoader(props: Omit<React.ComponentProps<typeof TaskProcessingQ
  const previous = useRef(recovery);
  useEffect(() => { if (previous.current !== recovery) { previous.current = recovery; refresh({requestPolicy:"network-only",silent:true}); } },[recovery,refresh]);
  if (!data) return <Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={props.onClose}>{error ? <><p role="alert">{describeQueryError(error)}</p><button type="button" disabled={fetching} onClick={() => refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></> : <LoadingIndicator label={t("common.loading")} />}</Drawer>;
- return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"", stallSeconds: 0, stallCounting: false }))} />;
+ return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"", stallSeconds: 0, stallCounting: false, deadScore: 0, deadReasons: [] }))} />;
 }

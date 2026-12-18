@@ -1756,6 +1756,8 @@ type Task struct {
 	QbittorrentState  *string                  `json:"qbittorrentState,omitempty"`
 	StallSeconds      int64                    `json:"stallSeconds"`
 	StallCounting     bool                     `json:"stallCounting"`
+	DeadScore         int                      `json:"deadScore"`
+	DeadReasons       []string                 `json:"deadReasons"`
 	ContentPath       *string                  `json:"contentPath,omitempty"`
 	// Time when a selected torrent was successfully submitted to the downloader; null when not recorded.
 	SourcingCompletedAt *string `json:"sourcingCompletedAt,omitempty"`
@@ -1971,6 +1973,8 @@ type TaskSummary struct {
 	QbittorrentState      *string         `json:"qbittorrentState,omitempty"`
 	StallSeconds          int64           `json:"stallSeconds"`
 	StallCounting         bool            `json:"stallCounting"`
+	DeadScore             int             `json:"deadScore"`
+	DeadReasons           []string        `json:"deadReasons"`
 	StashSceneID          *string         `json:"stashSceneId,omitempty"`
 	StashIngestPhase      *string         `json:"stashIngestPhase,omitempty"`
 	SourcingNextCheckAt   *string         `json:"sourcingNextCheckAt,omitempty"`
@@ -4759,6 +4763,7 @@ const (
 	TaskListSortReleaseDate     TaskListSort = "RELEASE_DATE"
 	TaskListSortProgress        TaskListSort = "PROGRESS"
 	TaskListSortStalledDuration TaskListSort = "STALLED_DURATION"
+	TaskListSortDeadScore       TaskListSort = "DEAD_SCORE"
 )
 
 var AllTaskListSort = []TaskListSort{
@@ -4767,11 +4772,12 @@ var AllTaskListSort = []TaskListSort{
 	TaskListSortReleaseDate,
 	TaskListSortProgress,
 	TaskListSortStalledDuration,
+	TaskListSortDeadScore,
 }
 
 func (e TaskListSort) IsValid() bool {
 	switch e {
-	case TaskListSortTitle, TaskListSortCreated, TaskListSortReleaseDate, TaskListSortProgress, TaskListSortStalledDuration:
+	case TaskListSortTitle, TaskListSortCreated, TaskListSortReleaseDate, TaskListSortProgress, TaskListSortStalledDuration, TaskListSortDeadScore:
 		return true
 	}
 	return false

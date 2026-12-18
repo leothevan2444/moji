@@ -76,6 +76,8 @@ func taskToModel(task *taskruntime.Task) *model.Task {
 		QbittorrentState:      nilIfEmpty(task.QBittorrentState),
 		StallSeconds:          task.StallSeconds,
 		StallCounting:         task.StallCounting,
+		DeadScore:             task.DeadScore,
+		DeadReasons:           nonNilStrings(task.DeadReasons),
 		ContentPath:           nilIfEmpty(task.ContentPath),
 		LastProgressAt:        formatOptionalTime(task.LastProgressAt),
 		SourcingCompletedAt:   formatOptionalTime(task.SourcingCompletedAt),
