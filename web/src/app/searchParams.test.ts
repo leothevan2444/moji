@@ -27,6 +27,9 @@ describe("task search params", () => {
   it("round trips public URL values", () => {
     const state = parseTaskSearchParams(new URLSearchParams("q=abc&status=failed&sort=release_date&direction=asc"));
     expect(serializeTaskSearchParams(state).toString()).toBe("q=abc&status=failed&sort=release_date&direction=asc");
+    const stalled = parseTaskSearchParams(new URLSearchParams("sort=stalled_duration"));
+    expect(stalled.sort).toBe("stalledDuration");
+    expect(serializeTaskSearchParams(stalled).toString()).toBe("sort=stalled_duration");
   });
 });
 

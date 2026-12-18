@@ -299,7 +299,9 @@ func (s *Service) planRestartDownloads(ctx context.Context, task *Task) (*mediaf
 }
 
 func (s *Service) resetForSourcing(task *Task) *Task {
-	now := s.now().UTC()
+	rawNow := s.now()
+	now := rawNow.UTC()
+	s.resetTaskStall(task.ID, rawNow)
 	next := &Task{Film: task.Film, SourcingMode: "AUTO", Revision: task.Revision, Generation: task.Generation, ID: task.ID, Source: task.Source, Code: task.Code, SavePath: task.SavePath,
 		Category: task.Category, Tags: task.Tags, CreatedAt: task.CreatedAt, UpdatedAt: now,
 		LastProgressAt: &now, SourcingRequestJSON: task.SourcingRequestJSON}

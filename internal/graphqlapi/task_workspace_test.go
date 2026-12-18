@@ -85,3 +85,68 @@ func TestTaskWorkspaceGraphQLSnapshots(t *testing.T) {
 		t.Fatalf("independent snapshots: %+v", result.Data)
 	}
 }
+
+func TestTaskWorkspaceStalledDurationSortAndFields(t *testing.T) {
+	ctx := context.Background()
+	manager, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	bus := taskruntime.NewTaskEventBus(8)
+	defer bus.Close()
+	rawStore := taskruntime.NewRelationalTaskStore(manager.Core, manager.Runtime, manager.Observations)
+	store, err := taskruntime.NewEventingTaskStore(rawStore, bus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	for i, id := range []string{"short", "long", "zero"} {
+		if err := store.Create(ctx, &taskruntime.Task{
+			ID:          id,
+			Source:      taskruntime.TaskSourceManual,
+			Code:        id,
+			Stage:       taskruntime.TaskStageDownloading,
+			StageStatus: taskruntime.TaskStageStatusRunning,
+			Progress:    0.4,
+			CreatedAt:   now.Add(time.Duration(i) * time.Minute),
+			UpdatedAt:   now.Add(time.Duration(i) * time.Minute),
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manager.Observations.UpdateStall("short", 100, 120, nil, nil, now.Format(time.RFC3339Nano))
+	manager.Observations.UpdateStall("long", 100, 900, nil, nil, now.Format(time.RFC3339Nano))
+
+	resolver := NewResolver(nil, &workspaceGraphQLRuntime{store: store}, nil, "test")
+	var result struct {
+		Data struct {
+			Page struct {
+				Items []struct {
+					ID            string
+					StallSeconds  int64
+					StallCounting bool
+				}
+			} `json:"taskPage"`
+			Detail struct {
+				Task *struct {
+					ID            string
+					StallSeconds  int64
+					StallCounting bool
+				}
+			} `json:"taskDetailSnapshot"`
+		}
+		Errors []any
+	}
+	executeGraphQLInto(t, resolver, `{taskPage(input:{sort:STALLED_DURATION,direction:DESC,pageSize:10}){items{id stallSeconds stallCounting}} taskDetailSnapshot(id:"long"){task{id stallSeconds stallCounting}}}`, &result)
+	if len(result.Errors) > 0 {
+		t.Fatalf("GraphQL errors: %+v", result.Errors)
+	}
+	items := result.Data.Page.Items
+	if len(items) != 3 || items[0].ID != "long" || items[0].StallSeconds != 900 || items[1].ID != "short" || items[1].StallSeconds != 120 || items[2].ID != "zero" || items[2].StallSeconds != 0 {
+		t.Fatalf("unexpected STALLED_DURATION page order/fields: %+v", items)
+	}
+	if result.Data.Detail.Task == nil || result.Data.Detail.Task.StallSeconds != 900 || result.Data.Detail.Task.StallCounting {
+		t.Fatalf("unexpected detail stall fields: %+v", result.Data.Detail.Task)
+	}
+}

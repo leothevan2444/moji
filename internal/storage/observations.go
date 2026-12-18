@@ -10,13 +10,17 @@ import (
 )
 
 type TaskObservation struct {
-	TaskID           string  `db:"task_id"`
-	TorrentName      string  `db:"torrent_name"`
-	Progress         float64 `db:"progress"`
-	QBittorrentState string  `db:"qbittorrent_state"`
-	ContentPath      string  `db:"content_path"`
-	LastProgressAt   *string `db:"last_progress_at"`
-	ObservedAt       string  `db:"observed_at"`
+	TaskID                  string  `db:"task_id"`
+	TorrentName             string  `db:"torrent_name"`
+	Progress                float64 `db:"progress"`
+	QBittorrentState        string  `db:"qbittorrent_state"`
+	ContentPath             string  `db:"content_path"`
+	LastProgressAt          *string `db:"last_progress_at"`
+	ObservedAt              string  `db:"observed_at"`
+	DownloadProgressBytes   int64   `db:"download_progress_bytes"`
+	StallAccumulatedSeconds int64   `db:"stall_accumulated_seconds"`
+	StallSegmentStartedAt   *string `db:"stall_segment_started_at"`
+	StallLastObservedAt     *string `db:"stall_last_observed_at"`
 }
 type observationEntry struct {
 	value    TaskObservation
@@ -34,7 +38,7 @@ type ObservationStore struct {
 
 func NewObservationStore(ctx context.Context, db *Database) (*ObservationStore, error) {
 	var rows []TaskObservation
-	if err := db.Reader.SelectContext(ctx, &rows, "SELECT task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at FROM task_observations"); err != nil {
+	if err := db.Reader.SelectContext(ctx, &rows, "SELECT task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at FROM task_observations"); err != nil {
 		return nil, err
 	}
 	s := &ObservationStore{db: db, values: map[string]TaskObservation{}, dirty: map[string]observationEntry{}}
@@ -43,11 +47,17 @@ func NewObservationStore(ctx context.Context, db *Database) (*ObservationStore, 
 	}
 	return s, nil
 }
-func cloneObservation(v TaskObservation) TaskObservation {
-	if v.LastProgressAt != nil {
-		value := *v.LastProgressAt
-		v.LastProgressAt = &value
+func cloneOptionalString(v *string) *string {
+	if v == nil {
+		return nil
 	}
+	value := *v
+	return &value
+}
+func cloneObservation(v TaskObservation) TaskObservation {
+	v.LastProgressAt = cloneOptionalString(v.LastProgressAt)
+	v.StallSegmentStartedAt = cloneOptionalString(v.StallSegmentStartedAt)
+	v.StallLastObservedAt = cloneOptionalString(v.StallLastObservedAt)
 	return v
 }
 func (s *ObservationStore) Get(id string) (TaskObservation, bool) {
@@ -69,6 +79,30 @@ func (s *ObservationStore) Put(value TaskObservation) {
 	value = cloneObservation(value)
 	s.values[value.TaskID] = value
 	s.dirty[value.TaskID] = observationEntry{value: value, sequence: s.sequence}
+}
+func (s *ObservationStore) UpdateStall(taskID string, progressBytes, accumulatedSeconds int64, segmentStartedAt, lastObservedAt *string, observedAt string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	value, exists := s.values[taskID]
+	if !exists {
+		value = TaskObservation{TaskID: taskID, ObservedAt: observedAt}
+	}
+	next := cloneObservation(value)
+	next.DownloadProgressBytes = progressBytes
+	next.StallAccumulatedSeconds = accumulatedSeconds
+	next.StallSegmentStartedAt = cloneOptionalString(segmentStartedAt)
+	next.StallLastObservedAt = cloneOptionalString(lastObservedAt)
+	if next.ObservedAt == "" {
+		next.ObservedAt = observedAt
+	}
+	left, right := value, next
+	left.ObservedAt, right.ObservedAt = "", ""
+	if exists && reflect.DeepEqual(left, right) {
+		return
+	}
+	s.sequence++
+	s.values[taskID] = next
+	s.dirty[taskID] = observationEntry{value: next, sequence: s.sequence}
 }
 func (s *ObservationStore) Delete(id string) {
 	s.mu.Lock()
@@ -105,8 +139,8 @@ func (s *ObservationStore) Flush(ctx context.Context) error {
 				}
 				continue
 			}
-			if _, err := tx.NamedExecContext(ctx, `INSERT INTO task_observations(task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at) VALUES(:task_id,:torrent_name,:progress,:qbittorrent_state,:content_path,:last_progress_at,:observed_at)
-    ON CONFLICT(task_id) DO UPDATE SET torrent_name=excluded.torrent_name,progress=excluded.progress,qbittorrent_state=excluded.qbittorrent_state,content_path=excluded.content_path,last_progress_at=excluded.last_progress_at,observed_at=excluded.observed_at`, entry.value); err != nil {
+			if _, err := tx.NamedExecContext(ctx, `INSERT INTO task_observations(task_id,torrent_name,progress,qbittorrent_state,content_path,last_progress_at,observed_at,download_progress_bytes,stall_accumulated_seconds,stall_segment_started_at,stall_last_observed_at) VALUES(:task_id,:torrent_name,:progress,:qbittorrent_state,:content_path,:last_progress_at,:observed_at,:download_progress_bytes,:stall_accumulated_seconds,:stall_segment_started_at,:stall_last_observed_at)
+    ON CONFLICT(task_id) DO UPDATE SET torrent_name=excluded.torrent_name,progress=excluded.progress,qbittorrent_state=excluded.qbittorrent_state,content_path=excluded.content_path,last_progress_at=excluded.last_progress_at,observed_at=excluded.observed_at,download_progress_bytes=excluded.download_progress_bytes,stall_accumulated_seconds=excluded.stall_accumulated_seconds,stall_segment_started_at=excluded.stall_segment_started_at,stall_last_observed_at=excluded.stall_last_observed_at`, entry.value); err != nil {
 				return err
 			}
 		}

@@ -1543,6 +1543,8 @@ type ComplexityRoot struct {
 		StageLabel            func(childComplexity int) int
 		StageStatus           func(childComplexity int) int
 		StageStatusLabel      func(childComplexity int) int
+		StallCounting         func(childComplexity int) int
+		StallSeconds          func(childComplexity int) int
 		StashGenerateJobID    func(childComplexity int) int
 		StashIdentifyJobID    func(childComplexity int) int
 		StashIngestPhase      func(childComplexity int) int
@@ -1721,6 +1723,8 @@ type ComplexityRoot struct {
 		StageLabel            func(childComplexity int) int
 		StageStatus           func(childComplexity int) int
 		StageStatusLabel      func(childComplexity int) int
+		StallCounting         func(childComplexity int) int
+		StallSeconds          func(childComplexity int) int
 		StashIngestPhase      func(childComplexity int) int
 		StashSceneID          func(childComplexity int) int
 		TorrentName           func(childComplexity int) int
@@ -10145,6 +10149,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Task.StageStatusLabel(childComplexity), true
 
+	case "Task.stallCounting":
+		if e.complexity.Task.StallCounting == nil {
+			break
+		}
+
+		return e.complexity.Task.StallCounting(childComplexity), true
+
+	case "Task.stallSeconds":
+		if e.complexity.Task.StallSeconds == nil {
+			break
+		}
+
+		return e.complexity.Task.StallSeconds(childComplexity), true
+
 	case "Task.stashGenerateJobId":
 		if e.complexity.Task.StashGenerateJobID == nil {
 			break
@@ -11033,6 +11051,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TaskSummary.StageStatusLabel(childComplexity), true
+
+	case "TaskSummary.stallCounting":
+		if e.complexity.TaskSummary.StallCounting == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.StallCounting(childComplexity), true
+
+	case "TaskSummary.stallSeconds":
+		if e.complexity.TaskSummary.StallSeconds == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.StallSeconds(childComplexity), true
 
 	case "TaskSummary.stashIngestPhase":
 		if e.complexity.TaskSummary.StashIngestPhase == nil {
@@ -14329,6 +14361,8 @@ type Task {
   torrentName: String
   progress: Float!
   qbittorrentState: String
+  stallSeconds: Long!
+  stallCounting: Boolean!
   contentPath: String
   "Time when a selected torrent was successfully submitted to the downloader; null when not recorded."
   sourcingCompletedAt: String
@@ -14460,7 +14494,7 @@ type Subscription {
 `, BuiltIn: false},
 	{Name: "../../../graphql/moji/types/task_workspace.graphql", Input: `enum TaskListStatus { ALL ATTENTION ACTIVE WAITING COMPLETED }
 enum SortDirection { ASC DESC }
-enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS }
+enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS STALLED_DURATION }
 input TaskPageInput {
   ids: [ID!]
   search: String
@@ -14488,6 +14522,8 @@ type TaskSummary {
   releaseDate: String
   progress: Float!
   qbittorrentState: String
+  stallSeconds: Long!
+  stallCounting: Boolean!
   stashSceneId: ID
   stashIngestPhase: String
   sourcingNextCheckAt: String
@@ -25763,6 +25799,10 @@ func (ec *executionContext) fieldContext_HomeOverview_attentionTasks(_ context.C
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -25901,6 +25941,10 @@ func (ec *executionContext) fieldContext_HomeOverview_activeTasks(_ context.Cont
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -26039,6 +26083,10 @@ func (ec *executionContext) fieldContext_HomeOverview_recentTasks(_ context.Cont
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -27848,6 +27896,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_attentionTasks(_ conte
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -27944,6 +27996,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_activeTasks(_ context.
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -28040,6 +28096,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_recentTasks(_ context.
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -39862,6 +39922,10 @@ func (ec *executionContext) fieldContext_LocalSearchItem_task(_ context.Context,
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -42277,6 +42341,10 @@ func (ec *executionContext) fieldContext_Mutation_syncTaskProgress(_ context.Con
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42415,6 +42483,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerTaskStashScan(ctx conte
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42564,6 +42636,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerStashScans(_ context.Co
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42702,6 +42778,10 @@ func (ec *executionContext) fieldContext_Mutation_retryTask(ctx context.Context,
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -42851,6 +42931,10 @@ func (ec *executionContext) fieldContext_Mutation_selectTaskReportCandidate(ctx 
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43000,6 +43084,10 @@ func (ec *executionContext) fieldContext_Mutation_restartTaskSourcing(ctx contex
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43149,6 +43237,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveBlockedSourcingTask(ctx
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43298,6 +43390,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskFiles(ctx context.C
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -43447,6 +43543,10 @@ func (ec *executionContext) fieldContext_Mutation_deleteTask(ctx context.Context
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -44410,6 +44510,10 @@ func (ec *executionContext) fieldContext_Mutation_createFilmTask(ctx context.Con
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -48026,6 +48130,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskSourcingCandidate(c
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -54720,6 +54828,10 @@ func (ec *executionContext) fieldContext_Query_task(ctx context.Context, field g
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -54942,6 +55054,10 @@ func (ec *executionContext) fieldContext_Query_tasks(_ context.Context, field gr
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -55772,6 +55888,10 @@ func (ec *executionContext) fieldContext_QueuePerformerSceneResult_task(_ contex
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -55951,6 +56071,10 @@ func (ec *executionContext) fieldContext_QueuePerformerScenesPayload_queuedTasks
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -72701,6 +72825,94 @@ func (ec *executionContext) fieldContext_Task_qbittorrentState(_ context.Context
 	return fc, nil
 }
 
+func (ec *executionContext) _Task_stallSeconds(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_stallSeconds(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallSeconds, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int64)
+	fc.Result = res
+	return ec.marshalNLong2int64(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_stallSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Long does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Task_stallCounting(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_stallCounting(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallCounting, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_stallCounting(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Task_contentPath(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Task_contentPath(ctx, field)
 	if err != nil {
@@ -73681,6 +73893,10 @@ func (ec *executionContext) fieldContext_TaskAttentionQueue_items(_ context.Cont
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -74164,6 +74380,10 @@ func (ec *executionContext) fieldContext_TaskBatchResult_task(_ context.Context,
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -74607,6 +74827,10 @@ func (ec *executionContext) fieldContext_TaskDetailSnapshot_task(_ context.Conte
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -75096,6 +75320,10 @@ func (ec *executionContext) fieldContext_TaskEvent_summary(_ context.Context, fi
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -75339,6 +75567,10 @@ func (ec *executionContext) fieldContext_TaskEvent_task(_ context.Context, field
 				return ec.fieldContext_Task_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_Task_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_Task_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_Task_stallCounting(ctx, field)
 			case "contentPath":
 				return ec.fieldContext_Task_contentPath(ctx, field)
 			case "sourcingCompletedAt":
@@ -76615,6 +76847,10 @@ func (ec *executionContext) fieldContext_TaskPage_items(_ context.Context, field
 				return ec.fieldContext_TaskSummary_progress(ctx, field)
 			case "qbittorrentState":
 				return ec.fieldContext_TaskSummary_qbittorrentState(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_TaskSummary_stallCounting(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
 			case "stashIngestPhase":
@@ -78753,6 +78989,94 @@ func (ec *executionContext) fieldContext_TaskSummary_qbittorrentState(_ context.
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_stallSeconds(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_stallSeconds(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallSeconds, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int64)
+	fc.Result = res
+	return ec.marshalNLong2int64(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_stallSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Long does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_stallCounting(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_stallCounting(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallCounting, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_stallCounting(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
 		},
 	}
 	return fc, nil
@@ -100531,6 +100855,16 @@ func (ec *executionContext) _Task(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "qbittorrentState":
 			out.Values[i] = ec._Task_qbittorrentState(ctx, field, obj)
+		case "stallSeconds":
+			out.Values[i] = ec._Task_stallSeconds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stallCounting":
+			out.Values[i] = ec._Task_stallCounting(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "contentPath":
 			out.Values[i] = ec._Task_contentPath(ctx, field, obj)
 		case "sourcingCompletedAt":
@@ -101633,6 +101967,16 @@ func (ec *executionContext) _TaskSummary(ctx context.Context, sel ast.SelectionS
 			}
 		case "qbittorrentState":
 			out.Values[i] = ec._TaskSummary_qbittorrentState(ctx, field, obj)
+		case "stallSeconds":
+			out.Values[i] = ec._TaskSummary_stallSeconds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stallCounting":
+			out.Values[i] = ec._TaskSummary_stallCounting(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "stashSceneId":
 			out.Values[i] = ec._TaskSummary_stashSceneId(ctx, field, obj)
 		case "stashIngestPhase":

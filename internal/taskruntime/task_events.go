@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/leothevan2444/moji/internal/eventbus"
 	"github.com/leothevan2444/moji/internal/logging"
+	"github.com/leothevan2444/moji/internal/storage"
 )
 
 type TaskEventType string
@@ -189,6 +190,27 @@ func NewEventingTaskStore(store TaskStore, publisher TaskEventPublisher, options
 	return next, nil
 }
 
+func (s *EventingTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+	if setter, ok := s.store.(interface {
+		SetStallProvider(func(string) (int64, bool, bool))
+	}); ok {
+		setter.SetStallProvider(provider)
+	}
+}
+
+func (s *EventingTaskStore) LoadStallObservation(taskID string) (storage.TaskObservation, bool) {
+	if loader, ok := s.store.(stallObservationStore); ok {
+		return loader.LoadStallObservation(taskID)
+	}
+	return storage.TaskObservation{}, false
+}
+
+func (s *EventingTaskStore) SaveStallObservation(record stallPersistRecord) {
+	if saver, ok := s.store.(stallObservationStore); ok {
+		saver.SaveStallObservation(record)
+	}
+}
+
 func (s *EventingTaskStore) Create(ctx context.Context, task *Task) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -274,6 +296,7 @@ func taskChangedBeyondProgress(previous, next *Task) bool {
 	right := PublicTaskSnapshot(next)
 	left.IndexerResource, right.IndexerResource = nil, nil
 	left.Progress, right.Progress = 0, 0
+	left.StallSeconds, right.StallSeconds = 0, 0
 	left.UpdatedAt, right.UpdatedAt = time.Time{}, time.Time{}
 	left.LastProgressAt, right.LastProgressAt = nil, nil
 	return !reflect.DeepEqual(left, right)

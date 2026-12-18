@@ -173,4 +173,20 @@ describe("TasksPage task controls", () => {
     expect(screen.queryByRole("heading",{name:"In progress"})).toBeNull();
   });
 
+  it("supports sorting by stalled duration and keeps non-stalled tasks last", async () => {
+    const callbacks = renderPage({
+      taskSort: "stalledDuration",
+      taskDirection: "desc",
+      tasks: [
+        { ...task, id: "zero", code: "ZERO-1", stallSeconds: 0, stallCounting: false },
+        { ...task, id: "short", code: "SHORT-1", stallSeconds: 180, stallCounting: true },
+        { ...task, id: "long", code: "LONG-1", stallSeconds: 7200, stallCounting: true }
+      ]
+    });
+    const order = () => screen.getAllByRole("button", { name: /Open details/i }).map(el => el.textContent);
+    expect(order()).toEqual(["LONG-1", "SHORT-1", "ZERO-1"]);
+    await userEvent.setup().selectOptions(screen.getByRole("combobox", { name: "Task sort order" }), "stalledDuration");
+    expect(callbacks.onSortChange).toHaveBeenCalledWith("stalledDuration");
+  });
+
 });

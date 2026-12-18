@@ -104,6 +104,8 @@ type Task struct {
 	TorrentName             string
 	Progress                float64
 	QBittorrentState        string
+	StallSeconds            int64
+	StallCounting           bool
 	ContentPath             string
 	SourcingCompletedAt     *time.Time
 	DownloadCompletedAt     *time.Time
@@ -216,6 +218,7 @@ type Service struct {
 	monitorMu          sync.Mutex
 	monitorCursor      string
 	taskLocks          batch.KeyedLocker
+	stall              *stallTracker
 }
 
 type Option func(*Service)
@@ -308,12 +311,18 @@ func NewService(tr tracker.Tracker, qbt TorrentClient, store TaskStore, options 
 		now:           time.Now,
 		newID:         newTaskID,
 		artifactCache: make(map[string]cachedArtifact),
+		stall:         newStallTracker(),
 	}
 	for _, option := range options {
 		option(s)
 	}
 	if s.tracker == nil && s.indexers == nil {
 		return nil, errors.New("taskruntime: indexer is required")
+	}
+	if setter, ok := s.store.(interface {
+		SetStallProvider(func(string) (int64, bool, bool))
+	}); ok {
+		setter.SetStallProvider(s.stallSnapshotByID)
 	}
 	return s, nil
 }
@@ -435,7 +444,11 @@ func (s *Service) DeleteTaskWithOptions(ctx context.Context, id string, options 
 		cancel()
 	}
 	s.mediaMu.Unlock()
-	return s.store.Delete(ctx, id)
+	deleted, err := s.store.Delete(ctx, id)
+	if err == nil && s.stall != nil {
+		s.stall.Delete(id)
+	}
+	return deleted, err
 }
 
 func (s *Service) RetryTask(ctx context.Context, id string, scanner StashScanner) (*Task, error) {
@@ -1309,12 +1322,24 @@ func newTaskID() string {
 }
 
 type MemoryTaskStore struct {
-	mu    sync.RWMutex
-	tasks map[string]*Task
+	mu            sync.RWMutex
+	tasks         map[string]*Task
+	stallProvider func(string) (int64, bool, bool)
 }
 
 func NewMemoryTaskStore() *MemoryTaskStore {
 	return &MemoryTaskStore{tasks: make(map[string]*Task)}
+}
+
+func (s *MemoryTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stallProvider = provider
+}
+
+func (s *MemoryTaskStore) applyOverlay(task *Task) *Task {
+	applyStallOverlay(task, s.stallProvider, nil)
+	return task
 }
 
 func (s *MemoryTaskStore) Create(_ context.Context, task *Task) error {
@@ -1352,7 +1377,7 @@ func (s *MemoryTaskStore) Find(_ context.Context, id string) (*Task, error) {
 	if !exists {
 		return nil, fmt.Errorf("%w (%q)", ErrTaskNotFound, id)
 	}
-	return cloneTask(task), nil
+	return s.applyOverlay(cloneTask(task)), nil
 }
 
 func (s *MemoryTaskStore) FindByCode(_ context.Context, code string) (*Task, error) {
@@ -1365,7 +1390,7 @@ func (s *MemoryTaskStore) FindByCode(_ context.Context, code string) (*Task, err
 	}
 	for _, task := range s.tasks {
 		if strings.EqualFold(strings.TrimSpace(task.Code), code) {
-			return cloneTask(task), nil
+			return s.applyOverlay(cloneTask(task)), nil
 		}
 	}
 	return nil, nil
@@ -1382,19 +1407,19 @@ func (s *MemoryTaskStore) FindByTorrentIdentity(_ context.Context, infoHash stri
 	}
 	for _, task := range s.tasks {
 		if infoHash != "" && normalizeInfoHash(task.TorrentHash) == infoHash {
-			return cloneTask(task), nil
+			return s.applyOverlay(cloneTask(task)), nil
 		}
 		if infoHash != "" && normalizeInfoHash(task.TorrentIdentityHash) == infoHash {
-			return cloneTask(task), nil
+			return s.applyOverlay(cloneTask(task)), nil
 		}
 		if infoHash != "" && normalizeInfoHash(task.Candidate.InfoHash) == infoHash {
-			return cloneTask(task), nil
+			return s.applyOverlay(cloneTask(task)), nil
 		}
 		if magnetURI != "" {
 			if normalizeMagnetURI(task.TorrentIdentityMagnet) == magnetURI ||
 				normalizeMagnetURI(task.TorrentURL) == magnetURI ||
 				normalizeMagnetURI(task.Candidate.MagnetURI) == magnetURI {
-				return cloneTask(task), nil
+				return s.applyOverlay(cloneTask(task)), nil
 			}
 		}
 	}
@@ -1407,7 +1432,7 @@ func (s *MemoryTaskStore) List(_ context.Context) ([]*Task, error) {
 
 	tasks := make([]*Task, 0, len(s.tasks))
 	for _, task := range s.tasks {
-		tasks = append(tasks, cloneTask(task))
+		tasks = append(tasks, s.applyOverlay(cloneTask(task)))
 	}
 	sortTasks(tasks)
 	return tasks, nil

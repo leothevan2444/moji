@@ -8,35 +8,15 @@ import {
 import { taskProgressTime } from "../../utils/taskProgressTime";
 import { useTranslation } from "react-i18next";
 import { TaskPrimaryAction } from "./TaskPrimaryAction";
+import { getMinuteClockSnapshot, subscribeMinuteClock, TaskStallDuration } from "./TaskStallDuration";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faTrashCan } from "@fortawesome/free-solid-svg-icons";
 
 // Only the relative labels tick; stable cards need no task events to age correctly.
-let clockSnapshot = Date.now();
-let clockTimer: number | undefined;
-const clockListeners = new Set<() => void>();
-const getClockSnapshot = () => clockSnapshot;
-function subscribeClock(listener: () => void) {
-  clockListeners.add(listener);
-  if (clockTimer === undefined) {
-    clockSnapshot = Date.now();
-    clockTimer = window.setInterval(() => {
-      clockSnapshot = Date.now();
-      clockListeners.forEach(notify => notify());
-    }, 60_000);
-  }
-  return () => {
-    clockListeners.delete(listener);
-    if (clockListeners.size === 0) {
-      window.clearInterval(clockTimer);
-      clockTimer = undefined;
-    }
-  };
-}
 function TaskCardTime({ value, label }: { value: string; label: string }) {
   useAppTimezone();
   const { t } = useTranslation();
-  useSyncExternalStore(subscribeClock, getClockSnapshot, getClockSnapshot);
+  useSyncExternalStore(subscribeMinuteClock, getMinuteClockSnapshot, getMinuteClockSnapshot);
   return <time dateTime={value} title={t(label, { time: formatDateTime(value) })}>
     {t(label, { time: formatRelative(value) ?? formatDateTime(value) })}
   </time>;
@@ -98,7 +78,10 @@ export const TaskCard = memo(function TaskCard({ task, compact = false, pendingR
       {blocked ? <div className={`task-status-error ${failure.tone}`}>
         <strong>{failure.title}</strong><span className="task-card__error-summary">{failure.detail}</span>
       </div> : presentation.showDownloadProgress ? <div className="task-status-progress">
-        <div className="task-status-progress__copy"><strong>{presentation.progressLabel}</strong></div>
+        <div className="task-status-progress__copy">
+          <strong>{presentation.progressLabel}</strong>
+          {(task.stallSeconds ?? 0) >= 60 || task.stallCounting ? <TaskStallDuration className="task-status-progress__stall" stallSeconds={task.stallSeconds} stallCounting={task.stallCounting} version={task.version} /> : null}
+        </div>
         <div className="progress-shell" role="progressbar" aria-label={t("taskModel.states.downloading")}
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={presentation.progressPercent}>
           <div className={`progress-fill${presentation.animateDownloadProgress ? " is-animating" : ""}`} style={{ width: `${presentation.progressPercent}%` }} />

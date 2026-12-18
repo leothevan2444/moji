@@ -96,6 +96,8 @@ type Task {
   torrentName: String
   progress: Float!
   qbittorrentState: String
+  stallSeconds: Long!
+  stallCounting: Boolean!
   contentPath: String
   "Time when a selected torrent was successfully submitted to the downloader; null when not recorded."
   sourcingCompletedAt: String

@@ -74,6 +74,8 @@ func taskToModel(task *taskruntime.Task) *model.Task {
 		SelectionReport:       selectionReportModel(task),
 		Progress:              task.Progress,
 		QbittorrentState:      nilIfEmpty(task.QBittorrentState),
+		StallSeconds:          task.StallSeconds,
+		StallCounting:         task.StallCounting,
 		ContentPath:           nilIfEmpty(task.ContentPath),
 		LastProgressAt:        formatOptionalTime(task.LastProgressAt),
 		SourcingCompletedAt:   formatOptionalTime(task.SourcingCompletedAt),

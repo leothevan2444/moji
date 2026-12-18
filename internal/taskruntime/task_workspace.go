@@ -157,7 +157,7 @@ func normalizeTaskPage(in TaskPageInput) (TaskPageInput, error) {
 		return in, fmt.Errorf("taskruntime: invalid task status")
 	}
 	switch in.Sort {
-	case "TITLE", "RELEASE_DATE", "CREATED", "UPDATED", "PROGRESS", "OLDEST", "INGESTED":
+	case "TITLE", "RELEASE_DATE", "CREATED", "UPDATED", "PROGRESS", "OLDEST", "INGESTED", "STALLED_DURATION":
 	default:
 		return in, fmt.Errorf("taskruntime: invalid task sort")
 	}
@@ -264,7 +264,7 @@ func (s *RelationalTaskStore) TaskPage(ctx context.Context, input TaskPageInput)
 	}
 	// Observation-driven search/sorts use only lightweight headers and the current
 	// in-memory observation overlay, never stale persisted progress or full tasks.
-	dynamic := in.Search != "" || in.Sort == "UPDATED" || in.Sort == "PROGRESS" || in.Sort == "TITLE"
+	dynamic := in.Search != "" || in.Sort == "UPDATED" || in.Sort == "PROGRESS" || in.Sort == "TITLE" || in.Sort == "STALLED_DURATION"
 	var rows []sqliteTaskRow
 	if dynamic {
 		queryWhere := where
@@ -367,6 +367,16 @@ func paginateTaskHeaders(tasks []*Task, in TaskPageInput, stats TaskStats) TaskP
 			if a.Progress < b.Progress {
 				comparison = -1
 			} else if a.Progress > b.Progress {
+				comparison = 1
+			}
+		case "STALLED_DURATION":
+			leftActive, rightActive := a.StallSeconds > 0, b.StallSeconds > 0
+			if leftActive != rightActive {
+				return leftActive
+			}
+			if a.StallSeconds < b.StallSeconds {
+				comparison = -1
+			} else if a.StallSeconds > b.StallSeconds {
 				comparison = 1
 			}
 		case "UPDATED":

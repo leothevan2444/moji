@@ -2,7 +2,7 @@ import { PAGE_SIZE_OPTIONS } from "../constants/pagination";
 import type { TaskSortKey, TaskStatusFilter } from "../types";
 
 export type TaskStatusParam = "all" | "active" | "completed" | "failed" | "waiting";
-export type TaskSortParam = "title" | "created" | "release_date" | "progress";
+export type TaskSortParam = "title" | "created" | "release_date" | "progress" | "stalled_duration";
 
 const taskStatusFromParam: Record<TaskStatusParam, TaskStatusFilter> = {
   all: "all", active: "running", completed: "completed", failed: "failed", waiting: "waiting"
@@ -12,7 +12,7 @@ const taskStatusToParam = Object.fromEntries(
 ) as Record<TaskStatusFilter, TaskStatusParam>;
 
 const taskSortFromParam: Record<TaskSortParam, TaskSortKey> = {
-  title: "title", created: "createdAt", release_date: "releaseDate", progress: "progress"
+  title: "title", created: "createdAt", release_date: "releaseDate", progress: "progress", stalled_duration: "stalledDuration"
 };
 const taskSortToParam = Object.fromEntries(
   Object.entries(taskSortFromParam).map(([key, value]) => [value, key])

@@ -21,6 +21,8 @@ query TaskDetailDocument($id: ID!) {
     selectionReport { reportId canSelect groupName end partial evaluations { candidateId recommended unavailableReason selected tierName title size seeders status reasons excludedRules } }
     progress
     qbittorrentState
+    stallSeconds
+    stallCounting
     contentPath
     torrentHash
     savePath
@@ -75,6 +77,8 @@ mutation RetryTaskDocument($id: ID!) {
     code
     progress
     qbittorrentState
+    stallSeconds
+    stallCounting
     sourcingCompletedAt ingestCompletedAt
     updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
   }
@@ -122,6 +126,8 @@ mutation ResolveBlockedSourcingTaskDocument($id: ID!, $input: ResolveBlockedSour
     torrentUrl
     progress
     qbittorrentState
+    stallSeconds
+    stallCounting
     sourcingCompletedAt ingestCompletedAt
     updatedAt lastProgressAt sourcingLastCheckedAt sourcingNextCheckAt
   }
@@ -159,6 +165,8 @@ mutation RestartTaskSourcingDocument($id: ID!) {
     torrentName
     progress
     qbittorrentState
+    stallSeconds
+    stallCounting
     contentPath
     torrentHash
     savePath

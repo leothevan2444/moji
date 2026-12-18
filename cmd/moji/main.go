@@ -224,6 +224,11 @@ func main() {
 	if service, ok := runtime.taskRuntimeService.(interface{ WaitBackground() }); ok {
 		service.WaitBackground()
 	}
+	if service, ok := runtime.taskRuntimeService.(interface{ FlushStallTracking(context.Context) }); ok {
+		flushCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		service.FlushStallTracking(flushCtx)
+		cancel()
+	}
 
 }
 

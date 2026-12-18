@@ -81,7 +81,7 @@ export function TaskSummary({task,onCopy,action,onReportChange}:{task:DashboardT
       {linked && !refreshing && !result.error && missing > 0 ? <p className="task-detail-summary__notice">{t(scenes.length ? "taskStash.missing" : "taskStash.notFound", {count:missing})}</p> : null}
       {!linked && task.stage === "COMPLETED" ? <p className="task-detail-summary__notice">{t("taskStash.empty")}</p> : null}
       <TaskTimeline key={task.id} steps={presentation.lifecycle} sourcingDetails={task.selectionReport ? <TaskSelectionReport task={task} report={task.selectionReport} onChange={onReportChange} /> : undefined} status={presentation} action={action} schedule={{last:task.sourcingLastCheckedAt,next:task.sourcingNextCheckAt}} animateIngest={task.stageStatus === "RUNNING"} transfer={{ action: task.transferAction, target: task.mojiTransferPath }} onCopy={onCopy}
-        downloadProgress={presentation.showDownloadProgress ? { percent: presentation.progressPercent, label: presentation.progressLabel, active: presentation.animateDownloadProgress } : undefined} />
+        downloadProgress={presentation.showDownloadProgress ? { percent: presentation.progressPercent, label: presentation.progressLabel, active: presentation.animateDownloadProgress, stallSeconds: task.stallSeconds, stallCounting: task.stallCounting, version: task.version } : undefined} />
       <details key={`metadata:${task.id}`} className="task-detail-extra">
         <summary>{t("taskDetail.moreInformation")}</summary>
         <dl className="settings-grid task-detail-metadata">

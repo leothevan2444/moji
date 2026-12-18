@@ -11,6 +11,8 @@ import (
 // ObserveTorrentStates consumes the monitor's authoritative listing. It updates
 // download progress and problems without repeating file selection or ingest work.
 func (s *Service) ObserveTorrentStates(ctx context.Context, torrents []qbittorrent.Torrent) error {
+	now := s.now()
+	obsNow := now.UTC()
 	byHash := make(map[string]qbittorrent.Torrent, len(torrents))
 	for _, torrent := range torrents {
 		byHash[strings.ToLower(torrent.Hash)] = torrent
@@ -20,15 +22,16 @@ func (s *Service) ObserveTorrentStates(ctx context.Context, torrents []qbittorre
 			return nil
 		}
 		if snapshot.Stage != "" {
-			next := applyTorrentObservation(snapshot, byHash, s.now().UTC())
+			next := applyTorrentObservation(snapshot, byHash, obsNow)
 			if sameTaskProgress(snapshot, next) && snapshot.ContentPath == next.ContentPath {
+				s.observeTaskStall(snapshot, byHash, now)
 				return nil
 			}
 		}
-		return s.observeTorrentState(ctx, snapshot.ID, byHash)
+		return s.observeTorrentState(ctx, snapshot.ID, byHash, now)
 	})
 }
-func (s *Service) observeTorrentState(ctx context.Context, id string, byHash map[string]qbittorrent.Torrent) error {
+func (s *Service) observeTorrentState(ctx context.Context, id string, byHash map[string]qbittorrent.Torrent, now time.Time) error {
 	unlock := s.lockTask(id)
 	defer unlock()
 	task, err := s.store.Find(ctx, id)
@@ -40,11 +43,15 @@ func (s *Service) observeTorrentState(ctx context.Context, id string, byHash map
 	if hash == "" || task.Stage == TaskStageSourcing || task.RestartStateJSON != "" {
 		return nil
 	}
-	next := applyTorrentObservation(task, byHash, s.now().UTC())
+	obsNow := now.UTC()
+	next := applyTorrentObservation(task, byHash, obsNow)
 	if sameTaskProgress(task, next) && task.ContentPath == next.ContentPath {
+		s.observeTaskStall(task, byHash, now)
 		return nil
 	}
-	next.UpdatedAt = s.now().UTC()
+	s.observeTaskStall(next, byHash, now)
+	s.applyStallToTask(next, now)
+	next.UpdatedAt = obsNow
 	return s.store.Update(ctx, next)
 }
 

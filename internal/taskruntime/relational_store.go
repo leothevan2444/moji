@@ -19,14 +19,35 @@ import (
 var ErrTaskRevisionConflict = errors.New("taskruntime: task changed since it was read")
 
 type RelationalTaskStore struct {
-	mu           sync.Mutex
-	core         *storage.Database
-	runtime      *storage.Database
-	observations *storage.ObservationStore
+	mu            sync.Mutex
+	core          *storage.Database
+	runtime       *storage.Database
+	observations  *storage.ObservationStore
+	stallProvider func(string) (int64, bool, bool)
 }
 
 func NewRelationalTaskStore(core, runtime *storage.Database, observations *storage.ObservationStore) *RelationalTaskStore {
 	return &RelationalTaskStore{core: core, runtime: runtime, observations: observations}
+}
+
+func (s *RelationalTaskStore) SetStallProvider(provider func(string) (int64, bool, bool)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stallProvider = provider
+}
+
+func (s *RelationalTaskStore) LoadStallObservation(taskID string) (storage.TaskObservation, bool) {
+	if s.observations == nil {
+		return storage.TaskObservation{}, false
+	}
+	return s.observations.Get(taskID)
+}
+
+func (s *RelationalTaskStore) SaveStallObservation(record stallPersistRecord) {
+	if s.observations == nil {
+		return
+	}
+	s.observations.UpdateStall(record.TaskID, record.ProgressBytes, record.AccumulatedSeconds, record.SegmentStartedAt, record.LastObservedAt, record.ObservedAt)
 }
 
 func (s *RelationalTaskStore) read(ctx context.Context, db sqlx.ExtContext, where string, args ...any) (*Task, error) {
@@ -54,6 +75,7 @@ func (s *RelationalTaskStore) overlay(task *Task) *Task {
 			task.UpdatedAt = at
 		}
 	}
+	applyStallOverlay(task, s.stallProvider, s.observations)
 	return task
 }
 func timePointer(value string) (*time.Time, error) {
@@ -123,6 +145,8 @@ func sameDurableTask(a, b *Task) bool {
 		t.Progress = 0
 		t.TorrentName = ""
 		t.QBittorrentState = ""
+		t.StallSeconds = 0
+		t.StallCounting = false
 		t.LastProgressAt = nil
 		t.UpdatedAt = time.Time{}
 	}
@@ -133,6 +157,14 @@ func (s *RelationalTaskStore) remember(task *Task) {
 	if task.LastProgressAt != nil {
 		v := formatDurableTime(*task.LastProgressAt)
 		value.LastProgressAt = &v
+	}
+	if task.Stage == TaskStageDownloading && task.Progress < 1 {
+		if existing, ok := s.observations.Get(task.ID); ok {
+			value.DownloadProgressBytes = existing.DownloadProgressBytes
+			value.StallAccumulatedSeconds = existing.StallAccumulatedSeconds
+			value.StallSegmentStartedAt = existing.StallSegmentStartedAt
+			value.StallLastObservedAt = existing.StallLastObservedAt
+		}
 	}
 	s.observations.Put(value)
 }

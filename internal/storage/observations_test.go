@@ -109,3 +109,46 @@ func TestObservationConcurrentFlushDoesNotLoseNewerValues(t *testing.T) {
 		t.Fatal("canceled flush discarded observation")
 	}
 }
+
+func TestObservationStallFieldsAndUpdateStall(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	m, err := OpenManager(ctx, DefaultManagerOptions(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := "2026-10-27T01:00:00.000000000Z"
+	last := "2026-10-27T01:15:00.000000000Z"
+	m.Observations.Put(TaskObservation{
+		TaskID:           "t1",
+		TorrentName:      "Sample",
+		Progress:         0.25,
+		QBittorrentState: "stalledDL",
+		ObservedAt:       "2026-10-27T01:00:00.000000000Z",
+	})
+	m.Observations.UpdateStall("t1", 1024*1024, 300, &started, &last, "2026-10-27T01:15:00.000000000Z")
+	if err := m.Observations.FlushAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := OpenManager(ctx, DefaultManagerOptions(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Close()
+	got, ok := reopened.Observations.Get("t1")
+	if !ok {
+		t.Fatal("missing observation after reopen")
+	}
+	if got.TorrentName != "Sample" || got.Progress != 0.25 || got.QBittorrentState != "stalledDL" {
+		t.Fatalf("base observation fields clobbered: %+v", got)
+	}
+	if got.DownloadProgressBytes != 1024*1024 || got.StallAccumulatedSeconds != 300 {
+		t.Fatalf("unexpected stall counters: %+v", got)
+	}
+	if got.StallSegmentStartedAt == nil || *got.StallSegmentStartedAt != started || got.StallLastObservedAt == nil || *got.StallLastObservedAt != last {
+		t.Fatalf("unexpected stall timestamps: %+v", got)
+	}
+}

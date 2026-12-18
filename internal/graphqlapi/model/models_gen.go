@@ -1754,6 +1754,8 @@ type Task struct {
 	TorrentName       *string                  `json:"torrentName,omitempty"`
 	Progress          float64                  `json:"progress"`
 	QbittorrentState  *string                  `json:"qbittorrentState,omitempty"`
+	StallSeconds      int64                    `json:"stallSeconds"`
+	StallCounting     bool                     `json:"stallCounting"`
 	ContentPath       *string                  `json:"contentPath,omitempty"`
 	// Time when a selected torrent was successfully submitted to the downloader; null when not recorded.
 	SourcingCompletedAt *string `json:"sourcingCompletedAt,omitempty"`
@@ -1967,6 +1969,8 @@ type TaskSummary struct {
 	ReleaseDate           *string         `json:"releaseDate,omitempty"`
 	Progress              float64         `json:"progress"`
 	QbittorrentState      *string         `json:"qbittorrentState,omitempty"`
+	StallSeconds          int64           `json:"stallSeconds"`
+	StallCounting         bool            `json:"stallCounting"`
 	StashSceneID          *string         `json:"stashSceneId,omitempty"`
 	StashIngestPhase      *string         `json:"stashIngestPhase,omitempty"`
 	SourcingNextCheckAt   *string         `json:"sourcingNextCheckAt,omitempty"`
@@ -4750,10 +4754,11 @@ func (e TaskEventType) MarshalJSON() ([]byte, error) {
 type TaskListSort string
 
 const (
-	TaskListSortTitle       TaskListSort = "TITLE"
-	TaskListSortCreated     TaskListSort = "CREATED"
-	TaskListSortReleaseDate TaskListSort = "RELEASE_DATE"
-	TaskListSortProgress    TaskListSort = "PROGRESS"
+	TaskListSortTitle           TaskListSort = "TITLE"
+	TaskListSortCreated         TaskListSort = "CREATED"
+	TaskListSortReleaseDate     TaskListSort = "RELEASE_DATE"
+	TaskListSortProgress        TaskListSort = "PROGRESS"
+	TaskListSortStalledDuration TaskListSort = "STALLED_DURATION"
 )
 
 var AllTaskListSort = []TaskListSort{
@@ -4761,11 +4766,12 @@ var AllTaskListSort = []TaskListSort{
 	TaskListSortCreated,
 	TaskListSortReleaseDate,
 	TaskListSortProgress,
+	TaskListSortStalledDuration,
 }
 
 func (e TaskListSort) IsValid() bool {
 	switch e {
-	case TaskListSortTitle, TaskListSortCreated, TaskListSortReleaseDate, TaskListSortProgress:
+	case TaskListSortTitle, TaskListSortCreated, TaskListSortReleaseDate, TaskListSortProgress, TaskListSortStalledDuration:
 		return true
 	}
 	return false

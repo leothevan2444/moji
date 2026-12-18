@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { formatDateTime, transferActionLabel, type TaskLifecycleStep, type TaskPresentation } from "../../utils";
 
 import { TaskValue } from "./TaskValue";
+import { TaskStallDuration } from "./TaskStallDuration";
 
 interface StageInformation {
   status?: Pick<TaskPresentation, "label" | "tone" | "summary" | "detail">;
@@ -56,7 +57,7 @@ interface TaskTimelineProps extends StageInformation {
   action?: ReactNode;
   sourcingDetails?: ReactNode;
   schedule?: {last?:string|null;next?:string|null};
-  downloadProgress?: { percent: number; label: string; active?: boolean };
+  downloadProgress?: { percent: number; label: string; active?: boolean; stallSeconds?: number | null; stallCounting?: boolean | null; version?: string | null };
 }
 
 export function TaskTimeline({ steps, downloadProgress, transfer, onCopy, status, schedule, action, sourcingDetails, animateIngest }: TaskTimelineProps) {
@@ -90,7 +91,10 @@ export function TaskTimeline({ steps, downloadProgress, transfer, onCopy, status
           {step.state === "error" && status ? <p className="task-timeline__failure"><strong>{status.summary}</strong></p> : null}
           {step.key !== "downloading" || !downloadProgress || step.state === "error" ? <p>{step.key === "sourcing" && status && step.state !== "error" ? status.detail : step.detail}</p> : null}
           {step.key === "downloading" && downloadProgress ? <div className="task-detail-progress">
-            <span>{downloadProgress.label}</span>
+            <div className="task-detail-progress__head">
+              <span>{downloadProgress.label}</span>
+              {(downloadProgress.stallSeconds ?? 0) >= 60 || downloadProgress.stallCounting ? <TaskStallDuration className="task-detail-progress__stall" stallSeconds={downloadProgress.stallSeconds} stallCounting={downloadProgress.stallCounting} version={downloadProgress.version} /> : null}
+            </div>
             <div className="progress-shell progress-shell--detail" role="progressbar" aria-label={t("taskModel.states.downloading")}
               aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadProgress.percent}>
               <div className={`progress-fill${downloadProgress.active ? " is-animating" : ""}`} style={{ width: `${downloadProgress.percent}%` }} />

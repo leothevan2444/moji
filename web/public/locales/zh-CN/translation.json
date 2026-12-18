@@ -1625,6 +1625,12 @@
     "errorMessage": "原始错误",
     "scanError": "Stash 原始错误",
     "downloadProgress": "下载进度 {{progress}}%",
+    "stalledFor": "已停滞 {{duration}}",
+    "stallDurationMinutes": "{{minutes}} 分钟",
+    "stallDurationHours": "{{hours}} 小时",
+    "stallDurationHoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
+    "stallDurationDays": "{{days}} 天",
+    "stallDurationDaysHours": "{{days}} 天 {{hours}} 小时",
     "downloadFinished": "下载已完成",
     "downloadCompletedAt": "下载完成时间",
     "actions": {
@@ -2058,7 +2064,8 @@
       "title": "标题",
       "createdAt": "创建时间",
       "releaseDate": "影片发布时间",
-      "progress": "进度"
+      "progress": "进度",
+      "stalledDuration": "停滞时长"
     },
     "actions": {
       "sync": "同步进度",

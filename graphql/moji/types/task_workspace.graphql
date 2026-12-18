@@ -1,6 +1,6 @@
 enum TaskListStatus { ALL ATTENTION ACTIVE WAITING COMPLETED }
 enum SortDirection { ASC DESC }
-enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS }
+enum TaskListSort { TITLE CREATED RELEASE_DATE PROGRESS STALLED_DURATION }
 input TaskPageInput {
   ids: [ID!]
   search: String
@@ -28,6 +28,8 @@ type TaskSummary {
   releaseDate: String
   progress: Float!
   qbittorrentState: String
+  stallSeconds: Long!
+  stallCounting: Boolean!
   stashSceneId: ID
   stashIngestPhase: String
   sourcingNextCheckAt: String

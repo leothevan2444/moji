@@ -1629,6 +1629,12 @@
     "errorMessage": "Raw error",
     "scanError": "Raw Stash error",
     "downloadProgress": "Download progress {{progress}}%",
+    "stalledFor": "Stalled {{duration}}",
+    "stallDurationMinutes": "{{minutes}}m",
+    "stallDurationHours": "{{hours}}h",
+    "stallDurationHoursMinutes": "{{hours}}h {{minutes}}m",
+    "stallDurationDays": "{{days}}d",
+    "stallDurationDaysHours": "{{days}}d {{hours}}h",
     "downloadFinished": "Download complete",
     "downloadCompletedAt": "Download completed",
     "actions": {
@@ -2063,7 +2069,8 @@
       "title": "Title",
       "createdAt": "Creation time",
       "releaseDate": "Film release date",
-      "progress": "Progress"
+      "progress": "Progress",
+      "stalledDuration": "Stall duration"
     },
     "actions": {
       "sync": "Sync progress",
