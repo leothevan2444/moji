@@ -8,7 +8,7 @@ import { TaskSummary } from "./TaskSummary";
 import { taskDiagnostics } from "../../utils/taskDiagnostics";
 import { TaskPrimaryAction } from "./TaskPrimaryAction";
 import {
-  canRestartTaskSourcing, taskPrimaryAction, taskSummary, type DashboardTask
+  canReplaceTaskSource, canRestartTaskSourcing, canUploadTaskMedia, taskPrimaryAction, taskSummary, type DashboardTask
 } from "../../utils";
 
 interface TaskDetailProps {
@@ -17,6 +17,7 @@ interface TaskDetailProps {
   pendingDelete: boolean;
   onCopy: (value: string, successMessage: string) => void | Promise<void>;
   onResolveTask: (taskId: string) => void;
+  onUploadMedia?: (taskId: string) => void;
   onRetryTask: (taskId: string) => void;
   onDeleteTask: (taskId: string) => void;
   onRestartTask?: (taskId: string) => void;
@@ -26,7 +27,7 @@ interface TaskDetailProps {
 }
 
 export function TaskDetail({ task, pendingRetry, pendingDelete,
-  onCopy, onResolveTask, onRetryTask, onDeleteTask, onRestartTask, pendingRestart, onBusyChange, onReportChange
+  onCopy, onResolveTask, onUploadMedia, onRetryTask, onDeleteTask, onRestartTask, pendingRestart, onBusyChange, onReportChange
 }: TaskDetailProps) {
   const { t } = useTranslation();
   const filesRef = useRef<HTMLDivElement>(null);
@@ -46,6 +47,16 @@ export function TaskDetail({ task, pendingRetry, pendingDelete,
     <article className="drawer-card task-detail-operations">
       <div className="drawer-card__head"><h3>{t("taskDetail.actions")}</h3></div>
       <div className="task-detail-actions" role="group" aria-label={t("taskDetail.actions")}>
+        {canReplaceTaskSource(task) && taskPrimaryAction(task) !== "resolve" ? <button type="button" className="ghost-button"
+          disabled={pendingRestart || pendingDelete || pendingRetry}
+          onClick={() => onResolveTask(task.id)}>
+          {t(task.stage === "DOWNLOADING" ? "taskExperience.actions.replaceSource" : "taskExperience.actions.resolve")}
+        </button> : null}
+        {onUploadMedia && canUploadTaskMedia(task) ? <button type="button" className="ghost-button"
+          disabled={pendingRestart || pendingDelete || pendingRetry}
+          onClick={() => onUploadMedia(task.id)}>
+          {t("taskExperience.actions.uploadMedia")}
+        </button> : null}
         {onRestartTask && canRestartTaskSourcing(task) ? <button type="button" className="ghost-button"
           disabled={pendingRestart || pendingDelete || pendingRetry} aria-busy={Boolean(pendingRestart)}
           onClick={() => onRestartTask(task.id)}>{t(pendingRestart ? "taskRestart.pending" : "taskRestart.action")}</button> : null}

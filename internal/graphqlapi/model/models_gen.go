@@ -1192,15 +1192,17 @@ type ReleaseWorkSummary struct {
 
 type ResolveBlockedSourcingTaskInput struct {
 	// Provide exactly one URL or uploaded torrent file.
-	TorrentURL  *string         `json:"torrentUrl,omitempty"`
-	TorrentFile *graphql.Upload `json:"torrentFile,omitempty"`
-	Title       *string         `json:"title,omitempty"`
-	Tracker     *string         `json:"tracker,omitempty"`
-	InfoHash    *string         `json:"infoHash,omitempty"`
-	Size        *int64          `json:"size,omitempty"`
-	Seeders     *int            `json:"seeders,omitempty"`
-	Peers       *int            `json:"peers,omitempty"`
-	Paused      *bool           `json:"paused,omitempty"`
+	TorrentURL          *string         `json:"torrentUrl,omitempty"`
+	TorrentFile         *graphql.Upload `json:"torrentFile,omitempty"`
+	Title               *string         `json:"title,omitempty"`
+	Tracker             *string         `json:"tracker,omitempty"`
+	InfoHash            *string         `json:"infoHash,omitempty"`
+	Size                *int64          `json:"size,omitempty"`
+	Seeders             *int            `json:"seeders,omitempty"`
+	Peers               *int            `json:"peers,omitempty"`
+	Paused              *bool           `json:"paused,omitempty"`
+	ConfirmCodeMismatch *bool           `json:"confirmCodeMismatch,omitempty"`
+	ExpectedRevision    *int64          `json:"expectedRevision,omitempty"`
 }
 
 type ResolveTaskSourcingCandidateInput struct {

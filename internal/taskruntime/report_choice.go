@@ -203,13 +203,13 @@ func (s *Service) resumeReportChoices(ctx context.Context) {
 		if err != nil {
 			return err
 		}
-		if task == nil || replacementHash(task) == "" {
+		if task == nil || !hasPendingRestartTarget(task) {
 			return nil
 		}
 		work, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		if _, err = s.restartTaskSourcingLocked(work, task, nil); err != nil {
-			logging.Warnf("taskruntime: report replacement pending task=%s", header.ID)
+			logging.Warnf("taskruntime: report replacement pending task=%s: %v", header.ID, err)
 		}
 		return nil
 	})
@@ -218,12 +218,31 @@ func (s *Service) resumeReportChoices(ctx context.Context) {
 	}
 }
 
+func hasPendingRestartTarget(t *Task) bool {
+	if t == nil || t.RestartStateJSON == "" {
+		return false
+	}
+	var state restartState
+	if json.Unmarshal([]byte(t.RestartStateJSON), &state) != nil {
+		return false
+	}
+	return (state.Replacement != nil && state.Replacement.Candidate.InfoHash != "") ||
+		state.ManualReplacement != nil ||
+		state.UploadedMedia != nil
+}
+
 func replacementHash(t *Task) string {
 	var state struct {
-		Replacement *struct{ Candidate struct{ InfoHash string } }
+		Replacement       *struct{ Candidate struct{ InfoHash string } }
+		ManualReplacement *struct{ Candidate struct{ InfoHash string } }
 	}
-	if t.RestartStateJSON != "" && json.Unmarshal([]byte(t.RestartStateJSON), &state) == nil && state.Replacement != nil {
-		return state.Replacement.Candidate.InfoHash
+	if t.RestartStateJSON != "" && json.Unmarshal([]byte(t.RestartStateJSON), &state) == nil {
+		if state.Replacement != nil && state.Replacement.Candidate.InfoHash != "" {
+			return state.Replacement.Candidate.InfoHash
+		}
+		if state.ManualReplacement != nil {
+			return state.ManualReplacement.Candidate.InfoHash
+		}
 	}
 	return ""
 }

@@ -45,6 +45,10 @@ func (s *Service) queueManualResource(ctx context.Context, req AddTorrentRequest
 }
 
 func (s *Service) prepareConfirmedResource(ctx context.Context, t *Task, rawURL string, metadata *downloadedTorrentMetadata) (preparedTorrent, error) {
+	return s.prepareConfirmedResourceWithOptions(ctx, t, rawURL, metadata, false)
+}
+
+func (s *Service) prepareConfirmedResourceWithOptions(ctx context.Context, t *Task, rawURL string, metadata *downloadedTorrentMetadata, confirmCodeMismatch bool) (preparedTorrent, error) {
 	if !t.ResourceConfirmed {
 		return preparedTorrent{}, film.ErrResourceConfirmation
 	}
@@ -55,7 +59,7 @@ func (s *Service) prepareConfirmedResource(ctx context.Context, t *Task, rawURL 
 		}
 		metadata = &parsed
 	}
-	if metadata == nil && strings.HasPrefix(rawURL, "magnet:") {
+	if metadata == nil && strings.HasPrefix(strings.ToLower(strings.TrimSpace(rawURL)), "magnet:") {
 		_, magnetErr := torrentmeta.ParseMagnet(rawURL)
 		if normalizeMagnetURI(rawURL) == "" || magnetErr != nil {
 			return preparedTorrent{}, ErrInvalidTorrentInput
@@ -64,14 +68,20 @@ func (s *Service) prepareConfirmedResource(ctx context.Context, t *Task, rawURL 
 		if title == rawURL {
 			title = ""
 		}
-		matched, err := validateCodeEvidence(t.Code, title, magnetDisplayName(rawURL))
-		if err != nil {
-			return preparedTorrent{}, err
+		if !confirmCodeMismatch {
+			matched, err := validateCodeEvidence(t.Code, title, magnetDisplayName(rawURL))
+			if err != nil {
+				return preparedTorrent{}, err
+			}
+			if !matched {
+				return preparedTorrent{}, candidateError(TaskStageErrorCandidateUnverified, "selected magnet does not establish the target film code")
+			}
 		}
-		if !matched {
-			return preparedTorrent{}, candidateError(TaskStageErrorCandidateUnverified, "selected magnet does not establish the target film code")
+		c := t.Candidate
+		if strings.TrimSpace(c.Title) == "" || c.Title == rawURL {
+			c.Title = firstNonEmpty([]string{magnetDisplayName(rawURL), t.Code})
 		}
-		return preparedTorrent{candidate: t.Candidate, options: qbittorrent.AddTorrentOptions{URLs: []string{rawURL}}}, nil
+		return preparedTorrent{candidate: c, options: qbittorrent.AddTorrentOptions{URLs: []string{rawURL}}}, nil
 	}
 	if metadata == nil {
 		v, err := s.fetchTorrentMetadata(ctx, rawURL)

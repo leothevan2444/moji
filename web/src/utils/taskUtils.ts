@@ -106,6 +106,55 @@ export function isMagnetLink(value?: string | null) {
   return Boolean(value && /^magnet:\?/i.test(value.trim()));
 }
 
+const ASCII_ALNUM = /^[A-Z0-9]$/;
+const MAGNET_CODE_PATTERN = /\b([A-Z]{2,10}-\d{2,6})\b/g;
+
+export function matchFilmCode(code?: string | null, text?: string | null) {
+  const normalizedCode = (code ?? "").trim().toUpperCase();
+  if (!normalizedCode || !text) return false;
+  const upper = text.toUpperCase();
+  let start = 0;
+  while (start <= upper.length - normalizedCode.length) {
+    const idx = upper.indexOf(normalizedCode, start);
+    if (idx < 0) return false;
+    const end = idx + normalizedCode.length;
+    const leftOk = idx === 0 || !ASCII_ALNUM.test(upper[idx - 1]);
+    const rightOk = end === upper.length || !ASCII_ALNUM.test(upper[end]);
+    if (leftOk && rightOk) return true;
+    start = idx + 1;
+  }
+  return false;
+}
+
+export type ManualMagnetCodeStatus = "not_magnet" | "match" | "missing_dn" | "missing_code" | "different_code";
+
+export function inspectManualMagnetCode(magnetUrl: string, taskCode?: string | null): {
+  status: ManualMagnetCodeStatus;
+  dn: string;
+  detectedCode: string;
+} {
+  const trimmed = magnetUrl.trim();
+  if (!isMagnetLink(trimmed)) {
+    return { status: "not_magnet", dn: "", detectedCode: "" };
+  }
+  const queryStart = trimmed.indexOf("?");
+  const params = queryStart >= 0 ? new URLSearchParams(trimmed.slice(queryStart + 1)) : new URLSearchParams();
+  const dn = (params.get("dn") ?? "").trim();
+  if (!dn) {
+    return { status: "missing_dn", dn: "", detectedCode: "" };
+  }
+  if (matchFilmCode(taskCode, dn)) {
+    return { status: "match", dn, detectedCode: (taskCode ?? "").trim().toUpperCase() };
+  }
+  const upperTask = (taskCode ?? "").trim().toUpperCase();
+  const matches = dn.toUpperCase().match(MAGNET_CODE_PATTERN) ?? [];
+  const other = matches.find(candidate => candidate !== upperTask) ?? "";
+  if (other) {
+    return { status: "different_code", dn, detectedCode: other };
+  }
+  return { status: "missing_code", dn, detectedCode: "" };
+}
+
 export function taskQueryLabel(task: DashboardTask) {
   if (task.code?.trim()) return task.code.trim();
   if (isMagnetLink(task.torrentUrl)) {
@@ -152,6 +201,26 @@ export function canRestartTaskSourcing(task: DashboardTask) {
   return Boolean(task.code) && task.stage !== "COMPLETED" && task.stage !== "SOURCING"
     && (task.stage === "DOWNLOADING" || task.stageStatus === "BLOCKED"
       || (task.stage === "PENDING_INGEST" && task.stageStatus === "PENDING"));
+}
+
+export function canReplaceTaskSource(task: Pick<DashboardTask, "stage" | "stageStatus" | "stageErrorCode" | "progress" | "downloadCompletedAt"> & { sourcingNextCheckAt?: string | null }) {
+  if (task.stageErrorCode === "TASK_RESTART_CLEANUP_PENDING") return false;
+  if (task.stage === "SOURCING") {
+    return task.stageStatus === "BLOCKED" || isWaitingForResource(task);
+  }
+  if (task.stage === "DOWNLOADING") {
+    return (task.progress ?? 0) < 1 && !task.downloadCompletedAt
+      && (task.stageStatus === "PENDING" || task.stageStatus === "RUNNING" || task.stageStatus === "BLOCKED");
+  }
+  return false;
+}
+
+export function canUploadTaskMedia(task: Pick<DashboardTask, "code" | "stage" | "stageStatus" | "stageErrorCode">) {
+  if (!task.code || task.stageErrorCode === "TASK_RESTART_CLEANUP_PENDING") return false;
+  if (task.stage === "SOURCING" || task.stage === "DOWNLOADING" || task.stage === "PENDING_INGEST") {
+    return task.stageStatus !== "DONE";
+  }
+  return task.stage === "TRANSFERRING" && task.stageStatus === "BLOCKED";
 }
 
 export function needsTaskFileSelection(task: DashboardTask) {

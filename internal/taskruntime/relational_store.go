@@ -557,7 +557,8 @@ func guardReportHash(ctx context.Context, tx *sqlx.Tx, id, hash string) error {
 	var conflict bool
 	err := tx.GetContext(ctx, &conflict, `SELECT EXISTS(SELECT 1 FROM task_downloads WHERE task_id<>? AND torrent_identity_hash=?)
  OR EXISTS(SELECT 1 FROM task_checkpoints WHERE task_id<>? AND restart_state_json IS NOT NULL
- AND json_extract(restart_state_json,'$.Replacement.Candidate.InfoHash')=?)`, id, normalizeInfoHash(hash), id, normalizeInfoHash(hash))
+ AND (json_extract(restart_state_json,'$.Replacement.Candidate.InfoHash')=?
+   OR json_extract(restart_state_json,'$.ManualReplacement.Candidate.InfoHash')=?))`, id, normalizeInfoHash(hash), id, normalizeInfoHash(hash), normalizeInfoHash(hash))
 	if err != nil {
 		return err
 	}

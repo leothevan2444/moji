@@ -14356,6 +14356,8 @@ input ResolveBlockedSourcingTaskInput {
   seeders: Int
   peers: Int
   paused: Boolean
+  confirmCodeMismatch: Boolean
+  expectedRevision: Long
 }
 
 scalar Upload
@@ -88730,7 +88732,7 @@ func (ec *executionContext) unmarshalInputResolveBlockedSourcingTaskInput(ctx co
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"torrentUrl", "torrentFile", "title", "tracker", "infoHash", "size", "seeders", "peers", "paused"}
+	fieldsInOrder := [...]string{"torrentUrl", "torrentFile", "title", "tracker", "infoHash", "size", "seeders", "peers", "paused", "confirmCodeMismatch", "expectedRevision"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -88800,6 +88802,20 @@ func (ec *executionContext) unmarshalInputResolveBlockedSourcingTaskInput(ctx co
 				return it, err
 			}
 			it.Paused = data
+		case "confirmCodeMismatch":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("confirmCodeMismatch"))
+			data, err := ec.unmarshalOBoolean2ᚖbool(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ConfirmCodeMismatch = data
+		case "expectedRevision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("expectedRevision"))
+			data, err := ec.unmarshalOLong2ᚖint64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ExpectedRevision = data
 		}
 	}
 

@@ -9,12 +9,13 @@ import { ConfirmDeleteDrawer } from "../drawers/ConfirmDeleteDrawer";
 import { BlockedSourcingResolution } from "./BlockedSourcingResolution";
 import { TaskDetail } from "./TaskDetail";
 import { TaskFiles } from "./TaskFiles";
+import { TaskMediaUpload } from "./TaskMediaUpload";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { TaskDeletionSettingsDocument } from "../../graphql/generated/graphql";
 import { describeQueryError } from "../../services/queryError";
-import { taskSummary, isWaitingForResource } from "../../utils/taskUtils";
+import { taskSummary, canReplaceTaskSource, canUploadTaskMedia } from "../../utils/taskUtils";
 import type { TaskWindowMode } from "./taskLocation";
 import type { AppOutletContext } from "../../app/AppLayout";
 
@@ -41,6 +42,7 @@ export function TaskDetailWindow({ id, mode, onModeChange, onClose, pushToast, c
   const [policy, refreshPolicy] = useFreshQuery({ query: TaskDeletionSettingsDocument, requestPolicy: "cache-and-network" });
   const busy = retrying || editing || deletingTask || restartingTaskSourcing;
   const close = () => { if (!busy) onClose(); };
+  const closeChildWindow = () => { if (!busy) onModeChange("details"); };
   const reload = () => refresh({ requestPolicy: "network-only", silent: true });
   const notifyError = (failure: unknown) => pushToast("tone-danger", describeQueryError(failure));
   const retry = async () => {
@@ -84,25 +86,39 @@ export function TaskDetailWindow({ id, mode, onModeChange, onClose, pushToast, c
       navigation.current.onClose();
     } catch (failure) { if (mounted.current) notifyError(failure); }
   };
+  const baseTitle = task ? taskSummary(task) : t("taskRoute.details");
+  const resolveTitle = t(task?.stage === "DOWNLOADING" ? "taskRoute.replaceSourceTitle" : "taskRoute.resolutionTitle", { task: task ? taskSummary(task) : t("taskRoute.task") });
+  const uploadTitle = t("taskRoute.uploadTitle", { task: task ? taskSummary(task) : t("taskRoute.task") });
   return createPortal(<>
-    <Drawer key={mode} visibleDrawer={mode === "resolve" ? "task-resolution" : "task"} closing={false}
-      title={mode === "resolve" ? t("taskRoute.resolutionTitle", { task: task ? taskSummary(task) : t("taskRoute.task") }) : task ? taskSummary(task) : t("taskRoute.details")} onClose={close} closeDisabled={busy}>
+    <Drawer visibleDrawer="task" closing={false}
+      title={baseTitle} onClose={close} closeDisabled={busy}>
       {error ? <div className="empty-card" role="alert"><h3>{t("taskRoute.loadFailed")}</h3><p>{describeQueryError(error)}</p>
         <button type="button" onClick={() => refresh({ requestPolicy: "network-only" })}>{t("common.retry")}</button></div> : null}
       <LoadingContent loading={fetching} preserve>
         {!task ? fetching ? <LoadingIndicator label={t("taskRoute.loading")} /> : !error ? <p>{t("taskRoute.notFound")}</p> : null
-          : mode === "resolve" ? task.stage === "SOURCING" && (task.stageStatus === "BLOCKED" || isWaitingForResource(task))
-            ? <div className="drawer-stack"><BlockedSourcingResolution key={id} task={task} onNotify={pushToast} onBusyChange={setEditing}
-                onResolved={() => { setEditing(false); onModeChange("details"); reload(); }} /></div>
-            : <article className="drawer-card"><h3>{t("taskUi.cannotResolve")}</h3><p>{t("taskUi.cannotResolveDetail")}</p></article>
           : mode === "files" ? <TaskFiles key={id} task={task} onCopy={copyText} onBusyChange={setEditing}
               onResolved={() => { setEditing(false); onModeChange("details"); reload(); }} />
           : <div className="drawer-stack"><TaskDetail task={task} onReportChange={reload} pendingRetry={retrying} pendingDelete={deletingTask}
               pendingRestart={restartingTaskSourcing} onCopy={copyText} onBusyChange={setEditing}
-              onResolveTask={() => onModeChange("resolve")} onRetryTask={() => void retry()}
+              onResolveTask={() => onModeChange("resolve")} onUploadMedia={() => onModeChange("upload")} onRetryTask={() => void retry()}
               onDeleteTask={() => setConfirmation("delete")} onRestartTask={() => setConfirmation("restart")} /></div>}
       </LoadingContent>
     </Drawer>
+    {task && mode === "resolve" ? <Drawer visibleDrawer="task-resolution" closing={false} title={resolveTitle}
+      onClose={closeChildWindow} closeDisabled={busy}>
+      {canReplaceTaskSource(task)
+        ? <div className="drawer-stack"><BlockedSourcingResolution key={id} task={task} onNotify={pushToast} onBusyChange={setEditing}
+            onResolved={() => { setEditing(false); onModeChange("details"); reload(); }} /></div>
+        : <article className="drawer-card"><h3>{t("taskUi.cannotResolve")}</h3><p>{t("taskUi.cannotResolveDetail")}</p></article>}
+    </Drawer> : null}
+    {task && mode === "upload" ? <Drawer visibleDrawer="task" closing={false} title={uploadTitle}
+      onClose={closeChildWindow} closeDisabled={busy}>
+      {canUploadTaskMedia(task)
+        ? <div className="drawer-stack"><TaskMediaUpload key={id} task={task} onNotify={pushToast} onBusyChange={setEditing}
+            onCancel={closeChildWindow}
+            onUploaded={() => { setEditing(false); onModeChange("details"); reload(); }} /></div>
+        : <article className="drawer-card"><h3>{t("taskUpload.unavailableTitle")}</h3><p>{t("taskUpload.unavailableDetail")}</p></article>}
+    </Drawer> : null}
     {confirmation === "restart" && task ? <Drawer visibleDrawer="confirm" closing={false} title={t("taskRestart.title")}
       onClose={() => { if (!busy) setConfirmation(null); }} closeDisabled={busy}>
       <div className="confirm-delete">

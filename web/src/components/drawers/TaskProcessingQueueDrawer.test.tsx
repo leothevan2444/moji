@@ -89,12 +89,12 @@ describe("processing queue", () => {
 
   it("keeps magnet drafts when switching and resolves seeds inside the same panel", async () => {
     setup([task("seed", { stage: TaskStage.Sourcing }), task("two")]);
-    fireEvent.change(screen.getByRole("textbox", { name: "Magnet link" }), { target: { value: "magnet:?xt=urn:btih:test" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Magnet link" }), { target: { value: "magnet:?xt=urn:btih:test&dn=seed" } });
     await userEvent.setup().click(screen.getByRole("button", { name: /Next/ }));
     await userEvent.setup().click(screen.getByRole("button", { name: /Previous/ }));
-    expect((screen.getByRole("textbox", { name: "Magnet link" }) as HTMLInputElement).value).toBe("magnet:?xt=urn:btih:test");
+    expect((screen.getByRole("textbox", { name: "Magnet link" }) as HTMLInputElement).value).toBe("magnet:?xt=urn:btih:test&dn=seed");
     await userEvent.setup().click(screen.getByRole("button", { name: "Use magnet link" }));
-    expect(mocks.source).toHaveBeenCalledWith({ id: "seed", input: expect.objectContaining({ torrentUrl: "magnet:?xt=urn:btih:test" }) });
+    expect(mocks.source).toHaveBeenCalledWith({ id: "seed", input: expect.objectContaining({ torrentUrl: "magnet:?xt=urn:btih:test&dn=seed" }) });
     expect(screen.getByRole("heading", { name: "two" })).toBeTruthy();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });
@@ -123,7 +123,7 @@ describe("processing queue", () => {
       return { data: { resolveBlockedSourcingTask: review } };
     });
     setup([seed, task("two")]);
-    fireEvent.change(screen.getByRole("textbox", { name: "Magnet link" }), { target: { value: "magnet:?xt=urn:btih:test" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Magnet link" }), { target: { value: "magnet:?xt=urn:btih:test&dn=seed" } });
     await userEvent.setup().click(screen.getByRole("button", { name: "Use magnet link" }));
     expect(await screen.findByRole("checkbox", { name: "movie.mp4" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "seed" })).toBeTruthy();

@@ -271,52 +271,73 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 	if active {
 		return task, nil
 	}
-	if hash := taskHashForMonitoring(task); hash != "" {
-		if _, err := s.managedTorrent(ctx, hash, false, task.ID); err != nil {
-			if errors.Is(err, ErrManagementTagMissing) {
-				return task, nil
+	isUploaded := isUploadedMediaTask(task)
+	if !isUploaded {
+		if hash := taskHashForMonitoring(task); hash != "" {
+			if _, err := s.managedTorrent(ctx, hash, false, task.ID); err != nil {
+				if errors.Is(err, ErrManagementTagMissing) {
+					return task, nil
+				}
+				return task, err
 			}
-			return task, err
 		}
 	}
 	cfg := s.mediaConfig()
-	if cfg.Transfer.Action != stashsync.TransferActionCopy && cfg.Transfer.Action != stashsync.TransferActionMove {
+	if !isUploaded && cfg.Transfer.Action != stashsync.TransferActionCopy && cfg.Transfer.Action != stashsync.TransferActionMove {
 		return s.blockMediaPreparation(task, errors.New("clean delivery requires COPY or MOVE"))
 	}
 	if strings.TrimSpace(cfg.Downloads.MojiRoot) == "" || strings.TrimSpace(cfg.Library.MojiRoot) == "" || strings.TrimSpace(cfg.Library.StashRoot) == "" {
 		return s.blockMediaPreparation(task, errors.New("configure Moji download, Moji library, and Stash library roots"))
 	}
-	relative, err := relativePathWithin(cfg.Downloads.QBRoot, task.SavePath)
-	if err != nil {
-		return s.blockMediaPreparation(task, err)
-	}
-	p := task.FilePlan()
-	s.updateFilePolicy(&p)
-	task.setFilePlan(p)
-	if len(p.Files) == 0 || !p.Applied {
-		complete, err := s.syncFileSelection(ctx, task)
+	var sourceRoot string
+	var p mediafiles.Plan
+	action := string(cfg.Transfer.Action)
+	if isUploaded {
+		if !isUploadStagingPath(cfg.Downloads.MojiRoot, task.MojiSourcePath) {
+			return s.blockMediaPreparation(task, errors.New("uploaded media staging path is invalid or outside Moji download root"))
+		}
+		sourceRoot = filepath.Clean(task.MojiSourcePath)
+		action = "MOVE"
+		p = task.FilePlan()
+		p.KeepSubtitles = true
+		task.setFilePlan(p)
+	} else {
+		relative, err := relativePathWithin(cfg.Downloads.QBRoot, task.SavePath)
 		if err != nil {
-			if isTransientContextError(err) {
+			return s.blockMediaPreparation(task, err)
+		}
+		sourceRoot = filepath.Join(cfg.Downloads.MojiRoot, relative)
+		p = task.FilePlan()
+		s.updateFilePolicy(&p)
+		task.setFilePlan(p)
+		if len(p.Files) == 0 || !p.Applied {
+			complete, err := s.syncFileSelection(ctx, task)
+			if err != nil {
+				if isTransientContextError(err) {
+					return task, err
+				}
+				setTaskStage(task, TaskStageDownloading, TaskStageStatusBlocked)
+				code := TaskStageErrorFileSelection
+				if errors.Is(err, mediafiles.ErrReview) {
+					code = TaskStageErrorFileReview
+				}
+				blockTask(task, code, err.Error(), s.now().UTC())
+				_ = s.store.Update(ctx, task)
 				return task, err
 			}
-			setTaskStage(task, TaskStageDownloading, TaskStageStatusBlocked)
-			code := TaskStageErrorFileSelection
-			if errors.Is(err, mediafiles.ErrReview) {
-				code = TaskStageErrorFileReview
+			p = task.FilePlan()
+			if !complete {
+				setTaskStage(task, TaskStageDownloading, TaskStageStatusRunning)
+				task.DownloadCompletedAt = nil
+				clearTaskStageError(task)
+				return task, s.store.Update(ctx, task)
 			}
-			blockTask(task, code, err.Error(), s.now().UTC())
-			_ = s.store.Update(ctx, task)
-			return task, err
-		}
-		p = task.FilePlan()
-		if !complete {
-			setTaskStage(task, TaskStageDownloading, TaskStageStatusRunning)
-			task.DownloadCompletedAt = nil
-			clearTaskStageError(task)
-			return task, s.store.Update(ctx, task)
 		}
 	}
 	if err := p.Validate(); err != nil {
+		if isUploaded {
+			return s.blockMediaPreparation(task, err)
+		}
 		setTaskStage(task, TaskStageDownloading, TaskStageStatusBlocked)
 		blockTask(task, TaskStageErrorFileReview, err.Error(), s.now().UTC())
 		_ = s.store.Update(ctx, task)
@@ -351,7 +372,7 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 		return task, err
 	}
 	snapshot := cloneTask(task)
-	request := mediafiles.Request{TaskID: task.ID, Code: task.Code, SourceRoot: filepath.Join(cfg.Downloads.MojiRoot, relative), TargetRoot: cfg.Library.MojiRoot, Action: string(cfg.Transfer.Action), Plan: p}
+	request := mediafiles.Request{TaskID: task.ID, Code: task.Code, SourceRoot: sourceRoot, TargetRoot: cfg.Library.MojiRoot, Action: action, Plan: p}
 	go func() {
 		defer s.mediaWG.Done()
 		// Clear the in-flight marker before releasing the task lock, so an immediate
@@ -366,7 +387,7 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 		defer func() { <-s.mediaSlots }()
 		var result mediafiles.Result
 		var prepErr error
-		if request.Action == "MOVE" && snapshot.TorrentHash != "" {
+		if request.Action == "MOVE" && !isUploaded && snapshot.TorrentHash != "" {
 			client, err := s.torrentFiles()
 			if err != nil {
 				prepErr = err
@@ -398,7 +419,10 @@ func (s *Service) startMediaPreparation(ctx context.Context, task *Task) (*Task,
 			_, _ = s.blockMediaPreparation(latest, prepErr)
 			return
 		}
-		latest.TransferAction = string(cfg.Transfer.Action)
+		if isUploaded {
+			cleanupUploadedSessionDir(cfg.Downloads.MojiRoot, request.SourceRoot)
+		}
+		latest.TransferAction = action
 		latest.MojiSourcePath = request.SourceRoot
 		latest.MojiTransferPath = result.Directory
 		latest.StashScanPath = filepath.Join(cfg.Library.StashRoot, film.SafeName(latest.Code))

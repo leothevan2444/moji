@@ -47,7 +47,7 @@
 
 // Streaming site progress and pages must not move the source-resolution panel.
 @media (min-width: 721px) {
-  .drawer--task:has(.sourcing-resolution) { height: min(88dvh, 920px); }
+  .drawer--task:has(.sourcing-resolution__results) { height: min(88dvh, 920px); }
 }
 .prepared-torrent-download { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-inline-size: 100%; .inline-error { overflow-wrap: anywhere; } }
 

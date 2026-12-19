@@ -49,8 +49,8 @@ func TestWaitingTaskAcceptsManualMagnetOrUploadedTorrent(t *testing.T) {
 			if *qbt.options.SavePath != "/downloads" || *qbt.options.Category != "moji" || *qbt.options.Tags != "tracked,moji" {
 				t.Fatal("task download defaults lost")
 			}
-			if _, err := s.ResolveBlockedSourcingTask(ctx, task.ID, req); !errors.Is(err, ErrSourcingUnavailable) {
-				t.Fatalf("stale manual submit was not rejected: %v", err)
+			if _, err := s.ResolveBlockedSourcingTask(ctx, task.ID, req); !errors.Is(err, ErrDuplicateTorrentTask) {
+				t.Fatalf("duplicate manual submit was not rejected: %v", err)
 			}
 			if mode == "file" {
 				if len(qbt.options.URLs) != 0 || len(qbt.options.Torrents) != 1 || !bytes.Equal(qbt.options.Torrents[0].Data, body) || !bytes.Equal(stored.TorrentFileData, body) || qbt.options.Paused == nil || !*qbt.options.Paused {

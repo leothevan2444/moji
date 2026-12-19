@@ -31,9 +31,46 @@ describe("manual resources for waiting tasks", () => {
     const onResolved = vi.fn();
     render(<BlockedSourcingResolution task={task} onResolved={onResolved} />);
     expect(screen.getByTestId("indexer-search")).toBeTruthy();
-    await userEvent.setup().type(screen.getByRole("textbox", { name: "Magnet link" }), "magnet:?xt=urn:btih:657&dn=OFJE657");
+    await userEvent.setup().type(screen.getByRole("textbox", { name: "Magnet link" }), "magnet:?xt=urn:btih:657&dn=OFJE-657");
     await userEvent.setup().click(screen.getByRole("button", { name: "Use magnet link" }));
-    expect(mocks.resolve).toHaveBeenCalledWith({ id: task.id, input: expect.objectContaining({ torrentUrl: "magnet:?xt=urn:btih:657&dn=OFJE657" }) });
+    expect(mocks.resolve).toHaveBeenCalledWith({ id: task.id, input: expect.objectContaining({ torrentUrl: "magnet:?xt=urn:btih:657&dn=OFJE-657" }) });
+    expect(onResolved).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires explicit confirmation for dn-less or conflicting magnets and supports replacing downloading tasks", async () => {
+    const downloadingTask = {
+      id: "dl-1",
+      code: "OFJE-657",
+      stage: "DOWNLOADING",
+      stageStatus: "RUNNING",
+      torrentHash: "abc123",
+      revision: 7,
+      progress: 0.25
+    } as DashboardTask;
+    const onResolved = vi.fn(), onNotify = vi.fn();
+    render(<BlockedSourcingResolution task={downloadingTask} onResolved={onResolved} onNotify={onNotify} />);
+    expect(screen.queryByTestId("indexer-search")).toBeNull();
+    expect(screen.getByRole("note").textContent).toContain("removes the current qBittorrent download");
+
+    const user = userEvent.setup();
+    const input = screen.getByRole("textbox", { name: "Magnet link" });
+    await user.type(input, "magnet:?xt=urn:btih:657&dn=ABC-999");
+    expect(screen.getByText(/differs from OFJE-657/)).toBeTruthy();
+    const submitBtn = screen.getByRole("button", { name: "Use magnet link" }) as HTMLButtonElement;
+    expect(submitBtn.disabled).toBe(true);
+
+    await user.click(screen.getByRole("checkbox"));
+    expect(submitBtn.disabled).toBe(false);
+    await user.click(submitBtn);
+    expect(mocks.resolve).toHaveBeenCalledWith({
+      id: "dl-1",
+      input: {
+        torrentUrl: "magnet:?xt=urn:btih:657&dn=ABC-999",
+        confirmCodeMismatch: true,
+        expectedRevision: 7
+      }
+    });
+    expect(onNotify).toHaveBeenCalledWith("tone-success", expect.stringContaining("Download source replaced"));
     expect(onResolved).toHaveBeenCalledTimes(1);
   });
 

@@ -59,6 +59,8 @@ input ResolveBlockedSourcingTaskInput {
   seeders: Int
   peers: Int
   paused: Boolean
+  confirmCodeMismatch: Boolean
+  expectedRevision: Long
 }
 
 scalar Upload

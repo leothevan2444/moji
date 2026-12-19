@@ -150,6 +150,12 @@ func (r *mutationResolver) ResolveBlockedSourcingTask(ctx context.Context, id st
 	if input.Peers != nil {
 		req.Peers = *input.Peers
 	}
+	if input.ConfirmCodeMismatch != nil {
+		req.ConfirmCodeMismatch = *input.ConfirmCodeMismatch
+	}
+	if input.ExpectedRevision != nil {
+		req.ExpectedRevision = *input.ExpectedRevision
+	}
 	task, err := r.TaskRuntime.ResolveBlockedSourcingTask(ctx, id, req)
 	if task != nil {
 		return taskToModel(task), err

@@ -145,16 +145,17 @@ type Candidate struct {
 }
 
 type DownloadRequest struct {
-	Film       *film.Snapshot `json:"-"`
-	Source     TaskSource
-	Code       string
-	Trackers   []string
-	Categories []int
-	Limit      int
-	SavePath   string
-	Category   string
-	Tags       string
-	Paused     *bool
+	Film                *film.Snapshot `json:"-"`
+	Source              TaskSource
+	Code                string
+	Trackers            []string
+	Categories          []int
+	Limit               int
+	SavePath            string
+	Category            string
+	Tags                string
+	Paused              *bool
+	ConfirmCodeMismatch bool `json:"confirmCodeMismatch,omitempty"`
 }
 
 type AddTorrentRequest struct {
@@ -168,15 +169,17 @@ type AddTorrentRequest struct {
 }
 
 type ResolveBlockedSourcingRequest struct {
-	TorrentData []byte
-	URL         string
-	Title       string
-	Tracker     string
-	InfoHash    string
-	Size        int64
-	Seeders     int
-	Peers       int
-	Paused      *bool
+	TorrentData         []byte
+	URL                 string
+	Title               string
+	Tracker             string
+	InfoHash            string
+	Size                int64
+	Seeders             int
+	Peers               int
+	Paused              *bool
+	ConfirmCodeMismatch bool
+	ExpectedRevision    int64
 }
 
 var (
@@ -493,6 +496,23 @@ func (s *Service) RetryTask(ctx context.Context, id string, scanner StashScanner
 	}
 }
 
+func canManuallyReplaceSource(task *Task) bool {
+	if task == nil || task.RestartStateJSON != "" {
+		return false
+	}
+	switch task.Stage {
+	case TaskStageSourcing:
+		return task.StageStatus == TaskStageStatusBlocked || task.StageStatus == TaskStageStatusPending || waitingForResource(task)
+	case TaskStageDownloading:
+		if task.DownloadCompletedAt != nil || task.Progress >= 1 {
+			return false
+		}
+		return task.StageStatus == TaskStageStatusPending || task.StageStatus == TaskStageStatusRunning || task.StageStatus == TaskStageStatusBlocked
+	default:
+		return false
+	}
+}
+
 func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req ResolveBlockedSourcingRequest) (*Task, error) {
 	id = strings.TrimSpace(id)
 	if id == "" {
@@ -507,8 +527,22 @@ func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req
 	if task == nil {
 		return nil, fmt.Errorf("taskruntime: task %q not found", id)
 	}
-	if task.RestartStateJSON != "" || (task.Stage != TaskStageSourcing && !(task.SourcingMode == "USER_SELECTED" && task.Stage == TaskStageDownloading && task.TorrentHash == "")) || (task.StageStatus != TaskStageStatusBlocked && !waitingForResource(task)) {
+	s.mediaMu.Lock()
+	_, activeMedia := s.mediaJobs[id]
+	s.mediaMu.Unlock()
+	if activeMedia || !canManuallyReplaceSource(task) {
 		return nil, ErrSourcingUnavailable
+	}
+	if req.ExpectedRevision > 0 && task.Revision != req.ExpectedRevision {
+		return nil, ErrTaskRevisionConflict
+	}
+
+	preserveStageOnValidationFailure := task.Stage != TaskStageSourcing || task.StageStatus != TaskStageStatusBlocked || waitingForResource(task)
+	handleValidationError := func(validationErr error) (*Task, error) {
+		if preserveStageOnValidationFailure {
+			return task, validationErr
+		}
+		return task, s.blockSourcingValidation(ctx, task, validationErr)
 	}
 
 	torrentURL := strings.TrimSpace(req.URL)
@@ -520,7 +554,7 @@ func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req
 	if req.TorrentData != nil {
 		parsed, parseErr := parseTorrentMetadata(req.TorrentData)
 		if parseErr != nil {
-			return task, candidateError(TaskStageErrorTorrentMetadata, "invalid uploaded torrent metadata")
+			return handleValidationError(candidateError(TaskStageErrorTorrentMetadata, "invalid uploaded torrent metadata"))
 		}
 		metadata = &parsed
 		candidate = Candidate{Title: parsed.Name, InfoHash: parsed.InfoHash}
@@ -530,10 +564,7 @@ func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req
 		candidate, metadata, err = s.resolveManualTorrent(ctx, torrentURL)
 	}
 	if err != nil {
-		if waitingForResource(task) {
-			return task, candidateError(TaskStageErrorTorrentMetadata, "unable to read selected torrent metadata")
-		}
-		return task, s.blockSourcingValidation(ctx, task, candidateError(TaskStageErrorTorrentMetadata, "unable to read selected torrent metadata"))
+		return handleValidationError(candidateError(TaskStageErrorTorrentMetadata, "unable to read selected torrent metadata"))
 	}
 	if value := strings.TrimSpace(req.Title); value != "" {
 		candidate.Title = value
@@ -553,28 +584,63 @@ func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req
 	selected.ResourceConfirmed = true
 	selected.SourcingMode = "USER_SELECTED"
 	selected.Candidate = candidate
-	prepared, err := s.prepareConfirmedResource(ctx, selected, torrentURL, metadata)
+	confirmCodeMismatch := req.ConfirmCodeMismatch && req.TorrentData == nil && strings.HasPrefix(strings.ToLower(torrentURL), "magnet:")
+	prepared, err := s.prepareConfirmedResourceWithOptions(ctx, selected, torrentURL, metadata, confirmCodeMismatch)
 	if err != nil {
-		if waitingForResource(task) {
-			return task, err
-		}
-		return task, s.blockSourcingValidation(ctx, task, err)
+		return handleValidationError(err)
 	}
 	candidate = prepared.candidate
 	identity := torrentIdentityFromCandidate(candidate, torrentURL)
+	if oldHash := normalizeInfoHash(restartTorrentHash(task)); oldHash != "" && identity.InfoHash != "" && oldHash == identity.InfoHash {
+		return task, ErrDuplicateTorrentTask
+	}
 	if err := s.ensureTaskIdentityAvailable(ctx, task.ID, identity); err != nil {
 		return task, err
 	}
 
+	needsCleanup := (task.Stage == TaskStageDownloading && !pendingSelectedDownload(task)) ||
+		task.TorrentHash != "" ||
+		task.MojiTransferPath != "" ||
+		task.MojiSourcePath != "" ||
+		task.ContentPath != ""
+	if needsCleanup {
+		var torrentBytes []byte
+		if req.TorrentData != nil {
+			torrentBytes = append([]byte(nil), req.TorrentData...)
+		} else if metadata != nil && len(metadata.Data) > 0 {
+			torrentBytes = append([]byte(nil), metadata.Data...)
+		}
+		target := &manualReplacementTarget{
+			URL:                 torrentURL,
+			Candidate:           candidate,
+			Paused:              req.Paused,
+			ConfirmCodeMismatch: confirmCodeMismatch,
+			Torrent:             torrentBytes,
+		}
+		return s.restartWithOptions(ctx, task, nil, restartTarget{Manual: target})
+	}
+
 	next := cloneTask(task)
+	next.TorrentHash = ""
+	next.TorrentName = ""
+	next.QBittorrentState = ""
+	next.ContentPath = ""
+	next.Progress = 0
+	next.FilePlanJSON = ""
+	next.DownloadCompletedAt = nil
+	next.SourcingCompletedAt = nil
 	next.SelectedResourceID = ""
 	next.SourcingMode = "USER_SELECTED"
 	next.ResourceConfirmed = true
 	next.IndexerResource = nil
 	next.TorrentFileData = append([]byte(nil), req.TorrentData...)
-	if err := ensureSourcingRequest(next); err != nil {
+	if err := ensureSourcingRequestWithConfirm(next, confirmCodeMismatch); err != nil {
 		return task, err
 	}
+	rawNow := s.now()
+	now := rawNow.UTC()
+	s.resetTaskStall(next.ID, rawNow)
+	next.LastProgressAt = &now
 	next.SourcingNextCheckAt = nil
 	setTaskStage(next, TaskStageSourcing, TaskStageStatusRunning)
 	next.Candidate = candidate
@@ -587,6 +653,76 @@ func (s *Service) ResolveBlockedSourcingTask(ctx context.Context, id string, req
 		return next, err
 	}
 	return next, nil
+}
+
+func (s *Service) commitManualReplacement(ctx context.Context, next *Task, target *manualReplacementTarget) (*Task, error) {
+	if target == nil {
+		return nil, ErrInvalidTorrentInput
+	}
+	next.SelectedResourceID = ""
+	next.SourcingMode = "USER_SELECTED"
+	next.ResourceConfirmed = true
+	next.IndexerResource = nil
+	next.TorrentFileData = append([]byte(nil), target.Torrent...)
+	if err := ensureSourcingRequestWithConfirm(next, target.ConfirmCodeMismatch); err != nil {
+		return next, err
+	}
+	next.SourcingNextCheckAt = nil
+	setTaskStage(next, TaskStageDownloading, TaskStageStatusPending)
+	next.Candidate = target.Candidate
+	next.TorrentURL = target.URL
+	next.TorrentIdentityHash = normalizeInfoHash(target.Candidate.InfoHash)
+	next.TorrentIdentityMagnet = normalizeMagnetURI(firstNonEmpty([]string{target.Candidate.MagnetURI, target.URL}))
+
+	var metadata *downloadedTorrentMetadata
+	if len(next.TorrentFileData) > 0 {
+		parsed, err := parseTorrentMetadata(next.TorrentFileData)
+		if err != nil {
+			return next, err
+		}
+		metadata = &parsed
+	}
+	prepared, err := s.prepareConfirmedResourceWithOptions(ctx, next, target.URL, metadata, target.ConfirmCodeMismatch)
+	if err != nil {
+		return next, s.blockSourcingValidation(ctx, next, err)
+	}
+	next.Candidate = prepared.candidate
+	if err := s.submitPreparedTaskTorrent(ctx, next, target.URL, prepared, next.SavePath, next.Category, next.Tags, target.Paused); err != nil {
+		return next, err
+	}
+	return next, nil
+}
+
+func ensureSourcingRequestWithConfirm(task *Task, confirmCodeMismatch bool) error {
+	if task.SourcingRequestJSON != "" {
+		req, err := unmarshalSourcingRequest([]byte(task.SourcingRequestJSON))
+		if err != nil {
+			return err
+		}
+		if req.ConfirmCodeMismatch == confirmCodeMismatch {
+			return nil
+		}
+		req.ConfirmCodeMismatch = confirmCodeMismatch
+		encoded, err := marshalSourcingRequest(req)
+		if err != nil {
+			return err
+		}
+		task.SourcingRequestJSON = string(encoded)
+		return nil
+	}
+	encoded, err := marshalSourcingRequest(DownloadRequest{
+		Source:              task.Source,
+		Code:                task.Code,
+		SavePath:            task.SavePath,
+		Category:            task.Category,
+		Tags:                task.Tags,
+		ConfirmCodeMismatch: confirmCodeMismatch,
+	})
+	if err != nil {
+		return err
+	}
+	task.SourcingRequestJSON = string(encoded)
+	return nil
 }
 
 func (s *Service) SyncProgress(ctx context.Context) ([]*Task, error) {
@@ -1022,7 +1158,13 @@ func (s *Service) submitTaskTorrentWithMetadata(ctx context.Context, task *Task,
 		torrentURL = task.TorrentURL
 	}
 	if task.SourcingMode == "USER_SELECTED" {
-		prepared, err = s.prepareConfirmedResource(ctx, task, torrentURL, metadata)
+		confirmCodeMismatch := false
+		if task.SourcingRequestJSON != "" {
+			if sourcingReq, parseErr := unmarshalSourcingRequest([]byte(task.SourcingRequestJSON)); parseErr == nil {
+				confirmCodeMismatch = sourcingReq.ConfirmCodeMismatch
+			}
+		}
+		prepared, err = s.prepareConfirmedResourceWithOptions(ctx, task, torrentURL, metadata, confirmCodeMismatch)
 	} else if len(task.TorrentFileData) > 0 {
 		parsed, parseErr := parseTorrentMetadata(task.TorrentFileData)
 		if parseErr != nil {

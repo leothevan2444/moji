@@ -21,13 +21,35 @@ var ErrRestartCleanup = errors.New("task restart cleanup is incomplete; restart 
 
 const TaskStageErrorRestartPending = "TASK_RESTART_CLEANUP_PENDING"
 
+type manualReplacementTarget struct {
+	URL                 string
+	Candidate           Candidate
+	Paused              *bool
+	ConfirmCodeMismatch bool
+	Torrent             []byte `json:",omitempty"`
+}
+
+type uploadedMediaTarget struct {
+	SessionID  string
+	SessionDir string
+	Plan       mediafiles.Plan
+}
+
+type restartTarget struct {
+	Report *reportReplacement
+	Manual *manualReplacementTarget
+	Upload *uploadedMediaTarget
+}
+
 type restartState struct {
 	Version           int
 	Generation        int64 `json:",omitempty"`
 	Delivery          *mediafiles.DeliveryRemoval
 	Downloads         *mediafiles.DownloadRemoval
 	DownloaderRemoved bool
-	Replacement       *reportReplacement `json:",omitempty"`
+	Replacement       *reportReplacement       `json:",omitempty"`
+	ManualReplacement *manualReplacementTarget `json:",omitempty"`
+	UploadedMedia     *uploadedMediaTarget     `json:",omitempty"`
 }
 
 type restartSceneCleaner interface {
@@ -50,10 +72,14 @@ func (s *Service) RestartTaskSourcing(ctx context.Context, id string, scanner St
 }
 
 func (s *Service) restartTaskSourcingLocked(ctx context.Context, task *Task, scanner StashScanner) (*Task, error) {
-	return s.restartWithTarget(ctx, task, scanner, nil)
+	return s.restartWithOptions(ctx, task, scanner, restartTarget{})
 }
 func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner StashScanner, target *reportReplacement) (*Task, error) {
-	if task.Stage == TaskStageSourcing && task.RestartStateJSON == "" {
+	return s.restartWithOptions(ctx, task, scanner, restartTarget{Report: target})
+}
+func (s *Service) restartWithOptions(ctx context.Context, task *Task, scanner StashScanner, target restartTarget) (*Task, error) {
+	hasTarget := target.Report != nil || target.Manual != nil || target.Upload != nil
+	if task.Stage == TaskStageSourcing && task.RestartStateJSON == "" && target.Upload == nil {
 		if task.StageStatus == TaskStageStatusPending && task.SourcingNextCheckAt == nil {
 			return task, nil
 		}
@@ -61,8 +87,10 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 	s.mediaMu.Lock()
 	_, active := s.mediaJobs[task.ID]
 	s.mediaMu.Unlock()
-	if active || task.Code == "" || task.Stage == TaskStageCompleted || (task.Stage == TaskStageSourcing && task.RestartStateJSON == "") ||
-		(task.RestartStateJSON == "" && task.Stage != TaskStageDownloading && task.StageStatus != TaskStageStatusBlocked && !(task.Stage == TaskStagePendingIngest && task.StageStatus == TaskStageStatusPending)) {
+	uploadEligible := target.Upload != nil && (task.Stage == TaskStageSourcing || task.Stage == TaskStageDownloading || task.Stage == TaskStagePendingIngest || (task.Stage == TaskStageTransferring && task.StageStatus == TaskStageStatusBlocked))
+	if active || task.Code == "" || task.Stage == TaskStageCompleted ||
+		(!uploadEligible && ((task.Stage == TaskStageSourcing && task.RestartStateJSON == "") ||
+			(task.RestartStateJSON == "" && task.Stage != TaskStageDownloading && task.StageStatus != TaskStageStatusBlocked && !(task.Stage == TaskStagePendingIngest && task.StageStatus == TaskStageStatusPending)))) {
 		return task, ErrRestartUnavailable
 	}
 	if task.RestartStateJSON == "" && task.Stage == TaskStageScanning {
@@ -84,11 +112,11 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		if err != nil {
 			return task, err
 		}
-		if target != nil && torrent != nil && torrent.Progress >= 1 {
+		if (target.Report != nil || target.Manual != nil) && torrent != nil && torrent.Progress >= 1 {
 			return task, ErrRestartUnavailable
 		}
 	}
-	state := restartState{Version: 1, Replacement: target}
+	state := restartState{Version: 1, Replacement: target.Report, ManualReplacement: target.Manual, UploadedMedia: target.Upload}
 	if task.RestartStateJSON != "" {
 		state.Version = 0
 		if err := json.Unmarshal([]byte(task.RestartStateJSON), &state); err != nil {
@@ -100,7 +128,7 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 	} else {
 		// Recover publication which succeeded before its task checkpoint, such as
 		// a worker failure while cleaning MOVE sources.
-		if target == nil && task.MojiTransferPath == "" && s.mediaConfig != nil {
+		if !hasTarget && task.MojiTransferPath == "" && s.mediaConfig != nil {
 			cfg := s.mediaConfig()
 			if cfg.Library.MojiRoot != "" {
 				target := filepath.Join(cfg.Library.MojiRoot, film.SafeName(task.Code))
@@ -177,6 +205,9 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 		if err := mediafiles.RemoveDownloads(ctx, *state.Downloads); err != nil {
 			return fail(err)
 		}
+		if s.mediaConfig != nil && isUploadedMediaTask(task) {
+			cleanupUploadedSessionDir(s.mediaConfig().Downloads.MojiRoot, state.Downloads.Root)
+		}
 	}
 	if state.Delivery != nil {
 		if task.StashScanPath != "" {
@@ -196,6 +227,14 @@ func (s *Service) restartWithTarget(ctx context.Context, task *Task, scanner Sta
 	if state.Replacement != nil {
 		next.SelectionReportJSON = task.SelectionReportJSON
 		return s.commitReportChoice(ctx, next, state.Replacement)
+	}
+	if state.ManualReplacement != nil {
+		next.SelectionReportJSON = task.SelectionReportJSON
+		return s.commitManualReplacement(ctx, next, state.ManualReplacement)
+	}
+	if state.UploadedMedia != nil {
+		next.SelectionReportJSON = task.SelectionReportJSON
+		return s.commitUploadedMedia(ctx, next, state.UploadedMedia)
 	}
 	if err := ensureSourcingRequest(next); err != nil {
 		return fail(err)

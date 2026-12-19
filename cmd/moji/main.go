@@ -184,6 +184,11 @@ func main() {
 	if runtime.stashBoxCacheService != nil {
 		runtime.stashBoxCacheService.StartCleanup(ctx)
 	}
+	if cleaner, ok := runtime.taskRuntimeService.(interface {
+		CleanupStaleMediaUploads(context.Context, time.Duration) error
+	}); ok {
+		launch(func() { runMediaUploadCleanup(ctx, cleaner) })
+	}
 	launch(func() { runtime.statsCollector.Run(ctx) })
 
 	shutdownDone := make(chan struct{})
@@ -310,6 +315,9 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		taskIndexers = indexers.service
 	}
 	taskRuntimeService := configureTaskRuntimeWithIndexers(cfg, configStore, sourceTracker, taskIndexers, torrentClient, stashClient, taskEventBus, manager)
+	if uploads, ok := taskRuntimeService.(api.MediaUploadService); ok {
+		apiOptions = append(apiOptions, api.WithMediaUploads(uploads))
+	}
 	if provider, ok := taskRuntimeService.(api.HomeStatsProvider); ok {
 		apiOptions = append(apiOptions, api.WithHomeStats(provider))
 	} else {
@@ -1148,4 +1156,27 @@ func storeAutomation(cfg *config.Config, store *config.Store) *config.Config {
 
 func effectiveTaskProcessingFrequency(cfg *config.Config) string {
 	return cfg.Automation.EffectiveTaskProcessingFrequency()
+}
+
+func runMediaUploadCleanup(ctx context.Context, cleaner interface {
+	CleanupStaleMediaUploads(context.Context, time.Duration) error
+}) {
+	clean := func() {
+		workCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		if err := cleaner.CleanupStaleMediaUploads(workCtx, taskruntime.DefaultMediaUploadTTL); err != nil && !errors.Is(err, context.Canceled) {
+			logging.Warnf("runtime: media upload cleanup: %v", err)
+		}
+	}
+	clean()
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			clean()
+		}
+	}
 }

@@ -11,7 +11,7 @@ import {
   type ResolveBlockedSourcingTaskDocumentMutationVariables,
   type ResolveBlockedSourcingTaskInput
 } from "../../graphql/generated/graphql";
-import { type DashboardTask } from "../../utils";
+import { inspectManualMagnetCode, type DashboardTask } from "../../utils";
 import { useTranslation } from "react-i18next";
 
 interface BlockedSourcingResolutionProps {
@@ -28,6 +28,7 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
   const fileInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
   const [magnetURL, setMagnetURL] = useState(initialMagnetURL);
+  const [confirmMismatch, setConfirmMismatch] = useState(false);
   const [resolvingKey, setResolvingKey] = useState<string | null>(null);
   const [uploadName, setUploadName] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -35,6 +36,10 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
     ResolveBlockedSourcingTaskDocumentMutation,
     ResolveBlockedSourcingTaskDocumentMutationVariables
   >(ResolveBlockedSourcingTaskDocumentDocument);
+
+  const inspection = magnetURL.trim() ? inspectManualMagnetCode(magnetURL, task.code) : { status: "not_magnet" as const, dn: "", detectedCode: "" };
+  const needsMagnetConfirm = inspection.status === "missing_dn" || inspection.status === "missing_code" || inspection.status === "different_code";
+  const hasExistingTorrent = Boolean(task.torrentHash?.trim()) || task.stage === "DOWNLOADING";
 
   const reportError = (message: string) => {
     setSubmitError(message);
@@ -47,7 +52,11 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
     setResolvingKey(key);
     setSubmitError("");
     try {
-      const result = await resolveSourcingTask({ id: task.id, input });
+      const payload: ResolveBlockedSourcingTaskInput = {
+        ...input,
+        ...(task.revision ? { expectedRevision: task.revision } : {})
+      };
+      const result = await resolveSourcingTask({ id: task.id, input: payload });
       if (result.error) {
         reportError(describeQueryError(result.error));
         return;
@@ -56,7 +65,7 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
         reportError(t("taskUi.resolution.noResult"));
         return;
       }
-      onNotify?.("tone-success", t("sourcingManual.accepted"));
+      onNotify?.("tone-success", t(hasExistingTorrent ? "sourcingManual.replaced" : "sourcingManual.accepted"));
       await onResolved(result.data.resolveBlockedSourcingTask);
     } catch (error) {
       reportError(describeQueryError(error));
@@ -69,7 +78,11 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
 
   const resolve = async (torrentUrl: string, key = "manual-magnet") => {
     if (!torrentUrl.trim()) return;
-    await submit({ torrentUrl: torrentUrl.trim() }, key);
+    if (needsMagnetConfirm && !confirmMismatch) return;
+    await submit({
+      torrentUrl: torrentUrl.trim(),
+      ...(needsMagnetConfirm && confirmMismatch ? { confirmCodeMismatch: true } : {})
+    }, key);
   };
   const submitMagnet = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -88,12 +101,24 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
   const [indexedBusy, setIndexedBusy] = useState(false);
   const busy = resolvingKey !== null || indexedBusy;
 
-  return <article className="drawer-card sourcing-resolution" aria-label={t("taskExperience.actions.resolve")}>
+  const magnetWarning = inspection.status === "missing_dn"
+    ? t("sourcingManual.magnetMissingDn", { code: task.code })
+    : inspection.status === "different_code"
+      ? t("sourcingManual.magnetDifferentCode", { detected: inspection.detectedCode, code: task.code })
+      : inspection.status === "missing_code"
+        ? t("sourcingManual.magnetMissingCode", { code: task.code })
+        : "";
+
+  return <article className="drawer-card sourcing-resolution" aria-label={t(hasExistingTorrent ? "taskExperience.actions.replaceSource" : "taskExperience.actions.resolve")}>
+    {hasExistingTorrent ? <p className="sourcing-resolution__notice" role="note">{t("sourcingManual.replaceDownloadingHint")}</p> : null}
     <section className="sourcing-resolution__manual">
     <form className="sourcing-resolution__magnet" onSubmit={submitMagnet}>
-      <input disabled={busy} value={magnetURL} onChange={event => { setMagnetURL(event.target.value); onMagnetChange?.(event.target.value); }}
-        placeholder={t("taskUi.resolution.magnetPlaceholder")} aria-label={t("taskUi.resolution.magnetLabel")} />
-      <button type="submit" className="ghost-button task-primary-action" disabled={!magnetURL.trim() || busy} aria-busy={resolvingKey === "manual-magnet"}>
+      <input disabled={busy} value={magnetURL} onChange={event => {
+        setMagnetURL(event.target.value);
+        setConfirmMismatch(false);
+        onMagnetChange?.(event.target.value);
+      }} placeholder={t("taskUi.resolution.magnetPlaceholder")} aria-label={t("taskUi.resolution.magnetLabel")} />
+      <button type="submit" className="ghost-button task-primary-action" disabled={!magnetURL.trim() || busy || (needsMagnetConfirm && !confirmMismatch)} aria-busy={resolvingKey === "manual-magnet"}>
         {t(resolvingKey === "manual-magnet" ? "taskUi.resolution.submitting" : "taskUi.resolution.useMagnet")}
       </button>
       <button type="button" className={`ghost-button sourcing-resolution__upload${resolvingKey === "torrent-file" ? " data-loading" : ""}`} disabled={busy} aria-busy={resolvingKey === "torrent-file"}
@@ -108,11 +133,18 @@ export function BlockedSourcingResolution({ task, onResolved, onNotify, onBusyCh
           selectFile(file);
         }} />
     </form>
+    {needsMagnetConfirm ? <div className={`sourcing-resolution__warning${inspection.status === "different_code" ? " is-conflict" : ""}`}>
+      <p>{magnetWarning}</p>
+      <label className="sourcing-resolution__confirm">
+        <input type="checkbox" disabled={busy} checked={confirmMismatch} onChange={event => setConfirmMismatch(event.target.checked)} />
+        <span>{t("sourcingManual.confirmMagnetFilm", { code: task.code })}</span>
+      </label>
+    </div> : null}
     {resolvingKey === "torrent-file" ? <p className="sourcing-resolution__feedback" role="status">{t("sourcingManual.validatingFile", { name: uploadName })}</p> : null}
     {submitError ? <div className="sourcing-resolution__error" role="alert">{submitError}</div> : null}
 
     </section>
-    <TaskIndexerSearch task={task} disabled={busy} onResolved={onResolved} onNotify={onNotify}
-      onBusyChange={value => { setIndexedBusy(value); onBusyChange?.(value); }} />
+    {task.stage === "SOURCING" ? <TaskIndexerSearch task={task} disabled={busy} onResolved={onResolved} onNotify={onNotify}
+      onBusyChange={value => { setIndexedBusy(value); onBusyChange?.(value); }} /> : null}
   </article>;
 }

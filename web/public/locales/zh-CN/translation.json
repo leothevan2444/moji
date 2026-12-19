@@ -1519,6 +1519,12 @@
     "validating": "校验中…",
     "validatingFile": "正在校验 {{name}}…",
     "accepted": "资源校验通过，已提交下载。",
+    "replaced": "已更新下载资源，旧种子已清理，新资源已提交下载。",
+    "replaceDownloadingHint": "提交新磁力链接或 .torrent 文件后，将删除当前 qBittorrent 下载任务及未完成临时文件，并重新开始下载。",
+    "magnetMissingDn": "该磁力链接未包含显示名称（dn=），提交前请确认其对应当前影片 {{code}}。",
+    "magnetMissingCode": "该磁力链接的显示名称未包含完整番号 {{code}}，提交前请人工确认。",
+    "magnetDifferentCode": "注意：该磁力链接显示名称包含其他番号「{{detected}}」，与当前任务 {{code}} 不一致。",
+    "confirmMagnetFilm": "我已确认该磁力链接对应当前影片 {{code}}",
     "selectCandidate": "选用：{{title}}",
     "fileLabel": "上传种子文件",
     "fileHelp": "选择 .torrent 文件，最大 8 MiB。Moji 会校验种子名称和视频番号。",
@@ -1645,6 +1651,8 @@
     "downloadCompletedAt": "下载完成时间",
     "actions": {
       "resolve": "手动选种",
+      "replaceSource": "替换磁力 / 种子",
+      "uploadMedia": "上传影片入库",
       "files": "选择影片文件",
       "retry": "重试当前阶段",
       "ingest": "开始入库",
@@ -1712,7 +1720,8 @@
       "SUBTITLE_OTHER_RELEASE": "属于其他番号的字幕",
       "IDENTITY_UNCERTAIN": "无法确认属于正片",
       "USER_SELECTED": "人工选择",
-      "USER_EXCLUDED": "人工排除"
+      "USER_EXCLUDED": "人工排除",
+      "USER_UPLOADED": "手动上传"
     }
   },
   "common": {
@@ -1852,6 +1861,15 @@
       "TRACKER_NOT_CONFIGURED": "索引器未配置，请检查 Jackett 连接。",
       "DOWNLOADER_NOT_CONFIGURED": "下载器未配置，请检查 qBittorrent 连接。",
       "SCAN_PATH_REQUIRED": "缺少可供 Stash 扫描的路径。",
+      "TASK_NOT_FOUND": "未找到对应任务。",
+      "TASK_REVISION_CONFLICT": "任务状态已变化，请刷新后再试。",
+      "MEDIA_UPLOAD_SESSION_NOT_FOUND": "上传会话不存在或已过期，请重新上传。",
+      "MEDIA_UPLOAD_UNAVAILABLE": "任务当前阶段不支持上传影片，请刷新后再试。",
+      "MEDIA_UPLOAD_ROOT_NOT_CONFIGURED": "尚未配置 Moji 下载目录，无法暂存上传文件。",
+      "MEDIA_UPLOAD_INVALID_FILES": "上传文件列表或扩展名无效，请检查后重试。",
+      "MEDIA_UPLOAD_OFFSET_MISMATCH": "上传分片偏移校验失败，请重新发起上传。",
+      "MEDIA_UPLOAD_INCOMPLETE": "上传文件未完整落盘，请重新上传。",
+      "INSUFFICIENT_DISK_SPACE": "暂存磁盘可用空间不足，无法接收当前影片文件。",
       "INTERNAL_ERROR": "服务器处理请求时发生错误。"
     }
   },
@@ -2121,6 +2139,8 @@
     "deleted": "已删除任务：{{task}}。",
     "loadFailed": "任务加载失败",
     "resolutionTitle": "手动选种 · {{task}}",
+    "replaceSourceTitle": "替换下载源 · {{task}}",
+    "uploadTitle": "上传影片入库 · {{task}}",
     "task": "任务",
     "details": "任务详情",
     "loading": "正在加载任务...",
@@ -2130,6 +2150,29 @@
     "cancel": "取消",
     "deleting": "删除中...",
     "confirm": "确认删除"
+  },
+  "taskUpload": {
+    "title": "直接上传影片入库",
+    "intro": "为 {{code}} 上传本地视频与可选外挂字幕。上传完成后将跳过下载，直接进行整理与 Stash 入库。",
+    "sourcingModeLabel": "手动上传影片",
+    "cleanupNotice": "全部文件上传并提交成功后，将自动清理原有 qBittorrent 种子及未完成下载文件。",
+    "dropHint": "将视频或字幕文件拖放到此处，或点击下方按钮选择文件。",
+    "pickFiles": "选择视频与字幕文件",
+    "mainVideosTitle": "正片视频（{{count}} 个）",
+    "mergeOrderHint": "多个视频将按下方顺序无损合并为单个影片文件。",
+    "partBadge": "第 {{part}} 段",
+    "subtitlesTitle": "外挂字幕（{{count}} 个）",
+    "removeFile": "移除 {{file}}",
+    "rejectedFiles": "以下文件为空或扩展名不受支持，已跳过：{{names}}",
+    "uploadingFile": "正在上传：{{file}}",
+    "committing": "正在校验并提交入库…",
+    "uploading": "正在上传…",
+    "submit": "上传并直接入库",
+    "cancelUpload": "取消上传",
+    "summary": "已选 {{count}} 个文件 · 共 {{size}}",
+    "committed": "{{code}} 影片已上传并进入整理入库流程。",
+    "unavailableTitle": "任务当前无法上传影片",
+    "unavailableDetail": "该任务可能已开始整理、扫描、完成入库，或正在清理旧文件。请返回查看最新状态。"
   },
   "taskBatch": {
     "more": "更多任务操作",

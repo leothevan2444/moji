@@ -1521,6 +1521,12 @@
     "validating": "Validating…",
     "validatingFile": "Validating {{name}}…",
     "accepted": "Resource verified and submitted for download.",
+    "replaced": "Download source replaced. Previous torrent cleanup completed and the new source was submitted.",
+    "replaceDownloadingHint": "Submitting a new magnet link or .torrent file removes the current qBittorrent download and incomplete temporary files.",
+    "magnetMissingDn": "This magnet link has no display name (dn=). Confirm it matches film {{code}} before submitting.",
+    "magnetMissingCode": "This magnet link's display name does not include the complete code {{code}}. Confirm manually before submitting.",
+    "magnetDifferentCode": "Warning: this magnet link's display name contains another code ({{detected}}) that differs from {{code}}.",
+    "confirmMagnetFilm": "I confirm this magnet link corresponds to film {{code}}",
     "selectCandidate": "Select: {{title}}",
     "fileLabel": "Upload torrent file",
     "fileHelp": "Choose a .torrent file up to 8 MiB. Moji checks its name and video codes.",
@@ -1649,6 +1655,8 @@
     "downloadCompletedAt": "Download completed",
     "actions": {
       "resolve": "Select seed manually",
+      "replaceSource": "Replace magnet / torrent",
+      "uploadMedia": "Upload movie files",
       "files": "Select movie files",
       "retry": "Retry current stage",
       "ingest": "Start ingest",
@@ -1716,7 +1724,8 @@
       "SUBTITLE_OTHER_RELEASE": "Subtitle for another release",
       "IDENTITY_UNCERTAIN": "Movie identity is uncertain",
       "USER_SELECTED": "Selected manually",
-      "USER_EXCLUDED": "Excluded manually"
+      "USER_EXCLUDED": "Excluded manually",
+      "USER_UPLOADED": "Uploaded manually"
     }
   },
   "common": {
@@ -1857,6 +1866,15 @@
       "TRACKER_NOT_CONFIGURED": "No indexer is configured. Check the Jackett connection.",
       "DOWNLOADER_NOT_CONFIGURED": "No downloader is configured. Check the qBittorrent connection.",
       "SCAN_PATH_REQUIRED": "No path is available for the Stash scan.",
+      "TASK_NOT_FOUND": "Task not found.",
+      "TASK_REVISION_CONFLICT": "Task state changed since it was read. Refresh and retry.",
+      "MEDIA_UPLOAD_SESSION_NOT_FOUND": "Upload session not found or expired. Try uploading again.",
+      "MEDIA_UPLOAD_UNAVAILABLE": "The task cannot accept uploaded media in its current stage.",
+      "MEDIA_UPLOAD_ROOT_NOT_CONFIGURED": "Configure the Moji download root before uploading media files.",
+      "MEDIA_UPLOAD_INVALID_FILES": "Invalid upload files or unsupported format.",
+      "MEDIA_UPLOAD_OFFSET_MISMATCH": "Upload chunk offset mismatch. Restart the upload.",
+      "MEDIA_UPLOAD_INCOMPLETE": "Uploaded files are incomplete. Try uploading again.",
+      "INSUFFICIENT_DISK_SPACE": "Insufficient disk space for the uploaded media files.",
       "INTERNAL_ERROR": "The server encountered an error while processing the request."
     }
   },
@@ -2126,6 +2144,8 @@
     "deleted": "Deleted task: {{task}}.",
     "loadFailed": "Tasks failed to load",
     "resolutionTitle": "Select seed manually · {{task}}",
+    "replaceSourceTitle": "Replace download source · {{task}}",
+    "uploadTitle": "Upload movie files · {{task}}",
     "task": "Task",
     "details": "Task details",
     "loading": "Loading task...",
@@ -2135,6 +2155,29 @@
     "cancel": "Cancel",
     "deleting": "Deleting...",
     "confirm": "Confirm deletion"
+  },
+  "taskUpload": {
+    "title": "Upload movie files directly",
+    "intro": "Upload local video files and optional subtitles for {{code}}. Uploading skips torrent download and starts media delivery and Stash ingest.",
+    "sourcingModeLabel": "Uploaded media",
+    "cleanupNotice": "Once all files finish uploading and commit succeeds, the existing qBittorrent torrent and incomplete download files are removed automatically.",
+    "dropHint": "Drop video or subtitle files here, or use the button below to choose files.",
+    "pickFiles": "Select video and subtitle files",
+    "mainVideosTitle": "Movie videos ({{count}})",
+    "mergeOrderHint": "Multiple video parts will be losslessly merged in the order below.",
+    "partBadge": "Part {{part}}",
+    "subtitlesTitle": "External subtitles ({{count}})",
+    "removeFile": "Remove {{file}}",
+    "rejectedFiles": "Skipped empty or unsupported files: {{names}}",
+    "uploadingFile": "Uploading: {{file}}",
+    "committing": "Verifying and queuing ingest…",
+    "uploading": "Uploading…",
+    "submit": "Upload and start ingest",
+    "cancelUpload": "Cancel upload",
+    "summary": "{{count}} files selected · {{size}}",
+    "committed": "Uploaded media for {{code}} and queued ingest.",
+    "unavailableTitle": "Movie upload is unavailable for this task",
+    "unavailableDetail": "The task may already be processing media, scanning, completed, or pending cleanup. Refresh to inspect its current status."
   },
   "taskBatch": {
     "more": "More task actions",

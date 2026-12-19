@@ -110,6 +110,8 @@ mutation DeleteTasksDocument($ids: [ID!]!, $deleteStashScene: Boolean! = false) 
 mutation ResolveBlockedSourcingTaskDocument($id: ID!, $input: ResolveBlockedSourcingTaskInput!) {
   resolveBlockedSourcingTask(id: $id, input: $input) {
     id
+    revision
+    sourcingMode
     source
     stage
     stageStatus
@@ -128,6 +130,7 @@ mutation ResolveBlockedSourcingTaskDocument($id: ID!, $input: ResolveBlockedSour
       peers
     }
     torrentUrl
+    torrentHash
     progress
     qbittorrentState
     stallSeconds

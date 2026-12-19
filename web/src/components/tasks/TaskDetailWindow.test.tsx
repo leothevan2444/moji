@@ -68,6 +68,25 @@ it("keeps manual resource selection unavailable outside sourcing", () => {
   expect(screen.getByText("This task cannot be resolved manually")).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
+it("opens resolve and upload as stacked child dialogs and returns to details on close", () => {
+  const { rerender } = render(<MemoryRouter><TaskDetailWindow id={task.id} mode="resolve" onModeChange={state.mode} onClose={state.close} pushToast={state.toast} copyText={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByRole("button", { name: "Restart test task", hidden: true })).toBeTruthy();
+  const dialogs = screen.getAllByRole("dialog", { hidden: true });
+  expect(dialogs).toHaveLength(2);
+  const closeButtons = screen.getAllByRole("button", { name: "Close", hidden: true });
+  fireEvent.click(closeButtons[closeButtons.length - 1]);
+  expect(state.mode).toHaveBeenCalledWith("details");
+  expect(state.close).not.toHaveBeenCalled();
+
+  vi.clearAllMocks();
+  rerender(<MemoryRouter><TaskDetailWindow id={task.id} mode="upload" onModeChange={state.mode} onClose={state.close} pushToast={state.toast} copyText={vi.fn()} /></MemoryRouter>);
+  expect(screen.getByText("Movie upload is unavailable for this task")).toBeTruthy();
+  expect(screen.getAllByRole("dialog", { hidden: true })).toHaveLength(2);
+  const uploadCloseButtons = screen.getAllByRole("button", { name: "Close", hidden: true });
+  fireEvent.click(uploadCloseButtons[uploadCloseButtons.length - 1]);
+  expect(state.mode).toHaveBeenCalledWith("details");
+  expect(state.close).not.toHaveBeenCalled();
+});
 it("does not navigate when deletion completes after the window was unmounted", async () => {
   let finish!: (value: { data: { deleteTask: DashboardTask } }) => void;
   state.remove.mockImplementation(() => new Promise(resolve => { finish = resolve; }));

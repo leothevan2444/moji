@@ -54,6 +54,8 @@ qB 使用 `stopCondition=MetadataReceived`；非 magnet 也先停止添加。得
 
 COPY 保留源；MOVE 先停 qB，完整发布后才删除选中的源，恢复允许部分源已经删除。自动删种还要遵守独立副本和交叉做种保护，见 [运维](operations.md)。
 
+通过 `/api/tasks/{id}/media-uploads` 直接上传的影片文件（持久化 `sourcingMode = USER_SELECTED`，文件计划条目标记 `reason = USER_UPLOADED`）暂存于 `<Downloads.MojiRoot>/.moji-uploads/<taskId>/<sessionId>/`（根目录自动写入 `.stashignore` 且后台每小时按 24h TTL 清理无主过期会话）。`startMediaPreparation` 处理直传任务时不依赖 `Downloads.QBRoot` 路径映射，不暂停 qB 种子，直接复用用户上传的多段正片顺序及外挂字幕计划并强制以 `MOVE` 交付至目标库，交付完成后移除对应暂存会话目录。
+
 ## 字幕和生成资源
 
 外置字幕保留默认关闭，开关覆盖所有语言，不做语言猜测；明确属于其他番号的字幕排除。单文件交付保持原影片字节，因此其嵌入轨道不会因开关被改写。

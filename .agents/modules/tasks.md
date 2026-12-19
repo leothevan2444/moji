@@ -44,7 +44,9 @@
 
 选择纯逻辑归 `internal/resourceselection`（无 I/O），`runtime` 聚合索引器结果并按站点顺序匹配，首层命中可早停，否则取最高合格层或显式允许的兜底。配置 v7 只允许 `TITLE`/`SIZE`/`SEEDERS`，规则内固定 OR、组前置准入/排除固定 ANY（排除优先）、真实层级 0–16 层且固定 ALL、rules 为正向 ID 字符串列表（限总 JSON 192 KiB、规则 64、组 16、单层引用 32），并设独立 `fallback` 开关；没有元数据获取、检查预算或文件事实。同步预览只读搜索快照（复用 `Evaluate`），不运行检查作业或 verified。自动及人工选种报告统一调用 `EvaluateSummary`，仅在选定后走既有单个资源的获取与提交校验；核心沿用已选来源和恢复记录，不保存选择摘要或报告引用。v4 紧凑报告及任务关联均在运行库 diagnostics，按 14 天 / 最新 100000 条保留，缺失时详情不显示说明且不阻断执行/恢复；runtime v9 已删除检查作业表。当前规则语义见[资源选择说明](../../docs/resource-selection.md)。
 
-种子元数据仅匹配 StashBox 已确认的完整目标番号，不提取或推断其他番号。种子名称或视频路径中必须至少有一处目标番号证据，且至少包含一个视频；其余未匹配的名称和视频路径不使整个资源被拒绝。候选标题和磁力显示名仍沿用完整目标番号校验，文件交付另由媒体文件计划筛选。
+种子元数据仅匹配 StashBox 已确认的完整目标番号，不提取或推断其他番号。种子名称或视频路径中必须至少有一处目标番号证据，且至少包含一个视频；其余未匹配的名称和视频路径不使整个资源被拒绝。候选标题和磁力显示名仍沿用完整目标番号校验，文件交付另由媒体文件计划筛选。在 `resolveBlockedSourcingTask` 中支持对 `SOURCING`（等待资源/受阻）与未完成 `DOWNLOADING`（`progress < 1` 且 `downloadCompletedAt` 为空，非清理检查点期间）手动替换磁力链接或 `.torrent` 种子文件；若磁力链接不含 `dn=` 或其 `dn=` 未包含目标番号，须前端显式提示并传 `confirmCodeMismatch: true` 跳过 `dn=` 校验（持久化于 `sourcingRequestJSON` 以支持重试）；替换已有 qB 种子的任务通过 `restartWithOptions` + `torrentguard` 清理检查点删除旧下载后重提新源，并清空停滞时长与死种指数。
+
+对未进入终态及不可中断阶段的未完成任务（`SOURCING`、`DOWNLOADING`、`PENDING_INGEST`、`TRANSFERRING/BLOCKED`），可通过 HTTP 分片接口 `/api/tasks/{id}/media-uploads` 直接上传单视频、多段视频（按用户指定顺序）与可选外挂字幕并跳过下载；`commit` 校验文件完整后先通过 `restartWithOptions` 清理旧 qB 种子与残留下载（清理受阻时保留已上传文件及检查点），再持久化 `sourcingMode = USER_SELECTED`、在文件计划条目记录 `reason = USER_UPLOADED`、置 `progress = 1` 并直接入队 `TRANSFERRING/PENDING`。
 
 ## 分页、Home 与实时一致性
 

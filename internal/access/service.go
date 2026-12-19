@@ -177,20 +177,20 @@ func (s *Service) Middleware(next http.Handler) http.Handler {
 			w.Header().Add("Vary", "Access-Control-Request-Method")
 			w.Header().Add("Vary", "Access-Control-Request-Headers")
 			method := r.Header.Get("Access-Control-Request-Method")
-			if method != "GET" && method != "HEAD" && method != "POST" {
+			if method != "GET" && method != "HEAD" && method != "POST" && method != "PUT" && method != "DELETE" {
 				writeJSON(w, 403, map[string]string{"error": "METHOD_NOT_ALLOWED"})
 				return
 			}
 			for _, h := range strings.Split(r.Header.Get("Access-Control-Request-Headers"), ",") {
 				switch strings.ToLower(strings.TrimSpace(h)) {
-				case "", "content-type", "authorization", "apikey":
+				case "", "content-type", "authorization", "apikey", "content-range", "x-upload-offset":
 				default:
 					writeJSON(w, 403, map[string]string{"error": "HEADER_NOT_ALLOWED"})
 					return
 				}
 			}
-			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, ApiKey")
+			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, POST, PUT, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, ApiKey, Content-Range, X-Upload-Offset")
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}

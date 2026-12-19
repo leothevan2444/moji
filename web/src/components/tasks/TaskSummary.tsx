@@ -86,7 +86,7 @@ export function TaskSummary({task,onCopy,action,onReportChange}:{task:DashboardT
         <summary>{t("taskDetail.moreInformation")}</summary>
         <dl className="settings-grid task-detail-metadata">
           <div><dt>{t("taskDetail.source")}</dt><dd>{taskSourceLabel(task.source)}</dd></div>
-          <div><dt>{t("taskDetail.sourcingMode")}</dt><dd>{t(task.sourcingMode === "USER_SELECTED" ? "filmCreation.specifiedResource" : "filmCreation.automatic")}</dd></div>
+          <div><dt>{t("taskDetail.sourcingMode")}</dt><dd>{t(task.files?.some(file => file.reason === "USER_UPLOADED") ? "taskUpload.sourcingModeLabel" : task.sourcingMode === "USER_SELECTED" ? "filmCreation.specifiedResource" : "filmCreation.automatic")}</dd></div>
           {presentation.metaLine ? <div><dt>{t("taskDetail.category")}</dt><dd>{presentation.metaLine}</dd></div> : null}
           {film?.endpoint ? <TaskValue label={t("taskDetail.originalMetadataSource")} value={film.endpoint} onCopy={onCopy} /> : null}
           {task.stashScanPath?.trim() ? <TaskValue label={t("taskInfo.libraryLocation")} value={task.stashScanPath.trim()} onCopy={onCopy} /> : null}
