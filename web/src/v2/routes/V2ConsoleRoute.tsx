@@ -227,13 +227,9 @@ export function Component() {
                     : "—"}
             </span>
           </div>
-          <button
-            type="button"
-            className="v2-btn v2-btn--sm"
-            onClick={() => switchUiVersion("v1", "/performers")}
-          >
+          <Link className="v2-btn v2-btn--sm" to="/performers">
             {t("v2.console.checkAll")}
-          </button>
+          </Link>
         </div>
       </section>
 

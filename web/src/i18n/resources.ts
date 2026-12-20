@@ -288,6 +288,11 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
             later: "更晚"
           }
         },
+        performers: {
+          activeChecks: "进行中的检查",
+          lastChecked: "上次检查",
+          scenesUnit: "部"
+        },
         migrationBridge: {
           title: "该模块正在按批次迁入新版操作台",
           detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
@@ -583,6 +588,11 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
             month: "Within 30 days",
             later: "Later"
           }
+        },
+        performers: {
+          activeChecks: "Active checks",
+          lastChecked: "Last checked",
+          scenesUnit: "scenes"
         },
         migrationBridge: {
           title: "This section is queued for the next v2 migration batch",
