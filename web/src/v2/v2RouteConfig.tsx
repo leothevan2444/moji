@@ -13,6 +13,7 @@ export const v2Routes: RouteObject[] = [
     children: [
       { index: true, lazy: () => import("./routes/V2ConsoleRoute") },
       { path: "/tasks", lazy: () => import("./routes/V2TasksRoute") },
+      { path: "/tasks/triage", lazy: () => import("./routes/V2TriageRoute") },
       { path: "/tasks/:taskId", lazy: () => import("./routes/V2TasksRoute") },
       { path: "/tasks/:taskId/resolve", lazy: () => import("./routes/V2TasksRoute") },
       { path: "/reviews", lazy: () => import("./routes/V2ReviewsRoute") },

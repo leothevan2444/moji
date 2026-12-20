@@ -2870,6 +2870,8 @@
       "inspectorEmpty": "从左侧选择任务以查看详情、下载分片与选种报告。",
       "closeInspector": "关闭检查器",
       "openFullDetail": "在完整任务窗口中处理",
+      "replaceSource": "更换来源",
+      "uploadMedia": "上传本地文件",
       "selectedCount": "已选择 {{count}} 项（跨页保留）"
     },
     "commandSearch": {

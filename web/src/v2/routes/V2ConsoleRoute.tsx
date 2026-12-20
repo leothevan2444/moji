@@ -24,7 +24,6 @@ import { useServiceStatusEvents } from "../../hooks/useServiceStatusEvents";
 import { useSubscriptionCheckPolling } from "../../hooks/useSubscriptionCheckPolling";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { describeQueryError } from "../../services/queryError";
-import { switchUiVersion } from "../../uiVersion";
 import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/formatters";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
@@ -274,13 +273,9 @@ export function Component() {
             ) : null}
           </div>
           {attentionTasks.length > 0 ? (
-            <button
-              type="button"
-              className="v2-btn v2-btn--primary v2-btn--sm"
-              onClick={() => switchUiVersion("v1", "/tasks?status=failed&workbench=1")}
-            >
+            <Link className="v2-btn v2-btn--primary v2-btn--sm" to="/tasks/triage">
               {t("v2.console.openQueue")}
-            </button>
+            </Link>
           ) : null}
         </div>
 

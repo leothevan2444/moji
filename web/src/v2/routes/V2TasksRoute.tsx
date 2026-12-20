@@ -497,6 +497,8 @@ export function Component() {
           onClose={closeInspector}
           onRetry={(id) => void handleRetrySingle(id)}
           retrying={pendingRetry === activeTaskId}
+          onDeleted={() => refresh({ requestPolicy: "network-only", silent: true })}
+          onUpdated={() => refresh({ requestPolicy: "network-only", silent: true })}
         />
       ) : null}
     </div>

@@ -2,7 +2,15 @@
 
 核对日期：2026-12-11；代码基线：`32bec7d`；状态：当前源码契约。跨页面体验要求统一见[产品规范](../standards/product.md)，这里定位已有能力与数据边界。
 
-主要源码：[路由](../../web/src/app/routeConfig.tsx)、[providers](../../web/src/app/AppProviders.tsx)、[客户端](../../web/src/graphql/client.ts)、[缓存](../../web/src/graphql/cache.ts)、[布局](../../web/src/app/AppLayout.tsx)。React/Router、urql、graphql-ws 与 i18next 沿现有体系使用，不引入第二套状态或界面框架。
+主要源码：[路由](../../web/src/app/routeConfig.tsx)、[providers](../../web/src/app/AppProviders.tsx)、[客户端](../../web/src/graphql/client.ts)、[缓存](../../web/src/graphql/cache.ts)、[布局](../../web/src/app/AppLayout.tsx)、[界面版本切换](../../web/src/uiVersion.ts) 与新版操作台入口 [V2App](../../web/src/v2/V2App.tsx)。React/Router、urql、graphql-ws 与 i18next 沿现有体系使用，不引入第二套状态或界面框架。
+
+### 双版本并存与渐进迁移（`v1` / `v2`）
+
+前端支持在 `v1`（经典版，默认）与 `v2`（新版操作台）之间按浏览器本地偏好切换：
+
+- 版本解析与持久化位于 [uiVersion.ts](../../web/src/uiVersion.ts)（键 `moji:ui-version`，支持 URL 查询参数 `?ui=v1|v2` 覆盖并清理参数）；[main.tsx](../../web/src/main.tsx) 按当前版本动态懒加载 [LegacyApp](../../web/src/LegacyApp.tsx) 或 [V2App](../../web/src/v2/V2App.tsx)，两套样式 chunk（`styles.scss` 与 `v2/styles/v2.scss`）完全隔离，切换时执行整页重载以避免样式串扰。
+- `v1` 切换入口位于系统设置「通用」子面板（不改动经典顶栏及既有视觉快照）；`v2` 侧栏底部提供一键切回经典版入口。
+- `v2` 路由定义于 [v2RouteConfig.tsx](../../web/src/v2/v2RouteConfig.tsx)，覆盖控制台（`/`）、顺序处理台（`/tasks/triage`）、任务主从视图（`/tasks`、`/tasks/:taskId`）、发行复核（`/reviews`，默认左侧结构化清单并支持列表/网格切换）、演员库 3:5 人像网格与详情 16:9 选片网格（`/performers`、`/performers/:performerId`）、待发行时间分组卡片网格（`/upcoming`）、发现与两步影片身份确认流（`/discover`）、运行观测工作区（`/ops/stats`、`/ops/torrents`、`/ops/logs`、`/ops/performance`）以及系统设置工作区（`/settings/:section`）。
 
 ## 路由与共享入口
 

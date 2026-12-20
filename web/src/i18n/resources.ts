@@ -265,6 +265,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           inspectorEmpty: "从左侧选择任务以查看详情、下载分片与选种报告。",
           closeInspector: "关闭检查器",
           openFullDetail: "在完整任务窗口中处理",
+          replaceSource: "更换来源",
+          uploadMedia: "上传本地文件",
           selectedCount: "已选择 {{count}} 项（跨页保留）"
         },
         commandSearch: {
@@ -577,6 +579,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           inspectorEmpty: "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
           closeInspector: "Close inspector",
           openFullDetail: "Open full task workflow",
+          replaceSource: "Replace source",
+          uploadMedia: "Upload local media",
           selectedCount: "{{count}} selected (kept across pages)"
         },
         commandSearch: {

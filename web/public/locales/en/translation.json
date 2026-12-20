@@ -2878,6 +2878,8 @@
       "inspectorEmpty": "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
       "closeInspector": "Close inspector",
       "openFullDetail": "Open full task workflow",
+      "replaceSource": "Replace source",
+      "uploadMedia": "Upload local media",
       "selectedCount": "{{count}} selected (kept across pages)"
     },
     "commandSearch": {
