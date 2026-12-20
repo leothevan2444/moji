@@ -2811,5 +2811,85 @@
     "settings": "Settings · Moji",
     "stats": "Automation review · Moji",
     "home": "Moji"
+  },
+  "uiVersion": {
+    "label": "Interface version",
+    "v1": "Classic (stable)",
+    "v2": "Operator Console (v2 preview)",
+    "help": "Saved in this browser only. Switching reloads the page and does not affect background tasks or server settings.",
+    "switchToV1": "Back to classic UI",
+    "openInV1": "Open this page in classic UI"
+  },
+  "v2": {
+    "nav": {
+      "console": "Console",
+      "reviews": "Reviews",
+      "tasks": "Tasks",
+      "performers": "Performers",
+      "upcoming": "Upcoming",
+      "discover": "Discover",
+      "stats": "Operations",
+      "settings": "Settings",
+      "collapse": "Collapse sidebar",
+      "expand": "Expand sidebar",
+      "more": "More"
+    },
+    "topBar": {
+      "commandTrigger": "Search films, performers, tasks, or torrents…",
+      "activeCount": "{{count}} active",
+      "nsfwOn": "NSFW masked",
+      "nsfwOff": "NSFW"
+    },
+    "console": {
+      "breadcrumb": "Console / Triage",
+      "triageTitle": "Intervention inbox",
+      "attentionTab": "Attention tasks ({{count}})",
+      "reviewsTab": "Pending reviews ({{count}})",
+      "openQueue": "Open triage queue",
+      "triageClear": "Nothing requires manual intervention",
+      "triageClearDetail": "Automation is running in the background. Active work and recent 24h ingests appear below.",
+      "activeTitle": "In progress ({{count}})",
+      "recentTitle": "Ingested in last 24h ({{count}})",
+      "viewAllTasks": "All tasks",
+      "viewStats": "Analytics",
+      "openReviews": "Open reviews",
+      "checkAll": "Check all",
+      "checkingAll": "Checking releases",
+      "nextCheck": "Next check {{time}}",
+      "stashConnected": "Connected",
+      "stashUnavailable": "Unavailable",
+      "scenesCount": "{{count}} scenes",
+      "indexersEnabled": "{{count}} enabled",
+      "qbFreeSpace": "{{size}} free"
+    },
+    "tasks": {
+      "colFilm": "Film & code",
+      "colStage": "Stage & state",
+      "colProgress": "Progress / transfer",
+      "colHealth": "Stall & dead score",
+      "colAction": "Action",
+      "deadScore": "Dead {{score}}/100",
+      "stalled": "Stalled {{duration}}",
+      "completedWithin24h": "24h ingested",
+      "selectRow": "Select task {{code}}",
+      "inspectorOverview": "Overview & pipeline",
+      "inspectorFiles": "Files & download",
+      "inspectorReport": "Selection report",
+      "inspectorEmpty": "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
+      "closeInspector": "Close inspector",
+      "openFullDetail": "Open full task workflow",
+      "selectedCount": "{{count}} selected (kept across pages)"
+    },
+    "commandSearch": {
+      "title": "Global quick search",
+      "placeholder": "Search by code, title, performer, task, or torrent…",
+      "emptyPrompt": "Type keywords to search local films, performers, tasks, and torrents, or open Discover for remote search.",
+      "expandDiscover": "Search in Discover",
+      "close": "Close search"
+    },
+    "migrationBridge": {
+      "title": "This section is queued for the next v2 migration batch",
+      "detail": "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."
+    }
   }
 }

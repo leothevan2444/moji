@@ -15,6 +15,7 @@ import { formatBytes, formatDateTime } from "../../utils";
 import { ConfirmationDialog } from "../common/ConfirmationDialog";
 import { useSettingsAutosave } from "./useSettingsAutosave";
 import { FieldLabel, SettingsCard, SettingsSaveStatus, SettingsError, SettingsLoading } from "./SettingsTabCommon";
+import { readStoredUiVersion, switchUiVersion, type UiVersion } from "../../uiVersion";
 import "../../styles/settings-system.scss";
 import AccessSettingsPanel from "./AccessSettingsPanel";
 
@@ -70,6 +71,19 @@ export default function SystemSettingsTab() {
     </select></label>
     {localeLoadError ? <p className="settings-feedback tone-danger" role="alert">{t("localeUi.loadFailed")} <button type="button" onClick={retryLocale}>{t("localeUi.retry")}</button></p> : null}
     <div className="settings-field"><label className="switch-row image-cache-switch developer-mode-switch"><FieldLabel text={t("systemSettings.developerMode")} info={t("systemSettings.developerModeInfo")} /><span className="switch"><input role="switch" type="checkbox" aria-checked={form.developerMode} checked={form.developerMode} aria-label={t("systemSettings.developerMode")} onChange={(event) => setForm((current) => ({ ...current, developerMode: event.target.checked }))} /><span className="switch__track" aria-hidden="true" /><span className="switch__thumb" aria-hidden="true" /></span></label></div>
+    <label className="settings-field">
+      <FieldLabel text={t("uiVersion.label")} />
+      <select
+        aria-label={t("uiVersion.label")}
+        aria-describedby="system-ui-version-help"
+        value={readStoredUiVersion()}
+        onChange={(event) => switchUiVersion(event.target.value as UiVersion)}
+      >
+        <option value="v1">{t("uiVersion.v1")}</option>
+        <option value="v2">{t("uiVersion.v2")}</option>
+      </select>
+      <small id="system-ui-version-help">{t("uiVersion.help")}</small>
+    </label>
 
     </SettingsSubpanel>
     <SettingsSubpanel id="imageCache">

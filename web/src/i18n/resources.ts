@@ -198,7 +198,87 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
       performerUi: {
       upcoming: "待发行",
       releaseProcessing: "发行处理中", selectScenes: "多选作品", exitSceneSelection: "退出多选", firstPage: "首页", lastPage: "尾页", targetPage: "跳转页码", jumpToPage: "跳转", downloadProgress: "下载 {{progress}}%", dualSource: "双源", detail: "演员详情", back: "返回列表", favorite: "Stash 已收藏", notFavorite: "Stash 未收藏", removeSubscription: "取消 Moji 订阅", addSubscription: "添加 Moji 订阅", unsubscribeName: "取消订阅 {{name}}", subscribeName: "订阅 {{name}}", subscribed: "已订阅", unsubscribed: "未订阅", preferredBox: "首选 StashBox", noPreferredBox: "未匹配到首选 StashBox", unmatched: "未匹配", checkNow: "检查更新", checkUpdatesHelp: "检查作品更新，并按订阅规则处理", checkAllHelp: "检查全部已订阅演员的作品更新，并按订阅规则处理", checkName: "检查 {{name}} 的作品更新", stashHome: "前往 Stash 主页", stashHomeName: "前往 {{name}} 的 Stash 主页", aliases: "别名", none: "暂无", description: "说明", noDescription: "无补充说明", profile: "资料", latest: "最近发行", lastCheck: "上次检查", neverChecked: "尚未检查", checkStatus: "检查状态", failed: "检查失败", normal: "正常", pendingReleases: "未创建任务的发行记录", processedReleases: "已处理发行", deduped: "去重后", sceneSearch: "搜索影片标题、番号、片商", allSources: "全部来源", allStates: "全部状态", inLibrary: "已入库", notInLibrary: "未入库", pageSize: "每页 {{size}}", selectPage: "全选本页（{{count}}）", clearSelection: "清空选择", creatingMany: "正在创建 {{count}} 个任务…", createMany: "创建下载任务（{{count}}）", createDownload: "创建下载任务", pageItems: "当前页条目：{{count}}", pagination: "分页：{{page}} / {{pages}}", state: "状态：{{state}}", loading: "加载中", ready: "已就绪", source: "来源：{{sources}}", deselectName: "取消选择 {{name}}", selectName: "选择 {{name}}", deselect: "取消选择", selectScene: "选择影片", noDate: "无日期", unknownStudio: "未知工作室", noTitle: "无标题", cast: "参演演员：{{names}}", castCount: "{{count}} 位参演演员", tags: "标签：{{names}}", tagCount: "{{count}} 个标签", sceneInLibrary: "影片已入库", taskTitle: "{{stage}} · {{status}}，点击查看任务", createScene: "为当前影片创建下载任务", creating: "创建中…", createTask: "创建任务", original: "查看原始页", originalName: "查看 {{name}} 的原始页", noScenes: "没有匹配影片", noScenesDetail: "调整搜索词或筛选条件后再试。", previous: "上一页", next: "下一页", page: "第 {{page}} / {{pages}} 页", detailMissing: "未找到演员详情", detailMissingHelp: "可以返回列表后重新选择演员。", list: "演员列表", search: "按名称或别名搜索 Stash 演员", pageSizeRows: "每页 {{size}} 条", refresh: "刷新列表", reloadFromStash: "从 Stash 重新加载", reloadHint: "重新获取演员资料和订阅标记，不检查最新发行", updatedAt: "列表更新于 {{time}}", checking: "正在检查更新…", moreActions: "更多操作", checkAll: "检查全部演员的作品更新", checkAllSubscribed: "检查全部", noPerformers: "没有找到匹配的演员", noPerformersDetail: "可以尝试修改关键词，或先确认 Stash 已正确返回演员数据。", subscribe: "订阅", unsubscribe: "取消订阅", works: "作品", recent: "最近记录：{{release}} · {{date}}", waitingFirst: "已订阅，等待首次检查结果。", notSubscribed: "尚未订阅。", lastChecked: "最近检查：{{time}}" },
-      titles: { tasks: "任务 · Moji", performers: "演员 · Moji", discover: "发现 · Moji", settings: "设置 · Moji", stats: "运行回顾 · Moji", home: "Moji" }
+      titles: { tasks: "任务 · Moji", performers: "演员 · Moji", discover: "发现 · Moji", settings: "设置 · Moji", stats: "运行回顾 · Moji", home: "Moji" },
+      uiVersion: {
+        label: "界面版本",
+        v1: "经典版（当前稳定）",
+        v2: "新版操作台（v2 预览）",
+        help: "仅保存在当前浏览器，切换时将重新加载页面，不影响后台任务与服务器配置。",
+        switchToV1: "返回经典版界面",
+        openInV1: "在经典版中打开此页"
+      },
+      v2: {
+        nav: {
+          console: "控制台",
+          reviews: "发行复核",
+          tasks: "任务管理",
+          performers: "演员与订阅",
+          upcoming: "待发行",
+          discover: "发现",
+          stats: "运行观测",
+          settings: "系统设置",
+          collapse: "收起导航栏",
+          expand: "展开导航栏",
+          more: "更多"
+        },
+        topBar: {
+          commandTrigger: "搜索影片、演员、任务与种子…",
+          activeCount: "{{count}} 个进行中",
+          nsfwOn: "NSFW 已遮罩",
+          nsfwOff: "NSFW"
+        },
+        console: {
+          breadcrumb: "控制台 / 介入中心",
+          triageTitle: "人工介入收件箱",
+          attentionTab: "需处理任务（{{count}}）",
+          reviewsTab: "待复核发行（{{count}}）",
+          openQueue: "进入顺序处理台",
+          triageClear: "当前没有需要人工处理的任务",
+          triageClearDetail: "后台自动化运行中，最新进度与近期入库显示在下方。",
+          activeTitle: "正在进行（{{count}}）",
+          recentTitle: "最近 24 小时入库（{{count}}）",
+          viewAllTasks: "全部任务",
+          viewStats: "统计回顾",
+          openReviews: "前往复核",
+          checkAll: "检查全部",
+          checkingAll: "正在检查发行",
+          nextCheck: "下次检查 {{time}}",
+          stashConnected: "已连接",
+          stashUnavailable: "连接异常",
+          scenesCount: "{{count}} 影片",
+          indexersEnabled: "{{count}} 站点启用",
+          qbFreeSpace: "剩余 {{size}}"
+        },
+        tasks: {
+          colFilm: "影片与番号",
+          colStage: "阶段与状态",
+          colProgress: "进度 / 传输",
+          colHealth: "卡滞与死种",
+          colAction: "操作",
+          deadScore: "死种 {{score}}/100",
+          stalled: "卡滞 {{duration}}",
+          completedWithin24h: "24h 入库",
+          selectRow: "选择任务 {{code}}",
+          inspectorOverview: "概览与流程",
+          inspectorFiles: "文件与下载",
+          inspectorReport: "选种报告",
+          inspectorEmpty: "从左侧选择任务以查看详情、下载分片与选种报告。",
+          closeInspector: "关闭检查器",
+          openFullDetail: "在完整任务窗口中处理",
+          selectedCount: "已选择 {{count}} 项（跨页保留）"
+        },
+        commandSearch: {
+          title: "全站快速检索",
+          placeholder: "输入番号、标题、演员、任务或种子…",
+          emptyPrompt: "输入关键词检索本地影片、演员、任务与种子，或直接转入发现页远程搜索。",
+          expandDiscover: "前往发现页搜索",
+          close: "关闭搜索"
+        },
+        migrationBridge: {
+          title: "该模块正在按批次迁入新版操作台",
+          detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
+        }
+      }
     }
   },
   en: {
@@ -400,7 +480,87 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
       performerUi: {
       upcoming: "Upcoming",
       releaseProcessing: "Processing release", selectScenes: "Select scenes", exitSceneSelection: "Exit selection", firstPage: "First page", lastPage: "Last page", targetPage: "Page number", jumpToPage: "Go", downloadProgress: "Downloading {{progress}}%", dualSource: "Dual source", detail: "Performer details", back: "Back to list", favorite: "Favorited in Stash", notFavorite: "Not favorited in Stash", removeSubscription: "Remove Moji subscription", addSubscription: "Add Moji subscription", unsubscribeName: "Unsubscribe from {{name}}", subscribeName: "Subscribe to {{name}}", subscribed: "Subscribed", unsubscribed: "Not subscribed", preferredBox: "Preferred StashBox", noPreferredBox: "No preferred StashBox match", unmatched: "No match", checkNow: "Check for updates", checkUpdatesHelp: "Check for scene updates and apply subscription rules", checkAllHelp: "Check all subscribed performers for scene updates and apply subscription rules", checkName: "Check {{name}} for updates", stashHome: "Open Stash profile", stashHomeName: "Open {{name}} in Stash", aliases: "Aliases", none: "None", description: "Description", noDescription: "No additional description", profile: "Profile", latest: "Latest release", lastCheck: "Last check", neverChecked: "Never checked", checkStatus: "Check status", failed: "Check failed", normal: "Healthy", pendingReleases: "Release records without tasks", processedReleases: "Processed releases", deduped: "After deduplication", sceneSearch: "Search scene titles, codes, or studios", allSources: "All sources", allStates: "All states", inLibrary: "In library", notInLibrary: "Not in library", pageSize: "{{size}} per page", selectPage: "Select this page ({{count}})", clearSelection: "Clear selection", creatingMany: "Creating {{count}} tasks…", createMany: "Create download tasks ({{count}})", createDownload: "Create download tasks", pageItems: "Page items: {{count}}", pagination: "Pages: {{page}} / {{pages}}", state: "Status: {{state}}", loading: "Loading", ready: "Ready", source: "Sources: {{sources}}", deselectName: "Deselect {{name}}", selectName: "Select {{name}}", deselect: "Deselect", selectScene: "Select scene", noDate: "No date", unknownStudio: "Unknown studio", noTitle: "Untitled", cast: "Performers: {{names}}", castCount: "{{count}} performer", castCount_other: "{{count}} performers", tags: "Tags: {{names}}", tagCount_other: "{{count}} tags", tagCount: "{{count}} tag", sceneInLibrary: "Scene is in the library", taskTitle: "{{stage}} · {{status}}; open task", createScene: "Create a download task for this scene", creating: "Creating…", createTask: "Create task", original: "View original page", originalName: "View the original page for {{name}}", noScenes: "No matching scenes", noScenesDetail: "Adjust the search or filters and try again.", previous: "Previous", next: "Next", page: "Page {{page}} / {{pages}}", detailMissing: "Performer details not found", detailMissingHelp: "Return to the list and select the performer again.", list: "Performers", search: "Search Stash performers by name or alias", pageSizeRows: "{{size}} per page", refresh: "Refresh list", reloadFromStash: "Reload from Stash", reloadHint: "Reload performer details and subscription markers without checking releases", updatedAt: "List updated at {{time}}", checking: "Checking for updates…", moreActions: "More actions", checkAll: "Check all performers for updates", checkAllSubscribed: "Check all for updates", noPerformers: "No matching performers", noPerformersDetail: "Try a different query or confirm that Stash returns performer data.", subscribe: "Subscribe", unsubscribe: "Unsubscribe", works: "Scenes", recent: "Latest record: {{release}} · {{date}}", waitingFirst: "Subscribed; waiting for the first check.", notSubscribed: "Not subscribed.", lastChecked: "Last checked: {{time}}" },
-      titles: { tasks: "Tasks · Moji", performers: "Performers · Moji", discover: "Discover · Moji", settings: "Settings · Moji", stats: "Automation review · Moji", home: "Moji" }
+      titles: { tasks: "Tasks · Moji", performers: "Performers · Moji", discover: "Discover · Moji", settings: "Settings · Moji", stats: "Automation review · Moji", home: "Moji" },
+      uiVersion: {
+        label: "Interface version",
+        v1: "Classic (stable)",
+        v2: "Operator Console (v2 preview)",
+        help: "Saved in this browser only. Switching reloads the page and does not affect background tasks or server settings.",
+        switchToV1: "Back to classic UI",
+        openInV1: "Open this page in classic UI"
+      },
+      v2: {
+        nav: {
+          console: "Console",
+          reviews: "Reviews",
+          tasks: "Tasks",
+          performers: "Performers",
+          upcoming: "Upcoming",
+          discover: "Discover",
+          stats: "Operations",
+          settings: "Settings",
+          collapse: "Collapse sidebar",
+          expand: "Expand sidebar",
+          more: "More"
+        },
+        topBar: {
+          commandTrigger: "Search films, performers, tasks, or torrents…",
+          activeCount: "{{count}} active",
+          nsfwOn: "NSFW masked",
+          nsfwOff: "NSFW"
+        },
+        console: {
+          breadcrumb: "Console / Triage",
+          triageTitle: "Intervention inbox",
+          attentionTab: "Attention tasks ({{count}})",
+          reviewsTab: "Pending reviews ({{count}})",
+          openQueue: "Open triage queue",
+          triageClear: "Nothing requires manual intervention",
+          triageClearDetail: "Automation is running in the background. Active work and recent 24h ingests appear below.",
+          activeTitle: "In progress ({{count}})",
+          recentTitle: "Ingested in last 24h ({{count}})",
+          viewAllTasks: "All tasks",
+          viewStats: "Analytics",
+          openReviews: "Open reviews",
+          checkAll: "Check all",
+          checkingAll: "Checking releases",
+          nextCheck: "Next check {{time}}",
+          stashConnected: "Connected",
+          stashUnavailable: "Unavailable",
+          scenesCount: "{{count}} scenes",
+          indexersEnabled: "{{count}} enabled",
+          qbFreeSpace: "{{size}} free"
+        },
+        tasks: {
+          colFilm: "Film & code",
+          colStage: "Stage & state",
+          colProgress: "Progress / transfer",
+          colHealth: "Stall & dead score",
+          colAction: "Action",
+          deadScore: "Dead {{score}}/100",
+          stalled: "Stalled {{duration}}",
+          completedWithin24h: "24h ingested",
+          selectRow: "Select task {{code}}",
+          inspectorOverview: "Overview & pipeline",
+          inspectorFiles: "Files & download",
+          inspectorReport: "Selection report",
+          inspectorEmpty: "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
+          closeInspector: "Close inspector",
+          openFullDetail: "Open full task workflow",
+          selectedCount: "{{count}} selected (kept across pages)"
+        },
+        commandSearch: {
+          title: "Global quick search",
+          placeholder: "Search by code, title, performer, task, or torrent…",
+          emptyPrompt: "Type keywords to search local films, performers, tasks, and torrents, or open Discover for remote search.",
+          expandDiscover: "Search in Discover",
+          close: "Close search"
+        },
+        migrationBridge: {
+          title: "This section is queued for the next v2 migration batch",
+          detail: "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."
+        }
+      }
     }
   }
 } as const;
