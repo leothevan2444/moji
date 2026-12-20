@@ -9,7 +9,7 @@ fit Docker's 128-character tag limit. Invalid or ambiguous `v*` tags fail the
 build. Use one release tag per commit.
 
 Make, Vite and `docker/compose.sh` resolve the version with `scripts/version.sh`.
-Make and Compose ignore inherited version overrides. Docker receives the resolved
+Make and the Compose wrapper ignore inherited version overrides. Docker receives the resolved
 version through the required `VERSION` build argument, injects it into the Go
 binary and frontend build, and uses it for the OCI version label. Git metadata
 is not sent in the Docker context and Git is not needed in the runtime image.
@@ -126,27 +126,58 @@ host. If they run on a shared Docker network, use their service names and attach
 Moji to that network instead. `localhost` inside Moji means the Moji container.
 
 For bind-mount permissions, write your host UID/GID into the ignored
-`docker/.env` file (the image defaults to `1000:1000`):
+`.env` file (the image defaults to `1000:1000`):
 
 ```sh
-printf 'MOJI_UID=%s\nMOJI_GID=%s\n' "$(id -u)" "$(id -g)" > docker/.env
-./docker/compose.sh up -d --build
+printf 'MOJI_UID=%s\nMOJI_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+docker compose up -d --build
 ```
 
 Open <http://localhost:10000>. To expose it on the local network, set
-`MOJI_BIND_ADDRESS=0.0.0.0` in `docker/.env`. Other optional Compose settings are
+`MOJI_BIND_ADDRESS=0.0.0.0` in `.env`. Other optional Compose settings are
 `MOJI_PORT`, `MOJI_DOWNLOADS_DIR`, `MOJI_LIBRARY_DIR`, and `TZ`. Relative bind-mount
-paths resolve from the `docker/` directory. Existing media directories must be
+paths resolve from the repository root. Existing media directories must be
 readable by Moji; the library directory must be writable. MOVE also requires
 write permission to the downloads directory. Use absolute host paths for
 existing downloads and library directories.
 
-Use `docker/compose.sh` for Compose commands, such as `./docker/compose.sh logs`
-and `./docker/compose.sh down`. It resolves the Git version and revision from the
-repository regardless of the working directory; do not maintain `MOJI_VERSION`
-or `MOJI_VCS_REF` in `.env`. Keep the same checkout while operating a deployment.
-After checking out another revision, restart development servers or rebuild
-production artifacts to pick up the new compiled version.
+Compose automatically loads `compose.yml` and the optional, Git-ignored
+`compose.override.yml`. Keep machine-specific settings in the override.
+For example, to set the timezone and allow LAN access on the same port
+with Compose 2.24.4 or later, use the following override. The `!override`
+tag replaces the default port binding.
+
+```yaml
+services:
+  moji:
+    environment:
+      TZ: Asia/Shanghai
+    ports: !override
+      - "0.0.0.0:10000:10000"
+```
+
+Check `docker compose config` locally before starting. Use `docker compose ps`,
+`docker compose logs -f moji`, and `docker compose down` from the repository
+root. Explicitly passing `-f compose.yml` skips the automatic override.
+
+The root project builds `moji:local` with version `dev` by default. To embed
+the Git version and revision in a source build, run the following from the
+repository root. Use the same environment for subsequent Compose commands.
+
+```sh
+export MOJI_VERSION="$(sh scripts/version.sh)"
+export MOJI_VCS_REF="$(git rev-parse HEAD)"
+docker compose up -d --build
+```
+
+Existing installations can continue using `./docker/compose.sh`. It derives
+the version from Git and retains the original Compose project, `docker/.env`,
+and paths relative to `docker/`. It does not load the root override. To switch,
+stop that project with `./docker/compose.sh down`, back up the data directory,
+transfer local settings to the root override or `.env`, and adjust relative
+paths. Compare the mounts in `./docker/compose.sh config` and
+`docker compose config` before starting the root project. Never run both
+projects against the same databases.
 
 ## Automatic publishing
 

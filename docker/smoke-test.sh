@@ -27,7 +27,7 @@ for notice in "$cardigann_dir/NOTICE.md" "$cardigann_dir/DOTNET-LICENSE.txt" "$c
 done
 docker run --rm --network none --entrypoint sh "$image" -ec '
     test "$(id -u)" != 0
-    grep -qx "config_version: 3" /opt/moji/config.example.yaml
+    grep -qx "config_version: 4" /opt/moji/config.example.yaml
     ffprobe -version >/dev/null
     work=$(mktemp -d)
     trap '\''rm -rf "$work"'\'' EXIT
@@ -53,7 +53,7 @@ docker volume create "$volume" >/dev/null
 docker run --rm -i --network none --entrypoint sh \
     --mount "type=volume,src=$volume,dst=/data" "$image" \
     -c 'cat > /data/config.yaml' <<'YAML'
-config_version: 3
+config_version: 4
 tasks:
   task_processing_frequency: LOW
 YAML
@@ -80,8 +80,8 @@ wait_for_server
 assert_unconfigured_indexers() {
     response=$(docker exec "$name" curl --fail --silent --show-error http://127.0.0.1:10000/graphql \
         -H 'Content-Type: application/json' \
-        --data '{"query":"{ homeIndexerSummary { total builtinEnabled jackett { sites } } indexerInstances { jackettEnabled items { id } } indexerDefinitionStatus { activeRevision available installed { revision } lastCheckedAt job { id } errorCode } }"}')
-    expected='{"data":{"homeIndexerSummary":{"total":0,"builtinEnabled":0,"jackett":null},"indexerInstances":{"jackettEnabled":false,"items":[]},"indexerDefinitionStatus":{"activeRevision":"","available":false,"installed":[],"lastCheckedAt":null,"job":null,"errorCode":"DEFINITION_LIBRARY_NOT_INSTALLED"}}}'
+        --data '{"query":"{ homeIndexerSummary { total } indexerInstances { jackettEnabled items { id } } indexerDefinitionStatus { activeRevision available installed { revision } lastCheckedAt job { id } errorCode } }"}')
+    expected='{"data":{"homeIndexerSummary":{"total":0},"indexerInstances":{"jackettEnabled":false,"items":[]},"indexerDefinitionStatus":{"activeRevision":"","available":false,"installed":[],"lastCheckedAt":null,"job":null,"errorCode":"DEFINITION_LIBRARY_NOT_INSTALLED"}}}'
     if [ "$response" != "$expected" ]; then
         printf 'Unexpected unconfigured indexer state: %s\n' "$response" >&2
         return 1

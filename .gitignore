@@ -34,3 +34,7 @@ docker/.env
 /.moji-storage.lock
 /runtime.db*
 /moji-storage
+
+# Host-specific Compose settings
+/compose.override.yml
+/.env

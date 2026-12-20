@@ -72,6 +72,11 @@ You need Docker with Compose. Configure qBittorrent and Stash services reachable
 from the Moji container to enable downloading and delivery. Configure Stash's
 library and identification sources for the movies Moji will deliver.
 
+For a new installation, run Docker Compose from the repository root.
+Existing installations using `./docker/compose.sh` should keep using that
+command and `docker/.env` until [switching Compose projects](docs/docker.md#start-with-compose).
+Both projects use the same default data directory. Run only one at a time.
+
 Clone the repository, then prepare the directories and configuration:
 
 ```sh
@@ -79,7 +84,7 @@ git clone https://github.com/leothevan2444/moji.git
 cd moji
 mkdir -p docker/data docker/downloads docker/library
 cp docker/config.example.yaml docker/data/config.yaml
-printf 'MOJI_UID=%s\nMOJI_GID=%s\n' "$(id -u)" "$(id -g)" > docker/.env
+printf 'MOJI_UID=%s\nMOJI_GID=%s\n' "$(id -u)" "$(id -g)" > .env
 ```
 
 Edit `docker/data/config.yaml` before starting:
@@ -89,16 +94,21 @@ Edit `docker/data/config.yaml` before starting:
 - Set the download and library roots described below. For an existing media
   setup, point the Compose mounts at those existing host directories.
 
-Then build and start Moji:
+Then build and start Moji. A plain local build reports version `dev`.
+See [Docker packaging](docs/docker.md#start-with-compose) for Git versioning.
 
 ```sh
-./docker/compose.sh up -d --build
-./docker/compose.sh exec moji moji --version
+docker compose up -d --build
+docker compose exec moji moji --version
 ```
+
+Compose automatically merges a local `compose.override.yml` with `compose.yml`.
+Keep host-specific settings in that ignored file. Use `docker compose config`
+to check the effective paths and port before starting.
 
 Open <http://localhost:10000>. The default port binding accepts connections from
 the Docker host only. To allow access from your local network, add
-`MOJI_BIND_ADDRESS=0.0.0.0` to `docker/.env` and recreate the container.
+`MOJI_BIND_ADDRESS=0.0.0.0` to `.env` and recreate the container.
 
 In **Settings → Indexers → Definition library**, download the definitions, then
 add and configure sites under **Sites**. No sites are enabled automatically.
@@ -113,13 +123,12 @@ routes solo, group, compilation and VR movies to manual review. Without an activ
 resource rule group, Moji applies no additional user filtering; movie identity
 and duplicate checks still apply.
 
-Use the wrapper for subsequent Compose commands so the image version is always
-derived from the checked-out Git revision:
+Manage the service from the repository root.
 
 ```sh
-./docker/compose.sh ps
-./docker/compose.sh logs -f moji
-./docker/compose.sh down
+docker compose ps
+docker compose logs -f moji
+docker compose down
 ```
 
 ## Using Moji
@@ -182,7 +191,7 @@ The default mounts, relative to the repository root, are:
 Mount the entire `/data` directory so UI configuration changes can be saved.
 Configuration is stored at `/data/config.yaml`. To use existing media folders,
 set `MOJI_DOWNLOADS_DIR` and `MOJI_LIBRARY_DIR` to their absolute host paths in
-`docker/.env`.
+`.env`.
 
 The same host files may have different paths in each service:
 
@@ -213,7 +222,7 @@ See [Docker packaging](docs/docker.md) for all Compose options, image inspection
 permissions, and detailed path mapping.
 
 Set the application timezone under **Settings → System**, or set `TZ` in
-`docker/.env` when using the default `system.timezone: auto`. The Compose default
+`.env` when using the default `system.timezone: auto`. The Compose default
 is UTC. This timezone governs release-date decisions as well as displayed times.
 Most settings save automatically; failed saves retain the pending edits for retry.
 qBittorrent transfer limits and queueing settings are saved in qBittorrent itself.
@@ -251,7 +260,9 @@ as `v0.3.0-rc.1` build version `0.3.0-rc.1`. Untagged commits and modified worki
 trees build `dev-<commit>` and `dev-<commit>-dirty`, respectively.
 
 [scripts/version.sh](scripts/version.sh) resolves this version for Make, Vite,
-Docker and Compose. Make and Docker inject it into Go at link time; Vite uses it
+Docker builds via Make, and the legacy Compose wrapper. For root Compose,
+[export the build variables](docs/docker.md#start-with-compose) to use this version.
+Make and Docker inject the version into Go at link time. Vite uses it
 for the frontend bundle and `web/dist/version.json`. The image's OCI version
 label uses the same value. Plain `go build` and `go run` without the Makefile
 produce version `dev`; use `make moji` or `make moji-run` for Git-derived versions.
@@ -278,7 +289,7 @@ All published builds also receive a `sha-<commit>` tag. Release tags must use
 Check the running version with:
 
 ```sh
-./docker/compose.sh exec moji moji --version
+docker compose exec moji moji --version
 ```
 
 To upgrade an installation, stop Moji and back up `docker/data` (or your custom
@@ -286,7 +297,7 @@ To upgrade an installation, stop Moji and back up `docker/data` (or your custom
 source revision, then rebuild and recreate the container with the same mounts:
 
 ```sh
-./docker/compose.sh up -d --build
+docker compose up -d --build
 ```
 
 Container replacement preserves data in the host-mounted directories.
