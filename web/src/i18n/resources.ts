@@ -293,6 +293,13 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           lastChecked: "上次检查",
           scenesUnit: "部"
         },
+        discover: {
+          searchMode: "发现搜索模式",
+          recent: "最近搜索",
+          stepMatch: "步骤 1 / 2 · 匹配影片来源与番号",
+          stepConfirm: "步骤 2 / 2 · 核对影片元数据并创建任务",
+          sourcingMode: "资源来源"
+        },
         migrationBridge: {
           title: "该模块正在按批次迁入新版操作台",
           detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
@@ -593,6 +600,13 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           activeChecks: "Active checks",
           lastChecked: "Last checked",
           scenesUnit: "scenes"
+        },
+        discover: {
+          searchMode: "Discovery search mode",
+          recent: "Recent",
+          stepMatch: "Step 1 / 2 · Match film source & code",
+          stepConfirm: "Step 2 / 2 · Confirm metadata & create task",
+          sourcingMode: "Sourcing mode"
         },
         migrationBridge: {
           title: "This section is queued for the next v2 migration batch",

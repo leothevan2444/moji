@@ -2906,6 +2906,13 @@
       "lastChecked": "Last checked",
       "scenesUnit": "scenes"
     },
+    "discover": {
+      "searchMode": "Discovery search mode",
+      "recent": "Recent",
+      "stepMatch": "Step 1 / 2 · Match film source & code",
+      "stepConfirm": "Step 2 / 2 · Confirm metadata & create task",
+      "sourcingMode": "Sourcing mode"
+    },
     "migrationBridge": {
       "title": "This section is queued for the next v2 migration batch",
       "detail": "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."

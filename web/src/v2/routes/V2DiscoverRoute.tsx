@@ -1,0 +1,789 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faArrowUpRightFromSquare,
+  faLink,
+  faMagnifyingGlass,
+  faPlus,
+  faRotateRight,
+  faStop,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import {
+  parseDiscoverSearchParams,
+  serializeDiscoverSearchParams,
+} from "../../app/searchParams";
+import { useDiscoverySearch } from "../../components/discovery/useDiscoverySearch";
+import {
+  DISCOVER_SORT_OPTIONS,
+  DISCOVERY_PAGE_SIZE,
+  INDEXER_SORT_OPTIONS,
+} from "../../constants";
+import { TaskFilmSourcesDocument } from "../../graphql/generated/graphql";
+import { useFreshQuery } from "../../hooks/useFreshQuery";
+import { useTrendingScenes } from "../../hooks/useTrendingScenes";
+import { describeQueryError } from "../../services/queryError";
+import { formatBytes, formatDurationSeconds, formatPublishDate, safeHttpUrl } from "../../utils";
+import { V2FilmConfirmInspector } from "../components/V2FilmConfirmInspector";
+import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
+import { isCodeVr } from "../utils/upcomingGrouping";
+import type { V2OutletContext } from "../V2AppLayout";
+
+function siteStateTone(state: string): V2BadgeTone {
+  if (state === "COMPLETED") return "success";
+  if (state === "RUNNING" || state === "QUEUED") return "accent";
+  if (state === "FAILED" || state === "INTERRUPTED") return "danger";
+  return "neutral";
+}
+
+function SceneActionControl({
+  scene,
+  onDownload,
+}: {
+  scene: {
+    key: string;
+    code?: string | null;
+    taskId?: string | null;
+    inLibrary?: boolean | null;
+    stashSceneUrl?: string | null;
+    upcomingState?: string | null;
+    reviewStatus?: string | null;
+  };
+  onDownload: () => void;
+}) {
+  const { t } = useTranslation();
+  if (scene.inLibrary) {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <V2StatusBadge label={t("performerUi.inLibrary")} tone="success" />
+        {scene.stashSceneUrl ? (
+          <a
+            className="v2-btn v2-btn--ghost v2-btn--sm"
+            href={scene.stashSceneUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={t("workbench.openStash")}
+          >
+            <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+          </a>
+        ) : null}
+      </div>
+    );
+  }
+  if (scene.taskId) {
+    return (
+      <Link className="v2-btn v2-btn--sm" to={`/tasks/${scene.taskId}`}>
+        {t("trending.viewTask")}
+      </Link>
+    );
+  }
+  if (scene.upcomingState) {
+    return (
+      <V2StatusBadge
+        label={t(
+          scene.upcomingState === "UNCONFIRMED"
+            ? "upcoming.unconfirmed"
+            : scene.upcomingState === "HANDOFF_PENDING"
+              ? "performerUi.releaseProcessing"
+              : "performerUi.upcoming",
+        )}
+        tone={scene.upcomingState === "UNCONFIRMED" ? "warning" : "info"}
+      />
+    );
+  }
+  if (scene.reviewStatus && scene.reviewStatus !== "RESOLVED") {
+    return (
+      <Link
+        className="v2-btn v2-btn--sm"
+        to={`/reviews?film=${encodeURIComponent(scene.key.replace("stashbox-search:", "stashbox:"))}`}
+      >
+        {t(`releaseReview.states.${scene.reviewStatus}`)}
+      </Link>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="v2-btn v2-btn--primary v2-btn--sm"
+      disabled={!scene.code}
+      onClick={onDownload}
+    >
+      <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
+      <span>{t("performerUi.createTask")}</span>
+    </button>
+  );
+}
+
+function V2TrendingSection({
+  withInspector,
+  onDownload,
+}: {
+  withInspector: boolean;
+  onDownload: (endpoint: string, sceneId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [params, setParams] = useSearchParams();
+  const [sources, retrySources] = useFreshQuery({ query: TaskFilmSourcesDocument });
+  const options = sources.data?.taskFilmSources ?? [];
+  const endpoint =
+    options.find((src) => src.endpoint === params.get("trendingSource"))?.endpoint ??
+    options[0]?.endpoint;
+
+  return (
+    <section className="v2-panel">
+      <div className="v2-panel__header">
+        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("trending.title")}</h2>
+        {options.length > 0 ? (
+          <select
+            className="v2-select"
+            aria-label={t("trending.source")}
+            value={endpoint}
+            onChange={(event) =>
+              setParams(
+                (previous) => {
+                  const next = new URLSearchParams(previous);
+                  next.set("trendingSource", event.target.value);
+                  return next;
+                },
+                { replace: true },
+              )
+            }
+          >
+            {options.map((src) => (
+              <option key={src.endpoint} value={src.endpoint}>
+                {src.name || new URL(src.endpoint).host}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
+
+      {sources.fetching ? (
+        <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+      ) : sources.error ? (
+        <div role="alert" style={{ padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ color: "var(--v2-danger)" }}>{t("trending.failed")}</span>
+          <button
+            type="button"
+            className="v2-btn v2-btn--sm"
+            onClick={() => retrySources({ requestPolicy: "network-only" })}
+          >
+            {t("common.retry")}
+          </button>
+        </div>
+      ) : endpoint ? (
+        <V2TrendingGrid
+          key={endpoint}
+          endpoint={endpoint}
+          withInspector={withInspector}
+          onDownload={onDownload}
+        />
+      ) : (
+        <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("trending.noSources")}</div>
+      )}
+    </section>
+  );
+}
+
+function V2TrendingGrid({
+  endpoint,
+  withInspector,
+  onDownload,
+}: {
+  endpoint: string;
+  withInspector: boolean;
+  onDownload: (endpoint: string, sceneId: string) => void;
+}) {
+  const { t } = useTranslation();
+  const { items, loading, loadingMore, error, moreError, hasMore, retry, loadMore } =
+    useTrendingScenes(endpoint, withInspector ? 3 : 4);
+
+  if (error) {
+    return (
+      <div role="alert" style={{ padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <span style={{ color: "var(--v2-danger)" }}>{t("trending.failed")}</span>
+        <button type="button" className="v2-btn v2-btn--sm" onClick={retry}>
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (loading && items.length === 0) {
+    return <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>;
+  }
+
+  if (!items.length) {
+    return <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("trending.empty")}</div>;
+  }
+
+  return (
+    <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div className={`v2-media-grid${withInspector ? " v2-media-grid--with-inspector" : ""}`}>
+        {items.map((scene) => {
+          const vr = isCodeVr(scene.code);
+          return (
+            <article key={scene.key} className="v2-media-card">
+              <div className="v2-media-card__cover">
+                {scene.imageUrl ? (
+                  <img
+                    className="v2-media-card__img"
+                    src={scene.imageUrl}
+                    alt={scene.title || scene.code || ""}
+                    loading="lazy"
+                    data-nsfw="true"
+                  />
+                ) : (
+                  <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
+                )}
+                {vr ? (
+                  <div className="v2-media-card__overlay-br">
+                    <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                  </div>
+                ) : null}
+              </div>
+              <div className="v2-media-card__body">
+                <div className="v2-media-card__code-row">
+                  <span className="v2-mono" style={{ fontWeight: 600 }}>
+                    {scene.code || "—"}
+                  </span>
+                  <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                    {scene.date || t("performerUi.noDate")}
+                  </span>
+                </div>
+                <p className="v2-media-card__title" title={scene.title}>
+                  {scene.title || t("performerUi.noTitle")}
+                </p>
+                <div className="v2-media-card__meta">
+                  {scene.performerNames.join(" / ") || scene.studioName || "—"}
+                </div>
+              </div>
+              <div className="v2-media-card__footer">
+                <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                  {formatDurationSeconds(scene.durationSeconds)}
+                </span>
+                <SceneActionControl
+                  scene={scene}
+                  onDownload={() => onDownload(scene.stashBoxEndpoint, scene.sceneId)}
+                />
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
+      {hasMore ? (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
+          {moreError ? (
+            <span role="alert" style={{ fontSize: 12, color: "var(--v2-danger)" }}>
+              {t("trending.loadMoreFailed")}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className="v2-btn"
+            disabled={loadingMore}
+            onClick={loadMore}
+          >
+            {t(moreError ? "common.retry" : "trending.loadMore")}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function Component() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { pushToast } = useOutletContext<V2OutletContext>();
+  const [params, setParams] = useSearchParams();
+  const state = parseDiscoverSearchParams(params);
+  const latestSearch = useRef({ search: location.search, state });
+  if (latestSearch.current.search !== location.search) {
+    latestSearch.current = { search: location.search, state };
+  }
+
+  const update = (patch: Partial<typeof state>, replace = true) => {
+    const nextState = { ...latestSearch.current.state, ...patch };
+    latestSearch.current.state = nextState;
+    setParams(serializeDiscoverSearchParams(nextState), {
+      replace,
+      preventScrollReset: true,
+    });
+  };
+
+  const search = useDiscoverySearch(state, update);
+  const {
+    mode,
+    discovered,
+    torrents,
+    history,
+    confirmResource,
+    setConfirmResource,
+    snapshot,
+    running,
+    resultsLoading,
+    candidates,
+    total,
+    pages,
+    page,
+    keywords,
+    beginSearch,
+    move,
+    queueCandidate,
+    chooseScene,
+  } = search;
+
+  const [draft, setDraft] = useState(state.q);
+  useEffect(() => setDraft(state.q), [state.q]);
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const q = draft.trim();
+    if (!q) return;
+    if (mode === "indexers") {
+      void beginSearch(q);
+    } else {
+      history.push(q);
+      update({ q, page: 1 }, false);
+    }
+  };
+
+  const hasActiveSearch = Boolean(state.q || state.run);
+  const stashSliceStart = (page - 1) * DISCOVERY_PAGE_SIZE;
+  const stashItems = discovered.results.slice(
+    stashSliceStart,
+    stashSliceStart + DISCOVERY_PAGE_SIZE,
+  );
+  const sites = torrents.progressSnapshot?.sites ?? snapshot?.sites ?? [];
+
+  const toggleSiteFilter = (instanceId: string) => {
+    const next = state.instances.includes(instanceId)
+      ? state.instances.filter((id) => id !== instanceId)
+      : [...state.instances, instanceId];
+    update({ instances: next, page: 1 });
+  };
+
+  return (
+    <div className="v2-master-detail">
+      <div className="v2-master-column">
+        <section className="v2-panel">
+          <div className="v2-panel__header">
+            <div className="v2-segmented" role="group" aria-label={t("v2.discover.searchMode")}>
+              <button
+                type="button"
+                className={`v2-segmented__btn${mode === "stashbox" ? " is-active" : ""}`}
+                aria-pressed={mode === "stashbox"}
+                onClick={() => update({ source: "stashbox", run: "", sort: "relevance", page: 1 })}
+              >
+                StashBox
+              </button>
+              <button
+                type="button"
+                className={`v2-segmented__btn${mode === "indexers" ? " is-active" : ""}`}
+                aria-pressed={mode === "indexers"}
+                onClick={() => update({ source: "indexers", run: "", sort: "relevance", page: 1 })}
+              >
+                {t("torrentSearch.label")}
+              </button>
+            </div>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              onClick={() => setConfirmResource({ resourceOnly: true })}
+            >
+              <FontAwesomeIcon icon={faLink} aria-hidden="true" />
+              <span>{t("filmCreation.resourceEntry")}</span>
+            </button>
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            style={{
+              padding: 14,
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+              background: "var(--v2-canvas)",
+            }}
+          >
+            <input
+              type="search"
+              className="v2-input"
+              style={{ flex: "1 1 260px" }}
+              placeholder={
+                mode === "stashbox"
+                  ? t("filmCreation.startFilm")
+                  : t("torrentSearch.search")
+              }
+              aria-label={t("filmCreation.keywords")}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <button
+              type="submit"
+              className="v2-btn v2-btn--primary"
+              disabled={!draft.trim() || (mode === "stashbox" ? discovered.fetching : torrents.starting)}
+            >
+              <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+              <span>{t("filmCreation.search")}</span>
+            </button>
+            {hasActiveSearch ? (
+              <button
+                type="button"
+                className="v2-btn"
+                onClick={() => update({ q: "", run: "", page: 1, instances: [] })}
+              >
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                <span>{t("releaseReview.clear")}</span>
+              </button>
+            ) : null}
+          </form>
+
+          {!hasActiveSearch && history.history.length > 0 ? (
+            <div
+              style={{
+                padding: "8px 14px 12px",
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                flexWrap: "wrap",
+                borderTop: "1px solid var(--v2-rule)",
+              }}
+            >
+              <span style={{ fontSize: 11, color: "var(--v2-ash)" }}>{t("v2.discover.recent")}:</span>
+              {history.history.slice(0, 8).map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  className="v2-btn v2-btn--sm"
+                  onClick={() => {
+                    setDraft(term);
+                    if (mode === "indexers") void beginSearch(term);
+                    else update({ q: term, page: 1 }, false);
+                  }}
+                >
+                  {term}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </section>
+
+        {mode === "indexers" && torrents.error ? (
+          <div
+            className="v2-panel"
+            role="alert"
+            style={{
+              padding: "12px 16px",
+              background: "var(--v2-danger-wash)",
+              borderColor: "var(--v2-danger-border)",
+              color: "var(--v2-danger)",
+            }}
+          >
+            {describeQueryError(torrents.error)}
+          </div>
+        ) : null}
+
+        {hasActiveSearch ? (
+          <section className="v2-panel">
+            <div className="v2-panel__header">
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+                  {mode === "stashbox" ? t("discoverUi.stashResults") : t("torrentSearch.results")}
+                </h2>
+                <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                  {mode === "stashbox" ? state.q : keywords} ({total})
+                </span>
+                {mode === "indexers" && snapshot ? (
+                  <V2StatusBadge
+                    label={t(`torrentSearch.states.${snapshot.state}`)}
+                    tone={running ? "accent" : snapshot.state === "FAILED" ? "danger" : "success"}
+                  />
+                ) : null}
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <select
+                  className="v2-select"
+                  aria-label={t("discoverUi.toolbar.sort")}
+                  value={state.sort}
+                  onChange={(event) => void move(1, event.target.value)}
+                >
+                  {(mode === "stashbox" ? DISCOVER_SORT_OPTIONS : INDEXER_SORT_OPTIONS).map(
+                    (option) => {
+                      const paramVal = String(option.value).toLowerCase().replaceAll("_", "-");
+                      return (
+                        <option key={paramVal} value={paramVal}>
+                          {t(option.label, { defaultValue: option.label })}
+                        </option>
+                      );
+                    },
+                  )}
+                </select>
+
+                {mode === "indexers" && running ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--sm"
+                    disabled={Boolean(snapshot?.cancelRequested || torrents.cancelling)}
+                    onClick={() => void torrents.cancel()}
+                  >
+                    <FontAwesomeIcon icon={faStop} aria-hidden="true" />
+                    <span>
+                      {t(snapshot?.cancelRequested ? "torrentSearch.cancelling" : "torrentSearch.cancel")}
+                    </span>
+                  </button>
+                ) : null}
+
+                {mode === "indexers" && keywords.trim() ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--sm"
+                    disabled={torrents.starting}
+                    onClick={() => void beginSearch(keywords, true)}
+                  >
+                    <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
+                    <span>{t("torrentSearch.searchAgain")}</span>
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            {mode === "indexers" && sites.length > 0 ? (
+              <div
+                style={{
+                  padding: "10px 16px",
+                  display: "flex",
+                  gap: 6,
+                  flexWrap: "wrap",
+                  borderBottom: "1px solid var(--v2-rule)",
+                  background: "var(--v2-canvas)",
+                }}
+              >
+                {sites.map((site) => {
+                  const selected = state.instances.includes(site.instanceId);
+                  return (
+                    <button
+                      key={site.instanceId}
+                      type="button"
+                      className={`v2-btn v2-btn--sm${selected ? " v2-btn--active" : ""}`}
+                      title={
+                        site.errorCode
+                          ? t(`indexerErrors.${site.errorCode}`, { defaultValue: site.errorCode })
+                          : undefined
+                      }
+                      onClick={() => toggleSiteFilter(site.instanceId)}
+                    >
+                      <span>{site.name}</span>
+                      <V2StatusBadge
+                        label={`${site.candidateCount} · ${t(`torrentSearch.siteStates.${site.state}`)}`}
+                        tone={siteStateTone(site.state)}
+                        mono
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {mode === "stashbox" ? (
+              discovered.error ? (
+                <div role="alert" style={{ padding: 16, color: "var(--v2-danger)" }}>
+                  {describeQueryError(discovered.error)}
+                </div>
+              ) : discovered.fetching && stashItems.length === 0 ? (
+                <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              ) : stashItems.length === 0 ? (
+                <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
+                  {t("filmCreation.noResults")}
+                </div>
+              ) : (
+                <div style={{ padding: 16 }}>
+                  <div
+                    className={`v2-media-grid${confirmResource ? " v2-media-grid--with-inspector" : ""}`}
+                  >
+                    {stashItems.map((scene) => (
+                      <article key={scene.key} className="v2-media-card">
+                        <div className="v2-media-card__cover">
+                          {scene.imageUrl ? (
+                            <img
+                              className="v2-media-card__img"
+                              src={scene.imageUrl}
+                              alt={scene.title || scene.code || ""}
+                              loading="lazy"
+                              data-nsfw="true"
+                            />
+                          ) : (
+                            <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
+                          )}
+                          {isCodeVr(scene.code) ? (
+                            <div className="v2-media-card__overlay-br">
+                              <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="v2-media-card__body">
+                          <div className="v2-media-card__code-row">
+                            <span className="v2-mono" style={{ fontWeight: 600 }}>
+                              {scene.code || "—"}
+                            </span>
+                            <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                              {scene.date || t("performerUi.noDate")}
+                            </span>
+                          </div>
+                          <p className="v2-media-card__title" title={scene.title}>
+                            {scene.title}
+                          </p>
+                          <div className="v2-media-card__meta">
+                            {scene.performerNames.join(" / ") || scene.studioName || "—"}
+                          </div>
+                        </div>
+                        <div className="v2-media-card__footer">
+                          <span className="v2-media-card__meta" style={{ fontSize: 11 }}>
+                            {scene.studioName || "—"}
+                          </span>
+                          <SceneActionControl scene={scene} onDownload={() => chooseScene(scene)} />
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )
+            ) : resultsLoading && candidates.length === 0 ? (
+              <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
+                {t("torrentSearch.loading")}
+              </div>
+            ) : candidates.length === 0 ? (
+              <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
+                {t("torrentSearch.noMatching")}
+              </div>
+            ) : (
+              <div className="v2-table-wrap">
+                <table className="v2-table">
+                  <thead>
+                    <tr>
+                      <th>{t("resourceSelection.scopes.TITLE")}</th>
+                      <th>{t("candidateFilters.site")}</th>
+                      <th>{t("resourceSelection.candidateSize")}</th>
+                      <th>{t("resourceSelection.scopes.SEEDERS")}</th>
+                      <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {candidates.map((candidate) => {
+                      const detailsHref = safeHttpUrl(candidate.detailsUrl);
+                      return (
+                        <tr key={candidate.id}>
+                          <td>
+                            <div style={{ fontWeight: 500, wordBreak: "break-word" }}>
+                              {candidate.title}
+                            </div>
+                            <div
+                              className="v2-mono"
+                              style={{ fontSize: 11, color: "var(--v2-secondary)", display: "flex", gap: 10 }}
+                            >
+                              {candidate.publishedAt ? (
+                                <span>{formatPublishDate(candidate.publishedAt)}</span>
+                              ) : null}
+                              {detailsHref ? (
+                                <a
+                                  href={detailsHref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  style={{ color: "var(--v2-accent)" }}
+                                >
+                                  {t("indexers.details")} ↗
+                                </a>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td>
+                            <V2StatusBadge label={candidate.instanceName} />
+                          </td>
+                          <td className="v2-mono" style={{ whiteSpace: "nowrap" }}>
+                            {candidate.size != null
+                              ? formatBytes(Number(candidate.size))
+                              : t("torrentSearch.unknownSize")}
+                          </td>
+                          <td className="v2-mono" style={{ whiteSpace: "nowrap" }}>
+                            {candidate.seeders ?? "—"}
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            <button
+                              type="button"
+                              className="v2-btn v2-btn--primary v2-btn--sm"
+                              onClick={() => void queueCandidate(candidate.id, "")}
+                            >
+                              {t("discoverUi.result.create")}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {pages > 1 ? (
+              <div
+                style={{
+                  padding: "10px 16px",
+                  borderTop: "1px solid var(--v2-rule)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                  {t("pagination.pages", { page, pages })}
+                </span>
+                <div style={{ display: "flex", gap: 6 }}>
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--sm"
+                    disabled={page <= 1 || resultsLoading}
+                    onClick={() => void move(page - 1)}
+                  >
+                    {t("pagination.previous")}
+                  </button>
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--sm"
+                    disabled={page >= pages || resultsLoading}
+                    onClick={() => void move(page + 1)}
+                  >
+                    {t("pagination.next")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </section>
+        ) : (
+          <V2TrendingSection
+            withInspector={Boolean(confirmResource)}
+            onDownload={(endpoint, sceneId) => setConfirmResource({ endpoint, sceneId })}
+          />
+        )}
+      </div>
+
+      {confirmResource ? (
+        <V2FilmConfirmInspector
+          resource={confirmResource}
+          onClose={() => setConfirmResource(null)}
+          onCreated={(taskId) => {
+            setConfirmResource(null);
+            pushToast("tone-success", t("filmCreation.create"));
+            navigate(`/tasks/${taskId}`);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}

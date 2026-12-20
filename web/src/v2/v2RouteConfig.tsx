@@ -19,7 +19,7 @@ export const v2Routes: RouteObject[] = [
       { path: "/performers", lazy: () => import("./routes/V2PerformersRoute") },
       { path: "/performers/:performerId", lazy: () => import("./routes/V2PerformersRoute") },
       { path: "/upcoming", lazy: () => import("./routes/V2UpcomingRoute") },
-      { path: "/discover", lazy: () => import("./routes/V2MigrationBridgeRoute") },
+      { path: "/discover", lazy: () => import("./routes/V2DiscoverRoute") },
       { path: "/ops/stats", lazy: () => import("./routes/V2MigrationBridgeRoute") },
       { path: "/settings/:section", lazy: () => import("./routes/V2MigrationBridgeRoute") },
     ],
