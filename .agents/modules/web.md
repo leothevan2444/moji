@@ -10,7 +10,8 @@
 
 - 版本解析与持久化位于 [uiVersion.ts](../../web/src/uiVersion.ts)（键 `moji:ui-version`，支持 URL 查询参数 `?ui=v1|v2` 覆盖并清理参数）；[main.tsx](../../web/src/main.tsx) 按当前版本动态懒加载 [LegacyApp](../../web/src/LegacyApp.tsx) 或 [V2App](../../web/src/v2/V2App.tsx)，两套样式 chunk（`styles.scss` 与 `v2/styles/v2.scss`）完全隔离，切换时执行整页重载以避免样式串扰。
 - `v1` 切换入口位于系统设置「通用」子面板（不改动经典顶栏及既有视觉快照）；`v2` 侧栏底部提供一键切回经典版入口。
-- `v2` 路由定义于 [v2RouteConfig.tsx](../../web/src/v2/v2RouteConfig.tsx)，覆盖控制台（`/`）、顺序处理台（`/tasks/triage`）、任务主从视图（`/tasks`、`/tasks/:taskId`）、发行复核（`/reviews`，默认左侧结构化清单并支持列表/网格切换）、演员库 3:5 人像网格与详情 16:9 选片网格（`/performers`、`/performers/:performerId`）、待发行时间分组卡片网格（`/upcoming`）、发现与两步影片身份确认流（`/discover`）、运行观测工作区（`/ops/stats`、`/ops/torrents`、`/ops/logs`、`/ops/performance`）以及系统设置工作区（`/settings/:section`）。
+- `v2` 路由定义于 [v2RouteConfig.tsx](../../web/src/v2/v2RouteConfig.tsx)，覆盖控制台（`/`）、顺序处理台（`/tasks/triage`）、任务主从视图（`/tasks`、`/tasks/:taskId`）、发行复核（`/reviews`，默认左侧结构化清单并支持列表/网格切换与多演员筛选）、演员库 3:5 人像网格与详情 16:9 选片网格（`/performers`、`/performers/:performerId`）、待发行时间分组卡片网格（`/upcoming`）、发现与索引器规则预览及两步影片身份确认流（`/discover`）、运行观测工作区（`/ops/stats`、`/ops/torrents`、`/ops/logs`、`/ops/performance`）以及系统设置工作区（`/settings/:section`）。[V2AppLayout.tsx](../../web/src/v2/V2AppLayout.tsx) 统一挂载 `ThemeMenu`、`HelpDrawer`（按路由定位默认主题）、`NSFW` 遮罩、左侧未处理计数徽标、顶栏进行中活动指示与旧深链重定向（`?review=1`、`?upcoming=1`、`/?search=`）。
+- `v2` 端到端集成测试位于 [v2-integration.spec.ts](../../web/tests/e2e/v2-integration.spec.ts)（经 [run-v2-e2e.mjs](../../web/scripts/run-v2-e2e.mjs) 启动独立临时配置、隔离辅助服务与真实 Go 后端运行，不使用前端 Mock）。
 
 ## 路由与共享入口
 

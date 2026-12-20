@@ -13,6 +13,7 @@ const schema = buildSchema([
 const now = "2026-01-15T12:00:00Z";
 function homeTask(id: string, stage: string, status = "RUNNING", extra: Record<string, unknown> = {}) {
   return { version:"00000000000000000001",revision:1,stashSceneId: (extra.stashSceneIds as string[] | undefined)?.[0] ?? null, id, code: id, source: "SUBSCRIPTION", stage, stageStatus: status, stageLabel: stage, stageStatusLabel: status,
+    stallSeconds: 0, stallCounting: false, deadScore: 0, deadReasons: [],
     candidate: { title: id, tracker: "", infoHash: "", link: "", magnetUri: "", size: 0, seeders: 0, peers: 0 }, files: [], torrentUrl: "", progress: 0, stashSceneIds: [], createdAt: "2026-01-14T12:00:00Z", updatedAt: now, ...extra };
 }
 export const homeOverview = {

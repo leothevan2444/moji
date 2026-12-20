@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     test: {
-      exclude: [...configDefaults.exclude, "tests/visual/**"]
+      exclude: [...configDefaults.exclude, "tests/visual/**", "tests/e2e/**"]
     },
     server: {
       port: 5173,
