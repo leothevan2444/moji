@@ -300,6 +300,10 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           stepConfirm: "步骤 2 / 2 · 核对影片元数据并创建任务",
           sourcingMode: "资源来源"
         },
+        ops: {
+          filterLogs: "按关键词筛选日志…",
+          performance: "数据库性能"
+        },
         migrationBridge: {
           title: "该模块正在按批次迁入新版操作台",
           detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
@@ -607,6 +611,10 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           stepMatch: "Step 1 / 2 · Match film source & code",
           stepConfirm: "Step 2 / 2 · Confirm metadata & create task",
           sourcingMode: "Sourcing mode"
+        },
+        ops: {
+          filterLogs: "Filter logs by keyword…",
+          performance: "DB Performance"
         },
         migrationBridge: {
           title: "This section is queued for the next v2 migration batch",

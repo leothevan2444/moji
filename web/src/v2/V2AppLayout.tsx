@@ -26,6 +26,7 @@ import { V2CommandSearch } from "./components/V2CommandSearch";
 export interface V2OutletContext {
   readonly pushToast: ReturnType<typeof useToast>["pushToast"];
   readonly copyText: ReturnType<typeof useToast>["copyText"];
+  readonly openHelp: (topic?: string) => void;
 }
 
 export function V2AppLayout() {
@@ -174,7 +175,13 @@ export function V2AppLayout() {
 
             <div className="v2-rail__divider" />
 
-            <NavLink to="/ops/stats" className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`} title={t("v2.nav.stats")}>
+            <NavLink
+              to="/ops/stats"
+              className={() =>
+                `v2-rail__item${location.pathname.startsWith("/ops") || location.pathname.startsWith("/stats") ? " is-active" : ""}`
+              }
+              title={t("v2.nav.stats")}
+            >
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
                 {!railCollapsed ? <span>{t("v2.nav.stats")}</span> : null}
@@ -195,7 +202,13 @@ export function V2AppLayout() {
               »
             </button>
           ) : null}
-          <NavLink to="/settings/indexers" className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`} title={t("v2.nav.settings")}>
+          <NavLink
+            to="/settings/indexers"
+            className={() =>
+              `v2-rail__item${location.pathname.startsWith("/settings") ? " is-active" : ""}`
+            }
+            title={t("v2.nav.settings")}
+          >
             <span className="v2-rail__label">
               <FontAwesomeIcon icon={faGear} aria-hidden="true" />
               {!railCollapsed ? <span>{t("v2.nav.settings")}</span> : null}
@@ -247,7 +260,15 @@ export function V2AppLayout() {
         <div className="v2-workspace">
           <main className="v2-content">
             <Suspense fallback={<div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>}>
-              <Outlet context={{ pushToast, copyText } satisfies V2OutletContext} />
+              <Outlet
+                context={
+                  {
+                    pushToast,
+                    copyText,
+                    openHelp: () => {},
+                  } satisfies V2OutletContext
+                }
+              />
             </Suspense>
           </main>
         </div>
