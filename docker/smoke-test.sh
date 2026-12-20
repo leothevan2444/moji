@@ -104,6 +104,19 @@ docker exec "$name" sh -ec '
     test -s "$database_root/$generation_name/cache/stashbox/cache.db"
     printf "%s" "$generation_name" > /data/smoke-generation
     printf persisted > /data/smoke-marker
+    # Startup maintenance runs asynchronously after opening the database.
+    attempts=0
+    while :; do
+        set -- "$database_root"/backups/*.sqlite.json
+        if [ -s "$1" ]; then break; fi
+        attempts=$((attempts+1))
+        [ "$attempts" -lt 30 ] || exit 1
+        sleep 1
+    done
+    stem=${1%.sqlite.json}
+    test -s "$stem.tar.zst"
+    test ! -e "$stem.sqlite"
+    test ! -e "$stem.assets"
 '
 docker exec "$name" curl --fail --silent --show-error http://127.0.0.1:10000/graphql \
     -H 'Content-Type: application/json' \

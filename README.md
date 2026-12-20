@@ -247,7 +247,9 @@ layout. Incomplete existing layouts stop for explicit recovery; old flat databas
 layouts and JSON pointers are not accepted at startup.
 
 Moji takes an initial core backup and then hourly backups, including configuration
-and available delivery receipts. The default location is `data-dir/backups`;
+and available delivery receipts. Keep each compressed `.tar.zst` file together
+with its matching `.sqlite.json` manifest. Protected backups remain uncompressed.
+The default location is `data-dir/backups`;
 `-backup-dir` selects another directory. These backups do not include movie files,
 Stash's database or its subscription markers. See [database operations](docs/database-operations.md)
 for backup verification, supported upgrades, restore and offline repair.

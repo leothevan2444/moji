@@ -13,7 +13,7 @@ import (
 )
 
 // PruneBackups retains protected snapshots and the newest snapshot in each of
-// the last 24 hourly, 14 daily and 8 weekly buckets. Unknown files are untouched.
+// the last 6 hourly, 7 daily and 4 weekly buckets. Unknown files are untouched.
 // Only a verified new backup should trigger pruning; errors stop deletion.
 func PruneBackups(directory string, now time.Time) error {
 	return PruneBackupsContext(context.Background(), directory, now)
@@ -67,7 +67,7 @@ func PruneBackupsContext(ctx context.Context, directory string, now time.Time) e
 		if err = json.Unmarshal(payload, &m); err != nil {
 			return fmt.Errorf("storage: invalid retention manifest %s: %w", entry.Name(), err)
 		}
-		if m.Format != 1 || filepath.Base(m.Database) != m.Database || entry.Name() != m.Database+".json" {
+		if !m.validLayout() || entry.Name() != m.Database+".json" {
 			continue
 		}
 		if m.CreatedAt.IsZero() {
@@ -89,32 +89,38 @@ func PruneBackupsContext(ctx context.Context, directory string, now time.Time) e
 		day := now.Unix()/86400 - m.CreatedAt.Unix()/86400
 		// Absolute week buckets avoid locale- or daylight-saving-dependent retention.
 		week := now.Unix()/(7*86400) - m.CreatedAt.Unix()/(7*86400)
-		if hour >= 0 && hour < 24 && !hourly[hour] {
+		if hour >= 0 && hour < 6 && !hourly[hour] {
 			hourly[hour] = true
 			keep = true
 		}
-		if day >= 0 && day < 14 && !daily[day] {
+		if day >= 0 && day < 7 && !daily[day] {
 			daily[day] = true
 			keep = true
 		}
-		if week >= 0 && week < 8 && !weekly[week] {
+		if week >= 0 && week < 4 && !weekly[week] {
 			weekly[week] = true
 			keep = true
 		}
 		if keep {
 			continue
 		}
-		database := filepath.Join(directory, m.Database)
-		// A changed or missing snapshot must be surfaced, never silently discarded.
-		digest, size, err := fileDigest(database)
-		if err != nil {
-			return err
-		}
-		if digest != m.SHA256 || size != m.Bytes {
-			return fmt.Errorf("storage: refusing to prune modified backup: %s", m.Database)
-		}
-		if err := verifyArtifacts(ctx, r.path, m); err != nil {
-			return err
+		if m.Archive != nil {
+			if err := readArchive(ctx, directory, m, ""); err != nil {
+				return err
+			}
+		} else {
+			database := filepath.Join(directory, m.Database)
+			// A changed or missing snapshot must be surfaced, never silently discarded.
+			digest, size, err := fileDigest(database)
+			if err != nil {
+				return err
+			}
+			if digest != m.SHA256 || size != m.Bytes {
+				return fmt.Errorf("storage: refusing to prune modified backup: %s", m.Database)
+			}
+			if err := verifyArtifacts(ctx, r.path, m); err != nil {
+				return err
+			}
 		}
 		tombstone := r.path + ".pruning"
 		if err := os.Rename(r.path, tombstone); err != nil {
@@ -133,7 +139,7 @@ func PruneBackupsContext(ctx context.Context, directory string, now time.Time) e
 // A synced tombstone authorizes idempotent completion after interruption. Missing
 // files are expected only in this phase; modified surviving files stop cleanup.
 func finishPrune(directory, tombstone string, m BackupManifest) error {
-	if m.Protected || m.Format != 1 || filepath.Base(m.Database) != m.Database || !strings.HasSuffix(m.Database, ".sqlite") || filepath.Base(tombstone) != m.Database+".json.pruning" {
+	if m.Protected || !m.validLayout() || filepath.Base(tombstone) != m.Database+".json.pruning" {
 		return errors.New("storage: invalid backup prune intent")
 	}
 	check := func(path, expected string, size int64) error {
@@ -149,8 +155,13 @@ func finishPrune(directory, tombstone string, m BackupManifest) error {
 		}
 		return nil
 	}
-	database := filepath.Join(directory, m.Database)
-	if err := check(database, m.SHA256, m.Bytes); err != nil {
+	payload := BackupArtifact{Path: m.Database, SHA256: m.SHA256, Bytes: m.Bytes}
+	if m.Archive != nil {
+		payload = *m.Archive
+		m.Artifacts = nil // All members are removed with the archive.
+	}
+	database := filepath.Join(directory, payload.Path)
+	if err := check(database, payload.SHA256, payload.Bytes); err != nil {
 		return err
 	}
 	prefix := strings.TrimSuffix(m.Database, ".sqlite") + ".assets/"

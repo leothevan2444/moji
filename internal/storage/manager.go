@@ -261,5 +261,8 @@ func (m *Manager) Backup(ctx context.Context, reason string, protect bool) (Back
 			return BackupManifest{}, err
 		}
 	}
-	return m.Core.Backup(ctx, m.BackupDirectory, reason, protect, files...)
+	if protect {
+		return m.Core.Backup(ctx, m.BackupDirectory, reason, true, files...)
+	}
+	return m.compressedBackup(ctx, reason, files)
 }

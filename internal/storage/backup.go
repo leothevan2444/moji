@@ -19,6 +19,7 @@ import (
 )
 
 type BackupManifest struct {
+	Archive   *BackupArtifact  `json:"archive,omitempty"`
 	Format    int              `json:"format"`
 	Artifacts []BackupArtifact `json:"artifacts,omitempty"`
 	Database  string           `json:"database"`
@@ -245,34 +246,58 @@ func inspectBackup(ctx context.Context, path string) (BackupManifest, error) {
 
 // VerifyBackup validates both checksum and relational integrity before restore.
 func VerifyBackup(ctx context.Context, manifestPath string) (BackupManifest, error) {
+	saved, _, cleanup, err := openVerifiedBackup(ctx, manifestPath)
+	defer cleanup()
+	return saved, err
+}
+
+// The caller owns the private extraction directory until restore finishes.
+func openVerifiedBackup(ctx context.Context, manifestPath string) (BackupManifest, string, func(), error) {
 	var saved BackupManifest
+	cleanup := func() {}
+	manifestPath, err := filepath.Abs(manifestPath)
+	if err != nil {
+		return saved, "", cleanup, err
+	}
 	data, err := os.ReadFile(manifestPath)
 	if err != nil {
-		return saved, err
+		return saved, "", cleanup, err
 	}
 	if err = json.Unmarshal(data, &saved); err != nil {
-		return saved, err
+		return saved, "", cleanup, err
 	}
-	if saved.Format != 1 || filepath.Base(saved.Database) != saved.Database || !strings.HasSuffix(saved.Database, ".sqlite") {
-		return saved, errors.New("storage: invalid backup manifest")
+	if !saved.validLayout() {
+		return saved, "", cleanup, errors.New("storage: invalid backup manifest")
 	}
+	if saved.Archive != nil {
+		work, err := os.MkdirTemp("", "moji-verify-*")
+		if err != nil {
+			return saved, "", cleanup, err
+		}
+		cleanup = func() { os.RemoveAll(work) }
+		if err := readArchive(ctx, filepath.Dir(manifestPath), saved, work); err != nil {
+			return saved, "", cleanup, err
+		}
+		manifestPath = filepath.Join(work, saved.Database+".json")
+	}
+	return saved, manifestPath, cleanup, verifySnapshot(ctx, manifestPath, saved)
+}
+
+func verifySnapshot(ctx context.Context, manifestPath string, saved BackupManifest) error {
 	actual, err := inspectBackup(ctx, filepath.Join(filepath.Dir(manifestPath), saved.Database))
 	if err != nil {
-		return saved, err
+		return err
 	}
 	if actual.SHA256 != saved.SHA256 || actual.Bytes != saved.Bytes {
-		return saved, errors.New("storage: backup checksum mismatch")
+		return errors.New("storage: backup checksum mismatch")
 	}
 	if len(actual.Tables) != len(saved.Tables) {
-		return saved, errors.New("storage: backup table manifest mismatch")
+		return errors.New("storage: backup table manifest mismatch")
 	}
 	for table, count := range actual.Tables {
 		if saved.Tables[table] != count {
-			return saved, fmt.Errorf("storage: backup table count mismatch: %s", table)
+			return fmt.Errorf("storage: backup table count mismatch: %s", table)
 		}
 	}
-	if err := verifyArtifacts(ctx, manifestPath, saved); err != nil {
-		return saved, err
-	}
-	return saved, nil
+	return verifyArtifacts(ctx, manifestPath, saved)
 }

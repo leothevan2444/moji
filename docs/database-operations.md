@@ -66,11 +66,27 @@ The application takes an initial backup and then one per hour. `-backup-dir /bac
 
 Backups use SQLite's online API, not a copy of an open main file without its WAL. Each standalone snapshot is integrity/FK checked, hashed and published with a manifest. Referenced immutable history, the configured YAML and available `.moji-receipts/*.json` are copied into private backup assets and independently hashed. These non-SQL files are individually atomic, not part of a cross-file SQL transaction. Backup files are 0600 and directories 0700.
 
-Retention keeps the newest regular snapshot and the newest in 24 hourly, 14 daily and 8 weekly buckets. Protected migration/compaction/restore snapshots and original recovery directories are never automatically pruned. A synced prune intention makes interrupted deletion resumable; changed surviving files stop pruning.
+### Compressed snapshots
+
+Startup, hourly and unprotected manual backups use streaming Zstandard compression (level 3). The Go binaries include the codec. Copy both files together when moving a backup.
+
+| File | Purpose |
+| --- | --- |
+| `<id>.sqlite.json` | Format 2 manifest with the archive name, size, SHA-256 and individual file checksums. Pass this path to `-manifest`. |
+| `<id>.tar.zst` | The SQLite snapshot, its original format 1 manifest and all referenced assets. |
+
+Protected backups (including `backup -protect`) retain the uncompressed format. Existing snapshots stay in place. Both formats share the same retention policy and verification and restore commands. Use the updated storage tool for format 2. For independent recovery, extract a trusted archive into an empty private directory and verify the enclosed format 1 manifest there. Keep both files private because the snapshot can contain credentials. Compression provides no encryption.
+
+During creation, the backup volume must hold the uncompressed snapshot and the new archive at the same time. Moji reads the archive back, checks every member and publishes the external manifest last. A failed backup does not trigger retention. Verification and restore unpack one snapshot into a private temporary directory and check database integrity, foreign keys and assets. Set `TMPDIR` to a volume with space for the uncompressed snapshot. Restore also requires room for the new generation and any recovery copies.
+
+### Retention and recovery
+
+After a successful scheduled backup, Moji keeps the latest regular snapshot and the newest snapshot in each of the last 6 hourly, 7 daily and 4 weekly buckets, including the current buckets. Hours and days use UTC. Weeks start on Thursday at 00:00 UTC, aligned to the Unix epoch. A single snapshot can cover several buckets. Protected migration/compaction/restore snapshots and original recovery directories are never automatically pruned. A synced prune intention makes interrupted deletion resumable; changed surviving files stop pruning.
 
 Offline manual operations:
 
 ```sh
+go run ./cmd/moji-storage backup -data-dir /path/to/database -config /path/to/config.yaml
 go run ./cmd/moji-storage backup -data-dir /path/to/database -config /path/to/config.yaml -protect -reason before-maintenance
 go run ./cmd/moji-storage verify-backup -manifest /backup/path/snapshot.sqlite.json
 go run ./cmd/moji-storage restore -data-dir /path/to/database -manifest /backup/path/snapshot.sqlite.json

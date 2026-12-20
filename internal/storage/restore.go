@@ -26,7 +26,8 @@ type RestoreResult struct {
 // generation and publishes one pointer. Runtime/cache data is rebuilt; no
 // external client is initialized and no pending command is replayed.
 func RestoreCore(ctx context.Context, root, manifestPath string, extra ...BackupFile) (result RestoreResult, err error) {
-	saved, err := VerifyBackup(ctx, manifestPath)
+	saved, manifestPath, cleanup, err := openVerifiedBackup(ctx, manifestPath)
+	defer cleanup()
 	if err != nil {
 		return result, err
 	}
