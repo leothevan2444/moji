@@ -10,11 +10,15 @@ import {
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
+import { useMutation } from "urql";
 import { ConfirmDeleteDrawer } from "../../components/drawers/ConfirmDeleteDrawer";
 import { BlockedSourcingResolution } from "../../components/tasks/BlockedSourcingResolution";
 import { TaskFiles } from "../../components/tasks/TaskFiles";
 import { TaskMediaUpload } from "../../components/tasks/TaskMediaUpload";
-import { TaskDeletionSettingsDocument } from "../../graphql/generated/graphql";
+import {
+  SelectTaskReportCandidateDocument,
+  TaskDeletionSettingsDocument,
+} from "../../graphql/generated/graphql";
 import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
@@ -41,7 +45,15 @@ export interface V2TaskInspectorProps {
 }
 
 type InspectorTab = "overview" | "files" | "report";
-type InspectorActionMode = "none" | "resolve" | "upload" | "restart" | "delete";
+type InspectorActionMode = "none" | "resolve" | "upload" | "restart" | "delete" | "reportChoice";
+type ReportEvaluation = NonNullable<DashboardTask["selectionReport"]>["evaluations"][number];
+
+interface ReportChoiceState {
+  readonly target: ReportEvaluation;
+  readonly revision: number;
+  readonly reportId: string;
+  readonly replacing: boolean;
+}
 
 export function V2TaskInspector({
   taskId,
@@ -58,10 +70,17 @@ export function V2TaskInspector({
   const [tab, setTab] = useState<InspectorTab>("overview");
   const [actionMode, setActionMode] = useState<InspectorActionMode>("none");
   const [editing, setEditing] = useState(false);
+  const [reportChoice, setReportChoice] = useState<ReportChoiceState | null>(null);
+  const [reportChoiceError, setReportChoiceError] = useState("");
+  const [{ fetching: selectingCandidate }, selectReportCandidate] = useMutation(
+    SelectTaskReportCandidateDocument,
+  );
 
   useEffect(() => {
     setActionMode("none");
     setEditing(false);
+    setReportChoice(null);
+    setReportChoiceError("");
   }, [taskId]);
 
   const [read, refresh] = useTaskDetail(taskId);
@@ -92,7 +111,67 @@ export function V2TaskInspector({
   const presentation = task ? taskPresentation(task) : null;
   const hasReport = Boolean(task?.selectionReport);
   const activeTab: InspectorTab = tab === "report" && !hasReport ? "overview" : tab;
-  const busy = retrying || editing || deletingTask || restartingTaskSourcing;
+  const busy = retrying || editing || deletingTask || restartingTaskSourcing || selectingCandidate;
+
+  const report = task?.selectionReport ?? null;
+  const reportChoiceStale = Boolean(
+    reportChoice &&
+      (!task ||
+        !report ||
+        reportChoice.revision !== task.revision ||
+        reportChoice.reportId !== report.reportId ||
+        !report.canSelect),
+  );
+
+  const openReportChoice = (target: ReportEvaluation) => {
+    if (!task || !report || !task.revision || !report.reportId || !report.canSelect) return;
+    setReportChoiceError("");
+    setReportChoice({
+      target,
+      revision: task.revision,
+      reportId: report.reportId,
+      replacing: task.stage === "DOWNLOADING",
+    });
+    setActionMode("reportChoice");
+  };
+
+  const confirmReportChoice = async () => {
+    if (!task || !reportChoice?.target.candidateId || selectingCandidate || reportChoiceStale) {
+      return;
+    }
+    setReportChoiceError("");
+    try {
+      const result = await selectReportCandidate({
+        id: task.id,
+        reportId: reportChoice.reportId,
+        candidateId: reportChoice.target.candidateId,
+        expectedRevision: reportChoice.revision,
+      });
+      if (result.error) throw result.error;
+      if (!result.data?.selectTaskReportCandidate) throw new Error();
+      setReportChoice(null);
+      setActionMode("none");
+    } catch (error) {
+      setReportChoiceError(describeQueryError(error));
+    } finally {
+      reload();
+    }
+  };
+
+  const formatReportReason = (evaluation: ReportEvaluation, reason: string) => {
+    if (reason === "TIER_MATCHED" && evaluation.tierName) {
+      return t("resourceSelection.tierReason", { name: evaluation.tierName });
+    }
+    if (reason === "FALLBACK_ALLOWED") {
+      return t("resourceSelection.fallbackReason");
+    }
+    if (reason === "EXCLUDED_RULE_MATCHED") {
+      return t("resourceSelection.excludedReason", {
+        rules: evaluation.excludedRules.join(", ") || t("resourceSelection.exclusionUnrecorded"),
+      });
+    }
+    return t(`resourceSelection.reasons.${reason}`, { defaultValue: reason });
+  };
 
   const handleRestart = async () => {
     if (busy || !task) return;
@@ -328,6 +407,123 @@ export function V2TaskInspector({
                 />
               ) : null}
             </div>
+          ) : actionMode === "reportChoice" && reportChoice ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ fontWeight: 600, fontSize: 14 }}>
+                {t(reportChoice.replacing ? "reportChoice.replace" : "reportChoice.confirm")}
+              </div>
+              {report?.evaluations.find((item) => item.selected) ? (
+                <div
+                  style={{
+                    padding: 10,
+                    borderRadius: 6,
+                    background: "var(--v2-recessed)",
+                    border: "1px solid var(--v2-rule)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 4,
+                  }}
+                >
+                  <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-secondary)" }}>
+                    {t("reportChoice.current")}
+                  </span>
+                  <span className="v2-mono" style={{ fontSize: 12, wordBreak: "break-all" }}>
+                    {report.evaluations.find((item) => item.selected)?.title ||
+                      t("resourceSelection.unnamedResource")}
+                  </span>
+                </div>
+              ) : null}
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 6,
+                  background: "var(--v2-accent-wash)",
+                  border: "1px solid var(--v2-accent-border)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                }}
+              >
+                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-accent)" }}>
+                  {t("reportChoice.target")}
+                </span>
+                <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}>
+                  {reportChoice.target.title || t("resourceSelection.unnamedResource")}
+                </span>
+                <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                  {reportChoice.target.size != null ? formatBytes(reportChoice.target.size) : "—"} · S{" "}
+                  {reportChoice.target.seeders ?? "—"}
+                </span>
+              </div>
+              {reportChoice.target.status !== "ACCEPTABLE" ? (
+                <p style={{ margin: 0, fontSize: 12, color: "var(--v2-warning)" }}>
+                  {t("reportChoice.override")}
+                </p>
+              ) : null}
+              {reportChoice.replacing ? (
+                <p style={{ margin: 0, fontSize: 12, color: "var(--v2-danger)" }}>
+                  {t("reportChoice.warning")}
+                </p>
+              ) : null}
+              {reportChoiceError ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: "var(--v2-danger-wash)",
+                    border: "1px solid var(--v2-danger-border)",
+                    color: "var(--v2-danger)",
+                    fontSize: 12,
+                  }}
+                >
+                  {reportChoiceError}
+                </div>
+              ) : reportChoiceStale && !selectingCandidate ? (
+                <div
+                  role="alert"
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: "var(--v2-warning-wash)",
+                    border: "1px solid var(--v2-warning-border)",
+                    color: "var(--v2-warning)",
+                    fontSize: 12,
+                  }}
+                >
+                  {t("reportChoice.changed")}
+                </div>
+              ) : null}
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--sm"
+                  disabled={selectingCandidate}
+                  onClick={() => {
+                    setReportChoice(null);
+                    setReportChoiceError("");
+                    setActionMode("none");
+                  }}
+                >
+                  {t("taskRoute.cancel")}
+                </button>
+                <button
+                  type="button"
+                  className={`v2-btn v2-btn--sm ${reportChoice.replacing ? "v2-btn--danger" : "v2-btn--primary"}`}
+                  disabled={selectingCandidate || reportChoiceStale}
+                  aria-busy={selectingCandidate}
+                  onClick={() => void confirmReportChoice()}
+                >
+                  {t(
+                    selectingCandidate
+                      ? "reportChoice.pending"
+                      : reportChoice.replacing
+                        ? "reportChoice.replace"
+                        : "reportChoice.confirm",
+                  )}
+                </button>
+              </div>
+            </div>
           ) : (
             <>
               {task.film?.imageUrl ? (
@@ -477,13 +673,29 @@ export function V2TaskInspector({
                 </div>
               ) : null}
 
-              {activeTab === "report" && task.selectionReport ? (
+              {activeTab === "report" && report ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                    {task.selectionReport.groupName || t("resourceSelection.noGroupUsed")} ·{" "}
-                    {t(`resourceSelection.ends.${task.selectionReport.end}`, {
-                      defaultValue: task.selectionReport.end,
-                    })}
+                    {report.groupName == null
+                      ? t("resourceSelection.unrecordedGroup")
+                      : report.groupName || t("resourceSelection.noGroupUsed")}{" "}
+                    ·{" "}
+                    {t(
+                      `resourceSelection.ends.${
+                        report.end === "PREFERRED" && report.groupName === ""
+                          ? "BEST_AVAILABLE"
+                          : report.end
+                      }`,
+                      { defaultValue: report.end },
+                    )}
+                  </div>
+                  {report.partial ? (
+                    <div style={{ fontSize: 12, color: "var(--v2-warning)" }}>
+                      {t("resourceSelection.partial")}
+                    </div>
+                  ) : null}
+                  <div style={{ fontSize: 12, fontWeight: 600 }}>
+                    {t("resourceSelection.evaluatedResources", { count: report.evaluations.length })}
                   </div>
                   <ol
                     style={{
@@ -495,47 +707,123 @@ export function V2TaskInspector({
                       gap: 8,
                     }}
                   >
-                    {task.selectionReport.evaluations.map((evaluation, index) => (
-                      <li
-                        key={`${evaluation.title}-${index}`}
-                        style={{
-                          padding: 10,
-                          borderRadius: 6,
-                          border: "1px solid var(--v2-rule)",
-                          background: evaluation.selected
-                            ? "var(--v2-success-wash)"
-                            : "var(--v2-surface)",
-                        }}
-                      >
-                        <div
-                          className="v2-mono"
-                          style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}
-                        >
-                          {evaluation.title || t("resourceSelection.unnamedResource")}
-                        </div>
-                        <div
-                          className="v2-mono"
+                    {report.evaluations.map((evaluation, index) => {
+                      const canChoose = Boolean(
+                        report.canSelect && report.reportId && task.revision && !evaluation.selected,
+                      );
+                      const unavailableText = evaluation.unavailableReason
+                        ? t(
+                            evaluation.unavailableReason === "IDENTITY"
+                              ? "reportChoice.identity"
+                              : "reportChoice.missing",
+                          )
+                        : null;
+                      return (
+                        <li
+                          key={evaluation.candidateId || `${evaluation.title}-${index}`}
                           style={{
+                            padding: 10,
+                            borderRadius: 6,
+                            border: `1px solid ${evaluation.selected ? "var(--v2-success-border)" : "var(--v2-rule)"}`,
+                            background: evaluation.selected
+                              ? "var(--v2-success-wash)"
+                              : "var(--v2-surface)",
                             display: "flex",
-                            justifyContent: "space-between",
-                            fontSize: 11,
-                            color: "var(--v2-secondary)",
-                            marginTop: 4,
+                            flexDirection: "column",
+                            gap: 6,
                           }}
                         >
-                          <span>
-                            {evaluation.size != null ? formatBytes(evaluation.size) : "—"} · S{" "}
-                            {evaluation.seeders ?? "—"}
-                          </span>
-                          <span>
-                            {evaluation.tierName ||
-                              t(`resourceSelection.statuses.${evaluation.status}`, {
-                                defaultValue: evaluation.status,
-                              })}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
+                          <div
+                            style={{
+                              display: "flex",
+                              alignItems: "flex-start",
+                              justifyContent: "space-between",
+                              gap: 8,
+                            }}
+                          >
+                            <div
+                              className="v2-mono"
+                              style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}
+                            >
+                              {evaluation.title || t("resourceSelection.unnamedResource")}
+                            </div>
+                            {evaluation.selected ? (
+                              <V2StatusBadge
+                                label={t("resourceSelection.selectedWatermark")}
+                                tone="success"
+                              />
+                            ) : canChoose ? (
+                              <button
+                                type="button"
+                                className="v2-btn v2-btn--sm"
+                                disabled={Boolean(unavailableText || !evaluation.candidateId)}
+                                title={unavailableText ?? evaluation.title}
+                                onClick={() => openReportChoice(evaluation)}
+                              >
+                                {t("reportChoice.choose")}
+                              </button>
+                            ) : null}
+                          </div>
+
+                          <div
+                            className="v2-mono"
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 8,
+                              fontSize: 11,
+                              color: "var(--v2-secondary)",
+                            }}
+                          >
+                            <span>
+                              {evaluation.size != null
+                                ? formatBytes(evaluation.size)
+                                : t("resourceSelection.truth.UNKNOWN")}{" "}
+                              · S{" "}
+                              {evaluation.seeders != null
+                                ? evaluation.seeders
+                                : t("resourceSelection.truth.UNKNOWN")}
+                            </span>
+                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                              {evaluation.recommended && !evaluation.selected ? (
+                                <V2StatusBadge
+                                  label={t("reportChoice.recommended")}
+                                  tone="accent"
+                                />
+                              ) : null}
+                              <span>
+                                {evaluation.tierName ||
+                                  t(`resourceSelection.statuses.${evaluation.status}`, {
+                                    defaultValue: evaluation.status,
+                                  })}
+                              </span>
+                            </span>
+                          </div>
+
+                          {evaluation.reasons.length > 0 ? (
+                            <ul
+                              style={{
+                                margin: 0,
+                                paddingLeft: 16,
+                                fontSize: 11,
+                                color: "var(--v2-secondary)",
+                              }}
+                            >
+                              {evaluation.reasons.map((reason, rIdx) => (
+                                <li key={rIdx}>{formatReportReason(evaluation, reason)}</li>
+                              ))}
+                            </ul>
+                          ) : null}
+
+                          {canChoose && unavailableText ? (
+                            <small style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                              {unavailableText}
+                            </small>
+                          ) : null}
+                        </li>
+                      );
+                    })}
                   </ol>
                 </div>
               ) : null}

@@ -27,14 +27,15 @@ export function V2Pagination({
   const canPrev = !loading && page > 1;
   const canNext = !loading && totalPages !== null && page < totalPages;
 
+  const totalText =
+    totalCount !== null
+      ? t("pagination.items", { total: totalCount })
+      : t("pagination.unknownItems");
+
   return (
     <nav className="v2-pagination" aria-label={label}>
       <span className="v2-mono">
-        {totalCount !== null
-          ? t("pagination.items", { total: totalCount })
-          : t("pagination.unknownItems")}
-        {" · "}
-        {t("pagination.pages", { page, pages: safeTotalPages })}
+        {t("pagination.status", { page, pages: safeTotalPages, total: totalText })}
       </span>
       <div className="v2-pagination__controls">
         <select

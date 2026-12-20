@@ -6,16 +6,22 @@ import {
   faPlus,
   faRotateRight,
   faStop,
+  faToggleOff,
+  faToggleOn,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   parseDiscoverSearchParams,
   serializeDiscoverSearchParams,
 } from "../../app/searchParams";
+import { ResourceRuleGroupPicker } from "../../components/discovery/ResourceRuleGroupPicker";
+import { SelectionTargetPicker } from "../../components/discovery/SelectionTargetPicker";
 import { useDiscoverySearch } from "../../components/discovery/useDiscoverySearch";
+import { PreparedTorrentDownloadActions } from "../../components/tasks/PreparedTorrentDownloadActions";
+import { ResourceEvaluationDetails } from "../../components/tasks/ResourceEvaluationDetails";
 import {
   DISCOVER_SORT_OPTIONS,
   DISCOVERY_PAGE_SIZE,
@@ -319,13 +325,21 @@ export function Component() {
   const search = useDiscoverySearch(state, update);
   const {
     mode,
+    torrentSort,
+    ruleGroup,
+    setRuleGroup,
+    selectionTarget,
+    setSelectionTarget,
     discovered,
+    runID,
     torrents,
+    preview,
     history,
     confirmResource,
     setConfirmResource,
     snapshot,
     running,
+    activePreview,
     resultsLoading,
     candidates,
     total,
@@ -333,10 +347,16 @@ export function Component() {
     page,
     keywords,
     beginSearch,
+    applyPreview,
     move,
     queueCandidate,
     chooseScene,
   } = search;
+
+  const evaluationsByCandidate = useMemo(
+    () => new Map(activePreview?.evaluations.map((item) => [item.candidateId, item])),
+    [activePreview],
+  );
 
   const [draft, setDraft] = useState(state.q);
   useEffect(() => setDraft(state.q), [state.q]);
@@ -365,7 +385,11 @@ export function Component() {
     const next = state.instances.includes(instanceId)
       ? state.instances.filter((id) => id !== instanceId)
       : [...state.instances, instanceId];
-    update({ instances: next, page: 1 });
+    if (activePreview) {
+      void applyPreview(1, torrentSort, next);
+    } else {
+      update({ instances: next, page: 1 });
+    }
   };
 
   return (
@@ -475,7 +499,7 @@ export function Component() {
           ) : null}
         </section>
 
-        {mode === "indexers" && torrents.error ? (
+        {mode === "indexers" && (torrents.error || preview.error) ? (
           <div
             className="v2-panel"
             role="alert"
@@ -486,7 +510,7 @@ export function Component() {
               color: "var(--v2-danger)",
             }}
           >
-            {describeQueryError(torrents.error)}
+            {describeQueryError(torrents.error ?? preview.error)}
           </div>
         ) : null}
 
@@ -554,6 +578,74 @@ export function Component() {
                 ) : null}
               </div>
             </div>
+
+            {mode === "indexers" ? (
+              <div
+                className="v2-rule-preview-bar"
+                role="group"
+                aria-label={t("discoveryWorkspace.rulePreview")}
+              >
+                <ResourceRuleGroupPicker
+                  compact
+                  value={ruleGroup}
+                  disabled={preview.busy}
+                  onChange={(nextGroup) => {
+                    setRuleGroup(nextGroup);
+                    preview.clear();
+                    update({ ruleGroup: nextGroup });
+                  }}
+                />
+                <SelectionTargetPicker
+                  keywords={keywords}
+                  value={selectionTarget}
+                  onChange={(value) => {
+                    setSelectionTarget(value);
+                    preview.clear();
+                  }}
+                />
+                <button
+                  type="button"
+                  className={`v2-btn v2-btn--sm${activePreview ? " v2-btn--active" : ""}`}
+                  aria-pressed={Boolean(activePreview)}
+                  aria-busy={preview.busy}
+                  title={t(
+                    !selectionTarget
+                      ? "discoveryWorkspace.chooseFilmFirst"
+                      : activePreview
+                        ? "discoveryWorkspace.disablePreview"
+                        : "discoveryWorkspace.enablePreview",
+                  )}
+                  disabled={
+                    preview.busy ||
+                    (!activePreview &&
+                      (!selectionTarget ||
+                        !runID ||
+                        !snapshot ||
+                        running ||
+                        snapshot.total === 0))
+                  }
+                  onClick={() => {
+                    if (activePreview) {
+                      preview.clear();
+                      update({ page: 1 });
+                    } else {
+                      void applyPreview(1);
+                    }
+                  }}
+                >
+                  <FontAwesomeIcon
+                    icon={activePreview ? faToggleOn : faToggleOff}
+                    aria-hidden="true"
+                  />
+                  <span>{t("discoveryWorkspace.previewToggle")}</span>
+                </button>
+                {activePreview?.partial ? (
+                  <span style={{ fontSize: 12, color: "var(--v2-warning)" }}>
+                    {t("resourceSelection.partial")}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
 
             {mode === "indexers" && sites.length > 0 ? (
               <div
@@ -678,6 +770,7 @@ export function Component() {
                   <tbody>
                     {candidates.map((candidate) => {
                       const detailsHref = safeHttpUrl(candidate.detailsUrl);
+                      const evaluation = evaluationsByCandidate.get(candidate.id);
                       return (
                         <tr key={candidate.id}>
                           <td>
@@ -686,7 +779,15 @@ export function Component() {
                             </div>
                             <div
                               className="v2-mono"
-                              style={{ fontSize: 11, color: "var(--v2-secondary)", display: "flex", gap: 10 }}
+                              style={{
+                                fontSize: 11,
+                                color: "var(--v2-secondary)",
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 10,
+                                flexWrap: "wrap",
+                                marginTop: 2,
+                              }}
                             >
                               {candidate.publishedAt ? (
                                 <span>{formatPublishDate(candidate.publishedAt)}</span>
@@ -701,7 +802,20 @@ export function Component() {
                                   {t("indexers.details")} ↗
                                 </a>
                               ) : null}
+                              {runID ? (
+                                <PreparedTorrentDownloadActions
+                                  compact
+                                  searchId={runID}
+                                  candidateId={candidate.id}
+                                  disabled={resultsLoading}
+                                />
+                              ) : null}
                             </div>
+                            {evaluation ? (
+                              <div className="v2-evaluation-wrap">
+                                <ResourceEvaluationDetails evaluation={evaluation} />
+                              </div>
+                            ) : null}
                           </td>
                           <td>
                             <V2StatusBadge label={candidate.instanceName} />
@@ -742,7 +856,11 @@ export function Component() {
                 }}
               >
                 <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                  {t("pagination.pages", { page, pages })}
+                  {t("pagination.status", {
+                    page,
+                    pages,
+                    total: t("pagination.items", { total }),
+                  })}
                 </span>
                 <div style={{ display: "flex", gap: 6 }}>
                   <button

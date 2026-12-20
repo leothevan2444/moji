@@ -8,17 +8,28 @@ import { V2StatusBadge } from "./V2StatusBadge";
 
 export interface V2CommandSearchProps {
   readonly open: boolean;
+  readonly initialQuery?: string;
   readonly onClose: () => void;
 }
 
-export function V2CommandSearch({ open, onClose }: Readonly<V2CommandSearchProps>) {
+export function V2CommandSearch({
+  open,
+  initialQuery,
+  onClose,
+}: Readonly<V2CommandSearchProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery ?? "");
   const inputRef = useRef<HTMLInputElement>(null);
   const debounced = useDebounce(query.trim(), 300);
   const waiting = open && query.trim() !== debounced;
   const { groups, loading } = useSearchResults(open ? debounced : "", false, waiting, 1);
+
+  useEffect(() => {
+    if (open && initialQuery !== undefined) {
+      setQuery(initialQuery);
+    }
+  }, [open, initialQuery]);
 
   useEffect(() => {
     if (!open) return;

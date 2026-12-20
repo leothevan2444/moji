@@ -3,6 +3,7 @@ import {
   faBinoculars,
   faCalendarDay,
   faChartColumn,
+  faCircleQuestion,
   faCompass,
   faGear,
   faInbox,
@@ -10,35 +11,132 @@ import {
   faSliders,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router";
 import { useTranslation } from "react-i18next";
+import type { AppOutletContext } from "../app/AppLayout";
+import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { TaskEventBridge } from "../components/events/TaskEventBridge";
+import { Drawer } from "../components/layout/Drawer";
+import { ThemeMenu } from "../components/layout/ThemeMenu";
 import { ToastStack } from "../components/layout/ToastStack";
+import {
+  HomePageDocumentDocument,
+  HomeSubscriptionChecksDocument,
+  ReleaseWorkSummaryDocument,
+} from "../graphql/generated/graphql";
+import { subscribeTaskBatches } from "../graphql/taskRealtime";
+import type { HelpTopicId } from "../help/types";
+import { useFreshQuery } from "../hooks/useFreshQuery";
 import { useInterfaceSettings } from "../hooks/useInterfaceSettings";
 import { useNsfwMask } from "../hooks/useNsfwMask";
+import { usePerformerSubscriptionEvents } from "../hooks/usePerformerSubscriptionEvents";
+import { useSubscriptionCheckPolling } from "../hooks/useSubscriptionCheckPolling";
 import { useTheme } from "../hooks/useTheme";
 import { useToast } from "../hooks/useToast";
 import { useLocale } from "../i18n/LocaleProvider";
 import { switchUiVersion } from "../uiVersion";
 import { V2CommandSearch } from "./components/V2CommandSearch";
 
-export interface V2OutletContext {
-  readonly pushToast: ReturnType<typeof useToast>["pushToast"];
-  readonly copyText: ReturnType<typeof useToast>["copyText"];
-  readonly openHelp: (topic?: string) => void;
+const HelpDrawer = lazy(() =>
+  import("../components/drawers/HelpDrawer").then((module) => ({
+    default: module.HelpDrawer,
+  })),
+);
+
+export type V2OutletContext = AppOutletContext;
+
+function defaultHelpTopicForPath(pathname: string): HelpTopicId {
+  if (pathname.startsWith("/tasks")) return "tasks";
+  if (pathname.startsWith("/performers")) return "performers";
+  if (pathname.startsWith("/discover")) return "discover";
+  if (pathname.startsWith("/settings/system") || pathname.startsWith("/settings/logs")) {
+    return "system";
+  }
+  if (pathname.startsWith("/settings/tasks")) return "tasks-and-subscriptions";
+  if (pathname.startsWith("/settings")) return "services-and-delivery";
+  if (pathname === "/") return "home";
+  return "introduction";
 }
 
 export function V2AppLayout() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const theme = useTheme();
   const { masked, toggle: toggleNsfw } = useNsfwMask();
   const { toasts, pushToast, dismissToast, copyText } = useToast();
   const interfaceSettings = useInterfaceSettings();
-  const { setPreference } = useLocale();
+  const { setPreference, loadError: localeLoadError, retry: retryLocale } = useLocale();
   const [railCollapsed, setRailCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [initialSearch, setInitialSearch] = useState<string | undefined>(undefined);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [helpTopicId, setHelpTopicId] = useState<HelpTopicId>("introduction");
+
+  const [{ data: homeData }, refreshHome] = useFreshQuery({
+    query: HomePageDocumentDocument,
+    requestPolicy: "cache-and-network",
+  });
+  const [{ data: releaseData }, refreshRelease] = useFreshQuery({
+    query: ReleaseWorkSummaryDocument,
+    requestPolicy: "cache-and-network",
+  });
+  const [{ data: checksData }, refreshChecks] = useFreshQuery({
+    query: HomeSubscriptionChecksDocument,
+    requestPolicy: "cache-and-network",
+  });
+
+  const refreshTimer = useRef<number | null>(null);
+  const scheduleShellRefresh = useCallback(() => {
+    if (refreshTimer.current !== null) return;
+    refreshTimer.current = window.setTimeout(() => {
+      refreshTimer.current = null;
+      refreshHome({ requestPolicy: "network-only", silent: true });
+      refreshRelease({ requestPolicy: "network-only", silent: true });
+    }, 800);
+  }, [refreshHome, refreshRelease]);
+
+  useEffect(
+    () =>
+      subscribeTaskBatches((events) => {
+        if (events.some((event) => event.listChanged)) scheduleShellRefresh();
+      }),
+    [scheduleShellRefresh],
+  );
+
+  useEffect(
+    () => () => {
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
+    },
+    [],
+  );
+
+  usePerformerSubscriptionEvents({
+    enabled: true,
+    onRefresh: () => {
+      refreshRelease({ requestPolicy: "network-only", silent: true });
+      refreshChecks({ requestPolicy: "network-only", silent: true });
+    },
+  });
+
+  const activeChecks = checksData?.homeSubscriptionChecks.activeCount ?? 0;
+  useSubscriptionCheckPolling(
+    true,
+    activeChecks > 0,
+    useCallback(
+      () => refreshChecks({ requestPolicy: "network-only", silent: true }),
+      [refreshChecks],
+    ),
+  );
 
   useEffect(() => {
     if (interfaceSettings.language) {
@@ -46,10 +144,41 @@ export function V2AppLayout() {
     }
   }, [interfaceSettings.language, setPreference]);
 
+  // Legacy URL compatibility redirects (?review=1, ?upcoming=1, /?search=...)
+  useEffect(() => {
+    if (params.get("review") === "1" && location.pathname !== "/reviews") {
+      const next = new URLSearchParams();
+      for (const [key, value] of params.entries()) {
+        if (key.startsWith("review.")) next.append(key.slice("review.".length), value);
+      }
+      const query = next.toString();
+      navigate(query ? `/reviews?${query}` : "/reviews", { replace: true });
+      return;
+    }
+    if (params.get("upcoming") === "1" && location.pathname !== "/upcoming") {
+      navigate("/upcoming", { replace: true });
+      return;
+    }
+    const legacySearch = params.get("search");
+    if (location.pathname === "/" && legacySearch) {
+      setInitialSearch(legacySearch);
+      setSearchOpen(true);
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete("search");
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  }, [location.pathname, navigate, params, setParams]);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
+        setInitialSearch(undefined);
         setSearchOpen((prev) => !prev);
       }
     };
@@ -73,15 +202,13 @@ export function V2AppLayout() {
     document.title = t(`titles.${key}`);
   }, [i18n.resolvedLanguage, location.pathname, t]);
 
-  const cycleTheme = useCallback(() => {
-    const next =
-      theme.preference === "light"
-        ? "dark"
-        : theme.preference === "dark"
-          ? "auto"
-          : "light";
-    theme.onSelect(next);
-  }, [theme]);
+  const openHelp = useCallback(
+    (topicId?: HelpTopicId) => {
+      setHelpTopicId(topicId ?? defaultHelpTopicForPath(location.pathname));
+      setHelpOpen(true);
+    },
+    [location.pathname],
+  );
 
   const breadcrumb = location.pathname.startsWith("/tasks")
     ? t("v2.nav.tasks")
@@ -99,12 +226,10 @@ export function V2AppLayout() {
                 ? t("v2.nav.settings")
                 : t("v2.console.breadcrumb");
 
-  const themeLabel =
-    theme.preference === "light"
-      ? t("theme.light", { defaultValue: "Light" })
-      : theme.preference === "dark"
-        ? t("theme.dark", { defaultValue: "Dark" })
-        : t("common.auto", { defaultValue: "Auto" });
+  const attentionCount = homeData?.homeOverview.attention ?? 0;
+  const activeTaskCount = homeData?.homeOverview.active ?? 0;
+  const pendingReviewCount = releaseData?.releaseWorkSummary.pendingCount ?? 0;
+  const upcomingCount = releaseData?.releaseWorkSummary.upcomingCount ?? 0;
 
   return (
     <div className="v2-shell">
@@ -144,12 +269,18 @@ export function V2AppLayout() {
                 <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                 {!railCollapsed ? <span>{t("v2.nav.reviews")}</span> : null}
               </span>
+              {!railCollapsed && pendingReviewCount > 0 ? (
+                <span className="v2-rail__badge">{pendingReviewCount}</span>
+              ) : null}
             </NavLink>
             <NavLink to="/tasks" className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`} title={t("v2.nav.tasks")}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faRectangleList} aria-hidden="true" />
                 {!railCollapsed ? <span>{t("v2.nav.tasks")}</span> : null}
               </span>
+              {!railCollapsed && attentionCount > 0 ? (
+                <span className="v2-rail__badge v2-rail__badge--danger">{attentionCount}</span>
+              ) : null}
             </NavLink>
 
             <div className="v2-rail__divider" />
@@ -165,6 +296,9 @@ export function V2AppLayout() {
                 <FontAwesomeIcon icon={faCalendarDay} aria-hidden="true" />
                 {!railCollapsed ? <span>{t("v2.nav.upcoming")}</span> : null}
               </span>
+              {!railCollapsed && upcomingCount > 0 ? (
+                <span className="v2-rail__badge">{upcomingCount}</span>
+              ) : null}
             </NavLink>
             <NavLink to="/discover" className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`} title={t("v2.nav.discover")}>
               <span className="v2-rail__label">
@@ -235,13 +369,29 @@ export function V2AppLayout() {
             <button
               type="button"
               className="v2-cmd-trigger"
-              onClick={() => setSearchOpen(true)}
+              onClick={() => {
+                setInitialSearch(undefined);
+                setSearchOpen(true);
+              }}
             >
               <span>{t("v2.topBar.commandTrigger")}</span>
               <span className="v2-keycap">⌘K</span>
             </button>
           </div>
           <div className="v2-topbar__right">
+            {activeTaskCount > 0 ? (
+              <Link to="/tasks?status=running" className="v2-activity-pill" aria-busy="true">
+                <span className="v2-dot v2-dot--accent" aria-hidden="true" />
+                <span className="v2-mono">{t("v2.topBar.activeCount", { count: activeTaskCount })}</span>
+              </Link>
+            ) : null}
+            {activeChecks > 0 ? (
+              <Link to="/performers" className="v2-activity-pill" aria-busy="true">
+                <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
+                <span>{t("v2.console.checkingAll")}</span>
+                <span className="v2-mono">{activeChecks}</span>
+              </Link>
+            ) : null}
             <button
               type="button"
               className={`v2-btn v2-btn--sm${masked ? " v2-btn--active" : ""}`}
@@ -251,8 +401,15 @@ export function V2AppLayout() {
             >
               {masked ? t("v2.topBar.nsfwOn") : t("v2.topBar.nsfwOff")}
             </button>
-            <button type="button" className="v2-btn v2-btn--sm" onClick={cycleTheme}>
-              {themeLabel}
+            <ThemeMenu {...theme} />
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              aria-label={t("help.title")}
+              title={t("help.title")}
+              onClick={() => openHelp()}
+            >
+              <FontAwesomeIcon icon={faCircleQuestion} aria-hidden="true" />
             </button>
           </div>
         </header>
@@ -265,7 +422,12 @@ export function V2AppLayout() {
                   {
                     pushToast,
                     copyText,
-                    openHelp: () => {},
+                    openHelp,
+                    onDeveloperModeChange: interfaceSettings.updateDeveloperMode,
+                    onLanguageChange: interfaceSettings.updateLanguage,
+                    onTimezoneChange: interfaceSettings.updateTimezone,
+                    localeLoadError,
+                    retryLocale,
                   } satisfies V2OutletContext
                 }
               />
@@ -292,7 +454,27 @@ export function V2AppLayout() {
         </NavLink>
       </nav>
 
-      <V2CommandSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <V2CommandSearch
+        open={searchOpen}
+        initialQuery={initialSearch}
+        onClose={() => {
+          setSearchOpen(false);
+          setInitialSearch(undefined);
+        }}
+      />
+
+      {helpOpen ? (
+        <Drawer
+          visibleDrawer="help"
+          closing={false}
+          title={t("help.title")}
+          onClose={() => setHelpOpen(false)}
+        >
+          <Suspense fallback={<LoadingIndicator label={t("common.helpLoading")} />}>
+            <HelpDrawer topicId={helpTopicId} onTopicChange={setHelpTopicId} />
+          </Suspense>
+        </Drawer>
+      ) : null}
     </div>
   );
 }

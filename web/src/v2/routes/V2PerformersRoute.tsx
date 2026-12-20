@@ -526,8 +526,8 @@ export function Component() {
               type="search"
               className="v2-input"
               style={{ minWidth: 200, flex: "1 1 200px" }}
-              placeholder={t("performerUi.searchPlaceholder")}
-              aria-label={t("performerUi.searchPlaceholder")}
+              placeholder={t("performerUi.search")}
+              aria-label={t("performerUi.search")}
               value={state.q}
               onChange={(event) => update({ q: event.target.value, page: 1 })}
             />

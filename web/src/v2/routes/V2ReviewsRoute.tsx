@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
+  faChevronDown,
   faGrip,
   faList,
   faRotate,
@@ -57,6 +58,116 @@ function reviewStatusTone(item: ReviewFilm): V2BadgeTone {
   if (item.status === ReleaseReviewStatus.Rejected) return "neutral";
   if (item.status === ReleaseReviewStatus.Resolved) return "info";
   return "warning";
+}
+
+function PerformerMultiFilter({
+  performers,
+  selected,
+  onChange,
+}: {
+  performers: ReadonlyArray<{ id: string; name: string }>;
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const toggle = (id: string) => {
+    const next = selected.includes(id)
+      ? selected.filter((item) => item !== id)
+      : [...selected, id];
+    onChange(next);
+  };
+
+  const label =
+    selected.length === 0
+      ? t("releaseReview.allPerformers")
+      : selected.length === 1
+        ? (performers.find((item) => item.id === selected[0])?.name ??
+          t("releaseReview.selectedPerformers", { count: 1 }))
+        : t("releaseReview.selectedPerformers", { count: selected.length });
+
+  return (
+    <div ref={rootRef} className="v2-multiselect">
+      <button
+        type="button"
+        className={`v2-select v2-multiselect__trigger${selected.length > 0 ? " is-filtered" : ""}`}
+        aria-label={t("releaseReview.performer")}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span className="v2-multiselect__label">{label}</span>
+        <FontAwesomeIcon icon={faChevronDown} aria-hidden="true" style={{ fontSize: 10 }} />
+      </button>
+      {open ? (
+        <div
+          className="v2-multiselect__panel"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={t("releaseReview.performer")}
+        >
+          {selected.length > 0 ? (
+            <div className="v2-multiselect__head">
+              <span style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                {t("releaseReview.selectedPerformers", { count: selected.length })}
+              </span>
+              <button
+                type="button"
+                className="v2-btn v2-btn--ghost v2-btn--sm"
+                onClick={() => onChange([])}
+              >
+                {t("releaseReview.clear")}
+              </button>
+            </div>
+          ) : null}
+          <div className="v2-multiselect__list">
+            {performers.length === 0 ? (
+              <div style={{ padding: "8px 10px", fontSize: 12, color: "var(--v2-secondary)" }}>
+                {t("releaseReview.allPerformers")}
+              </div>
+            ) : (
+              performers.map((actor) => {
+                const checked = selected.includes(actor.id);
+                return (
+                  <label key={actor.id} className="v2-multiselect__option">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggle(actor.id)}
+                    />
+                    <span>{actor.name}</span>
+                  </label>
+                );
+              })
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function actorNames(item: ReviewFilm): string {
@@ -541,21 +652,11 @@ export function Component() {
               value={search}
               onChange={(event) => updateParams({ q: event.target.value })}
             />
-            <select
-              className="v2-select"
-              aria-label={t("releaseReview.performer")}
-              value={performerIds[0] ?? ""}
-              onChange={(event) =>
-                updateParams({ performer: event.target.value ? [event.target.value] : [] })
-              }
-            >
-              <option value="">{t("releaseReview.allPerformers")}</option>
-              {(connection?.performers ?? []).map((actor) => (
-                <option key={actor.id} value={actor.id}>
-                  {actor.name}
-                </option>
-              ))}
-            </select>
+            <PerformerMultiFilter
+              performers={connection?.performers ?? []}
+              selected={performerIds}
+              onChange={(next) => updateParams({ performer: next })}
+            />
             <select
               className="v2-select"
               aria-label={t("releaseReview.reasonFilter")}
