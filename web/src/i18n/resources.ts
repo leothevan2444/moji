@@ -274,6 +274,20 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           expandDiscover: "前往发现页搜索",
           close: "关闭搜索"
         },
+        reviews: {
+          layoutToggle: "复核视图切换",
+          layoutList: "列表",
+          layoutGrid: "网格"
+        },
+        upcoming: {
+          today: "今日发行",
+          pastDays: "已过 {{count}} 天",
+          buckets: {
+            dueOrWeek: "已到期与 7 天内",
+            month: "30 天内",
+            later: "更晚"
+          }
+        },
         migrationBridge: {
           title: "该模块正在按批次迁入新版操作台",
           detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
@@ -555,6 +569,20 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           emptyPrompt: "Type keywords to search local films, performers, tasks, and torrents, or open Discover for remote search.",
           expandDiscover: "Search in Discover",
           close: "Close search"
+        },
+        reviews: {
+          layoutToggle: "Review layout switcher",
+          layoutList: "List",
+          layoutGrid: "Grid"
+        },
+        upcoming: {
+          today: "Releases today",
+          pastDays: "{{count}}d ago",
+          buckets: {
+            dueOrWeek: "Due & within 7 days",
+            month: "Within 30 days",
+            later: "Later"
+          }
         },
         migrationBridge: {
           title: "This section is queued for the next v2 migration batch",

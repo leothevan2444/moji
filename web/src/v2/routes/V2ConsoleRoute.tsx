@@ -272,13 +272,9 @@ export function Component() {
               mono
             />
             {pendingReviewCount > 0 ? (
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                onClick={() => switchUiVersion("v1", "/?review=1")}
-              >
+              <Link className="v2-btn v2-btn--sm" to="/reviews">
                 {t("v2.console.reviewsTab", { count: pendingReviewCount })}
-              </button>
+              </Link>
             ) : null}
           </div>
           {attentionTasks.length > 0 ? (

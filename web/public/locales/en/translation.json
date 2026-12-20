@@ -2887,6 +2887,20 @@
       "expandDiscover": "Search in Discover",
       "close": "Close search"
     },
+    "reviews": {
+      "layoutToggle": "Review layout switcher",
+      "layoutList": "List",
+      "layoutGrid": "Grid"
+    },
+    "upcoming": {
+      "today": "Releases today",
+      "pastDays": "{{count}}d ago",
+      "buckets": {
+        "dueOrWeek": "Due & within 7 days",
+        "month": "Within 30 days",
+        "later": "Later"
+      }
+    },
     "migrationBridge": {
       "title": "This section is queued for the next v2 migration batch",
       "detail": "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."
