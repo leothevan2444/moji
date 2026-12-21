@@ -9,9 +9,10 @@
 前端支持在 `v1`（经典版，默认）与 `v2`（新版操作台）之间按浏览器本地偏好切换：
 
 - 版本解析与持久化位于 [uiVersion.ts](../../web/src/uiVersion.ts)（键 `moji:ui-version`，支持 URL 查询参数 `?ui=v1|v2` 覆盖并清理参数）；[main.tsx](../../web/src/main.tsx) 按当前版本动态懒加载 [LegacyApp](../../web/src/LegacyApp.tsx) 或 [V2App](../../web/src/v2/V2App.tsx)，两套样式 chunk（`styles.scss` 与 `v2/styles/v2.scss`）完全隔离，切换时执行整页重载以避免样式串扰。
-- `v1` 切换入口位于系统设置「通用」子面板（不改动经典顶栏及既有视觉快照）；`v2` 侧栏底部提供一键切回经典版入口。
-- `v2` 路由定义于 [v2RouteConfig.tsx](../../web/src/v2/v2RouteConfig.tsx)，覆盖控制台（`/`）、顺序处理台（`/tasks/triage`）、任务主从视图（`/tasks`、`/tasks/:taskId`）、发行复核（`/reviews`，默认左侧结构化清单并支持列表/网格切换与多演员筛选）、演员库 3:5 人像网格与详情 16:9 选片网格（`/performers`、`/performers/:performerId`）、待发行时间分组卡片网格（`/upcoming`）、发现与索引器规则预览及两步影片身份确认流（`/discover`）、运行观测工作区（`/ops/stats`、`/ops/torrents`、`/ops/logs`、`/ops/performance`）以及系统设置工作区（`/settings/:section`）。[V2AppLayout.tsx](../../web/src/v2/V2AppLayout.tsx) 统一挂载 `ThemeMenu`、`HelpDrawer`（按路由定位默认主题）、`NSFW` 遮罩、左侧未处理计数徽标、顶栏进行中活动指示与旧深链重定向（`?review=1`、`?upcoming=1`、`/?search=`）。
-- `v2` 端到端集成测试位于 [v2-integration.spec.ts](../../web/tests/e2e/v2-integration.spec.ts)（经 [run-v2-e2e.mjs](../../web/scripts/run-v2-e2e.mjs) 启动独立临时配置、隔离辅助服务与真实 Go 后端运行，不使用前端 Mock）。
+- `v1` 切换入口位于系统设置「通用」子面板（不改动经典顶栏及既有视觉快照）；`v2` 侧栏底部与移动端「更多」菜单提供切回经典版入口，并经 [v2RouteMap.ts](../../web/src/v2/utils/v2RouteMap.ts) 将 `v2` 独立路由（`/reviews`、`/upcoming`、`/ops/*`、`/tasks/triage`）映射回对应 `v1` 地址。
+- `v2` 路由定义于 [v2RouteConfig.tsx](../../web/src/v2/v2RouteConfig.tsx)，覆盖控制台（`/`）、顺序处理台（`/tasks/triage`，复用 `TaskAttentionQueueDocument`）、任务主从视图（`/tasks`、`/tasks/:taskId`、`/tasks/:taskId/resolve`）、发行复核（`/reviews`）、演员库 3:5 人像网格与详情 3:2 完整封面选片网格（`/performers`、`/performers/:performerId`）、待发行时间分组卡片网格（`/upcoming`）、发现与索引器规则预览及两步影片身份确认流（`/discover`）、运行观测工作区（`/ops/stats`、`/ops/torrents`、`/ops/logs`、`/ops/performance`）以及系统设置工作区（`/settings/:section`）。
+- `v2` 主从页面统一使用 [V2MasterDetail.tsx](../../web/src/v2/components/V2MasterDetail.tsx)（`>= 1280px` 右侧并排、`1024px–1279px` 侧栏自动收窄并右侧覆盖抽屉、`< 1024px` 全屏覆盖与返回焦点恢复）；聚合搜索 [V2CommandSearch.tsx](../../web/src/v2/components/V2CommandSearch.tsx) 复用共享 `SearchResults`/`SearchResult` 与 `useModalFocus`，保留完整分页、实体操作、Stash 外链及独立 StashBox/索引器扩展入口；分页统一经 [V2Pagination.tsx](../../web/src/v2/components/V2Pagination.tsx) 包装共享 `Pagination`；[V2AppLayout.tsx](../../web/src/v2/V2AppLayout.tsx) 经 [V2ShellSummaryContext.tsx](../../web/src/v2/V2ShellSummaryContext.tsx) 与控制台共享概览查询以避免重复请求，并处理旧深链重定向（`?review=1`、`?upcoming=1`、`?torrent=`、`/?search=`）及移动端底栏「更多」抽屉。
+- `v2` 端到端集成测试位于 [v2-integration.spec.ts](../../web/tests/e2e/v2-integration.spec.ts)（经 [run-v2-e2e.mjs](../../web/scripts/run-v2-e2e.mjs) 启动独立临时配置、预置多状态业务数据、隔离辅助服务与真实 Go 后端运行，不使用前端 Mock）。
 
 ## 路由与共享入口
 

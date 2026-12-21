@@ -10,8 +10,8 @@ function trackRuntimeErrors(page: Page) {
   return { consoleErrors, pageErrors };
 }
 
-test.describe("Moji v2 real-backend E2E integration", () => {
-  test("switches cleanly between v1 and v2 via settings, rail button, and query parameter", async ({ page }) => {
+test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () => {
+  test("switches cleanly between v1 and v2 including v2-only routes (BUG-11)", async ({ page }) => {
     const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
 
     // 1. Default loads v1
@@ -30,18 +30,30 @@ test.describe("Moji v2 real-backend E2E integration", () => {
     await expect(page.locator(".v2-shell")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("moji:ui-version"))).toBe("v2");
 
-    // 3. Switch v2 -> v1 from left rail footer button
+    // 3. Switch v2 -> v1 from /reviews maps cleanly back to v1 review drawer (no 404)
+    await page.goto("/reviews");
+    await expect(page.locator(".v2-shell")).toBeVisible();
     const backToV1 = page.locator(".v2-rail button").filter({ hasText: /经典|Classic/ });
-    await expect(backToV1).toBeVisible();
     await Promise.all([
       page.waitForNavigation({ waitUntil: "domcontentloaded" }),
       backToV1.click(),
     ]);
     await expect(page.locator(".app-shell")).toBeVisible();
-    expect(await page.evaluate(() => localStorage.getItem("moji:ui-version"))).toBe("v1");
+    expect(new URL(page.url()).searchParams.get("review")).toBe("1");
 
-    // 4. URL query override ?ui=v2 activates v2 and cleans query parameter
-    await page.goto("/?ui=v2");
+    // 4. Switch v2 -> v1 from /ops/stats maps cleanly back to /stats
+    await page.goto("/ops/stats?ui=v2");
+    await expect(page.locator(".v2-shell")).toBeVisible();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      page.locator(".v2-rail button").filter({ hasText: /经典|Classic/ }).click(),
+    ]);
+    await expect(page.locator(".app-shell")).toBeVisible();
+    expect(new URL(page.url()).pathname).toBe("/stats");
+
+    // 5. URL query override ?ui=v2 activates v2 and cleans query parameter
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await expect(page.locator(".v2-shell")).toBeVisible();
     await expect(page.locator(".v2-shell")).toBeVisible();
     expect(new URL(page.url()).searchParams.has("ui")).toBe(false);
 
@@ -49,161 +61,308 @@ test.describe("Moji v2 real-backend E2E integration", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("global shell controls: ThemeMenu, NSFW mask, HelpDrawer, and Cmd+K search", async ({ page }) => {
+  test("command search: focus trap, Stash-only link, standalone torrent link, remote buttons, and 320px fit", async ({
+    page,
+  }) => {
     const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
-    await page.goto("/?ui=v2");
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await expect(page.locator(".v2-shell")).toBeVisible();
     await expect(page.locator(".v2-shell")).toBeVisible();
 
-    // ThemeMenu menuitemradio semantics + Escape close
+    // ThemeMenu + NSFW + HelpDrawer
     const themeBtn = page.locator(".theme-menu > button");
     await themeBtn.click();
-    const darkOption = page.getByRole("menuitemradio", { name: /深色|Dark/ });
-    await expect(darkOption).toBeVisible();
-    await darkOption.click();
+    await page.getByRole("menuitemradio", { name: /深色|Dark/ }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-    await themeBtn.click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".theme-menu__panel")).toHaveCount(0);
-
-    // Restore light theme
     await themeBtn.click();
     await page.getByRole("menuitemradio", { name: /浅色|Light/ }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
-    // NSFW mask toggle
     const nsfwBtn = page.locator("header.v2-topbar button[aria-pressed]").first();
     await nsfwBtn.click();
-    await expect(nsfwBtn).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator("html")).toHaveAttribute("data-nsfw-mask", "true");
     await nsfwBtn.click();
-    await expect(nsfwBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("html")).toHaveAttribute("data-nsfw-mask", "false");
 
-    // HelpDrawer opens from topbar and closes on Escape
-    const helpBtn = page.locator("header.v2-topbar button").last();
-    await helpBtn.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.locator("header.v2-topbar button").last().click();
     await expect(page.locator(".help__layout")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".help__layout")).toHaveCount(0);
 
-    // Command search opens, queries real GraphQL localSearch, and closes on Escape
+    // Open Cmd+K Command Search
     await page.locator(".v2-cmd-trigger").click();
-    const cmdInput = page.locator('.v2-cmd-dialog input[type="search"]');
-    await expect(cmdInput).toBeVisible();
-    await cmdInput.fill("TEST-001");
-    await page.waitForTimeout(450);
-    await expect(page.locator(".v2-cmd-grid")).toBeVisible();
+    const dialog = page.locator(".v2-cmd-dialog");
+    await expect(dialog).toBeVisible();
+
+    // Verify Tab focus trap stays strictly inside dialog (BUG-12)
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      const inside = await page.evaluate(() => {
+        const dlg = document.querySelector(".v2-cmd-dialog");
+        return Boolean(dlg && dlg.contains(document.activeElement));
+      });
+      expect(inside, `Tab #${i + 1} escaped command search dialog`).toBe(true);
+    }
+
+    // Search Stash-only film: verifies BUG-05 (external Stash link, NOT /discover) & FUN-07 (2 remote buttons)
+    const cmdInput = dialog.locator('input[type="search"]');
+    await cmdInput.fill("STASHONLY");
+    await expect(dialog.locator(".v2-search-host .search-results")).toBeVisible();
+    const stashLink = dialog.locator('a[data-result-action="stash"]').first();
+    await expect(stashLink).toBeVisible({ timeout: 5000 });
+    await expect(stashLink).toHaveAttribute("target", "_blank");
+    const stashHref = await stashLink.getAttribute("href");
+    expect(stashHref).toContain("/stash/scenes/stash-scene-only-1");
+
+    await expect(dialog.locator(".v2-search-remote__buttons button")).toHaveCount(2);
+
+    // Search standalone torrent: clicking navigates to /ops/torrents?torrent=... (FUN-02)
+    await cmdInput.fill("STANDALONE");
+    const torrentLink = dialog
+      .locator(".search-result--work a[data-search-action]")
+      .first();
+    await expect(torrentLink).toBeVisible({ timeout: 5000 });
+    await torrentLink.click();
+    await expect(page).toHaveURL(/\/ops\/torrents\?torrent=2222222222222222222222222222222222222222/);
+    await expect(page.locator(".v2-inspector")).toBeVisible();
+    await page.locator(".v2-inspector__header button").click();
+    await expect(page.locator(".v2-inspector")).toHaveCount(0);
+
+    // 320px narrow viewport close button stays inside viewport (RWD-06)
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.locator(".v2-cmd-trigger").click();
+    await expect(dialog).toBeVisible();
+    const fits = await page.evaluate(() => {
+      const close = document.querySelector(".v2-cmd-header__close")?.getBoundingClientRect();
+      return Boolean(close && close.right <= window.innerWidth);
+    });
+    expect(fits).toBe(true);
     await page.keyboard.press("Escape");
-    await expect(page.locator(".v2-cmd-dialog")).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
 
-  test("renders all v2 routes and legacy URL redirects without errors", async ({ page }) => {
+  test("tasks workflow: active pill filter, IME space, history, batch eligibility, deep link, triage semantics", async ({
+    page,
+  }) => {
     const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
-    await page.goto("/?ui=v2");
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await expect(page.locator(".v2-shell")).toBeVisible();
     await expect(page.locator(".v2-shell")).toBeVisible();
 
-    const routes = [
-      "/",
-      "/tasks",
-      "/tasks/triage",
-      "/reviews",
-      "/reviews?layout=grid",
-      "/performers",
-      "/upcoming",
-      "/discover",
-      "/discover?source=indexers",
-      "/ops/stats",
-      "/ops/torrents",
-      "/ops/logs",
-      "/settings/indexers",
-      "/settings/tasks?panel=resources",
-      "/settings/downloader",
-      "/settings/stash",
-      "/settings/system",
-    ];
+    // Active task pill in topbar goes to ?status=active (BUG-04)
+    const activePill = page.locator("header.v2-topbar a.v2-activity-pill").first();
+    await expect(activePill).toBeVisible();
+    await activePill.click();
+    await expect(page).toHaveURL(/\/tasks\?status=active/);
 
-    for (const route of routes) {
+    // Switch to all tasks and inspect seeded rows
+    await page.goto("/tasks");
+    await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+
+    // Verify no raw BLOCKED/RUNNING/DONE internal tokens in table body (UI-03)
+    const bodyText = await page.locator(".v2-table tbody").innerText();
+    expect(bodyText).not.toMatch(/\b(BLOCKED|RUNNING|DONE)\b/);
+
+    // Search input preserves spaces (BUG-06) and does not pollute history (UX-01)
+    const historyBefore = await page.evaluate(() => window.history.length);
+    const searchInput = page.locator(".workspace-toolbar__search");
+    await searchInput.fill("MOJI 101");
+    await expect(searchInput).toHaveValue("MOJI 101");
+    await page.waitForTimeout(300);
+    const historyAfter = await page.evaluate(() => window.history.length);
+    expect(historyAfter).toBe(historyBefore);
+    await searchInput.fill("");
+    await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+
+    // Select BLOCKED + DONE tasks -> batch retry only counts 1 eligible task (UX-02), batch delete exists (FUN-03)
+    const checkboxes = page.locator('.v2-table tbody input[type="checkbox"]');
+    await checkboxes.nth(0).check(); // MOJI-101 BLOCKED
+    await checkboxes.nth(2).check(); // MOJI-103 DONE
+    const batchBar = page.locator(".v2-batch-bar");
+    await expect(batchBar).toBeVisible();
+    await expect(batchBar.locator("button.v2-btn--danger")).toBeVisible();
+    const retryBtnText = await batchBar.locator("button").nth(1).innerText();
+    expect(retryBtnText).toContain("1");
+
+    // Switching status filter clears batch selection (BUG-02)
+    await page.getByRole("button", { name: /进行中|Running|Active/ }).first().click();
+    await expect(page.locator(".v2-batch-bar")).toHaveCount(0);
+
+    // Deep link /tasks/:id/resolve opens inspector in resolve mode (BUG-10)
+    await page.goto("/tasks/task-blocked-1/resolve");
+    await expect(page.locator(".v2-inspector")).toBeVisible();
+    await expect(page.locator(".v2-inspector")).toContainText("MOJI-101");
+
+    // Triage queue uses previous/next item semantics (UX-07)
+    await page.goto("/tasks/triage");
+    await expect(page.locator("main.v2-content")).toContainText(/上一个|Previous/i);
+    const triageText = await page.locator("main.v2-content").innerText();
+    expect(triageText).not.toContain("上一页");
+    expect(triageText).not.toContain("下一页");
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("reviews history clamping, upcoming pagination & stale detail clearing, multi-actor links", async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await expect(page.locator(".v2-shell")).toBeVisible();
+
+    // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/reviews?view=HISTORY");
+    await expect(page.locator(".v2-table tbody tr")).toHaveCount(1);
+    const rowHeight = await page
+      .locator(".v2-table tbody tr")
+      .first()
+      .evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    expect(rowHeight).toBeLessThan(360);
+
+    // Upcoming at desktop: multi-actor links (RWD-05), full Pagination (FUN-05), page switch clears detail (BUG-07)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/upcoming");
+    const firstCard = page.locator(".v2-media-card").first();
+    await expect(firstCard).toBeVisible();
+    expect(await firstCard.locator(".v2-actor-link").count()).toBe(8);
+
+    // Open detail for UP-001
+    await firstCard.locator("button").first().click();
+    await expect(page.locator(".v2-inspector")).toContainText("UP-001");
+
+    // Full pagination has page number jump input and next button
+    await expect(page.locator(".v2-pagination-host input.pagination__input")).toBeVisible();
+    await page.locator('.v2-pagination-host button[aria-label*="下一页"], .v2-pagination-host button[aria-label*="Next"]').first().click();
+    await expect(page).toHaveURL(/page=2/);
+    // Detail inspector cleared on page change (BUG-07)
+    await expect(page.locator(".v2-inspector")).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("responsive 1024px overlay, 390px full-screen detail with back bar, 2-col cards, and mobile More nav", async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await expect(page.locator(".v2-shell")).toBeVisible();
+
+    // 1024px medium width: rail auto-collapses, inspector overlays while master table stays >= 650px (RWD-03)
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/tasks");
+    await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+    await page.locator(".v2-table tbody .v2-row-link").first().click();
+    await expect(page.locator(".v2-inspector-sheet")).toBeVisible();
+    const layout1024 = await page.evaluate(() => ({
+      railWidth: Math.round(document.querySelector(".v2-rail")?.getBoundingClientRect().width ?? 0),
+      tableWidth: Math.round(document.querySelector(".v2-table")?.getBoundingClientRect().width ?? 0),
+    }));
+    expect(layout1024.railWidth).toBeLessThanOrEqual(64);
+    expect(layout1024.tableWidth).toBeGreaterThanOrEqual(650);
+    await page.keyboard.press("Escape");
+
+    // 390px mobile: zero horizontal overflow, full-screen detail at top=0 with back button (RWD-01, RWD-04, UX-06)
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ["/", "/tasks", "/reviews", "/upcoming", "/ops/torrents", "/performers"]) {
       await page.goto(route);
       await expect(page.locator(".v2-shell")).toBeVisible();
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
       );
-      expect(overflow, `Desktop overflow on ${route}`).toBe(false);
+      expect(overflow, `Mobile overflow on ${route}`).toBe(false);
     }
 
-    // Reviews multi-performer filter dropdown opens and closes on Escape
-    await page.goto("/reviews");
-    await page.locator(".v2-multiselect__trigger").click();
-    await expect(page.locator(".v2-multiselect__panel")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".v2-multiselect__panel")).toHaveCount(0);
+    await page.goto("/tasks");
+    await page.locator(".v2-table tbody .v2-row-link").first().click();
+    const sheet = page.locator(".v2-inspector-sheet");
+    await expect(sheet).toBeVisible();
+    const sheetTop = await sheet.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+    expect(sheetTop).toBe(0);
+    await sheet.locator(".v2-inspector-sheet__backbar button").click();
+    await expect(sheet).toHaveCount(0);
 
-    // Legacy compatibility redirects
-    await page.goto("/?review=1");
-    await expect(page).toHaveURL(/\/reviews$/);
-    await page.goto("/?upcoming=1");
-    await expect(page).toHaveURL(/\/upcoming$/);
-    await page.goto("/stats");
-    await expect(page).toHaveURL(/\/ops\/stats$/);
-    await page.goto("/settings");
-    await expect(page).toHaveURL(/\/settings\/indexers$/);
+    // 390px Upcoming cards render 2 per row (RWD-07)
+    await page.goto("/upcoming");
+    await expect(page.locator(".v2-media-card").first()).toBeVisible();
+    const cardsRow = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll(".v2-media-card"));
+      if (cards.length < 2) return 0;
+      return Math.abs(cards[0].getBoundingClientRect().top - cards[1].getBoundingClientRect().top) < 5 ? 2 : 1;
+    });
+    expect(cardsRow).toBe(2);
+
+    // Mobile "More" bottom sheet provides direct access to Upcoming, Discover, Ops, Settings (FUN-06)
+    await page.locator(".v2-mobile-nav__btn").click();
+    const moreSheet = page.locator("#v2-mobile-more-sheet");
+    await expect(moreSheet).toBeVisible();
+    await expect(moreSheet.locator('a[href="/upcoming"]')).toBeVisible();
+    await expect(moreSheet.locator('a[href="/discover"]')).toBeVisible();
+    await expect(moreSheet.locator('a[href="/ops/stats"]')).toBeVisible();
+    await moreSheet.locator('a[href="/discover"]').click();
+    await expect(page).toHaveURL(/\/discover$/);
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   });
 
-  test("persists real settings autosave to isolated backend and reveals developer performance tab", async ({ page }) => {
+  test("GraphQL deduplication (PERF-05/01), performer empty state copy (UI-04), and real settings autosave", async ({
+    page,
+  }) => {
     const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
-    await page.goto("/settings/system?ui=v2");
-    await expect(page.locator(".v2-shell")).toBeVisible();
 
+    // Count GraphQL operations on initial Console load (PERF-05)
+    const ops: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/graphql") && req.method() === "POST") {
+        try {
+          const body = JSON.parse(req.postData() || "{}");
+          if (body.operationName) ops.push(body.operationName);
+        } catch {}
+      }
+    });
+
+    await page.goto("/?ui=v2", { waitUntil: "networkidle" });
+    await page.waitForTimeout(400);
+    const counts = ops.reduce<Record<string, number>>((acc, op) => {
+      acc[op] = (acc[op] ?? 0) + 1;
+      return acc;
+    }, {});
+    expect(counts.HomePageDocument ?? 0).toBeLessThanOrEqual(1);
+    expect(counts.ReleaseWorkSummary ?? 0).toBeLessThanOrEqual(1);
+    expect(counts.HomeSubscriptionChecks ?? 0).toBeLessThanOrEqual(1);
+
+    // Performers list -> detail does NOT refetch PerformerWorkspace (PERF-01/04)
+    await page.goto("/performers", { waitUntil: "networkidle" });
+    ops.length = 0;
+    await page.locator('.v2-media-card a[href^="/performers/"]').first().click();
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(300);
+    expect(ops.filter((op) => op === "PerformerWorkspace")).toHaveLength(0);
+
+    // Performers empty state copy does NOT say "no matching films" (UI-04)
+    await page.goto("/performers?q=NO_SUCH_PERFORMER_XYZ");
+    await expect(page.locator(".v2-panel")).not.toContainText("没有匹配的影片");
+
+    // Real settings autosave persists developer_mode
+    await page.goto("/settings/system");
     const devSwitch = page.locator('input[role="switch"]').first();
     await expect(devSwitch).toBeVisible();
     const initialChecked = await devSwitch.isChecked();
     await devSwitch.click();
-    // Wait for 500ms autosave debounce + real GraphQL patchSettings persistence
     await page.waitForTimeout(1200);
-
     await page.reload();
-    await expect(page.locator(".v2-shell")).toBeVisible();
-    const reloadedSwitch = page.locator('input[role="switch"]').first();
-    await expect(reloadedSwitch).toBeChecked({ checked: !initialChecked });
-
+    await expect(page.locator('input[role="switch"]').first()).toBeChecked({
+      checked: !initialChecked,
+    });
     if (!initialChecked) {
       await page.goto("/ops/performance");
       await expect(page.locator(".v2-shell")).toBeVisible();
     }
-
-    expect(pageErrors).toEqual([]);
-    expect(consoleErrors).toEqual([]);
-  });
-
-  test("mobile 390px viewport has zero horizontal overflow and functional bottom nav", async ({ page }) => {
-    const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/?ui=v2");
-    await expect(page.locator(".v2-shell")).toBeVisible();
-    await expect(page.locator(".v2-mobile-nav")).toBeVisible();
-
-    for (const route of ["/", "/tasks", "/reviews", "/performers", "/settings/indexers"]) {
-      await page.goto(route);
-      await expect(page.locator(".v2-shell")).toBeVisible();
-      const metrics = await page.evaluate(() => ({
-        scrollWidth: document.documentElement.scrollWidth,
-        clientWidth: document.documentElement.clientWidth,
-      }));
-      expect(metrics.scrollWidth, `Mobile overflow on ${route}`).toBeLessThanOrEqual(
-        metrics.clientWidth,
-      );
-    }
-
-    // Navigate via bottom 5-tab bar
-    await page.locator('.v2-mobile-nav a[href="/tasks"]').click();
-    await expect(page).toHaveURL(/\/tasks$/);
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

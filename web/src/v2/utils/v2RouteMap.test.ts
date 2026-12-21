@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTaskSearchParams } from "../../app/searchParams";
-import { mapV2PathToV1, v2AttentionTasksHref, v2RunningTasksHref } from "./v2RouteMap";
+import type { DashboardTask } from "../../utils/taskUtils";
+import { mapV2PathToV1, v2AttentionTasksHref, v2RunningTasksHref, v2TaskRowLabels } from "./v2RouteMap";
 
 describe("v2RouteMap", () => {
   it("maps v2-only routes to valid v1 destinations", () => {
@@ -29,5 +30,16 @@ describe("v2RouteMap", () => {
 
     const attentionUrl = new URL(v2AttentionTasksHref(), "http://moji.invalid");
     expect(parseTaskSearchParams(attentionUrl.searchParams).status).toBe("failed");
+  });
+
+  it("avoids duplicate code and subtitle labels on task rows", () => {
+    const base = { id: "t1", code: "SSIS-801", torrentName: "" } as DashboardTask;
+    expect(v2TaskRowLabels(base)).toEqual({ code: "SSIS-801", subtitle: null });
+    expect(
+      v2TaskRowLabels({ ...base, torrentName: "ssis-801" } as DashboardTask),
+    ).toEqual({ code: "SSIS-801", subtitle: null });
+    expect(
+      v2TaskRowLabels({ ...base, torrentName: "[FHD] SSIS-801.mp4" } as DashboardTask),
+    ).toEqual({ code: "SSIS-801", subtitle: "[FHD] SSIS-801.mp4" });
   });
 });
