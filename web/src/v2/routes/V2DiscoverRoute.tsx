@@ -34,6 +34,7 @@ import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatDurationSeconds, formatPublishDate, safeHttpUrl } from "../../utils";
 import { V2FilmConfirmInspector } from "../components/V2FilmConfirmInspector";
 import { V2MasterDetail } from "../components/V2MasterDetail";
+import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import type { V2OutletContext } from "../V2AppLayout";
@@ -862,40 +863,16 @@ export function Component() {
             )}
 
             {pages > 1 ? (
-              <div
-                style={{
-                  padding: "10px 16px",
-                  borderTop: "1px solid var(--v2-rule)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                  {t("pagination.status", {
-                    page,
-                    pages,
-                    total: t("pagination.items", { total }),
-                  })}
-                </span>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={page <= 1 || resultsLoading}
-                    onClick={() => void move(page - 1)}
-                  >
-                    {t("pagination.previous")}
-                  </button>
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={page >= pages || resultsLoading}
-                    onClick={() => void move(page + 1)}
-                  >
-                    {t("pagination.next")}
-                  </button>
-                </div>
+              <div style={{ padding: "10px 12px", borderTop: "1px solid var(--v2-rule)" }}>
+                <V2Pagination
+                  label={t("v2.nav.discover")}
+                  page={page}
+                  pageSize={DISCOVERY_PAGE_SIZE}
+                  totalPages={pages}
+                  totalCount={total}
+                  loading={resultsLoading}
+                  onPageChange={(nextPage) => void move(nextPage)}
+                />
               </div>
             ) : null}
           </section>

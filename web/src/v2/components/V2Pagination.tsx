@@ -10,8 +10,10 @@ export interface V2PaginationProps {
   readonly hasNextPage?: boolean;
   readonly loading?: boolean;
   readonly onPageChange: (nextPage: number) => void;
-  readonly onPageSizeChange: (nextPageSize: number) => void;
+  readonly onPageSizeChange?: (nextPageSize: number) => void;
 }
+
+const noopPageSize = () => {};
 
 /**
  * Unified v2 pagination wrapper delegating to the shared Pagination component
@@ -31,7 +33,9 @@ export function V2Pagination({
   onPageSizeChange,
 }: Readonly<V2PaginationProps>) {
   return (
-    <div className="v2-pagination-host">
+    <div
+      className={`v2-pagination-host${onPageSizeChange ? "" : " v2-pagination-host--fixed-size"}`}
+    >
       <Pagination
         label={label}
         position={position}
@@ -42,7 +46,7 @@ export function V2Pagination({
         hasNextPage={hasNextPage}
         loading={loading}
         onPageChange={onPageChange}
-        onPageSizeChange={onPageSizeChange}
+        onPageSizeChange={onPageSizeChange ?? noopPageSize}
       />
     </div>
   );

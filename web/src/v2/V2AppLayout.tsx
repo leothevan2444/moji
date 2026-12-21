@@ -5,6 +5,9 @@ import {
   faChartColumn,
   faCircleQuestion,
   faCompass,
+  faDownload,
+  faEllipsis,
+  faFileLines,
   faGear,
   faInbox,
   faRectangleList,
@@ -86,6 +89,23 @@ export function V2AppLayout() {
   const [initialSearch, setInitialSearch] = useState<string | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTopicId, setHelpTopicId] = useState<HelpTopicId>("introduction");
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileMoreOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!mobileMoreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileMoreOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMoreOpen]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -182,6 +202,11 @@ export function V2AppLayout() {
       if (direction) next.set("direction", direction);
       const query = next.toString();
       navigate(query ? `/upcoming?${query}` : "/upcoming", { replace: true });
+      return;
+    }
+    const torrentHash = params.get("torrent");
+    if (torrentHash && location.pathname !== "/ops/torrents") {
+      navigate(`/ops/torrents?torrent=${encodeURIComponent(torrentHash)}`, { replace: true });
       return;
     }
     const legacySearch = params.get("search");
@@ -474,10 +499,91 @@ export function V2AppLayout() {
         <NavLink to="/performers" className={({ isActive }) => `v2-mobile-nav__item${isActive ? " is-active" : ""}`}>
           {t("v2.nav.performers")}
         </NavLink>
-        <NavLink to="/settings/indexers" className={({ isActive }) => `v2-mobile-nav__item${isActive ? " is-active" : ""}`}>
-          {t("v2.nav.settings")}
-        </NavLink>
+        <button
+          type="button"
+          className={`v2-mobile-nav__item v2-mobile-nav__btn${
+            mobileMoreOpen ||
+            location.pathname.startsWith("/upcoming") ||
+            location.pathname.startsWith("/discover") ||
+            location.pathname.startsWith("/ops") ||
+            location.pathname.startsWith("/stats") ||
+            location.pathname.startsWith("/settings")
+              ? " is-active"
+              : ""
+          }`}
+          aria-expanded={mobileMoreOpen}
+          aria-controls="v2-mobile-more-sheet"
+          onClick={() => setMobileMoreOpen((prev) => !prev)}
+        >
+          <FontAwesomeIcon icon={faEllipsis} aria-hidden="true" />
+          <span>{t("v2.nav.more")}</span>
+        </button>
       </nav>
+
+      {mobileMoreOpen ? (
+        <div className="v2-mobile-more-scrim" onClick={() => setMobileMoreOpen(false)}>
+          <div
+            id="v2-mobile-more-sheet"
+            className="v2-mobile-more-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("v2.nav.more")}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <NavLink to="/upcoming" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faCalendarDay} aria-hidden="true" />
+                <span>{t("v2.nav.upcoming")}</span>
+              </span>
+              {upcomingCount > 0 ? <span className="v2-rail__badge">{upcomingCount}</span> : null}
+            </NavLink>
+            <NavLink to="/discover" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faCompass} aria-hidden="true" />
+                <span>{t("v2.nav.discover")}</span>
+              </span>
+            </NavLink>
+            <NavLink to="/ops/stats" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
+                <span>{t("v2.nav.stats")}</span>
+              </span>
+            </NavLink>
+            <NavLink to="/ops/torrents" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
+                <span>{t("v2.ops.tabTorrents")}</span>
+              </span>
+            </NavLink>
+            <NavLink to="/ops/logs" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faFileLines} aria-hidden="true" />
+                <span>{t("v2.ops.tabLogs")}</span>
+              </span>
+            </NavLink>
+            <NavLink
+              to="/settings/indexers"
+              className={() => `v2-mobile-more-item${location.pathname.startsWith("/settings") ? " is-active" : ""}`}
+            >
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faGear} aria-hidden="true" />
+                <span>{t("v2.nav.settings")}</span>
+              </span>
+            </NavLink>
+            <div className="v2-rail__divider" style={{ margin: "4px 0" }} />
+            <button
+              type="button"
+              className="v2-mobile-more-item"
+              onClick={() => switchUiVersion("v1", mapV2PathToV1(location))}
+            >
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faSliders} aria-hidden="true" />
+                <span>{t("uiVersion.switchToV1")}</span>
+              </span>
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <V2CommandSearch
         open={searchOpen}

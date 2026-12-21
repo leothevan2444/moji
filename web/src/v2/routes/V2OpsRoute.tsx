@@ -472,13 +472,33 @@ function V2StatsSection() {
 
 function V2TorrentsInner() {
   const { t } = useTranslation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [activeHash, setActiveHash] = useState<string | null>(null);
+  const [activeHash, setActiveHash] = useState<string | null>(() => searchParams.get("torrent"));
   const [confirmRemove, setConfirmRemove] = useState<{ hash: string; action: TorrentAction } | null>(null);
+
+  const paramHash = searchParams.get("torrent");
+  useEffect(() => {
+    if (paramHash) setActiveHash(paramHash);
+  }, [paramHash]);
+
+  const closeActiveTorrent = () => {
+    setActiveHash(null);
+    if (searchParams.has("torrent")) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete("torrent");
+          return next;
+        },
+        { replace: true },
+      );
+    }
+  };
 
   const [{ data, error, fetching }, requery] = useQuery({
     query: DownloaderDocumentDocument,
@@ -546,7 +566,7 @@ function V2TorrentsInner() {
           type="button"
           className="v2-btn v2-btn--ghost v2-btn--sm"
           aria-label={t("v2.tasks.closeInspector")}
-          onClick={() => setActiveHash(null)}
+          onClick={closeActiveTorrent}
         >
           <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
         </button>
@@ -601,7 +621,7 @@ function V2TorrentsInner() {
   return (
     <V2MasterDetail
       inspectorOpen={Boolean(activeTorrent)}
-      onCloseInspector={() => setActiveHash(null)}
+      onCloseInspector={closeActiveTorrent}
       inspector={torrentInspector}
     >
         <section className="v2-health-strip">
