@@ -557,8 +557,8 @@ export function Component() {
                               </div>
                             </>
                           ) : (
-                            <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                              {pres.label}
+                            <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-ash)" }}>
+                              —
                             </span>
                           )}
                         </td>

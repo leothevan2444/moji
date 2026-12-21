@@ -578,13 +578,13 @@ export function V2AppLayout() {
             <NavLink to="/ops/torrents" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
-                <span>{t("v2.ops.tabTorrents")}</span>
+                <span>{t("downloader.title")}</span>
               </span>
             </NavLink>
             <NavLink to="/ops/logs" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faFileLines} aria-hidden="true" />
-                <span>{t("v2.ops.tabLogs")}</span>
+                <span>{t("settings.tabs.logs")}</span>
               </span>
             </NavLink>
             <NavLink
