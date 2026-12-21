@@ -154,12 +154,40 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Active task pill in topbar goes to ?status=active (BUG-04)
     const activePill = page.locator("header.v2-topbar a.v2-activity-pill").first();
     await expect(activePill).toBeVisible();
+
+    // Console left rail stays locked to viewport height (sticky) and Active/Recent 24h rows show covers
+    const railCheck = await page.evaluate(() => {
+      const rail = document.querySelector(".v2-rail");
+      if (!rail) return null;
+      const cs = getComputedStyle(rail);
+      const rect = rail.getBoundingClientRect();
+      return { position: cs.position, height: Math.round(rect.height), innerHeight: window.innerHeight };
+    });
+    expect(railCheck?.position).toBe("sticky");
+    expect(railCheck?.height).toBe(railCheck?.innerHeight);
+    await expect(page.locator(".v2-console-split img")).toHaveCount(2);
+
     await activePill.click();
     await expect(page).toHaveURL(/\/tasks\?status=active/);
 
     // Switch to all tasks and inspect seeded rows
     await page.goto("/tasks");
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+
+    // Stage badges are strictly one of the 4 buckets; inspector keeps cover/title/actors/date/actions outside tabs
+    const stageBadgesText = await page.locator(".v2-table tbody tr td:nth-child(3)").allInnerTexts();
+    expect(stageBadgesText.some((txt) => txt.includes("需处理"))).toBe(true);
+    expect(stageBadgesText.some((txt) => txt.includes("进行中"))).toBe(true);
+    expect(stageBadgesText.some((txt) => txt.includes("已完成"))).toBe(true);
+
+    await page.locator(".v2-table tbody .v2-row-link").first().click();
+    await expect(page.locator(".v2-inspector__summary")).toBeVisible();
+    await expect(page.locator(".v2-inspector__summary .v2-inspector__actors")).toContainText("Aoi Takahashi");
+    await expect(page.locator(".v2-inspector__summary .v2-inspector__cover-img")).toBeVisible();
+    // Switch to Files tab and verify summary stays mounted outside tabpanel
+    await page.locator('.v2-inspector__tabs [role="tab"]').nth(1).click();
+    await expect(page.locator(".v2-inspector__summary")).toBeVisible();
+    await page.locator(".v2-inspector__header button").last().click();
 
     // Verify no raw BLOCKED/RUNNING/DONE internal tokens in table body (UI-03)
     const bodyText = await page.locator(".v2-table tbody").innerText();
@@ -212,6 +240,26 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
     await page.goto("/?ui=v2", { waitUntil: "networkidle" });
     await expect(page.locator(".v2-shell")).toBeVisible();
+
+    // Reviews pending view at desktop: action buttons stay side-by-side without wrapping
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/reviews");
+    const reviewBtns = page.locator(".v2-table tbody tr").first().locator("td:last-child button");
+    await expect(reviewBtns).toHaveCount(2);
+    const sameLine = await reviewBtns.evaluateAll((els) => {
+      const a = els[0].getBoundingClientRect();
+      const b = els[1].getBoundingClientRect();
+      return Math.abs(a.top - b.top) < 2 && b.left >= a.right - 1;
+    });
+    expect(sameLine).toBe(true);
+
+    // Performers adaptive grid keeps portrait cards compact (< 190px wide at 1440px)
+    await page.goto("/performers");
+    const actorCardWidth = await page
+      .locator(".v2-portrait-grid .v2-media-card")
+      .first()
+      .evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    expect(actorCardWidth).toBeLessThan(190);
 
     // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02)
     await page.setViewportSize({ width: 390, height: 844 });

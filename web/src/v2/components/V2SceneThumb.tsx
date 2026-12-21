@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 export interface V2SceneThumbProps {
   readonly src?: string | null;
   readonly alt: string;
@@ -11,8 +13,14 @@ export function V2SceneThumb({
   alt,
   code,
   width = 72,
-  height = 40,
+  height = 48,
 }: Readonly<V2SceneThumbProps>) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   const isVr = Boolean(code && code.toUpperCase().includes("VR"));
   return (
     <div
@@ -30,13 +38,14 @@ export function V2SceneThumb({
         justifyContent: "center",
       }}
     >
-      {src ? (
+      {src && !failed ? (
         <img
           src={src}
           alt={alt}
           loading="lazy"
           data-nsfw="true"
-          style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          onError={() => setFailed(true)}
+          style={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
         />
       ) : (
         <span className="v2-mono" style={{ fontSize: 10, color: "var(--v2-ash)" }}>

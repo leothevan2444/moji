@@ -476,11 +476,13 @@ function startHelperServer() {
   });
 }
 
-function seedCoreDatabase(coreDbPath, helperBaseUrl) {
+function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
   const db = new DatabaseSync(coreDbPath);
-  const now = "2026-12-21T10:00:00Z";
+  const now = new Date().toISOString();
   const endpoint = "https://stashbox.local/graphql";
   const cover = `${helperBaseUrl}/img/cover.png`;
+  const coversDir = path.join(dataDir, "task-covers");
+  fs.mkdirSync(coversDir, { recursive: true });
 
   const insertTask = db.prepare(`
     INSERT INTO tasks (
@@ -546,8 +548,8 @@ function seedCoreDatabase(coreDbPath, helperBaseUrl) {
     VALUES (?, '', '', '', '', '', 0, 0, 0)
   `);
   const insertTaskCheckpoint = db.prepare(`
-    INSERT INTO task_checkpoints (task_id, payload_version)
-    VALUES (?, 1)
+    INSERT INTO task_checkpoints (task_id, payload_version, ingest_completed_at)
+    VALUES (?, 1, ?)
   `);
 
   for (let i = 0; i < taskRows.length; i++) {
@@ -586,7 +588,8 @@ function seedCoreDatabase(coreDbPath, helperBaseUrl) {
     );
     insertTaskIngest.run(r.id);
     insertTaskCandidate.run(r.id);
-    insertTaskCheckpoint.run(r.id);
+    insertTaskCheckpoint.run(r.id, r.stage === "COMPLETED" ? now : null);
+    fs.writeFileSync(path.join(coversDir, `${r.id}.png`), COVER_PNG);
   }
 
   // Seed release reviews: 2 PENDING + 2 REJECTED (history with very long title + 12 performers for RWD-02)
@@ -827,7 +830,7 @@ try {
   // 2. Seed realistic tasks, reviews, and upcoming releases into moji.db
   const coreDbPath = findFileRecursive(dataDir, "moji.db");
   if (!coreDbPath) throw new Error(`moji.db not found under ${dataDir}`);
-  seedCoreDatabase(coreDbPath, helper.baseUrl);
+  seedCoreDatabase(coreDbPath, dataDir, helper.baseUrl);
 
   // 3. Boot Moji with seeded database
   running = await startMoji(configPath, dataDir, backupDir, mojiPort);

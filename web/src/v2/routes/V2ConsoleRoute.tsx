@@ -23,6 +23,7 @@ import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/format
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
 import { taskCardPresentation, type DashboardTask } from "../../utils/taskUtils";
+import { V2SceneThumb } from "../components/V2SceneThumb";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import { mapTaskToneToV2 } from "../components/V2StatusBadge";
 import { isCodeVr } from "../utils/upcomingGrouping";
@@ -352,27 +353,34 @@ export function Component() {
                 <tbody>
                   {activeTasks.map((task) => {
                     const pres = taskCardPresentation(task);
+                    const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
                     return (
                       <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
                         <td>
-                          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                              <button
-                                type="button"
-                                className="v2-row-link v2-mono"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  navigate(`/tasks/${task.id}`);
-                                }}
-                              >
-                                {task.code}
-                              </button>
-                              {isCodeVr(task.code) ? (
-                                <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                              ) : null}
-                            </div>
-                            <div className="v2-row-meta">
-                              {task.qbittorrentState ? qbittorrentStateLabel(task.qbittorrentState, t) : pres.label}
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                            <V2SceneThumb
+                              src={coverSrc}
+                              alt={task.code}
+                              code={task.code}
+                              width={66}
+                              height={44}
+                            />
+                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="v2-row-link v2-mono"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate(`/tasks/${task.id}`);
+                                  }}
+                                >
+                                  {task.code}
+                                </button>
+                              </div>
+                              <div className="v2-row-meta">
+                                {task.qbittorrentState ? qbittorrentStateLabel(task.qbittorrentState, t) : pres.label}
+                              </div>
                             </div>
                           </div>
                         </td>
@@ -408,30 +416,42 @@ export function Component() {
             <div className="v2-table-wrap">
               <table className="v2-table">
                 <tbody>
-                  {recentTasks.map((task) => (
-                    <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
-                      <td>
-                        <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                          <button
-                            type="button"
-                            className="v2-row-link v2-mono"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              navigate(`/tasks/${task.id}`);
-                            }}
-                          >
-                            {task.code}
-                          </button>
-                          <div className="v2-row-meta">
-                            {formatDateTime(task.updatedAt, "compact")}
+                  {recentTasks.map((task) => {
+                    const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
+                    return (
+                      <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                            <V2SceneThumb
+                              src={coverSrc}
+                              alt={task.code}
+                              code={task.code}
+                              width={66}
+                              height={44}
+                            />
+                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                              <button
+                                type="button"
+                                className="v2-row-link v2-mono"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  navigate(`/tasks/${task.id}`);
+                                }}
+                              >
+                                {task.code}
+                              </button>
+                              <div className="v2-row-meta">
+                                {formatDateTime(task.updatedAt, "compact")}
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        <V2StatusBadge label={t("taskModel.states.completed")} tone="success" />
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <V2StatusBadge label={t("taskModel.states.completed")} tone="success" />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

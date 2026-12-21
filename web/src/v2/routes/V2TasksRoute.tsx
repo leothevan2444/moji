@@ -25,7 +25,6 @@ import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { describeQueryError } from "../../services/queryError";
 import type { TaskSortKey, TaskStatusFilter } from "../../types";
-import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
 import {
   mergeTaskSelection,
@@ -35,10 +34,13 @@ import {
 } from "../../utils/taskUtils";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
-import { mapTaskToneToV2, V2StatusBadge } from "../components/V2StatusBadge";
+import { V2StatusBadge } from "../components/V2StatusBadge";
 import { V2TaskInspector } from "../components/V2TaskInspector";
 import { isCodeVr } from "../utils/upcomingGrouping";
-import { v2TaskRowLabels } from "../utils/v2RouteMap";
+import {
+  v2TaskRowLabels,
+  v2TaskStageAndSubstate,
+} from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
 
 const ConfirmDeleteDrawer = lazy(() =>
@@ -490,6 +492,7 @@ export function Component() {
                   {tasks.map((task) => {
                     const pres = taskCardPresentation(task);
                     const rowLabels = v2TaskRowLabels(task);
+                    const stageBadges = v2TaskStageAndSubstate(task, t);
                     const isSelected = task.id === activeTaskId;
                     const isChecked = selectedIds.includes(task.id);
                     return (
@@ -537,9 +540,9 @@ export function Component() {
                         </td>
                         <td>
                           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <V2StatusBadge label={pres.label} tone={mapTaskToneToV2(pres.tone)} />
-                            {task.qbittorrentState ? (
-                              <V2StatusBadge label={qbittorrentStateLabel(task.qbittorrentState, t)} mono />
+                            <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                            {stageBadges.substateLabel ? (
+                              <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" mono />
                             ) : null}
                           </div>
                         </td>

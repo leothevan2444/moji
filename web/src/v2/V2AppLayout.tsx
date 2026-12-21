@@ -311,7 +311,7 @@ export function V2AppLayout() {
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
 
       <aside className={`v2-rail${railCollapsed ? " v2-rail--collapsed" : ""}`} aria-label={t("navigation.label")}>
-        <div>
+        <div className="v2-rail__top">
           <div className="v2-rail__brand">
             <Link to="/" className="v2-brand-link" aria-label={`Moji · ${t("v2.nav.console")}`}>
               <span className="v2-brand-mark">M</span>
@@ -331,7 +331,7 @@ export function V2AppLayout() {
             ) : null}
           </div>
 
-          <nav className="v2-rail__nav">
+          <nav className="v2-rail__nav v2-rail__scroll">
             <NavLink to="/" end className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`} title={t("v2.nav.console")}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faInbox} aria-hidden="true" />
@@ -398,7 +398,7 @@ export function V2AppLayout() {
           </nav>
         </div>
 
-        <div className="v2-rail__nav" style={{ borderTop: "1px solid var(--v2-rule)" }}>
+        <div className="v2-rail__nav v2-rail__footer">
           {railCollapsed ? (
             <button
               type="button"

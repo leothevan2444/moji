@@ -733,7 +733,7 @@ export function Component() {
                 flexWrap: "wrap",
               }}
             >
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ display: "inline-flex", gap: 8, flexWrap: "nowrap" }}>
                 {canReviewAction(activeFilm, ReleaseReviewAction.Download) ? (
                   <button
                     type="button"
@@ -1060,8 +1060,19 @@ export function Component() {
                             {formatDateTime(item.seenAt, "compact")}
                           </div>
                         </td>
-                        <td style={{ textAlign: "right" }} onClick={(event) => event.stopPropagation()}>
-                          <div style={{ display: "inline-flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <td
+                          style={{ textAlign: "right", whiteSpace: "nowrap" }}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <div
+                            style={{
+                              display: "inline-flex",
+                              gap: 6,
+                              flexWrap: "nowrap",
+                              justifyContent: "flex-end",
+                              alignItems: "center",
+                            }}
+                          >
                             {canReviewAction(item, ReleaseReviewAction.Download) ? (
                               <button
                                 type="button"
@@ -1192,7 +1203,14 @@ export function Component() {
                             defaultValue: t("releaseReview.reasons.unknown"),
                           })}
                         </span>
-                        <div style={{ display: "flex", gap: 6 }}>
+                        <div
+                          style={{
+                            display: "inline-flex",
+                            gap: 6,
+                            flexWrap: "nowrap",
+                            flexShrink: 0,
+                          }}
+                        >
                           {canReviewAction(item, ReleaseReviewAction.Download) ? (
                             <button
                               type="button"

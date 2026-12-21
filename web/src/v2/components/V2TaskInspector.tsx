@@ -254,77 +254,51 @@ export function V2TaskInspector({
         </button>
       </div>
 
-      {actionMode === "none" ? (
-        <div className="v2-inspector__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "overview"}
-            className={`v2-inspector__tab${activeTab === "overview" ? " is-active" : ""}`}
-            onClick={() => setTab("overview")}
-          >
-            {t("v2.tasks.inspectorOverview")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "files"}
-            className={`v2-inspector__tab${activeTab === "files" ? " is-active" : ""}`}
-            onClick={() => setTab("files")}
-          >
-            {t("v2.tasks.inspectorFiles")}
-          </button>
-          {hasReport ? (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === "report"}
-              className={`v2-inspector__tab${activeTab === "report" ? " is-active" : ""}`}
-              onClick={() => setTab("report")}
-            >
-              {t("v2.tasks.inspectorReport")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="v2-inspector__body">
+      <div className="v2-inspector__scroll">
         {read.error ? (
-          <div
-            role="alert"
-            style={{
-              padding: 10,
-              borderRadius: 6,
-              background: "var(--v2-danger-wash)",
-              border: "1px solid var(--v2-danger-border)",
-              color: "var(--v2-danger)",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 8,
-            }}
-          >
-            <span>{describeQueryError(read.error)}</span>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              onClick={() => refresh({ requestPolicy: "network-only" })}
+          <div className="v2-inspector__body">
+            <div
+              role="alert"
+              style={{
+                padding: 10,
+                borderRadius: 6,
+                background: "var(--v2-danger-wash)",
+                border: "1px solid var(--v2-danger-border)",
+                color: "var(--v2-danger)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
             >
-              {t("common.retry")}
-            </button>
+              <span>{describeQueryError(read.error)}</span>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                onClick={() => refresh({ requestPolicy: "network-only" })}
+              >
+                {t("common.retry")}
+              </button>
+            </div>
           </div>
         ) : null}
 
         {read.fetching && !task ? (
-          <div style={{ color: "var(--v2-secondary)" }}>{t("taskRoute.loading")}</div>
+          <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
+            {t("taskRoute.loading")}
+          </div>
         ) : null}
 
         {!read.fetching && !task && !read.error ? (
-          <div style={{ color: "var(--v2-secondary)" }}>{t("taskRoute.notFound")}</div>
+          <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
+            {t("taskRoute.notFound")}
+          </div>
         ) : null}
 
         {task && presentation ? (
-          actionMode === "resolve" ? (
+          actionMode !== "none" ? (
+            <div className="v2-inspector__body">
+              {actionMode === "resolve" ? (
             <div className="v2-settings-host">
               {canReplaceTaskSource(task) ? (
                 <BlockedSourcingResolution
@@ -533,94 +507,133 @@ export function V2TaskInspector({
                 </button>
               </div>
             </div>
+          ) : null}
+            </div>
           ) : (
             <>
-              {task.film?.imageUrl ? (
-                <div
-                  className="v2-media-card__cover"
-                  style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}
-                >
-                  <SceneArtwork
-                    className="v2-media-card__img"
-                    src={task.film.imageUrl}
-                    alt={task.code}
-                    loading="eager"
-                  />
-                  {isCodeVr(task.code) ? (
-                    <div className="v2-media-card__overlay-br">
-                      <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+              <div className="v2-inspector__summary">
+                {task.film?.imageUrl ? (
+                  <div className="v2-inspector__cover">
+                    <SceneArtwork
+                      className="v2-inspector__cover-img"
+                      src={task.film.imageUrl}
+                      alt={task.code}
+                      loading="eager"
+                    />
+                    {isCodeVr(task.code) ? (
+                      <div className="v2-media-card__overlay-br">
+                        <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="v2-inspector__meta">
+                  <div className="v2-inspector__title">
+                    {task.film?.title || task.torrentName || task.code}
+                  </div>
+                  {task.film?.performers?.length ? (
+                    <div className="v2-inspector__actors">
+                      {task.film.performers.join(" / ")}
                     </div>
                   ) : null}
+                  <div className="v2-mono v2-inspector__date">
+                    {[task.film?.studio, task.film?.date || task.releaseDate]
+                      .filter(Boolean)
+                      .join(" · ") || "—"}
+                  </div>
                 </div>
-              ) : null}
 
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>
-                  {task.film?.title || task.torrentName || task.code}
-                </div>
-                <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                  {[task.film?.studio, task.film?.date || task.releaseDate]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
+                <div className="v2-inspector__actions">
+                  {task.stageStatus === "BLOCKED" ? (
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--primary v2-btn--sm"
+                      disabled={busy}
+                      onClick={() => onRetry(task.id)}
+                    >
+                      {retrying ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
+                    </button>
+                  ) : null}
+                  {canReplaceTaskSource(task) ? (
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--sm"
+                      disabled={busy}
+                      onClick={() => setActionMode("resolve")}
+                    >
+                      <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                      <span>{t("v2.tasks.replaceSource")}</span>
+                    </button>
+                  ) : null}
+                  {canUploadTaskMedia(task) ? (
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--sm"
+                      disabled={busy}
+                      onClick={() => setActionMode("upload")}
+                    >
+                      <FontAwesomeIcon icon={faUpload} aria-hidden="true" />
+                      <span>{t("v2.tasks.uploadMedia")}</span>
+                    </button>
+                  ) : null}
+                  {task.stage === "DOWNLOADING" ? (
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--sm"
+                      disabled={busy}
+                      onClick={() => setActionMode("restart")}
+                    >
+                      <FontAwesomeIcon icon={faArrowRotateLeft} aria-hidden="true" />
+                      <span>{t("taskRestart.title")}</span>
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--danger v2-btn--sm"
+                    disabled={busy}
+                    onClick={() => setActionMode("delete")}
+                  >
+                    <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
+                    <span>{t("taskRoute.deleteTitle")}</span>
+                  </button>
                 </div>
               </div>
 
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {task.stageStatus === "BLOCKED" ? (
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--primary v2-btn--sm"
-                    disabled={busy}
-                    onClick={() => onRetry(task.id)}
-                  >
-                    {retrying ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
-                  </button>
-                ) : null}
-                {canReplaceTaskSource(task) ? (
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={busy}
-                    onClick={() => setActionMode("resolve")}
-                  >
-                    <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
-                    <span>{t("v2.tasks.replaceSource")}</span>
-                  </button>
-                ) : null}
-                {canUploadTaskMedia(task) ? (
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={busy}
-                    onClick={() => setActionMode("upload")}
-                  >
-                    <FontAwesomeIcon icon={faUpload} aria-hidden="true" />
-                    <span>{t("v2.tasks.uploadMedia")}</span>
-                  </button>
-                ) : null}
-                {task.stage === "DOWNLOADING" ? (
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={busy}
-                    onClick={() => setActionMode("restart")}
-                  >
-                    <FontAwesomeIcon icon={faArrowRotateLeft} aria-hidden="true" />
-                    <span>{t("taskRestart.title")}</span>
-                  </button>
-                ) : null}
+              <div className="v2-inspector__tabs" role="tablist">
                 <button
                   type="button"
-                  className="v2-btn v2-btn--danger v2-btn--sm"
-                  disabled={busy}
-                  onClick={() => setActionMode("delete")}
+                  role="tab"
+                  aria-selected={activeTab === "overview"}
+                  className={`v2-inspector__tab${activeTab === "overview" ? " is-active" : ""}`}
+                  onClick={() => setTab("overview")}
                 >
-                  <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
-                  <span>{t("taskRoute.deleteTitle")}</span>
+                  {t("v2.tasks.inspectorOverview")}
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === "files"}
+                  className={`v2-inspector__tab${activeTab === "files" ? " is-active" : ""}`}
+                  onClick={() => setTab("files")}
+                >
+                  {t("v2.tasks.inspectorFiles")}
+                </button>
+                {hasReport ? (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === "report"}
+                    className={`v2-inspector__tab${activeTab === "report" ? " is-active" : ""}`}
+                    onClick={() => setTab("report")}
+                  >
+                    {t("v2.tasks.inspectorReport")}
+                  </button>
+                ) : null}
               </div>
 
-              {activeTab === "overview" ? (
+              <div className="v2-inspector__body">
+                {activeTab === "overview" ? (
                 <>
                   <div
                     style={{
@@ -838,6 +851,7 @@ export function V2TaskInspector({
                   </ol>
                 </div>
               ) : null}
+              </div>
             </>
           )
         ) : null}

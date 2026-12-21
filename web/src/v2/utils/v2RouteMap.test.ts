@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { parseTaskSearchParams } from "../../app/searchParams";
 import type { DashboardTask } from "../../utils/taskUtils";
-import { mapV2PathToV1, v2AttentionTasksHref, v2RunningTasksHref, v2TaskRowLabels } from "./v2RouteMap";
+import {
+  mapV2PathToV1,
+  v2AttentionTasksHref,
+  v2RunningTasksHref,
+  v2TaskRowLabels,
+  v2TaskStageAndSubstate,
+} from "./v2RouteMap";
 
 describe("v2RouteMap", () => {
   it("maps v2-only routes to valid v1 destinations", () => {
@@ -41,5 +47,81 @@ describe("v2RouteMap", () => {
     expect(
       v2TaskRowLabels({ ...base, torrentName: "[FHD] SSIS-801.mp4" } as DashboardTask),
     ).toEqual({ code: "SSIS-801", subtitle: "[FHD] SSIS-801.mp4" });
+  });
+
+  it("maps task stage to the 4 colored buckets and optional gray substate", () => {
+    const tr = (key: string) => key;
+
+    expect(
+      v2TaskStageAndSubstate(
+        { id: "c1", stage: "COMPLETED", stageStatus: "DONE", qbittorrentState: "uploading" } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.completed",
+      stageTone: "success",
+      substateLabel: null,
+    });
+
+    expect(
+      v2TaskStageAndSubstate(
+        { id: "c2", stage: "COMPLETED", stageStatus: "DONE", qbittorrentState: "missing" } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.completed",
+      stageTone: "success",
+      substateLabel: "downloader.states.missing",
+    });
+
+    expect(
+      v2TaskStageAndSubstate(
+        { id: "a1", stage: "DOWNLOADING", stageStatus: "RUNNING", qbittorrentState: "downloading" } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.running",
+      stageTone: "accent",
+      substateLabel: "downloader.states.downloading",
+    });
+
+    expect(
+      v2TaskStageAndSubstate(
+        { id: "a2", stage: "TRANSFERRING", stageStatus: "RUNNING", qbittorrentState: "" } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.running",
+      stageTone: "accent",
+      substateLabel: null,
+    });
+
+    expect(
+      v2TaskStageAndSubstate(
+        {
+          id: "w1",
+          stage: "SOURCING",
+          stageStatus: "PENDING",
+          sourcingNextCheckAt: "2026-12-22T01:00:00Z",
+          qbittorrentState: "",
+        } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.waiting",
+      stageTone: "warning",
+      substateLabel: null,
+    });
+
+    expect(
+      v2TaskStageAndSubstate(
+        { id: "f1", stage: "DOWNLOADING", stageStatus: "BLOCKED", qbittorrentState: "stalledDL" } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.failed",
+      stageTone: "danger",
+      substateLabel: null,
+    });
   });
 });

@@ -1,5 +1,12 @@
 import { serializeTaskSearchParams } from "../../app/searchParams";
-import { taskSummary, type DashboardTask } from "../../utils/taskUtils";
+import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
+import {
+  normalizeStatus,
+  taskGroup,
+  taskSummary,
+  type DashboardTask,
+} from "../../utils/taskUtils";
+import type { V2BadgeTone } from "../components/V2StatusBadge";
 
 export interface RouteLocationLike {
   readonly pathname: string;
@@ -103,4 +110,54 @@ export function v2TaskRowLabels(task: DashboardTask): {
     return { code: primary, subtitle: null };
   }
   return { code: primary, subtitle: candidate };
+}
+
+const COMPLETED_MISSING_QB_STATES = new Set(["missing", "missingfiles", "removed"]);
+
+/**
+ * Derive the two-badge "stage & substate" model for task list rows:
+ * - Stage (colored): strictly one of completed / active / waiting / attention
+ * - Substate (gray, omitted when absent): missing torrent on completed tasks,
+ *   or mapped qBittorrent state on active tasks.
+ */
+export function v2TaskStageAndSubstate(
+  task: DashboardTask,
+  translate: (key: string) => string,
+): {
+  readonly stageLabel: string;
+  readonly stageTone: V2BadgeTone;
+  readonly substateLabel: string | null;
+} {
+  const group = taskGroup(task);
+  const rawQb = task.qbittorrentState?.trim() ?? "";
+  const normQb = normalizeStatus(rawQb);
+
+  if (group === "completed") {
+    return {
+      stageLabel: translate("tasks.filters.completed"),
+      stageTone: "success",
+      substateLabel: COMPLETED_MISSING_QB_STATES.has(normQb)
+        ? qbittorrentStateLabel(rawQb, translate)
+        : null,
+    };
+  }
+  if (group === "attention") {
+    return {
+      stageLabel: translate("tasks.filters.failed"),
+      stageTone: "danger",
+      substateLabel: null,
+    };
+  }
+  if (group === "waiting") {
+    return {
+      stageLabel: translate("tasks.filters.waiting"),
+      stageTone: "warning",
+      substateLabel: null,
+    };
+  }
+  return {
+    stageLabel: translate("tasks.filters.running"),
+    stageTone: "accent",
+    substateLabel: rawQb ? qbittorrentStateLabel(rawQb, translate) : null,
+  };
 }

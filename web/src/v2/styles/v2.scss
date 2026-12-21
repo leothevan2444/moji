@@ -337,26 +337,52 @@ select:focus-visible {
 }
 
 .v2-rail {
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   width: 224px;
+  height: 100dvh;
+  max-height: 100dvh;
   flex-shrink: 0;
   background: var(--v2-surface);
   border-right: 1px solid var(--v2-rule);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  overflow: hidden;
 }
 
 .v2-rail--collapsed {
   width: 56px;
 }
 
+.v2-rail__top {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .v2-rail__brand {
   height: 48px;
+  flex-shrink: 0;
   padding: 0 14px;
   border-bottom: 1px solid var(--v2-rule);
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.v2-rail__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.v2-rail__footer {
+  flex-shrink: 0;
+  border-top: 1px solid var(--v2-rule);
 }
 
 .v2-rail--collapsed .v2-rail__brand {
@@ -994,6 +1020,85 @@ select:focus-visible {
   font-weight: 600;
 }
 
+.v2-inspector__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+
+.v2-inspector__summary {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--v2-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.v2-inspector__cover {
+  position: relative;
+  width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--v2-rule);
+  background: var(--v2-recessed);
+  overflow: hidden;
+}
+
+.v2-inspector__cover-img {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  display: block;
+}
+
+.v2-inspector__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.v2-inspector__title {
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.v2-inspector__actors {
+  font-size: 12px;
+  color: var(--v2-secondary);
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.v2-inspector__date {
+  font-size: 12px;
+  color: var(--v2-ash);
+}
+
+.v2-inspector__actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.v2-inspector__scroll .v2-inspector__tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--v2-surface);
+  flex-shrink: 0;
+}
+
+.v2-inspector__scroll .v2-inspector__body {
+  flex: 0 0 auto;
+  overflow-y: visible;
+}
+
 .v2-inspector__body {
   flex: 1;
   overflow-y: auto;
@@ -1524,18 +1629,22 @@ select:focus-visible {
 
 .v2-portrait-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-}
-
-@media (min-width: 1480px) {
-  .v2-portrait-grid:not(.v2-portrait-grid--with-inspector) {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 12px;
 }
 
 .v2-portrait-grid--with-inspector {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+}
+
+.v2-portrait-grid .v2-media-card__body {
+  padding: 8px 10px;
+  gap: 4px;
+}
+
+.v2-portrait-grid .v2-media-card__footer {
+  padding: 6px 10px;
+  gap: 6px;
 }
 
 .v2-media-card {
@@ -2155,16 +2264,12 @@ select:focus-visible {
 @media (max-width: 1359px) {
   .v2-media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .v2-media-grid--with-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .v2-portrait-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .v2-portrait-grid--with-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 1023px) {
   .v2-media-grid,
   .v2-media-grid--with-inspector,
   .v2-media-grid--compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .v2-portrait-grid,
-  .v2-portrait-grid--with-inspector { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 767px) {
@@ -2183,7 +2288,10 @@ select:focus-visible {
     gap: 6px;
   }
   .v2-portrait-grid,
-  .v2-portrait-grid--with-inspector { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .v2-portrait-grid--with-inspector {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 8px;
+  }
   .v2-batch-bar { bottom: 64px; }
 }
 
