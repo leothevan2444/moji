@@ -14,6 +14,7 @@ import { useMutation } from "urql";
 import { ConfirmDeleteDrawer } from "../../components/drawers/ConfirmDeleteDrawer";
 import { BlockedSourcingResolution } from "../../components/tasks/BlockedSourcingResolution";
 import { TaskFiles } from "../../components/tasks/TaskFiles";
+import type { TaskWindowMode } from "../../components/tasks/taskLocation";
 import { TaskMediaUpload } from "../../components/tasks/TaskMediaUpload";
 import {
   SelectTaskReportCandidateDocument,
@@ -37,6 +38,7 @@ import { mapTaskToneToV2, V2StatusBadge } from "./V2StatusBadge";
 
 export interface V2TaskInspectorProps {
   readonly taskId: string | null;
+  readonly initialMode?: TaskWindowMode;
   readonly onClose: () => void;
   readonly onRetry: (id: string) => void;
   readonly retrying: boolean;
@@ -57,6 +59,7 @@ interface ReportChoiceState {
 
 export function V2TaskInspector({
   taskId,
+  initialMode = "details",
   onClose,
   onRetry,
   retrying,
@@ -67,8 +70,10 @@ export function V2TaskInspector({
   const navigate = useNavigate();
   const { pushToast, copyText } = useOutletContext<V2OutletContext>();
 
-  const [tab, setTab] = useState<InspectorTab>("overview");
-  const [actionMode, setActionMode] = useState<InspectorActionMode>("none");
+  const [tab, setTab] = useState<InspectorTab>(initialMode === "files" ? "files" : "overview");
+  const [actionMode, setActionMode] = useState<InspectorActionMode>(
+    initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : "none",
+  );
   const [editing, setEditing] = useState(false);
   const [reportChoice, setReportChoice] = useState<ReportChoiceState | null>(null);
   const [reportChoiceError, setReportChoiceError] = useState("");
@@ -77,11 +82,14 @@ export function V2TaskInspector({
   );
 
   useEffect(() => {
-    setActionMode("none");
+    setTab(initialMode === "files" ? "files" : "overview");
+    setActionMode(
+      initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : "none",
+    );
     setEditing(false);
     setReportChoice(null);
     setReportChoiceError("");
-  }, [taskId]);
+  }, [taskId, initialMode]);
 
   const [read, refresh] = useTaskDetail(taskId);
   const { deleteTask, deletingTask, restartTaskSourcing, restartingTaskSourcing } =
@@ -648,7 +656,9 @@ export function V2TaskInspector({
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <span style={{ fontWeight: 600, fontSize: 12 }}>{step.label}</span>
                           <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {step.time ? formatDateTime(step.time, "compact") : step.state}
+                            {step.time
+                              ? formatDateTime(step.time, "compact")
+                              : t(`taskFlow.states.${step.state}`, { defaultValue: step.state })}
                           </span>
                         </div>
                         <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{step.detail}</div>

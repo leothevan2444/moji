@@ -7,7 +7,7 @@ import {
   faHeart,
   faRotate,
 } from "@fortawesome/free-solid-svg-icons";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -15,6 +15,9 @@ import {
   usePerformerSceneSelection,
 } from "../../app/routes/performerSceneSelection";
 import { parsePerformerSearchParams, serializePerformerSearchParams } from "../../app/searchParams";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import type { PerformerBatchResultView } from "../../components/drawers/PerformerBatchResultDrawer";
+import { Drawer } from "../../components/layout/Drawer";
 import { activityRankForDisplay } from "../../components/performers/performerActivityStatus";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
 import {
@@ -47,6 +50,12 @@ import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import type { V2OutletContext } from "../V2AppLayout";
 
+const PerformerBatchResultDrawer = lazy(() =>
+  import("../../components/drawers/PerformerBatchResultDrawer").then((m) => ({
+    default: m.PerformerBatchResultDrawer,
+  })),
+);
+
 const FILTER_TABS = [
   { id: "all", key: "performerWorkspace.filters.all" },
   { id: "subscribed", key: "performerWorkspace.filters.subscribed" },
@@ -68,6 +77,7 @@ export function Component() {
   const deferredSceneSearch = useDeferredValue(state.sceneQ);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchResult, setBatchResult] = useState<PerformerBatchResultView | null>(null);
   const [pendingSubscription, setPendingSubscription] = useState<string | null>(null);
   const [pendingSceneKeys, setPendingSceneKeys] = useState<string[]>([]);
   const [reloadingList, setReloadingList] = useState(false);
@@ -77,6 +87,15 @@ export function Component() {
   useEffect(() => {
     setSelectedIds([]);
   }, [performerId]);
+
+  const filterScopeKey = `${state.filter}|${state.q}`;
+  const prevFilterScope = useRef(filterScopeKey);
+  useEffect(() => {
+    if (prevFilterScope.current !== filterScopeKey) {
+      prevFilterScope.current = filterScopeKey;
+      setSelectedIds([]);
+    }
+  }, [filterScopeKey]);
 
   const source =
     state.source === "stash"
@@ -218,6 +237,15 @@ export function Component() {
     setSelectedIds((current) => mergePerformerSelection(current, visible));
   };
 
+  const presentBatchResult = (payload: PerformerBatchResultView | undefined) => {
+    if (!payload) return;
+    if (payload.summary.failedCount || payload.summary.skippedCount) {
+      setBatchResult(payload);
+    } else {
+      pushToast("tone-success", t("performerBatch.complete", { count: payload.summary.succeededCount }));
+    }
+  };
+
   const runBatchSubscribe = async (ids: string[]) => {
     if (!ids.length) return;
     const result = await workspace.subscribePerformers({ ids });
@@ -228,10 +256,13 @@ export function Component() {
     const payload = result.data?.subscribePerformers
       ? readFragment(PerformerBatchFieldsFragmentDoc, result.data.subscribePerformers)
       : undefined;
-    pushToast(
-      payload?.summary.failedCount ? "tone-info" : "tone-success",
-      t("performerBatch.complete", { count: payload?.summary.succeededCount ?? ids.length }),
-    );
+    if (payload) {
+      const succeeded = new Set(
+        payload.results.filter((r) => r.status === "SUCCEEDED").map((r) => r.performerId),
+      );
+      setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+      presentBatchResult(payload);
+    }
     await workspace.reloadStashPerformers();
   };
 
@@ -250,11 +281,8 @@ export function Component() {
         payload.results.filter((r) => r.status === "SUCCEEDED").map((r) => r.performerId),
       );
       setSelectedIds((current) => current.filter((id) => !removed.has(id)));
+      presentBatchResult(payload);
     }
-    pushToast(
-      payload?.summary.failedCount ? "tone-info" : "tone-success",
-      t("performerBatch.complete", { count: payload?.summary.succeededCount ?? ids.length }),
-    );
     await workspace.reloadStashPerformers();
   };
 
@@ -522,14 +550,10 @@ export function Component() {
               borderBottom: "1px solid var(--v2-rule)",
             }}
           >
-            <input
-              type="search"
-              className="v2-input"
-              style={{ minWidth: 200, flex: "1 1 200px" }}
-              placeholder={t("performerUi.search")}
-              aria-label={t("performerUi.search")}
+            <ToolbarSearch
+              label={t("performerUi.search")}
               value={state.q}
-              onChange={(event) => update({ q: event.target.value, page: 1 })}
+              onChange={(value) => update({ q: value, page: 1 })}
             />
             <select
               className="v2-select"
@@ -567,9 +591,14 @@ export function Component() {
 
           {workspace.loadingStashPerformers && workspace.stashPerformers.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : workspace.stashPerformers.length === 0 ? (
-            <div style={{ padding: 28, color: "var(--v2-secondary)" }}>{t("upcoming.noMatch")}</div>
-          ) : (
+          ) : !workspace.stashPerformersError && workspace.stashPerformers.length === 0 ? (
+            <div style={{ padding: 28, color: "var(--v2-secondary)" }}>
+              <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>
+                {t("performerUi.noPerformers")}
+              </div>
+              <div>{t("performerUi.noPerformersDetail")}</div>
+            </div>
+          ) : workspace.stashPerformers.length > 0 ? (
             <div style={{ padding: 16 }}>
               <div
                 className={`v2-portrait-grid${
@@ -749,7 +778,7 @@ export function Component() {
                 })}
               </div>
             </div>
-          )}
+          ) : null}
         </section>
 
         <V2Pagination
@@ -817,6 +846,21 @@ export function Component() {
           onSelectRun={setActiveCheckRunId}
           onClose={() => setInspectorOpen(false)}
         />
+      ) : null}
+
+      {batchResult ? (
+        <Drawer
+          visibleDrawer="performer-batch-result"
+          closing={false}
+          title={t("performerBatch.resultTitle")}
+          onClose={() => setBatchResult(null)}
+        >
+          <Suspense fallback={null}>
+            <div className="v2-settings-host">
+              <PerformerBatchResultDrawer payload={batchResult} />
+            </div>
+          </Suspense>
+        </Drawer>
       ) : null}
     </div>
   );

@@ -44,6 +44,7 @@ import { useToast } from "../hooks/useToast";
 import { useLocale } from "../i18n/LocaleProvider";
 import { switchUiVersion } from "../uiVersion";
 import { V2CommandSearch } from "./components/V2CommandSearch";
+import { mapV2PathToV1, v2RunningTasksHref } from "./utils/v2RouteMap";
 
 const HelpDrawer = lazy(() =>
   import("../components/drawers/HelpDrawer").then((module) => ({
@@ -156,7 +157,19 @@ export function V2AppLayout() {
       return;
     }
     if (params.get("upcoming") === "1" && location.pathname !== "/upcoming") {
-      navigate("/upcoming", { replace: true });
+      const next = new URLSearchParams();
+      const q = params.get("upcomingSearch");
+      if (q) next.set("q", q);
+      const performer = params.get("upcomingPerformer");
+      if (performer) next.set("performer", performer);
+      const days = params.get("upcomingDays");
+      if (days) next.set("days", days);
+      const sort = params.get("upcomingSort");
+      if (sort) next.set("sort", sort);
+      const direction = params.get("upcomingDirection");
+      if (direction) next.set("direction", direction);
+      const query = next.toString();
+      navigate(query ? `/upcoming?${query}` : "/upcoming", { replace: true });
       return;
     }
     const legacySearch = params.get("search");
@@ -352,7 +365,7 @@ export function V2AppLayout() {
             type="button"
             className="v2-rail__item"
             title={t("uiVersion.switchToV1")}
-            onClick={() => switchUiVersion("v1")}
+            onClick={() => switchUiVersion("v1", mapV2PathToV1(location))}
           >
             <span className="v2-rail__label">
               <FontAwesomeIcon icon={faSliders} aria-hidden="true" />
@@ -380,7 +393,7 @@ export function V2AppLayout() {
           </div>
           <div className="v2-topbar__right">
             {activeTaskCount > 0 ? (
-              <Link to="/tasks?status=running" className="v2-activity-pill" aria-busy="true">
+              <Link to={v2RunningTasksHref()} className="v2-activity-pill" aria-busy="true">
                 <span className="v2-dot v2-dot--accent" aria-hidden="true" />
                 <span className="v2-mono">{t("v2.topBar.activeCount", { count: activeTaskCount })}</span>
               </Link>

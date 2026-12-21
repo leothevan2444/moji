@@ -12,6 +12,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import {
   canReviewAction,
   canReviewInView,
@@ -270,6 +271,20 @@ export function Component() {
     Map<string, { fromView: ReleaseReviewView; toView: ReleaseReviewView }>
   >(() => new Map());
   const [patched, setPatched] = useState<Map<string, ReviewFilm>>(() => new Map());
+
+  const filterScopeKey = JSON.stringify({
+    search: deferredSearch || null,
+    performerIds,
+    view,
+    reason,
+  });
+  const prevFilterScope = useRef(filterScopeKey);
+  useEffect(() => {
+    if (prevFilterScope.current !== filterScopeKey) {
+      prevFilterScope.current = filterScopeKey;
+      setSelected((current) => (current.size ? new Map() : current));
+    }
+  }, [filterScopeKey]);
 
   const queryScope = JSON.stringify({
     search: deferredSearch || null,
@@ -643,14 +658,10 @@ export function Component() {
               background: "var(--v2-canvas)",
             }}
           >
-            <input
-              type="search"
-              className="v2-input"
-              style={{ minWidth: 200, flex: "1 1 200px" }}
-              placeholder={t("releaseReview.search")}
-              aria-label={t("releaseReview.search")}
+            <ToolbarSearch
+              label={t("releaseReview.search")}
               value={search}
-              onChange={(event) => updateParams({ q: event.target.value })}
+              onChange={(value) => updateParams({ q: value })}
             />
             <PerformerMultiFilter
               performers={connection?.performers ?? []}
@@ -722,7 +733,7 @@ export function Component() {
 
           {listLoading && items.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : items.length === 0 ? (
+          ) : !error && items.length === 0 ? (
             <div style={{ padding: 28, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <span style={{ color: "var(--v2-secondary)" }}>{t("releaseReview.empty")}</span>
               {hasActiveFilters ? (
@@ -781,14 +792,29 @@ export function Component() {
                               width={72}
                               height={40}
                             />
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                                <span className="v2-mono" style={{ fontWeight: 600 }}>
+                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                <button
+                                  type="button"
+                                  className="v2-row-link v2-mono"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    updateParams({ film: item.key });
+                                  }}
+                                >
                                   {item.code || "—"}
-                                </span>
-                                <span style={{ fontWeight: 500 }}>{item.title || item.code}</span>
+                                </button>
                               </div>
-                              <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                              {item.title && item.title !== item.code ? (
+                                <div className="v2-clamp-2" style={{ fontWeight: 500 }} title={item.title}>
+                                  {item.title}
+                                </div>
+                              ) : null}
+                              <div
+                                className="v2-clamp-1"
+                                style={{ fontSize: 12, color: "var(--v2-secondary)" }}
+                                title={actorNames(item) || undefined}
+                              >
                                 {actorNames(item) || t("releaseReview.metadata.unknownPerformers")}
                               </div>
                             </div>

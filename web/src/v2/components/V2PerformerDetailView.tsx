@@ -11,6 +11,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import {
   activityDisplayStatus,
   activityRankForDisplay,
@@ -353,14 +354,10 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
             borderBottom: "1px solid var(--v2-rule)",
           }}
         >
-          <input
-            type="search"
-            className="v2-input"
-            style={{ minWidth: 200, flex: "1 1 200px" }}
-            placeholder={t("performerUi.sceneSearch")}
-            aria-label={t("performerUi.sceneSearch")}
+          <ToolbarSearch
+            label={t("performerUi.sceneSearch")}
             value={sceneSearch}
-            onChange={(event) => props.onSceneSearchChange(event.target.value)}
+            onChange={(value) => props.onSceneSearchChange(value)}
           />
           <select
             className="v2-select"

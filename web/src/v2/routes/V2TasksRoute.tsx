@@ -1,14 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { parseTaskSearchParams, serializeTaskSearchParams } from "../../app/searchParams";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import type { TaskBatchResultView } from "../../components/drawers/TaskBatchResultDrawer";
+import { Drawer } from "../../components/layout/Drawer";
+import { closeTaskHref, readTaskWindow, taskHref } from "../../components/tasks/taskLocation";
 import {
   SortDirection,
+  TaskDeletePolicy,
   TaskListSort,
   TaskListStatus,
+  TaskSelectionSummariesDocument,
   TasksWorkspaceDocument,
 } from "../../graphql/generated/graphql";
-import { latestTaskEvent, subscribeTaskBatches } from "../../graphql/taskRealtime";
+import {
+  latestTaskEvent,
+  subscribeTaskBatches,
+  taskStreamCursor,
+} from "../../graphql/taskRealtime";
+import { useTaskSnapshotRecoveryGeneration } from "../../graphql/taskRecovery";
 import { useDebounce } from "../../hooks/useDebounce";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
@@ -16,11 +27,29 @@ import { describeQueryError } from "../../services/queryError";
 import type { TaskSortKey, TaskStatusFilter } from "../../types";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
-import { taskCardPresentation, taskSummary } from "../../utils/taskUtils";
-import { V2SceneThumb } from "../components/V2SceneThumb";
+import {
+  mergeTaskSelection,
+  taskBatchEligibility,
+  taskCardPresentation,
+  taskSummary,
+} from "../../utils/taskUtils";
+import { V2Pagination } from "../components/V2Pagination";
 import { mapTaskToneToV2, V2StatusBadge } from "../components/V2StatusBadge";
 import { V2TaskInspector } from "../components/V2TaskInspector";
+import { isCodeVr } from "../utils/upcomingGrouping";
+import { v2TaskRowLabels } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
+
+const ConfirmDeleteDrawer = lazy(() =>
+  import("../../components/drawers/ConfirmDeleteDrawer").then((m) => ({
+    default: m.ConfirmDeleteDrawer,
+  })),
+);
+const TaskBatchResultDrawer = lazy(() =>
+  import("../../components/drawers/TaskBatchResultDrawer").then((m) => ({
+    default: m.TaskBatchResultDrawer,
+  })),
+);
 
 const STATUS_TABS: readonly { readonly id: TaskStatusFilter; readonly key: string }[] = [
   { id: "all", key: "tasks.filters.all" },
@@ -48,17 +77,37 @@ function formatStall(seconds?: number | null): string {
 
 export function Component() {
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
-  const { taskId: routeTaskId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useOutletContext<V2OutletContext>();
+  const recoveryGeneration = useTaskSnapshotRecoveryGeneration();
+  const observedRecoveryGeneration = useRef(recoveryGeneration);
+
   const filter = parseTaskSearchParams(searchParams);
+  const completedWithin24h = searchParams.get("completedWithin") === "24h";
+  const taskWindow = readTaskWindow(location);
+  const activeTaskId = taskWindow?.id ?? null;
+  const activeTaskMode = taskWindow?.mode ?? "details";
+
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[]>([]);
+  const [batchResult, setBatchResult] = useState<TaskBatchResultView | null>(null);
   const [pendingRetry, setPendingRetry] = useState<string | null>(null);
   const [deleteGeneration, setDeleteGeneration] = useState(0);
 
+  // Clear cross-page selection when changing scope filters so hidden tasks from another
+  // filter bucket are never accidentally acted upon.
+  const filterScopeKey = `${filter.status}|${filter.q}|${completedWithin24h ? "24h" : ""}`;
+  const prevFilterScope = useRef(filterScopeKey);
+  useEffect(() => {
+    if (prevFilterScope.current !== filterScopeKey) {
+      prevFilterScope.current = filterScopeKey;
+      setSelectedIds([]);
+    }
+  }, [filterScopeKey]);
+
   const search = useDebounce(filter.q, 250);
-  const completedWithin24h = searchParams.get("completedWithin") === "24h";
 
   const input = useMemo(
     () => ({
@@ -83,7 +132,7 @@ export function Component() {
       direction: filter.direction === "asc" ? SortDirection.Asc : SortDirection.Desc,
       completedWithin24Hours: completedWithin24h,
     }),
-    [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, completedWithin24h]
+    [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, completedWithin24h],
   );
 
   const [{ data, fetching, error }, refresh] = useQuery({
@@ -92,7 +141,38 @@ export function Component() {
     requestPolicy: "cache-and-network",
   });
 
-  const { retryTask, retryTasks, retryingTasks } = useTaskMutations();
+  const selectionKey = selectedIds.slice().sort().join("\u0000");
+  const selectionIDs = useMemo(() => (selectionKey ? selectionKey.split("\u0000") : []), [selectionKey]);
+  const [{ data: selectionData, fetching: selectionFetching, pending: selectionPending }, refreshSelection] =
+    useQuery({
+      query: TaskSelectionSummariesDocument,
+      variables: { ids: selectionIDs },
+      pause: !selectionIDs.length,
+      requestPolicy: "cache-and-network",
+    });
+
+  useEffect(() => {
+    const snapshot = selectionData?.taskSelection;
+    const cursor = taskStreamCursor();
+    if (
+      !selectionPending &&
+      snapshot &&
+      cursor.readyGeneration &&
+      (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor)
+    ) {
+      refreshSelection({ requestPolicy: "network-only", silent: true });
+    }
+  }, [selectionData, selectionPending, refreshSelection]);
+
+  useEffect(() => {
+    if (observedRecoveryGeneration.current !== recoveryGeneration) {
+      observedRecoveryGeneration.current = recoveryGeneration;
+      refresh({ requestPolicy: "network-only", silent: true });
+      if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+    }
+  }, [recoveryGeneration, refresh, refreshSelection, selectionIDs.length]);
+
+  const { retryTask, retryTasks, retryingTasks, deleteTasks, deletingTasks } = useTaskMutations();
   const refreshTimer = useRef<number | null>(null);
 
   useEffect(
@@ -110,27 +190,56 @@ export function Component() {
           }, 400);
         }
       }),
-    [refresh]
+    [refresh],
   );
 
-  useEffect(() => () => {
-    if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
+    },
+    [],
+  );
 
   const tasks = useMemo(
     () =>
       (data?.taskPage.items ?? [])
         .map(taskSummaryToDashboard)
         .filter((task) => latestTaskEvent(task.id)?.type !== "DELETED"),
-    [data?.taskPage.items, deleteGeneration]
+    [data?.taskPage.items, deleteGeneration],
   );
 
-  const activeTaskId = routeTaskId ?? searchParams.get("task") ?? null;
+  const selectedTasks = useMemo(() => {
+    const fromSelection = (selectionData?.taskSelection.items ?? []).map(taskSummaryToDashboard);
+    const byId = new Map([...tasks, ...fromSelection].map((item) => [item.id, item]));
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is (typeof tasks)[number] => Boolean(item));
+  }, [selectionData, tasks, selectedIds]);
+
+  const { retryIds: eligibleRetryIds } = useMemo(
+    () => taskBatchEligibility(selectedTasks),
+    [selectedTasks],
+  );
+  const deletePolicy = data?.settings.system.taskDeletePolicy ?? TaskDeletePolicy.KeepOnly;
+  const deleteHasStashScenes = useMemo(() => {
+    const byId = new Map([...tasks, ...selectedTasks].map((item) => [item.id, item]));
+    return confirmDeleteIds.some((id) => Boolean(byId.get(id)?.stashSceneIds.length));
+  }, [confirmDeleteIds, tasks, selectedTasks]);
+
   const counts = data?.taskPage.filterCounts;
   const pageInfo = data?.taskPage;
+  const batchBusy = retryingTasks || deletingTasks;
 
   const updateFilter = (
-    patch: Partial<{ q: string; status: TaskStatusFilter; sort: TaskSortKey; direction: "asc" | "desc"; page: number; pageSize: number }>
+    patch: Partial<{
+      q: string;
+      status: TaskStatusFilter;
+      sort: TaskSortKey;
+      direction: "asc" | "desc";
+      page: number;
+      pageSize: number;
+    }>,
+    replace = false,
   ) => {
     const next = serializeTaskSearchParams({
       ...filter,
@@ -138,7 +247,7 @@ export function Component() {
       page: patch.page ?? 1,
     });
     if (completedWithin24h) next.set("completedWithin", "24h");
-    setSearchParams(next);
+    setSearchParams(next, { replace, preventScrollReset: true });
   };
 
   const toggle24h = () => {
@@ -146,29 +255,34 @@ export function Component() {
     if (completedWithin24h) next.delete("completedWithin");
     else next.set("completedWithin", "24h");
     next.delete("page");
-    setSearchParams(next);
+    setSearchParams(next, { replace: true, preventScrollReset: true });
   };
 
   const toggleSelection = (id: string) => {
     setSelectedIds((prev) => {
       if (prev.includes(id)) return prev.filter((item) => item !== id);
-      if (prev.length >= 100) return prev;
+      if (prev.length >= 100) {
+        pushToast("tone-info", t("taskBatch.limit", { count: 100 }));
+        return prev;
+      }
       return [...prev, id];
     });
   };
 
-  const selectTask = (id: string) => {
-    const suffix = searchParams.size ? `?${searchParams}` : "";
-    navigate(`/tasks/${encodeURIComponent(id)}${suffix}`, { preventScrollReset: true });
+  const selectVisiblePage = () => {
+    const visibleIds = tasks.map((item) => item.id);
+    if (new Set([...selectedIds, ...visibleIds]).size > 100) {
+      pushToast("tone-info", t("taskBatch.limit", { count: 100 }));
+    }
+    setSelectedIds((current) => mergeTaskSelection(current, visibleIds));
+  };
+
+  const openTask = (id: string, mode: "details" | "resolve" | "files" | "upload" = "details") => {
+    navigate(taskHref(location, id, mode), { preventScrollReset: true });
   };
 
   const closeInspector = () => {
-    const next = new URLSearchParams(searchParams);
-    next.delete("task");
-    next.delete("resolve");
-    next.delete("files");
-    const suffix = next.size ? `?${next}` : "";
-    navigate(`/tasks${suffix}`, { replace: true, preventScrollReset: true });
+    navigate(closeTaskHref(location), { replace: true, preventScrollReset: true });
   };
 
   const handleRetrySingle = async (id: string) => {
@@ -177,26 +291,63 @@ export function Component() {
       const result = await retryTask({ id });
       if (result.error) {
         pushToast("tone-danger", describeQueryError(result.error));
+      } else if (!result.data?.retryTask?.id) {
+        pushToast("tone-danger", t("taskRoute.retryNoResult"));
       } else {
         const target = tasks.find((item) => item.id === id);
         pushToast("tone-success", t("taskRoute.retried", { task: target ? taskSummary(target) : id }));
         refresh({ requestPolicy: "network-only", silent: true });
+        if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
       }
     } finally {
       setPendingRetry(null);
     }
   };
 
+  const presentBatchResult = (payload: TaskBatchResultView | undefined) => {
+    if (!payload) return;
+    if (payload.summary.failedCount || payload.summary.skippedCount) {
+      setBatchResult(payload);
+    } else {
+      pushToast("tone-success", t("taskBatch.batchComplete", { count: payload.summary.succeededCount }));
+    }
+  };
+
   const handleBatchRetry = async () => {
-    if (!selectedIds.length) return;
-    const result = await retryTasks({ ids: selectedIds });
+    if (!eligibleRetryIds.length || batchBusy) return;
+    const result = await retryTasks({ ids: eligibleRetryIds });
     if (result.error) {
       pushToast("tone-danger", describeQueryError(result.error));
       return;
     }
-    const succeeded = result.data?.retryTasks.summary.succeededCount ?? 0;
-    pushToast("tone-success", t("taskBatch.batchComplete", { count: succeeded }));
-    setSelectedIds([]);
+    const payload = result.data?.retryTasks;
+    if (payload) {
+      const succeeded = new Set(
+        payload.results.filter((item) => item.status === "SUCCEEDED").map((item) => item.taskId),
+      );
+      setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+      presentBatchResult(payload);
+    }
+    refresh({ requestPolicy: "network-only", silent: true });
+    if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+  };
+
+  const handleBatchDelete = async (deleteStashScene: boolean) => {
+    if (!confirmDeleteIds.length || batchBusy) return;
+    const result = await deleteTasks({ ids: confirmDeleteIds, deleteStashScene });
+    if (result.error) {
+      pushToast("tone-danger", describeQueryError(result.error));
+      return;
+    }
+    const payload = result.data?.deleteTasks;
+    if (payload) {
+      const deleted = new Set(
+        payload.results.filter((item) => item.status === "SUCCEEDED").map((item) => item.taskId),
+      );
+      setSelectedIds((current) => current.filter((id) => !deleted.has(id)));
+      presentBatchResult(payload);
+    }
+    setConfirmDeleteIds([]);
     refresh({ requestPolicy: "network-only", silent: true });
   };
 
@@ -239,14 +390,11 @@ export function Component() {
             </button>
           </div>
 
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input
-              type="search"
-              className="v2-input"
+          <div className="v2-toolbar-controls" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <ToolbarSearch
+              label={t("tasks.searchPlaceholder")}
               value={filter.q}
-              placeholder={t("tasks.searchPlaceholder")}
-              aria-label={t("tasks.searchPlaceholder")}
-              onChange={(event) => updateFilter({ q: event.target.value })}
+              onChange={(q) => updateFilter({ q }, true)}
             />
             <select
               className="v2-select"
@@ -263,9 +411,18 @@ export function Component() {
             <button
               type="button"
               className="v2-btn v2-btn--sm v2-mono"
+              aria-label={filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
               onClick={() => updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })}
             >
               {filter.direction === "asc" ? "↑" : "↓"}
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              disabled={batchBusy || tasks.length === 0}
+              onClick={selectVisiblePage}
+            >
+              {t("taskBatch.selectVisible", { count: tasks.length })}
             </button>
           </div>
         </div>
@@ -282,6 +439,7 @@ export function Component() {
               display: "flex",
               justifyContent: "space-between",
               alignItems: "center",
+              gap: 10,
             }}
           >
             <span>{describeQueryError(error)}</span>
@@ -294,14 +452,14 @@ export function Component() {
         <section className="v2-panel">
           {fetching && tasks.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : tasks.length === 0 ? (
+          ) : !error && tasks.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
               <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>
               <div>{t("tasks.empty.detail")}</div>
             </div>
-          ) : (
+          ) : tasks.length > 0 ? (
             <div className="v2-table-wrap">
-              <table className="v2-table">
+              <table className="v2-table v2-table--responsive">
                 <thead>
                   <tr>
                     <th style={{ width: 34 }} />
@@ -315,6 +473,7 @@ export function Component() {
                 <tbody>
                   {tasks.map((task) => {
                     const pres = taskCardPresentation(task);
+                    const rowLabels = v2TaskRowLabels(task);
                     const isSelected = task.id === activeTaskId;
                     const isChecked = selectedIds.includes(task.id);
                     return (
@@ -322,7 +481,7 @@ export function Component() {
                         key={task.id}
                         className={isSelected ? "is-selected" : undefined}
                         style={{ cursor: "pointer" }}
-                        onClick={() => selectTask(task.id)}
+                        onClick={() => openTask(task.id)}
                       >
                         <td onClick={(event) => event.stopPropagation()}>
                           <input
@@ -333,16 +492,30 @@ export function Component() {
                           />
                         </td>
                         <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                            <V2SceneThumb src={task.film?.imageUrl} alt={task.code} code={task.code} />
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <span className="v2-mono" style={{ fontWeight: 600 }}>{task.code}</span>
-                                <span style={{ fontWeight: 500 }}>{task.film?.title || task.torrentName || task.code}</span>
+                          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <button
+                                type="button"
+                                className="v2-row-link v2-mono"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openTask(task.id);
+                                }}
+                              >
+                                {rowLabels.code}
+                              </button>
+                              {isCodeVr(task.code) ? (
+                                <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                              ) : null}
+                            </div>
+                            {rowLabels.subtitle ? (
+                              <div className="v2-row-truncate" title={rowLabels.subtitle}>
+                                {rowLabels.subtitle}
                               </div>
-                              <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                                {[task.film?.studio, task.releaseDate].filter(Boolean).join(" · ") || pres.summary}
-                              </div>
+                            ) : null}
+                            <div className="v2-row-meta">
+                              {task.releaseDate ? `${task.releaseDate} · ` : ""}
+                              {pres.summary}
                             </div>
                           </div>
                         </td>
@@ -354,7 +527,7 @@ export function Component() {
                             ) : null}
                           </div>
                         </td>
-                        <td style={{ minWidth: 132 }}>
+                        <td style={{ minWidth: 120 }}>
                           {pres.showDownloadProgress ? (
                             <>
                               <div className="v2-progress">
@@ -393,7 +566,11 @@ export function Component() {
                               {pendingRetry === task.id ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
                             </button>
                           ) : (
-                            <button type="button" className="v2-btn v2-btn--ghost v2-btn--sm" onClick={() => selectTask(task.id)}>
+                            <button
+                              type="button"
+                              className="v2-btn v2-btn--ghost v2-btn--sm"
+                              onClick={() => openTask(task.id)}
+                            >
                               {t("taskRoute.details")}
                             </button>
                           )}
@@ -404,89 +581,55 @@ export function Component() {
                 </tbody>
               </table>
             </div>
-          )}
-
-          {pageInfo ? (
-            <div
-              style={{
-                padding: "10px 14px",
-                borderTop: "1px solid var(--v2-rule)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 12,
-                flexWrap: "wrap",
-              }}
-            >
-              <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                {t("pagination.status", {
-                  page: pageInfo.page,
-                  pages: Math.max(1, pageInfo.totalPages),
-                  total: t("pagination.items", { total: pageInfo.totalCount }),
-                })}
-              </span>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <select
-                  className="v2-select"
-                  aria-label={t("pagination.pageSize")}
-                  value={filter.pageSize ?? 24}
-                  onChange={(event) => updateFilter({ pageSize: Number(event.target.value), page: 1 })}
-                >
-                  {[12, 24, 48, 96].map((size) => (
-                    <option key={size} value={size}>
-                      {t("pagination.sizeOption", { size })}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--sm"
-                  disabled={pageInfo.page <= 1}
-                  onClick={() => updateFilter({ page: pageInfo.page - 1 })}
-                >
-                  {t("pagination.previous")}
-                </button>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--sm"
-                  disabled={pageInfo.page >= Math.max(1, pageInfo.totalPages)}
-                  onClick={() => updateFilter({ page: pageInfo.page + 1 })}
-                >
-                  {t("pagination.next")}
-                </button>
-              </div>
-            </div>
           ) : null}
         </section>
 
+        {pageInfo ? (
+          <V2Pagination
+            label={t("v2.nav.tasks")}
+            page={pageInfo.page}
+            pageSize={filter.pageSize ?? 24}
+            totalPages={Math.max(1, pageInfo.totalPages)}
+            totalCount={pageInfo.totalCount}
+            loading={fetching}
+            onPageChange={(nextPage) => updateFilter({ page: nextPage })}
+            onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
+          />
+        ) : null}
+
         {selectedIds.length > 0 ? (
-          <div
-            className="v2-panel"
-            style={{
-              borderTop: "2px solid var(--v2-accent)",
-              padding: "10px 14px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 10,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <div className="v2-batch-bar">
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <span className="v2-mono" style={{ fontWeight: 600 }}>
-                {t("v2.tasks.selectedCount", { count: selectedIds.length })}
+                {t("taskBatch.selected", { count: selectedIds.length })}
               </span>
-              <button type="button" className="v2-btn v2-btn--ghost v2-btn--sm" onClick={() => setSelectedIds([])}>
+              <button
+                type="button"
+                className="v2-btn v2-btn--ghost v2-btn--sm"
+                disabled={batchBusy}
+                onClick={() => setSelectedIds([])}
+              >
                 {t("taskBatch.clear")}
               </button>
             </div>
-            <button
-              type="button"
-              className="v2-btn v2-btn--primary v2-btn--sm"
-              disabled={retryingTasks}
-              onClick={() => void handleBatchRetry()}
-            >
-              {t("taskBatch.retry", { count: selectedIds.length })}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="v2-btn v2-btn--primary v2-btn--sm"
+                disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
+                onClick={() => void handleBatchRetry()}
+              >
+                {t("taskBatch.retry", { count: eligibleRetryIds.length })}
+              </button>
+              <button
+                type="button"
+                className="v2-btn v2-btn--danger v2-btn--sm"
+                disabled={batchBusy || selectionFetching}
+                onClick={() => setConfirmDeleteIds([...selectedIds])}
+              >
+                {t("taskBatch.delete", { count: selectedIds.length })}
+              </button>
+            </div>
           </div>
         ) : null}
       </div>
@@ -494,12 +637,64 @@ export function Component() {
       {activeTaskId ? (
         <V2TaskInspector
           taskId={activeTaskId}
+          initialMode={activeTaskMode}
           onClose={closeInspector}
           onRetry={(id) => void handleRetrySingle(id)}
           retrying={pendingRetry === activeTaskId}
           onDeleted={() => refresh({ requestPolicy: "network-only", silent: true })}
           onUpdated={() => refresh({ requestPolicy: "network-only", silent: true })}
         />
+      ) : null}
+
+      {confirmDeleteIds.length > 0 ? (
+        <Drawer
+          className="drawer--task-delete"
+          visibleDrawer="confirm"
+          closing={false}
+          title={t("taskRoute.deleteTitle")}
+          closeDisabled={deletingTasks}
+          onClose={() => {
+            if (!deletingTasks) setConfirmDeleteIds([]);
+          }}
+        >
+          <Suspense fallback={null}>
+            <div className="v2-settings-host">
+              <ConfirmDeleteDrawer
+                key={confirmDeleteIds.join(",")}
+                hasStashScenes={deleteHasStashScenes}
+                count={confirmDeleteIds.length}
+                deletePolicy={deletePolicy}
+                pending={deletingTasks}
+                onConfigure={() => navigate("/settings/tasks?panel=deletion")}
+                onConfirm={(deleteStashScene) => void handleBatchDelete(deleteStashScene)}
+                onCancel={() => {
+                  if (!deletingTasks) setConfirmDeleteIds([]);
+                }}
+              />
+            </div>
+          </Suspense>
+        </Drawer>
+      ) : null}
+
+      {batchResult ? (
+        <Drawer
+          visibleDrawer="task-batch-result"
+          closing={false}
+          title={t("taskBatch.resultTitle")}
+          onClose={() => setBatchResult(null)}
+        >
+          <Suspense fallback={null}>
+            <div className="v2-settings-host">
+              <TaskBatchResultDrawer
+                payload={batchResult}
+                onOpenTask={(id) => {
+                  setBatchResult(null);
+                  openTask(id);
+                }}
+              />
+            </div>
+          </Suspense>
+        </Drawer>
       ) : null}
     </div>
   );

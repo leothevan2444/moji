@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import type { UpcomingRelease } from "../../components/discovery/UpcomingReleaseCard";
 import { safeUpcomingSource, upcomingDays } from "../../components/discovery/UpcomingReleases";
 import { PAGE_SIZE_OPTIONS } from "../../constants";
@@ -99,9 +100,14 @@ export function Component() {
   const serverToday = data?.today;
 
   useEffect(() => {
+    setSelected(null);
+    setFeedback(null);
+  }, [page, pageSize, search, performerId, days, sort, direction]);
+
+  useEffect(() => {
     if (result.fetching || !data) return;
     setSelected((current) =>
-      current ? (data.items.find((item) => item.key === current.key) ?? current) : null,
+      current ? (data.items.find((item) => item.key === current.key) ?? null) : null,
     );
   }, [data, result.fetching]);
 
@@ -208,14 +214,10 @@ export function Component() {
               background: "var(--v2-canvas)",
             }}
           >
-            <input
-              type="search"
-              className="v2-input"
-              style={{ minWidth: 200, flex: "1 1 200px" }}
-              placeholder={t("upcoming.search")}
-              aria-label={t("upcoming.search")}
+            <ToolbarSearch
+              label={t("upcoming.search")}
               value={search}
-              onChange={(event) => patch("q", event.target.value)}
+              onChange={(value) => patch("q", value)}
             />
             <select
               className="v2-select"
@@ -284,7 +286,7 @@ export function Component() {
           <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
             {t("common.loading")}
           </div>
-        ) : data && data.items.length === 0 ? (
+        ) : !result.error && data && data.items.length === 0 ? (
           <div
             className="v2-panel"
             style={{
@@ -401,15 +403,12 @@ export function Component() {
                       </button>
 
                       <div className="v2-media-card__footer">
-                        <div
-                          className="v2-media-card__meta"
-                          style={{ display: "flex", gap: 6, flexWrap: "nowrap", overflow: "hidden" }}
-                        >
+                        <div className="v2-actor-links">
                           {item.performers.map((actor) => (
                             <Link
                               key={actor.id}
                               to={`/performers/${encodeURIComponent(actor.id)}`}
-                              style={{ color: "var(--v2-secondary)", whiteSpace: "nowrap" }}
+                              className="v2-actor-link"
                             >
                               {actor.name}
                             </Link>
