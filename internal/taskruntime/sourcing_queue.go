@@ -29,6 +29,7 @@ func (s *Service) QueueDownloadContext(ctx context.Context, req DownloadRequest)
 			return nil, fmt.Errorf("create queued task: %w", err)
 		}
 		s.wakeSourcing()
+		s.saveTaskCover(ctx, task)
 		return cloneTask(task), nil
 	})
 }

@@ -41,6 +41,7 @@ func (s *Service) queueManualResource(ctx context.Context, req AddTorrentRequest
 		return nil, err
 	}
 	s.wakeSourcing()
+	s.saveTaskCover(ctx, t)
 	return cloneTask(t), nil
 }
 

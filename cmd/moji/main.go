@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -485,6 +486,11 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 	apiMux := http.NewServeMux()
 	apiHandler.Register(apiMux)
 	imageService.RegisterHandler(apiMux)
+	if tasks, ok := taskRuntimeService.(*taskruntime.Service); ok && manager != nil {
+		covers := configureTaskCovers(manager, imageService, taskFlowService)
+		tasks.SetTaskCovers(covers)
+		apiMux.Handle("GET /api/tasks/{id}/cover", covers)
+	}
 	webDist := os.Getenv("MOJI_WEB_DIST")
 	if webDist == "" {
 		webDist = "web/dist"
@@ -519,6 +525,28 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		performerSubscriptionEventBus: performerSubscriptionEventBus,
 		stashBoxCacheService:          stashBoxCacheService,
 	}
+}
+
+func configureTaskCovers(manager *storage.Manager, images *imagecache.Service, flow *taskflow.Service) *imagecache.TaskCovers {
+	dataDir := manager.Directory
+	defaultDir, _ := filepath.Abs(storage.DefaultDirectory)
+	if dataDir == defaultDir {
+		dataDir = filepath.Dir(dataDir)
+	}
+	return images.TaskCovers(filepath.Join(dataDir, "task-covers"), func(ctx context.Context, id, preview string) (string, error) {
+		endpoint, sceneID, err := taskruntime.TaskFilmIdentity(ctx, manager.Core, id)
+		if errors.Is(err, taskruntime.ErrTaskNotFound) {
+			return "", os.ErrNotExist
+		}
+		if err != nil {
+			return "", err
+		}
+		if preview != "" {
+			return preview, nil
+		}
+		film, err := flow.ResolveFilm(ctx, endpoint, sceneID)
+		return film.ImageURL, err
+	})
 }
 
 func configureTaskFlow(taskRuntimeService graphqlapi.TaskRuntimeService) *taskflow.Service {

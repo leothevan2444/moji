@@ -16,6 +16,7 @@ type Manager struct {
 	Core, Runtime, Cache *Database
 	Observations         *ObservationStore
 	lock                 *DirectoryLock
+	Directory            string
 	BackupDirectory      string
 	Supplemental         func(context.Context) ([]BackupFile, error)
 }
@@ -112,7 +113,7 @@ func openGeneration(ctx context.Context, o ManagerOptions, activeDirectory strin
 	if err != nil {
 		return nil, err
 	}
-	m = &Manager{performance: performanceMonitor{snapshot: DatabasePerformanceSnapshot{StartedAt: time.Now().UTC().Format(time.RFC3339Nano), Databases: []*DatabasePerformance{}}}, lock: lock, BackupDirectory: filepath.Join(root, "backups"), Supplemental: o.Supplemental}
+	m = &Manager{Directory: root, performance: performanceMonitor{snapshot: DatabasePerformanceSnapshot{StartedAt: time.Now().UTC().Format(time.RFC3339Nano), Databases: []*DatabasePerformance{}}}, lock: lock, BackupDirectory: filepath.Join(root, "backups"), Supplemental: o.Supplemental}
 	if o.BackupDirectory != "" {
 		directory, e := filepath.Abs(o.BackupDirectory)
 		if e != nil {

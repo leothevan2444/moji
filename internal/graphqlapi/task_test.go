@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/graphqlapi/generated"
 	"github.com/leothevan2444/moji/internal/logging"
 	performerdomain "github.com/leothevan2444/moji/internal/performer"
@@ -1463,5 +1464,13 @@ func TestCodeOnlyAndUnconfirmedResourceAPIsAreRemoved(t *testing.T) {
 	}
 	if schema.Mutation.Fields.ForName("createFilmTask") == nil {
 		t.Fatal("confirmed admission missing")
+	}
+}
+
+func TestTaskCoverURLDoesNotChangeFilmPreview(t *testing.T) {
+	snapshot := &film.Snapshot{Code: "TEST-1", ImageURL: "/api/images/preview"}
+	task := taskToModel(&taskruntime.Task{ID: "task-1", Film: snapshot})
+	if task.Film.ImageURL != "/api/tasks/task-1/cover" || filmToModel(snapshot).ImageURL != "/api/images/preview" {
+		t.Fatal("task cover and creation preview must stay independent")
 	}
 }

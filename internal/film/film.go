@@ -25,7 +25,7 @@ type Snapshot struct {
 	DurationSeconds *int
 	Studio          Person
 	Performers      []Person
-	ImageURL        string
+	ImageURL        string `json:"-"` // Transient preview only. Task covers are separate files.
 	URL             string
 	ConfirmedAt     time.Time
 }
@@ -59,7 +59,10 @@ func (s Snapshot) Key() string { return Endpoint(s.Endpoint) + "\x00" + strings.
 // Digest excludes observation time; it binds confirmation to displayed data.
 func (s Snapshot) Digest() string {
 	s.ConfirmedAt = time.Time{}
-	b, _ := json.Marshal(s)
+	b, _ := json.Marshal(struct {
+		Snapshot
+		ImageURL string
+	}{s, s.ImageURL})
 	h := sha256.Sum256(b)
 	return hex.EncodeToString(h[:])
 }

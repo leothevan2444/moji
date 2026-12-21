@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
+import { SceneArtwork } from "../../components/common/SceneArtwork";
 import { ConfirmDeleteDrawer } from "../../components/drawers/ConfirmDeleteDrawer";
 import { BlockedSourcingResolution } from "../../components/tasks/BlockedSourcingResolution";
 import { TaskFiles } from "../../components/tasks/TaskFiles";
@@ -539,11 +540,11 @@ export function V2TaskInspector({
                   className="v2-media-card__cover"
                   style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}
                 >
-                  <img
+                  <SceneArtwork
                     className="v2-media-card__img"
                     src={task.film.imageUrl}
                     alt={task.code}
-                    data-nsfw="true"
+                    loading="eager"
                   />
                   {isCodeVr(task.code) ? (
                     <div className="v2-media-card__overlay-br">

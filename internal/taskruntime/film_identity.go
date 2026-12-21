@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"github.com/leothevan2444/moji/internal/film"
+	"github.com/leothevan2444/moji/internal/storage"
 )
 
 // ValidateFilmTasks rejects an unmapped generation before any worker can run.
@@ -136,4 +137,14 @@ func (s *Service) FilmTaskIDs(ctx context.Context, films []film.Snapshot) (map[s
 		}
 	}
 	return out, nil
+}
+
+// TaskFilmIdentity reads only the source needed for a missing cover, without
+// hydrating a task's file plan, torrent attachments or selection report.
+func TaskFilmIdentity(ctx context.Context, core *storage.Database, id string) (endpoint, sceneID string, err error) {
+	err = core.Reader.QueryRowContext(ctx, `SELECT json_extract(film_json,'$.Endpoint'), json_extract(film_json,'$.SceneID') FROM tasks WHERE id=?`, id).Scan(&endpoint, &sceneID)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrTaskNotFound
+	}
+	return
 }

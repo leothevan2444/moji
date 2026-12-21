@@ -191,7 +191,24 @@ var (
 	ErrTaskCodeRequired     = errors.New("task code is required")
 )
 
+type TaskCovers interface {
+	Save(context.Context, string, string) error
+	Remove(string) error
+}
+
+func (s *Service) SetTaskCovers(covers TaskCovers) { s.covers = covers }
+
+func (s *Service) saveTaskCover(ctx context.Context, task *Task) {
+	if s.covers == nil || task.Film == nil || task.Film.ImageURL == "" {
+		return
+	}
+	if err := s.covers.Save(ctx, task.ID, task.Film.ImageURL); err != nil {
+		logging.Warnf("taskruntime: cover unavailable for %s, will retry on access", task.ID)
+	}
+}
+
 type Service struct {
+	covers                TaskCovers
 	sourcingRetryInterval func() time.Duration
 	sourcingWake          chan struct{}
 	sourcingRunMu         sync.Mutex
@@ -450,6 +467,11 @@ func (s *Service) DeleteTaskWithOptions(ctx context.Context, id string, options 
 	}
 	s.mediaMu.Unlock()
 	deleted, err := s.store.Delete(ctx, id)
+	if err == nil && s.covers != nil {
+		if e := s.covers.Remove(id); e != nil {
+			logging.Warnf("taskruntime: remove cover for %s: %v", id, e)
+		}
+	}
 	if err == nil && s.stall != nil {
 		s.stall.Delete(id)
 	}

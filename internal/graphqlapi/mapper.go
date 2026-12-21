@@ -1,6 +1,7 @@
 package graphqlapi
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
@@ -51,8 +52,12 @@ func taskToModel(task *taskruntime.Task) *model.Task {
 	for _, file := range task.FilePlan().Files {
 		files = append(files, &model.TaskFile{Index: file.Index, Path: file.Path, Size: file.Size, Kind: string(file.Kind), Part: file.Part, Selected: file.Selected, Reason: file.Reason})
 	}
+	film := filmToModel(task.Film)
+	if film != nil {
+		film.ImageURL = "/api/tasks/" + url.PathEscape(task.ID) + "/cover"
+	}
 	return &model.Task{
-		Film: filmToModel(task.Film), SourcingMode: task.SourcingMode,
+		Film: film, SourcingMode: task.SourcingMode,
 		Version: taskVersion(task), Revision: task.Revision,
 		Files:                 files,
 		ID:                    task.ID,

@@ -303,8 +303,12 @@ func (s *Service) readRegistration(key string) (registration, error) {
 }
 
 func (s *Service) findObject(key string) (string, string, bool) {
+	return findImage(s.objectsDir, key)
+}
+
+func findImage(dir, key string) (string, string, bool) {
 	for contentType, ext := range contentTypeExtensions {
-		path := filepath.Join(s.objectsDir, key+ext)
+		path := filepath.Join(dir, key+ext)
 		if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
 			return path, contentType, true
 		}

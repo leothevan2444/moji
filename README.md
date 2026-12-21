@@ -240,6 +240,13 @@ to `.storage/database` under its working directory; use `-data-dir` to choose
 another root. In Docker this resolves to `/data/.storage/database`, inside the
 data volume.
 
+Moji saves original task covers in `.storage/task-covers/` by default, or
+`<data-dir>/task-covers/` when using a custom database root. Clearing the image
+cache leaves these files intact. Deleting a task removes its cover. If a cover
+is missing, opening the task retrieves it from its configured StashBox source
+when available. Database backups omit this directory. Back it up separately
+to preserve the exact artwork even if the source changes or disappears.
+
 The database root contains a plain-text `CURRENT` pointer and isolated generation
 directories. Each generation holds core task/release decisions, runtime observations
 and search state, and a separate StashBox cache. New instances initialize this

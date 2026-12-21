@@ -54,6 +54,7 @@ func (s *Service) QueueIndexedResourceContext(ctx context.Context, req QueueInde
 			return nil, err
 		}
 		s.wakeSourcing()
+		s.saveTaskCover(ctx, task)
 		return cloneTask(task), nil
 	})
 }
