@@ -14,12 +14,12 @@ import {
 } from "../graphql/generated/graphql";
 
 
-interface Options { options?: PerformerListOptions; enabled: boolean; search: string | null; page: number; pageSize: number; performerId: string | null; }
+interface Options { options?: PerformerListOptions; enabled: boolean; preferCachedList?: boolean; search: string | null; page: number; pageSize: number; performerId: string | null; }
 
-export function usePerformers({ enabled, search, page, pageSize, performerId, options }: Options) {
+export function usePerformers({ enabled, preferCachedList = false, search, page, pageSize, performerId, options }: Options) {
   const client = useClient();
   const [{ data: listData, pending: fetchingStashPerformers, loading: loadingStashPerformers, error: stashPerformersError }, refreshStashPerformers] = useQuery<PerformerWorkspaceQuery, PerformerWorkspaceQueryVariables>({
-    query: PerformerWorkspaceDocument, variables: { search, page, pageSize, options }, requestPolicy: "cache-and-network", pause: !enabled
+    query: PerformerWorkspaceDocument, variables: { search, page, pageSize, options }, requestPolicy: preferCachedList ? "cache-first" : "cache-and-network", pause: !enabled
   });
   const [{ data: detailData, pending: fetchingPerformerDetail, loading: loadingPerformerDetail, error: performerDetailError }, refreshPerformerDetail] = useQuery<StashPerformerProfileQuery, StashPerformerProfileQueryVariables>({
     query: StashPerformerProfileDocument, variables: { id: performerId ?? "" }, requestPolicy: "cache-and-network", pause: !enabled || !performerId

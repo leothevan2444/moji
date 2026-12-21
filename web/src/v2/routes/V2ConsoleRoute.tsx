@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBinoculars } from "@fortawesome/free-solid-svg-icons";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider } from "urql";
@@ -8,20 +8,15 @@ import { settingsClient } from "../../graphql/client";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
 import {
   DownloaderSummaryDocumentDocument,
-  HomePageDocumentDocument,
   HomeServiceStatusDocument,
-  HomeSubscriptionChecksDocument,
   HomeSubscriptionCheckRunFieldsFragmentDoc,
   HomeSubscriptionSummaryDocument,
   HomeTaskFragmentDoc,
-  ReleaseWorkSummaryDocument,
 } from "../../graphql/generated/graphql";
-import { subscribeTaskBatches } from "../../graphql/taskRealtime";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useHomeIndexers } from "../../hooks/useHomeIndexers";
 import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscriptionEvents";
 import { useServiceStatusEvents } from "../../hooks/useServiceStatusEvents";
-import { useSubscriptionCheckPolling } from "../../hooks/useSubscriptionCheckPolling";
 import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/formatters";
@@ -33,6 +28,7 @@ import { mapTaskToneToV2 } from "../components/V2StatusBadge";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { v2RunningTasksHref, v2TaskRowLabels } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
+import { useV2ShellSummary } from "../V2ShellSummaryContext";
 
 function formatStall(seconds?: number | null): string {
   if (!seconds || seconds <= 0) return "—";
@@ -74,10 +70,15 @@ export function Component() {
   const { pushToast } = useOutletContext<V2OutletContext>();
   const [pendingRetry, setPendingRetry] = useState<string | null>(null);
 
-  const [{ data, error, fetching }, refreshOverview] = useQuery({
-    query: HomePageDocumentDocument,
-    requestPolicy: "cache-and-network",
-  });
+  const {
+    homeData: data,
+    homeError: error,
+    homeFetching: fetching,
+    refreshHome: refreshOverview,
+    releaseData,
+    checksData,
+  } = useV2ShellSummary();
+
   const [{ data: statusData, error: statusError }, refreshStatus] = useQuery({
     query: HomeServiceStatusDocument,
     requestPolicy: "cache-and-network",
@@ -86,37 +87,8 @@ export function Component() {
     query: HomeSubscriptionSummaryDocument,
     requestPolicy: "cache-and-network",
   });
-  const [{ data: releaseData }, refreshRelease] = useQuery({
-    query: ReleaseWorkSummaryDocument,
-    requestPolicy: "cache-and-network",
-  });
-  const [{ data: checksData }, refreshChecks] = useQuery({
-    query: HomeSubscriptionChecksDocument,
-    requestPolicy: "network-only",
-  });
   const indexers = useHomeIndexers(72);
   const { retryTask } = useTaskMutations();
-
-  const timer = useRef<number | null>(null);
-  const scheduleRefresh = useCallback(() => {
-    if (timer.current !== null) return;
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      refreshOverview({ requestPolicy: "network-only", silent: true });
-    }, 800);
-  }, [refreshOverview]);
-
-  useEffect(
-    () =>
-      subscribeTaskBatches((events) => {
-        if (events.some((event) => event.listChanged)) scheduleRefresh();
-      }),
-    [scheduleRefresh]
-  );
-
-  useEffect(() => () => {
-    if (timer.current !== null) window.clearTimeout(timer.current);
-  }, []);
 
   useServiceStatusEvents({
     onRefresh: () => refreshStatus({ requestPolicy: "network-only", silent: true }),
@@ -126,14 +98,10 @@ export function Component() {
     enabled: true,
     onRefresh: () => {
       refreshSub({ requestPolicy: "network-only", silent: true });
-      refreshRelease({ requestPolicy: "network-only", silent: true });
     },
   });
 
   const activeCheckCount = checksData?.homeSubscriptionChecks.activeCount ?? 0;
-  useSubscriptionCheckPolling(true, activeCheckCount > 0, () =>
-    refreshChecks({ requestPolicy: "network-only", silent: true })
-  );
 
   const overview = useMemo(() => {
     if (!data?.homeOverview) return null;

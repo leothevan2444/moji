@@ -119,21 +119,27 @@ export function Component() {
 
   const [{ data: config }] = useQuery({
     query: PerformersConfigDocumentDocument,
-    requestPolicy: "cache-and-network",
+    requestPolicy: "cache-first",
   });
   const [{ data: reviewSummary }, refreshReviewSummary] = useQuery({
     query: ReleaseReviewSummaryDocument,
-    requestPolicy: "network-only",
+    requestPolicy: performerId ? "cache-first" : "cache-and-network",
   });
 
-  const workspace = usePerformersWorkspace({
-    checkPerformerIds: selectedIds,
-    options: {
+  const listOptions = useMemo(
+    () => ({
       filter: state.filter.toUpperCase() as PerformerListFilter,
       sort: state.sort.toUpperCase() as PerformerListSort,
       direction: state.direction === "asc" ? SortDirection.Asc : SortDirection.Desc,
-    },
+    }),
+    [state.filter, state.sort, state.direction],
+  );
+
+  const workspace = usePerformersWorkspace({
+    checkPerformerIds: selectedIds,
+    options: listOptions,
     enabled: true,
+    preferCachedList: Boolean(performerId),
     search: deferredSearch || null,
     page: state.page,
     pageSize: state.pageSize,

@@ -14,7 +14,7 @@ import {
   faSliders,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -47,6 +47,7 @@ import { useToast } from "../hooks/useToast";
 import { useLocale } from "../i18n/LocaleProvider";
 import { switchUiVersion } from "../uiVersion";
 import { V2CommandSearch } from "./components/V2CommandSearch";
+import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
 import { mapV2PathToV1, v2RunningTasksHref } from "./utils/v2RouteMap";
 
 const HelpDrawer = lazy(() =>
@@ -115,7 +116,7 @@ export function V2AppLayout() {
     return () => mql.removeEventListener("change", onChange);
   }, []);
 
-  const [{ data: homeData }, refreshHome] = useFreshQuery({
+  const [{ data: homeData, error: homeError, fetching: homeFetching }, refreshHome] = useFreshQuery({
     query: HomePageDocumentDocument,
     requestPolicy: "cache-and-network",
   });
@@ -127,6 +128,29 @@ export function V2AppLayout() {
     query: HomeSubscriptionChecksDocument,
     requestPolicy: "cache-and-network",
   });
+
+  const shellSummary = useMemo<V2ShellSummaryValue>(
+    () => ({
+      homeData,
+      homeError,
+      homeFetching,
+      refreshHome,
+      releaseData,
+      refreshRelease,
+      checksData,
+      refreshChecks,
+    }),
+    [
+      homeData,
+      homeError,
+      homeFetching,
+      refreshHome,
+      releaseData,
+      refreshRelease,
+      checksData,
+      refreshChecks,
+    ],
+  );
 
   const refreshTimer = useRef<number | null>(null);
   const scheduleShellRefresh = useCallback(() => {
@@ -466,22 +490,24 @@ export function V2AppLayout() {
 
         <div className="v2-workspace">
           <main className="v2-content">
-            <Suspense fallback={<div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>}>
-              <Outlet
-                context={
-                  {
-                    pushToast,
-                    copyText,
-                    openHelp,
-                    onDeveloperModeChange: interfaceSettings.updateDeveloperMode,
-                    onLanguageChange: interfaceSettings.updateLanguage,
-                    onTimezoneChange: interfaceSettings.updateTimezone,
-                    localeLoadError,
-                    retryLocale,
-                  } satisfies V2OutletContext
-                }
-              />
-            </Suspense>
+            <V2ShellSummaryContext.Provider value={shellSummary}>
+              <Suspense fallback={<div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>}>
+                <Outlet
+                  context={
+                    {
+                      pushToast,
+                      copyText,
+                      openHelp,
+                      onDeveloperModeChange: interfaceSettings.updateDeveloperMode,
+                      onLanguageChange: interfaceSettings.updateLanguage,
+                      onTimezoneChange: interfaceSettings.updateTimezone,
+                      localeLoadError,
+                      retryLocale,
+                    } satisfies V2OutletContext
+                  }
+                />
+              </Suspense>
+            </V2ShellSummaryContext.Provider>
           </main>
         </div>
       </div>

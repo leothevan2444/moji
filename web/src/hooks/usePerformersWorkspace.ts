@@ -12,6 +12,7 @@ import { useSubscriptions } from "./useSubscriptions";
 interface Options {
   options?: import("../graphql/generated/graphql").PerformerListOptions;
   enabled: boolean;
+  preferCachedList?: boolean;
   checkPerformerIds?: string[];
   search: string | null;
   page: number;
@@ -53,7 +54,15 @@ export function usePerformersWorkspace(options: Options) {
   }, [options.enabled, options.performerId, summaryStale, scenesStale, performers.fetchingPerformerSummary, scenes.fetchingPerformerScenes, performers.refreshPerformerSummary, scenes.refreshPerformerScenes]);
   const subscriptions = useSubscriptions(options.enabled, performers.subscribedPerformers, performers.reloadStashPerformers);
   const queue = useQueuePerformerScenes();
-  const checks = useSubscriptionChecks(options.enabled, [...performers.stashPerformers.map(actor => actor.id), ...(options.performerId ? [options.performerId] : []), ...(options.checkPerformerIds ?? [])]);
+  const checkIds =
+    options.preferCachedList && options.performerId
+      ? [options.performerId]
+      : [
+          ...performers.stashPerformers.map(actor => actor.id),
+          ...(options.performerId ? [options.performerId] : []),
+          ...(options.checkPerformerIds ?? []),
+        ];
+  const checks = useSubscriptionChecks(options.enabled, checkIds);
   const activity = usePerformerActivity(options.enabled ? options.performerId : null, Boolean(options.performerId && performerCheckRun(checks.checkActivity,options.performerId)));
   const [{ fetching: refreshingPerformerCache }, refreshPerformerCache] = useMutation(RefreshStashPerformerScenesDocument);
 
