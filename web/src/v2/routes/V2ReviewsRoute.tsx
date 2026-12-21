@@ -35,6 +35,7 @@ import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscrip
 import { useTaskEvents } from "../../hooks/useTaskEvents";
 import { describeQueryError } from "../../services/queryError";
 import { formatDateTime, safeHttpUrl } from "../../utils";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2SceneThumb } from "../components/V2SceneThumb";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
@@ -579,9 +580,229 @@ export function Component() {
   const reconsiderBatch = eligibleKeys(ReleaseReviewAction.Reconsider);
   const activeSourceUrl = safeHttpUrl(activeFilm?.url);
 
+  const inspectorNode = activeKey ? (
+    <aside className="v2-inspector" aria-label={t("releaseReview.detail")}>
+      <div className="v2-inspector__header">
+        <div style={{ minWidth: 0 }}>
+          <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
+            {activeFilm?.code || t("releaseReview.detail")}
+          </div>
+          {activeFilm?.date ? (
+            <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+              {activeFilm.date}
+            </div>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          className="v2-btn v2-btn--ghost v2-btn--sm"
+          aria-label={t("v2.tasks.closeInspector")}
+          onClick={() => updateParams({ film: "" })}
+        >
+          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="v2-inspector__body">
+        {detail.error ? (
+          <div role="alert" style={{ color: "var(--v2-danger)", fontSize: 12 }}>
+            <p style={{ margin: "0 0 8px" }}>{describeQueryError(detail.error)}</p>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              onClick={() => reloadDetail({ requestPolicy: "network-only" })}
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        ) : null}
+
+        {detail.fetching && !activeFilm ? (
+          <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+        ) : activeFilm ? (
+          <>
+            <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
+              {activeFilm.imageUrl ? (
+                <img
+                  className="v2-media-card__img"
+                  src={activeFilm.imageUrl}
+                  alt={activeFilm.title || activeFilm.code}
+                  data-nsfw="true"
+                />
+              ) : (
+                <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
+              )}
+              {isCodeVr(activeFilm.code) ? (
+                <div className="v2-media-card__overlay-br">
+                  <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div>
+              <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
+                {activeFilm.title || activeFilm.code}
+              </h3>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <V2StatusBadge
+                  label={t(`releaseReview.states.${activeFilm.status}`)}
+                  tone={reviewStatusTone(activeFilm)}
+                />
+                <V2StatusBadge
+                  label={t(`releaseReview.reasons.${activeFilm.reasonCode}`, {
+                    defaultValue: t("releaseReview.reasons.unknown"),
+                  })}
+                />
+              </div>
+            </div>
+
+            <dl className="v2-kv-grid">
+              <div className="v2-kv-item">
+                <dt>{t("releaseReview.metadata.releaseDate")}</dt>
+                <dd className="v2-mono">
+                  {activeFilm.date || t("releaseReview.unknownDate")}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("releaseReview.sorts.SEEN")}</dt>
+                <dd className="v2-mono">{formatDateTime(activeFilm.seenAt, "compact")}</dd>
+              </div>
+              <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+                <dt>{t("releaseReview.metadata.performers")}</dt>
+                <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  {activeFilm.performers.length > 0 ? (
+                    activeFilm.performers.map((actor) => (
+                      <Link
+                        key={actor.id}
+                        to={`/performers/${encodeURIComponent(actor.id)}`}
+                        style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
+                      >
+                        {actor.name}
+                      </Link>
+                    ))
+                  ) : (
+                    <span>
+                      {actorNames(activeFilm) || t("releaseReview.metadata.unknownPerformers")}
+                    </span>
+                  )}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("releaseReview.metadata.updatedAt")}</dt>
+                <dd className="v2-mono">{formatDateTime(activeFilm.updatedAt, "compact")}</dd>
+              </div>
+            </dl>
+
+            {activeFilm.error ? (
+              <div
+                role="alert"
+                style={{
+                  padding: 12,
+                  borderRadius: 6,
+                  background: "var(--v2-danger-wash)",
+                  border: "1px solid var(--v2-danger-border)",
+                  color: "var(--v2-danger)",
+                  fontSize: 12,
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, marginBottom: 4 }}>
+                  <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+                  <span>
+                    {t(`checkDetails.errors.${activeFilm.failureCode}`, {
+                      defaultValue: t("checkDetails.errors.MANUAL_REVIEW_REQUIRED"),
+                    })}
+                  </span>
+                </div>
+                {activeFilm.failureCode ? (
+                  <div className="v2-mono" style={{ fontSize: 11, marginBottom: 4 }}>
+                    {activeFilm.failureCode}
+                  </div>
+                ) : null}
+                <div style={{ color: "var(--v2-ink)" }}>{activeFilm.error}</div>
+              </div>
+            ) : null}
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+                paddingTop: 10,
+                borderTop: "1px solid var(--v2-rule)",
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {canReviewAction(activeFilm, ReleaseReviewAction.Download) ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary"
+                    disabled={batchBusy || pendingKeys.has(activeFilm.key)}
+                    onClick={() => void runAction([activeFilm.key], ReleaseReviewAction.Download)}
+                  >
+                    {t(activeFilm.error ? "releaseReview.retry" : "releaseReview.download")}
+                  </button>
+                ) : null}
+                {canReviewAction(activeFilm, ReleaseReviewAction.Reject) ? (
+                  <button
+                    type="button"
+                    className="v2-btn"
+                    disabled={batchBusy || pendingKeys.has(activeFilm.key)}
+                    onClick={() => void runAction([activeFilm.key], ReleaseReviewAction.Reject)}
+                  >
+                    {t("releaseReview.reject")}
+                  </button>
+                ) : null}
+                {canReviewAction(activeFilm, ReleaseReviewAction.Reconsider) ? (
+                  <button
+                    type="button"
+                    className="v2-btn"
+                    disabled={batchBusy || pendingKeys.has(activeFilm.key)}
+                    onClick={() =>
+                      void runAction([activeFilm.key], ReleaseReviewAction.Reconsider)
+                    }
+                  >
+                    {t("releaseReview.reconsider")}
+                  </button>
+                ) : null}
+                {activeFilm.taskId ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary"
+                    onClick={() => navigate(`/tasks/${activeFilm.taskId}`)}
+                  >
+                    {t("releaseReview.openTask")}
+                  </button>
+                ) : null}
+              </div>
+              {activeSourceUrl ? (
+                <a
+                  className="v2-btn v2-btn--ghost v2-btn--sm"
+                  href={activeSourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  referrerPolicy="no-referrer"
+                >
+                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                  <span>{t("releaseReview.openSource")}</span>
+                </a>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <div style={{ color: "var(--v2-secondary)" }}>{t("releaseReview.notFound")}</div>
+        )}
+      </div>
+    </aside>
+  ) : null;
+
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={Boolean(activeKey)}
+      onCloseInspector={() => updateParams({ film: "" })}
+      inspector={inspectorNode}
+    >
         <section className="v2-panel">
           <div className="v2-panel__header">
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -748,7 +969,7 @@ export function Component() {
             </div>
           ) : layout === "list" ? (
             <div className="v2-table-wrap">
-              <table className="v2-table">
+              <table className="v2-table v2-table--responsive">
                 <thead>
                   <tr>
                     <th style={{ width: 34 }} />
@@ -1071,224 +1292,6 @@ export function Component() {
             </div>
           </div>
         ) : null}
-      </div>
-
-      {activeKey ? (
-        <aside className="v2-inspector" aria-label={t("releaseReview.detail")}>
-          <div className="v2-inspector__header">
-            <div style={{ minWidth: 0 }}>
-              <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
-                {activeFilm?.code || t("releaseReview.detail")}
-              </div>
-              {activeFilm?.date ? (
-                <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                  {activeFilm.date}
-                </div>
-              ) : null}
-            </div>
-            <button
-              type="button"
-              className="v2-btn v2-btn--ghost v2-btn--sm"
-              aria-label={t("v2.tasks.closeInspector")}
-              onClick={() => updateParams({ film: "" })}
-            >
-              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="v2-inspector__body">
-            {detail.error ? (
-              <div role="alert" style={{ color: "var(--v2-danger)", fontSize: 12 }}>
-                <p style={{ margin: "0 0 8px" }}>{describeQueryError(detail.error)}</p>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--sm"
-                  onClick={() => reloadDetail({ requestPolicy: "network-only" })}
-                >
-                  {t("common.retry")}
-                </button>
-              </div>
-            ) : null}
-
-            {detail.fetching && !activeFilm ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-            ) : activeFilm ? (
-              <>
-                <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
-                  {activeFilm.imageUrl ? (
-                    <img
-                      className="v2-media-card__img"
-                      src={activeFilm.imageUrl}
-                      alt={activeFilm.title || activeFilm.code}
-                      data-nsfw="true"
-                    />
-                  ) : (
-                    <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
-                  )}
-                  {isCodeVr(activeFilm.code) ? (
-                    <div className="v2-media-card__overlay-br">
-                      <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                    </div>
-                  ) : null}
-                </div>
-
-                <div>
-                  <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                    {activeFilm.title || activeFilm.code}
-                  </h3>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <V2StatusBadge
-                      label={t(`releaseReview.states.${activeFilm.status}`)}
-                      tone={reviewStatusTone(activeFilm)}
-                    />
-                    <V2StatusBadge
-                      label={t(`releaseReview.reasons.${activeFilm.reasonCode}`, {
-                        defaultValue: t("releaseReview.reasons.unknown"),
-                      })}
-                    />
-                  </div>
-                </div>
-
-                <dl className="v2-kv-grid">
-                  <div className="v2-kv-item">
-                    <dt>{t("releaseReview.metadata.releaseDate")}</dt>
-                    <dd className="v2-mono">
-                      {activeFilm.date || t("releaseReview.unknownDate")}
-                    </dd>
-                  </div>
-                  <div className="v2-kv-item">
-                    <dt>{t("releaseReview.sorts.SEEN")}</dt>
-                    <dd className="v2-mono">{formatDateTime(activeFilm.seenAt, "compact")}</dd>
-                  </div>
-                  <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-                    <dt>{t("releaseReview.metadata.performers")}</dt>
-                    <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {activeFilm.performers.length > 0 ? (
-                        activeFilm.performers.map((actor) => (
-                          <Link
-                            key={actor.id}
-                            to={`/performers/${encodeURIComponent(actor.id)}`}
-                            style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                          >
-                            {actor.name}
-                          </Link>
-                        ))
-                      ) : (
-                        <span>
-                          {actorNames(activeFilm) || t("releaseReview.metadata.unknownPerformers")}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                  <div className="v2-kv-item">
-                    <dt>{t("releaseReview.metadata.updatedAt")}</dt>
-                    <dd className="v2-mono">{formatDateTime(activeFilm.updatedAt, "compact")}</dd>
-                  </div>
-                </dl>
-
-                {activeFilm.error ? (
-                  <div
-                    role="alert"
-                    style={{
-                      padding: 12,
-                      borderRadius: 6,
-                      background: "var(--v2-danger-wash)",
-                      border: "1px solid var(--v2-danger-border)",
-                      color: "var(--v2-danger)",
-                      fontSize: 12,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, marginBottom: 4 }}>
-                      <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-                      <span>
-                        {t(`checkDetails.errors.${activeFilm.failureCode}`, {
-                          defaultValue: t("checkDetails.errors.MANUAL_REVIEW_REQUIRED"),
-                        })}
-                      </span>
-                    </div>
-                    {activeFilm.failureCode ? (
-                      <div className="v2-mono" style={{ fontSize: 11, marginBottom: 4 }}>
-                        {activeFilm.failureCode}
-                      </div>
-                    ) : null}
-                    <div style={{ color: "var(--v2-ink)" }}>{activeFilm.error}</div>
-                  </div>
-                ) : null}
-
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 8,
-                    paddingTop: 10,
-                    borderTop: "1px solid var(--v2-rule)",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {canReviewAction(activeFilm, ReleaseReviewAction.Download) ? (
-                      <button
-                        type="button"
-                        className="v2-btn v2-btn--primary"
-                        disabled={batchBusy || pendingKeys.has(activeFilm.key)}
-                        onClick={() => void runAction([activeFilm.key], ReleaseReviewAction.Download)}
-                      >
-                        {t(activeFilm.error ? "releaseReview.retry" : "releaseReview.download")}
-                      </button>
-                    ) : null}
-                    {canReviewAction(activeFilm, ReleaseReviewAction.Reject) ? (
-                      <button
-                        type="button"
-                        className="v2-btn"
-                        disabled={batchBusy || pendingKeys.has(activeFilm.key)}
-                        onClick={() => void runAction([activeFilm.key], ReleaseReviewAction.Reject)}
-                      >
-                        {t("releaseReview.reject")}
-                      </button>
-                    ) : null}
-                    {canReviewAction(activeFilm, ReleaseReviewAction.Reconsider) ? (
-                      <button
-                        type="button"
-                        className="v2-btn"
-                        disabled={batchBusy || pendingKeys.has(activeFilm.key)}
-                        onClick={() =>
-                          void runAction([activeFilm.key], ReleaseReviewAction.Reconsider)
-                        }
-                      >
-                        {t("releaseReview.reconsider")}
-                      </button>
-                    ) : null}
-                    {activeFilm.taskId ? (
-                      <button
-                        type="button"
-                        className="v2-btn v2-btn--primary"
-                        onClick={() => navigate(`/tasks/${activeFilm.taskId}`)}
-                      >
-                        {t("releaseReview.openTask")}
-                      </button>
-                    ) : null}
-                  </div>
-                  {activeSourceUrl ? (
-                    <a
-                      className="v2-btn v2-btn--ghost v2-btn--sm"
-                      href={activeSourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      referrerPolicy="no-referrer"
-                    >
-                      <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-                      <span>{t("releaseReview.openSource")}</span>
-                    </a>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("releaseReview.notFound")}</div>
-            )}
-          </div>
-        </aside>
-      ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }

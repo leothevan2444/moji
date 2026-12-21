@@ -33,6 +33,7 @@ import { useTrendingScenes } from "../../hooks/useTrendingScenes";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatDurationSeconds, formatPublishDate, safeHttpUrl } from "../../utils";
 import { V2FilmConfirmInspector } from "../components/V2FilmConfirmInspector";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import type { V2OutletContext } from "../V2AppLayout";
@@ -393,8 +394,23 @@ export function Component() {
   };
 
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={Boolean(confirmResource)}
+      onCloseInspector={() => setConfirmResource(null)}
+      inspector={
+        confirmResource ? (
+          <V2FilmConfirmInspector
+            resource={confirmResource}
+            onClose={() => setConfirmResource(null)}
+            onCreated={(taskId) => {
+              setConfirmResource(null);
+              pushToast("tone-success", t("filmCreation.create"));
+              navigate(`/tasks/${taskId}`);
+            }}
+          />
+        ) : null
+      }
+    >
         <section className="v2-panel">
           <div className="v2-panel__header">
             <div className="v2-segmented" role="group" aria-label={t("v2.discover.searchMode")}>
@@ -889,19 +905,6 @@ export function Component() {
             onDownload={(endpoint, sceneId) => setConfirmResource({ endpoint, sceneId })}
           />
         )}
-      </div>
-
-      {confirmResource ? (
-        <V2FilmConfirmInspector
-          resource={confirmResource}
-          onClose={() => setConfirmResource(null)}
-          onCreated={(taskId) => {
-            setConfirmResource(null);
-            pushToast("tone-success", t("filmCreation.create"));
-            navigate(`/tasks/${taskId}`);
-          }}
-        />
-      ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }

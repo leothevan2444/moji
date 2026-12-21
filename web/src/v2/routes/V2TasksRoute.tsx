@@ -33,6 +33,7 @@ import {
   taskCardPresentation,
   taskSummary,
 } from "../../utils/taskUtils";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { mapTaskToneToV2, V2StatusBadge } from "../components/V2StatusBadge";
 import { V2TaskInspector } from "../components/V2TaskInspector";
@@ -364,8 +365,23 @@ export function Component() {
   };
 
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={Boolean(activeTaskId)}
+      onCloseInspector={closeInspector}
+      inspector={
+        activeTaskId ? (
+          <V2TaskInspector
+            taskId={activeTaskId}
+            initialMode={activeTaskMode}
+            onClose={closeInspector}
+            onRetry={(id) => void handleRetrySingle(id)}
+            retrying={pendingRetry === activeTaskId}
+            onDeleted={() => refresh({ requestPolicy: "network-only", silent: true })}
+            onUpdated={() => refresh({ requestPolicy: "network-only", silent: true })}
+          />
+        ) : null
+      }
+    >
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
             {STATUS_TABS.map((tab) => (
@@ -632,20 +648,6 @@ export function Component() {
             </div>
           </div>
         ) : null}
-      </div>
-
-      {activeTaskId ? (
-        <V2TaskInspector
-          taskId={activeTaskId}
-          initialMode={activeTaskMode}
-          onClose={closeInspector}
-          onRetry={(id) => void handleRetrySingle(id)}
-          retrying={pendingRetry === activeTaskId}
-          onDeleted={() => refresh({ requestPolicy: "network-only", silent: true })}
-          onUpdated={() => refresh({ requestPolicy: "network-only", silent: true })}
-        />
-      ) : null}
-
       {confirmDeleteIds.length > 0 ? (
         <Drawer
           className="drawer--task-delete"
@@ -696,6 +698,6 @@ export function Component() {
           </Suspense>
         </Drawer>
       ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }

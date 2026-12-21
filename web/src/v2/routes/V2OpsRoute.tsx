@@ -51,6 +51,8 @@ import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatBytesRate, formatDateTime, formatLogEntries } from "../../utils";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { progressPercent } from "../../utils/taskUtils";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import type { V2OutletContext } from "../V2AppLayout";
 
@@ -534,9 +536,74 @@ function V2TorrentsInner() {
     }
   };
 
+  const torrentInspector = activeTorrent ? (
+    <aside className="v2-inspector" aria-label={t("downloader.details")}>
+      <div className="v2-inspector__header">
+        <span className="v2-mono" style={{ fontWeight: 600 }}>
+          {activeTorrent.taskCode || activeTorrent.hash.slice(0, 12)}
+        </span>
+        <button
+          type="button"
+          className="v2-btn v2-btn--ghost v2-btn--sm"
+          aria-label={t("v2.tasks.closeInspector")}
+          onClick={() => setActiveHash(null)}
+        >
+          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+        </button>
+      </div>
+      <div className="v2-inspector__body">
+        <div style={{ fontWeight: 600, wordBreak: "break-word" }}>
+          {activeTorrent.name || activeTorrent.hash}
+        </div>
+        <dl className="v2-kv-grid">
+          <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+            <dt>{t("downloader.hash")}</dt>
+            <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.hash}</dd>
+          </div>
+          <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+            <dt>{t("downloader.path")}</dt>
+            <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.savePath || "—"}</dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.size")}</dt>
+            <dd className="v2-mono">{formatBytes(activeTorrent.size)}</dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.downloaded")}</dt>
+            <dd className="v2-mono">{formatBytes(activeTorrent.downloaded)}</dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.uploaded")}</dt>
+            <dd className="v2-mono">{formatBytes(activeTorrent.uploaded)}</dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.peers")}</dt>
+            <dd className="v2-mono">
+              {activeTorrent.seeds >= 0 ? activeTorrent.seeds : "—"} (
+              {activeTorrent.seedsTotal ?? "—"}) /{" "}
+              {activeTorrent.peers >= 0 ? activeTorrent.peers : "—"} (
+              {activeTorrent.peersTotal ?? "—"})
+            </dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.category")}</dt>
+            <dd>{activeTorrent.category || "—"}</dd>
+          </div>
+          <div className="v2-kv-item">
+            <dt>{t("downloader.tags")}</dt>
+            <dd>{activeTorrent.tags || "—"}</dd>
+          </div>
+        </dl>
+      </div>
+    </aside>
+  ) : null;
+
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={Boolean(activeTorrent)}
+      onCloseInspector={() => setActiveHash(null)}
+      inspector={torrentInspector}
+    >
         <section className="v2-health-strip">
           <div className="v2-health-cell">
             <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.download")}</span>
@@ -602,15 +669,11 @@ function V2TorrentsInner() {
               borderBottom: "1px solid var(--v2-rule)",
             }}
           >
-            <input
-              type="search"
-              className="v2-input"
-              style={{ flex: "1 1 220px" }}
-              placeholder={t("downloader.search")}
-              aria-label={t("downloader.search")}
+            <ToolbarSearch
+              label={t("downloader.search")}
               value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
+              onChange={(value) => {
+                setSearch(value);
                 setOffset(0);
               }}
             />
@@ -641,7 +704,7 @@ function V2TorrentsInner() {
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("downloader.empty")}</div>
           ) : (
             <div className="v2-table-wrap">
-              <table className="v2-table" aria-label={t("downloader.torrentList")}>
+              <table className="v2-table v2-table--responsive" aria-label={t("downloader.torrentList")}>
                 <thead>
                   <tr>
                     <th>{t("downloader.torrent")}</th>
@@ -671,9 +734,16 @@ function V2TorrentsInner() {
                         onClick={() => setActiveHash(torrent.hash)}
                       >
                         <td>
-                          <div style={{ fontWeight: 500, wordBreak: "break-word" }}>
+                          <button
+                            type="button"
+                            className="v2-row-link v2-clamp-2"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setActiveHash(torrent.hash);
+                            }}
+                          >
                             {torrent.name || torrent.hash}
-                          </div>
+                          </button>
                           <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
                             {torrent.hash.slice(0, 12)}
                           </div>
@@ -810,70 +880,7 @@ function V2TorrentsInner() {
             </div>
           </div>
         ) : null}
-      </div>
-
-      {activeTorrent ? (
-        <aside className="v2-inspector" aria-label={t("downloader.details")}>
-          <div className="v2-inspector__header">
-            <span className="v2-mono" style={{ fontWeight: 600 }}>
-              {activeTorrent.taskCode || activeTorrent.hash.slice(0, 12)}
-            </span>
-            <button
-              type="button"
-              className="v2-btn v2-btn--ghost v2-btn--sm"
-              aria-label={t("v2.tasks.closeInspector")}
-              onClick={() => setActiveHash(null)}
-            >
-              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="v2-inspector__body">
-            <div style={{ fontWeight: 600, wordBreak: "break-word" }}>
-              {activeTorrent.name || activeTorrent.hash}
-            </div>
-            <dl className="v2-kv-grid">
-              <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-                <dt>{t("downloader.hash")}</dt>
-                <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.hash}</dd>
-              </div>
-              <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-                <dt>{t("downloader.path")}</dt>
-                <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.savePath || "—"}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.size")}</dt>
-                <dd className="v2-mono">{formatBytes(activeTorrent.size)}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.downloaded")}</dt>
-                <dd className="v2-mono">{formatBytes(activeTorrent.downloaded)}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.uploaded")}</dt>
-                <dd className="v2-mono">{formatBytes(activeTorrent.uploaded)}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.peers")}</dt>
-                <dd className="v2-mono">
-                  {activeTorrent.seeds >= 0 ? activeTorrent.seeds : "—"} (
-                  {activeTorrent.seedsTotal ?? "—"}) /{" "}
-                  {activeTorrent.peers >= 0 ? activeTorrent.peers : "—"} (
-                  {activeTorrent.peersTotal ?? "—"})
-                </dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.category")}</dt>
-                <dd>{activeTorrent.category || "—"}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("downloader.tags")}</dt>
-                <dd>{activeTorrent.tags || "—"}</dd>
-              </div>
-            </dl>
-          </div>
-        </aside>
-      ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }
 

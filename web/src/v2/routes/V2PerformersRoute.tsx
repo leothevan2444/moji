@@ -45,6 +45,7 @@ import {
   performerThumbnailURL,
 } from "../../utils";
 import { V2CheckHistoryInspector } from "../components/V2CheckHistoryInspector";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
 import { V2StatusBadge } from "../components/V2StatusBadge";
@@ -481,8 +482,19 @@ export function Component() {
     workspace.subscribingPerformers || workspace.unsubscribingPerformers || workspace.startingCheck;
 
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={inspectorOpen}
+      onCloseInspector={() => setInspectorOpen(false)}
+      inspector={
+        inspectorOpen ? (
+          <V2CheckHistoryInspector
+            activeRunId={activeCheckRunId}
+            onSelectRun={setActiveCheckRunId}
+            onClose={() => setInspectorOpen(false)}
+          />
+        ) : null
+      }
+    >
         <section className="v2-panel">
           <div className="v2-panel__header">
             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -838,16 +850,6 @@ export function Component() {
             </div>
           </div>
         ) : null}
-      </div>
-
-      {inspectorOpen ? (
-        <V2CheckHistoryInspector
-          activeRunId={activeCheckRunId}
-          onSelectRun={setActiveCheckRunId}
-          onClose={() => setInspectorOpen(false)}
-        />
-      ) : null}
-
       {batchResult ? (
         <Drawer
           visibleDrawer="performer-batch-result"
@@ -862,6 +864,6 @@ export function Component() {
           </Suspense>
         </Drawer>
       ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }

@@ -22,6 +22,7 @@ import {
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscriptionEvents";
 import { describeQueryError } from "../../services/queryError";
+import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import {
@@ -175,8 +176,144 @@ export function Component() {
   const selectedStatus = selected ? statusFor(selected) : null;
 
   return (
-    <div className="v2-master-detail">
-      <div className="v2-master-column">
+    <V2MasterDetail
+      inspectorOpen={Boolean(selected)}
+      onCloseInspector={() => setSelected(null)}
+      inspector={
+        selected ? (
+          <aside className="v2-inspector" aria-label={selected.code || t("upcoming.title")}>
+            <div className="v2-inspector__header">
+              <div style={{ minWidth: 0 }}>
+                <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
+                  {selected.code || t("upcoming.unknownCode")}
+                </div>
+                <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                  {t("upcoming.expected", { date: selected.date })}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="v2-btn v2-btn--ghost v2-btn--sm"
+                aria-label={t("v2.tasks.closeInspector")}
+                onClick={() => setSelected(null)}
+              >
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="v2-inspector__body">
+              <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
+                {selected.imageUrl ? (
+                  <img
+                    className="v2-media-card__img"
+                    src={selected.imageUrl}
+                    alt={selected.title || selected.code || ""}
+                    data-nsfw="true"
+                  />
+                ) : (
+                  <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
+                )}
+                {isCodeVr(selected.code) ? (
+                  <div className="v2-media-card__overlay-br">
+                    <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                  </div>
+                ) : null}
+              </div>
+
+              <div>
+                <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
+                  {selected.title}
+                </h3>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <V2StatusBadge
+                    label={formatCountdownPill(
+                      classifyUpcomingDate(selected.date, timezone, serverToday),
+                      t,
+                    )}
+                    tone="accent"
+                    mono
+                  />
+                  {selectedStatus ? (
+                    <V2StatusBadge label={selectedStatus.label} tone={selectedStatus.tone} />
+                  ) : null}
+                </div>
+              </div>
+
+              <dl className="v2-kv-grid">
+                <div className="v2-kv-item">
+                  <dt>{t("upcoming.sortDate")}</dt>
+                  <dd className="v2-mono">{selected.date}</dd>
+                </div>
+                <div className="v2-kv-item">
+                  <dt>{t("systemSettings.timezone")}</dt>
+                  <dd className="v2-mono">{timezone}</dd>
+                </div>
+                <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+                  <dt>{t("upcoming.performer")}</dt>
+                  <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    {selected.performers.map((actor) => (
+                      <Link
+                        key={actor.id}
+                        to={`/performers/${encodeURIComponent(actor.id)}`}
+                        style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
+                      >
+                        {actor.name}
+                      </Link>
+                    ))}
+                  </dd>
+                </div>
+              </dl>
+
+              {feedback && feedback.key === selected.key ? (
+                <div
+                  role="status"
+                  style={{
+                    padding: "8px 10px",
+                    borderRadius: 6,
+                    background: "var(--v2-recessed)",
+                    border: "1px solid var(--v2-rule)",
+                    fontSize: 12,
+                  }}
+                >
+                  {feedback.text}
+                </div>
+              ) : null}
+
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid var(--v2-rule)" }}>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary"
+                    disabled={mutation.fetching || selected.state === "HANDED_OFF"}
+                    onClick={() => void handleManualRefresh()}
+                  >
+                    <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
+                    <span>{t(mutation.fetching ? "upcoming.updating" : "upcoming.update")}</span>
+                  </button>
+                  {selected.state === "HANDED_OFF" && selected.decision === "QUEUED" ? (
+                    <Link className="v2-btn" to={`/reviews?film=${encodeURIComponent(selected.key)}`}>
+                      {t("upcoming.review")}
+                    </Link>
+                  ) : null}
+                </div>
+                {selectedSourceUrl ? (
+                  <a
+                    className="v2-btn v2-btn--ghost v2-btn--sm"
+                    href={selectedSourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    referrerPolicy="no-referrer"
+                  >
+                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                    <span>{t("upcoming.source")}</span>
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          </aside>
+        ) : null
+      }
+    >
         <section className="v2-panel">
           <div className="v2-panel__header">
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -434,141 +571,6 @@ export function Component() {
           onPageChange={(next) => patch("page", String(next))}
           onPageSizeChange={(next) => patch("pageSize", String(next))}
         />
-      </div>
-
-      {selected ? (
-        <aside className="v2-inspector" aria-label={selected.code || t("upcoming.title")}>
-          <div className="v2-inspector__header">
-            <div style={{ minWidth: 0 }}>
-              <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
-                {selected.code || t("upcoming.unknownCode")}
-              </div>
-              <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                {t("upcoming.expected", { date: selected.date })}
-              </div>
-            </div>
-            <button
-              type="button"
-              className="v2-btn v2-btn--ghost v2-btn--sm"
-              aria-label={t("v2.tasks.closeInspector")}
-              onClick={() => setSelected(null)}
-            >
-              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-            </button>
-          </div>
-
-          <div className="v2-inspector__body">
-            <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
-              {selected.imageUrl ? (
-                <img
-                  className="v2-media-card__img"
-                  src={selected.imageUrl}
-                  alt={selected.title || selected.code || ""}
-                  data-nsfw="true"
-                />
-              ) : (
-                <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
-              )}
-              {isCodeVr(selected.code) ? (
-                <div className="v2-media-card__overlay-br">
-                  <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                </div>
-              ) : null}
-            </div>
-
-            <div>
-              <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                {selected.title}
-              </h3>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <V2StatusBadge
-                  label={formatCountdownPill(
-                    classifyUpcomingDate(selected.date, timezone, serverToday),
-                    t,
-                  )}
-                  tone="accent"
-                  mono
-                />
-                {selectedStatus ? (
-                  <V2StatusBadge label={selectedStatus.label} tone={selectedStatus.tone} />
-                ) : null}
-              </div>
-            </div>
-
-            <dl className="v2-kv-grid">
-              <div className="v2-kv-item">
-                <dt>{t("upcoming.sortDate")}</dt>
-                <dd className="v2-mono">{selected.date}</dd>
-              </div>
-              <div className="v2-kv-item">
-                <dt>{t("systemSettings.timezone")}</dt>
-                <dd className="v2-mono">{timezone}</dd>
-              </div>
-              <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-                <dt>{t("upcoming.performer")}</dt>
-                <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {selected.performers.map((actor) => (
-                    <Link
-                      key={actor.id}
-                      to={`/performers/${encodeURIComponent(actor.id)}`}
-                      style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                    >
-                      {actor.name}
-                    </Link>
-                  ))}
-                </dd>
-              </div>
-            </dl>
-
-            {feedback?.key === selected.key && feedback.text ? (
-              <p role="status" style={{ margin: 0, fontSize: 12, color: "var(--v2-secondary)" }}>
-                {feedback.text}
-              </p>
-            ) : null}
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 8,
-                paddingTop: 10,
-                borderTop: "1px solid var(--v2-rule)",
-                flexWrap: "wrap",
-              }}
-            >
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--primary"
-                  disabled={mutation.fetching || selected.state === "HANDED_OFF"}
-                  onClick={() => void handleManualRefresh()}
-                >
-                  <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
-                  <span>{t(mutation.fetching ? "upcoming.updating" : "upcoming.update")}</span>
-                </button>
-                {selected.state === "HANDED_OFF" && selected.decision === "QUEUED" ? (
-                  <Link className="v2-btn" to={`/reviews?film=${encodeURIComponent(selected.key)}`}>
-                    {t("upcoming.review")}
-                  </Link>
-                ) : null}
-              </div>
-              {selectedSourceUrl ? (
-                <a
-                  className="v2-btn v2-btn--ghost v2-btn--sm"
-                  href={selectedSourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  referrerPolicy="no-referrer"
-                >
-                  <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-                  <span>{t("upcoming.source")}</span>
-                </a>
-              ) : null}
-            </div>
-          </div>
-        </aside>
-      ) : null}
-    </div>
+    </V2MasterDetail>
   );
 }

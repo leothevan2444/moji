@@ -290,7 +290,7 @@ export function Component() {
           </div>
         ) : attentionTasks.length > 0 ? (
           <div className="v2-table-wrap">
-            <table className="v2-table">
+            <table className="v2-table v2-table--responsive">
               <thead>
                 <tr>
                   <th>{t("v2.tasks.colFilm")}</th>

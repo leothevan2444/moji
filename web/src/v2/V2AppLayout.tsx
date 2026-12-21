@@ -77,11 +77,23 @@ export function V2AppLayout() {
   const { toasts, pushToast, dismissToast, copyText } = useToast();
   const interfaceSettings = useInterfaceSettings();
   const { setPreference, loadError: localeLoadError, retry: retryLocale } = useLocale();
-  const [railCollapsed, setRailCollapsed] = useState(false);
+  const [railCollapsed, setRailCollapsed] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(min-width: 768px) and (max-width: 1279px)").matches
+      : false,
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [initialSearch, setInitialSearch] = useState<string | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTopicId, setHelpTopicId] = useState<HelpTopicId>("introduction");
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(min-width: 768px) and (max-width: 1279px)");
+    const onChange = (event: MediaQueryListEvent) => setRailCollapsed(event.matches);
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
 
   const [{ data: homeData }, refreshHome] = useFreshQuery({
     query: HomePageDocumentDocument,
