@@ -1,6 +1,8 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
+  faCalendarDays,
+  faGrip,
   faRotate,
   faRotateRight,
   faXmark,
@@ -25,6 +27,8 @@ import { describeQueryError } from "../../services/queryError";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
+import { V2UpcomingCalendar } from "../components/V2UpcomingCalendar";
+import { mergeActorLinks } from "../utils/actorDisplay";
 import {
   classifyUpcomingDate,
   groupUpcomingItems,
@@ -51,6 +55,7 @@ export function Component() {
     ? rawSize
     : 24;
   const page = Math.max(1, Number(params.get("page")) || 1);
+  const viewMode: "grid" | "calendar" = params.get("view") === "calendar" ? "calendar" : "grid";
   const search = params.get("q") ?? "";
   const performerId = params.get("performer") ?? "";
   const daysRaw = Number(params.get("days"));
@@ -65,8 +70,8 @@ export function Component() {
     query: UpcomingReleasesDocument,
     variables: {
       input: {
-        page,
-        pageSize,
+        page: viewMode === "calendar" ? 1 : page,
+        pageSize: viewMode === "calendar" ? 100 : pageSize,
         search,
         performerId: performerId || undefined,
         days,
@@ -118,7 +123,7 @@ export function Component() {
         const next = new URLSearchParams(previous);
         if (value) next.set(key, value);
         else next.delete(key);
-        if (key !== "page") next.delete("page");
+        if (key !== "page" && key !== "view") next.delete("page");
         return next;
       },
       { replace: true, preventScrollReset: true },
@@ -250,16 +255,28 @@ export function Component() {
                 </div>
                 <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
                   <dt>{t("upcoming.performer")}</dt>
-                  <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                    {selected.performers.map((actor) => (
-                      <Link
-                        key={actor.id}
-                        to={`/performers/${encodeURIComponent(actor.id)}`}
-                        style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                      >
-                        {actor.name}
-                      </Link>
-                    ))}
+                  <dd style={{ display: "flex", gap: "4px 10px", flexWrap: "wrap" }}>
+                    {(() => {
+                      const actors = mergeActorLinks(selected.performerNames, selected.performers);
+                      if (!actors.length) {
+                        return <span>{t("releaseReview.metadata.unknownPerformers")}</span>;
+                      }
+                      return actors.map((actor) =>
+                        actor.id ? (
+                          <Link
+                            key={`stash:${actor.id}`}
+                            to={`/performers/${encodeURIComponent(actor.id)}`}
+                            style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
+                          >
+                            {actor.name}
+                          </Link>
+                        ) : (
+                          <span key={`name:${actor.name}`} style={{ color: "var(--v2-ink)" }}>
+                            {actor.name}
+                          </span>
+                        ),
+                      );
+                    })()}
                   </dd>
                 </div>
               </dl>
@@ -330,15 +347,37 @@ export function Component() {
                 </span>
               ) : null}
             </div>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              disabled={result.fetching}
-              onClick={refresh}
-            >
-              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-              <span>{t("common.refresh")}</span>
-            </button>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div className="v2-segmented" role="group" aria-label={t("v2.upcoming.viewToggle")}>
+                <button
+                  type="button"
+                  className={`v2-segmented__btn${viewMode === "grid" ? " is-active" : ""}`}
+                  aria-pressed={viewMode === "grid"}
+                  onClick={() => patch("view", "")}
+                >
+                  <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                  <span>{t("v2.upcoming.viewGrid")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`v2-segmented__btn${viewMode === "calendar" ? " is-active" : ""}`}
+                  aria-pressed={viewMode === "calendar"}
+                  onClick={() => patch("view", "calendar")}
+                >
+                  <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
+                  <span>{t("v2.upcoming.viewCalendar")}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                disabled={result.fetching}
+                onClick={refresh}
+              >
+                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                <span>{t("common.refresh")}</span>
+              </button>
+            </div>
           </div>
 
           <div
@@ -449,6 +488,16 @@ export function Component() {
               </Link>
             ) : null}
           </div>
+        ) : viewMode === "calendar" ? (
+          <V2UpcomingCalendar
+            items={data?.items ?? []}
+            selectedKey={selected?.key ?? null}
+            serverToday={serverToday}
+            onSelect={(item) => {
+              setSelected(item);
+              setFeedback(null);
+            }}
+          />
         ) : (
           grouped.map((group) => (
             <section key={group.bucket ?? "all"} className="v2-section-group">
@@ -463,10 +512,12 @@ export function Component() {
                   const badge = statusFor(item);
                   const isActive = selected?.key === item.key;
                   const vr = isCodeVr(item.code);
+                  const actors = mergeActorLinks(item.performerNames, item.performers);
+                  const actorTooltip = actors.map((actor) => actor.name).join("、");
                   return (
                     <article
                       key={item.key}
-                      className={`v2-media-card${isActive ? " is-active" : ""}`}
+                      className={`v2-media-card v2-media-card--upcoming${isActive ? " is-active" : ""}`}
                     >
                       <button
                         type="button"
@@ -539,17 +590,27 @@ export function Component() {
                         </div>
                       </button>
 
-                      <div className="v2-media-card__footer">
-                        <div className="v2-actor-links">
-                          {item.performers.map((actor) => (
-                            <Link
-                              key={actor.id}
-                              to={`/performers/${encodeURIComponent(actor.id)}`}
-                              className="v2-actor-link"
-                            >
-                              {actor.name}
-                            </Link>
-                          ))}
+                      <div className="v2-media-card__footer v2-media-card__footer--upcoming">
+                        <div className="v2-actor-line" title={actorTooltip || undefined}>
+                          {actors.length > 0 ? (
+                            actors.map((actor, index) => (
+                              <span key={actor.id ? `stash:${actor.id}` : `name:${actor.name}`}>
+                                {index > 0 ? "、" : null}
+                                {actor.id ? (
+                                  <Link
+                                    to={`/performers/${encodeURIComponent(actor.id)}`}
+                                    className="v2-actor-link"
+                                  >
+                                    {actor.name}
+                                  </Link>
+                                ) : (
+                                  <span className="v2-actor-text">{actor.name}</span>
+                                )}
+                              </span>
+                            ))
+                          ) : (
+                            <span className="v2-actor-text">—</span>
+                          )}
                         </div>
                         {badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null}
                       </div>
@@ -561,16 +622,18 @@ export function Component() {
           ))
         )}
 
-        <V2Pagination
-          label={t("upcoming.title")}
-          page={data?.page ?? page}
-          pageSize={pageSize}
-          totalPages={data?.totalPages ?? null}
-          totalCount={data?.totalCount ?? null}
-          loading={result.fetching}
-          onPageChange={(next) => patch("page", String(next))}
-          onPageSizeChange={(next) => patch("pageSize", String(next))}
-        />
+        {viewMode === "grid" ? (
+          <V2Pagination
+            label={t("upcoming.title")}
+            page={data?.page ?? page}
+            pageSize={pageSize}
+            totalPages={data?.totalPages ?? null}
+            totalCount={data?.totalCount ?? null}
+            loading={result.fetching}
+            onPageChange={(next) => patch("page", String(next))}
+            onPageSizeChange={(next) => patch("pageSize", String(next))}
+          />
+        ) : null}
     </V2MasterDetail>
   );
 }

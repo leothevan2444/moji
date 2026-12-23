@@ -2872,7 +2872,8 @@
       "openFullDetail": "在完整任务窗口中处理",
       "replaceSource": "更换来源",
       "uploadMedia": "上传本地文件",
-      "selectedCount": "已选择 {{count}} 项（跨页保留）"
+      "selectedCount": "已选择 {{count}} 项（跨页保留）",
+      "layoutToggle": "任务视图切换"
     },
     "commandSearch": {
       "title": "全站快速检索",
@@ -2889,11 +2890,33 @@
     "upcoming": {
       "today": "今日发行",
       "pastDays": "已过 {{count}} 天",
+      "viewToggle": "待发行视图切换",
+      "viewGrid": "卡片",
+      "viewCalendar": "日历",
+      "prevMonth": "上个月",
+      "nextMonth": "下个月",
+      "jumpToday": "回到本月",
+      "monthLabel": "{{year}} 年 {{month}} 月",
+      "unscheduled": "日期未定",
+      "emptyMonth": "本月暂无待发行影片",
+      "moreItems": "+{{count}} 部",
+      "weekdays": [
+        "一",
+        "二",
+        "三",
+        "四",
+        "五",
+        "六",
+        "日"
+      ],
       "buckets": {
         "dueOrWeek": "已到期与 7 天内",
         "month": "30 天内",
         "later": "更晚"
       }
+    },
+    "settings": {
+      "groupsLabel": "设置分组"
     },
     "performers": {
       "activeChecks": "进行中的检查",

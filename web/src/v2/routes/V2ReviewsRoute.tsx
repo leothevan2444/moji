@@ -9,10 +9,11 @@ import {
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import { taskHref } from "../../components/tasks/taskLocation";
 import {
   canReviewAction,
   canReviewInView,
@@ -39,6 +40,7 @@ import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2SceneThumb } from "../components/V2SceneThumb";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
+import { mergeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import type { V2OutletContext } from "../V2AppLayout";
 
@@ -180,9 +182,12 @@ function actorNames(item: ReviewFilm): string {
 export function Component() {
   useAppTimezone();
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
   const [params, setParams] = useSearchParams();
+  const openTaskInPlace = (taskId: string) =>
+    navigate(taskHref(location, taskId), { preventScrollReset: true });
 
   const search = params.get("q") ?? "";
   const deferredSearch = useDeferredValue(search);
@@ -669,22 +674,28 @@ export function Component() {
               </div>
               <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
                 <dt>{t("releaseReview.metadata.performers")}</dt>
-                <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {activeFilm.performers.length > 0 ? (
-                    activeFilm.performers.map((actor) => (
-                      <Link
-                        key={actor.id}
-                        to={`/performers/${encodeURIComponent(actor.id)}`}
-                        style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                      >
-                        {actor.name}
-                      </Link>
-                    ))
-                  ) : (
-                    <span>
-                      {actorNames(activeFilm) || t("releaseReview.metadata.unknownPerformers")}
-                    </span>
-                  )}
+                <dd style={{ display: "flex", gap: "4px 10px", flexWrap: "wrap" }}>
+                  {(() => {
+                    const actors = mergeActorLinks(activeFilm.performerNames, activeFilm.performers);
+                    if (!actors.length) {
+                      return <span>{t("releaseReview.metadata.unknownPerformers")}</span>;
+                    }
+                    return actors.map((actor) =>
+                      actor.id ? (
+                        <Link
+                          key={`stash:${actor.id}`}
+                          to={`/performers/${encodeURIComponent(actor.id)}`}
+                          style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
+                        >
+                          {actor.name}
+                        </Link>
+                      ) : (
+                        <span key={`name:${actor.name}`} style={{ color: "var(--v2-ink)" }}>
+                          {actor.name}
+                        </span>
+                      ),
+                    );
+                  })()}
                 </dd>
               </div>
               <div className="v2-kv-item">
@@ -770,7 +781,7 @@ export function Component() {
                   <button
                     type="button"
                     className="v2-btn v2-btn--primary"
-                    onClick={() => navigate(`/tasks/${activeFilm.taskId}`)}
+                    onClick={() => openTaskInPlace(activeFilm.taskId!)}
                   >
                     {t("releaseReview.openTask")}
                   </button>
@@ -1107,7 +1118,7 @@ export function Component() {
                               <button
                                 type="button"
                                 className="v2-btn v2-btn--sm"
-                                onClick={() => navigate(`/tasks/${item.taskId}`)}
+                                onClick={() => openTaskInPlace(item.taskId!)}
                               >
                                 {t("releaseReview.openTask")}
                               </button>

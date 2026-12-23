@@ -31,6 +31,11 @@ import { Drawer } from "../components/layout/Drawer";
 import { ThemeMenu } from "../components/layout/ThemeMenu";
 import { ToastStack } from "../components/layout/ToastStack";
 import {
+  closeTaskHref,
+  readTaskWindow,
+  type TaskWindowMode,
+} from "../components/tasks/taskLocation";
+import {
   HomePageDocumentDocument,
   HomeSubscriptionChecksDocument,
   ReleaseWorkSummaryDocument,
@@ -42,11 +47,15 @@ import { useInterfaceSettings } from "../hooks/useInterfaceSettings";
 import { useNsfwMask } from "../hooks/useNsfwMask";
 import { usePerformerSubscriptionEvents } from "../hooks/usePerformerSubscriptionEvents";
 import { useSubscriptionCheckPolling } from "../hooks/useSubscriptionCheckPolling";
+import { useTaskMutations } from "../hooks/useTaskMutations";
 import { useTheme } from "../hooks/useTheme";
 import { useToast } from "../hooks/useToast";
 import { useLocale } from "../i18n/LocaleProvider";
+import { describeQueryError } from "../services/queryError";
 import { switchUiVersion } from "../uiVersion";
 import { V2CommandSearch } from "./components/V2CommandSearch";
+import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2MasterDetail";
+import { V2TaskInspector } from "./components/V2TaskInspector";
 import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
 import { mapV2PathToV1, v2RunningTasksHref } from "./utils/v2RouteMap";
 
@@ -91,6 +100,9 @@ export function V2AppLayout() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTopicId, setHelpTopicId] = useState<HelpTopicId>("introduction");
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [pendingTaskRetry, setPendingTaskRetry] = useState<string | null>(null);
+  const inspectorBp = useV2InspectorBreakpoint();
+  const { retryTask } = useTaskMutations();
 
   useEffect(() => {
     setMobileMoreOpen(false);
@@ -305,6 +317,54 @@ export function V2AppLayout() {
   const pendingReviewCount = releaseData?.releaseWorkSummary.pendingCount ?? 0;
   const upcomingCount = releaseData?.releaseWorkSummary.upcomingCount ?? 0;
 
+  // Outside /tasks (list & /tasks/:id routes), open task details in-place over the current page
+  // using the responsive modal (non-narrow) or full-screen subpage (narrow) strategy.
+  const isTasksWorkspaceRoute =
+    location.pathname === "/tasks" ||
+    (/^\/tasks\/[^/]+(\/resolve)?$/.test(location.pathname) && location.pathname !== "/tasks/triage");
+
+  const globalTaskWindow = useMemo<{ id: string; mode: TaskWindowMode } | null>(() => {
+    if (isTasksWorkspaceRoute) return null;
+    if (location.pathname === "/tasks/triage") {
+      const searchParams = new URLSearchParams(location.search);
+      const id = searchParams.get("task");
+      if (!id) return null;
+      const mode: TaskWindowMode = searchParams.get("files") === "1"
+        ? "files"
+        : searchParams.get("upload") === "1"
+          ? "upload"
+          : searchParams.get("resolve") === "1"
+            ? "resolve"
+            : "details";
+      return { id, mode };
+    }
+    return readTaskWindow(location);
+  }, [isTasksWorkspaceRoute, location]);
+
+  const closeGlobalTask = useCallback(() => {
+    navigate(closeTaskHref(location), { replace: true, preventScrollReset: true });
+  }, [location, navigate]);
+
+  const handleGlobalTaskRetry = useCallback(
+    async (id: string) => {
+      setPendingTaskRetry(id);
+      try {
+        const result = await retryTask({ id });
+        if (result.error) {
+          pushToast("tone-danger", describeQueryError(result.error));
+        } else if (!result.data?.retryTask?.id) {
+          pushToast("tone-danger", t("taskRoute.retryNoResult"));
+        } else {
+          pushToast("tone-success", t("taskRoute.retried", { task: id }));
+          refreshHome({ requestPolicy: "network-only", silent: true });
+        }
+      } finally {
+        setPendingTaskRetry(null);
+      }
+    },
+    [pushToast, refreshHome, retryTask, t],
+  );
+
   return (
     <div className="v2-shell">
       <TaskEventBridge />
@@ -440,6 +500,8 @@ export function V2AppLayout() {
         <header className="v2-topbar">
           <div className="v2-topbar__left">
             <span className="v2-breadcrumb">{breadcrumb}</span>
+          </div>
+          <div className="v2-topbar__center">
             <button
               type="button"
               className="v2-cmd-trigger"
@@ -619,6 +681,26 @@ export function V2AppLayout() {
           setInitialSearch(undefined);
         }}
       />
+
+      <V2InspectorOverlay
+        open={Boolean(globalTaskWindow)}
+        fullScreen={inspectorBp.fullScreen}
+        onClose={closeGlobalTask}
+      >
+        {globalTaskWindow ? (
+          <V2TaskInspector
+            taskId={globalTaskWindow.id}
+            initialMode={globalTaskWindow.mode}
+            onClose={closeGlobalTask}
+            onRetry={(id) => void handleGlobalTaskRetry(id)}
+            retrying={pendingTaskRetry === globalTaskWindow.id}
+            onDeleted={() => refreshHome({ requestPolicy: "network-only", silent: true })}
+            onUpdated={() => refreshHome({ requestPolicy: "network-only", silent: true })}
+            pushToast={pushToast}
+            copyText={copyText}
+          />
+        ) : null}
+      </V2InspectorOverlay>
 
       {helpOpen ? (
         <Drawer

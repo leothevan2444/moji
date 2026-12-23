@@ -1,3 +1,5 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faGrip, faList, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -89,6 +91,7 @@ export function Component() {
 
   const filter = parseTaskSearchParams(searchParams);
   const completedWithin24h = searchParams.get("completedWithin") === "24h";
+  const layout: "list" | "grid" = searchParams.get("layout") === "grid" ? "grid" : "list";
   const taskWindow = readTaskWindow(location);
   const activeTaskId = taskWindow?.id ?? null;
   const activeTaskMode = taskWindow?.mode ?? "details";
@@ -250,7 +253,20 @@ export function Component() {
       page: patch.page ?? 1,
     });
     if (completedWithin24h) next.set("completedWithin", "24h");
+    if (layout === "grid") next.set("layout", "grid");
     setSearchParams(next, { replace, preventScrollReset: true });
+  };
+
+  const setLayout = (nextLayout: "list" | "grid") => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (nextLayout === "grid") next.set("layout", "grid");
+        else next.delete("layout");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   };
 
   const toggle24h = () => {
@@ -384,67 +400,6 @@ export function Component() {
         ) : null
       }
     >
-        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 10 }}>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`v2-btn v2-btn--sm${filter.status === tab.id ? " v2-btn--active" : ""}`}
-                aria-pressed={filter.status === tab.id}
-                onClick={() => updateFilter({ status: tab.id })}
-              >
-                <span>{t(tab.key)}</span>
-                <span className="v2-mono" style={{ opacity: 0.78 }}>{countFor(tab.id)}</span>
-              </button>
-            ))}
-            <button
-              type="button"
-              className={`v2-btn v2-btn--sm${completedWithin24h ? " v2-btn--active" : ""}`}
-              aria-pressed={completedWithin24h}
-              onClick={toggle24h}
-            >
-              {t("v2.tasks.completedWithin24h")}
-            </button>
-          </div>
-
-          <div className="v2-toolbar-controls" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <ToolbarSearch
-              label={t("tasks.searchPlaceholder")}
-              value={filter.q}
-              onChange={(q) => updateFilter({ q }, true)}
-            />
-            <select
-              className="v2-select"
-              aria-label={t("tasks.sortLabel")}
-              value={filter.sort}
-              onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
-            >
-              {SORT_OPTIONS.map((key) => (
-                <option key={key} value={key}>
-                  {t(`tasks.sorts.${key}`)}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm v2-mono"
-              aria-label={filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
-              onClick={() => updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })}
-            >
-              {filter.direction === "asc" ? "↑" : "↓"}
-            </button>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              disabled={batchBusy || tasks.length === 0}
-              onClick={selectVisiblePage}
-            >
-              {t("taskBatch.selectVisible", { count: tasks.length })}
-            </button>
-          </div>
-        </div>
-
         {error ? (
           <div
             className="v2-panel"
@@ -468,6 +423,110 @@ export function Component() {
         ) : null}
 
         <section className="v2-panel">
+          <div className="v2-panel__header">
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`v2-btn v2-btn--sm${filter.status === tab.id ? " v2-btn--active" : ""}`}
+                  aria-pressed={filter.status === tab.id}
+                  onClick={() => updateFilter({ status: tab.id })}
+                >
+                  <span>{t(tab.key)}</span>
+                  <span className="v2-mono" style={{ opacity: 0.78 }}>{countFor(tab.id)}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`v2-btn v2-btn--sm${completedWithin24h ? " v2-btn--active" : ""}`}
+                aria-pressed={completedWithin24h}
+                onClick={toggle24h}
+              >
+                {t("v2.tasks.completedWithin24h")}
+              </button>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <div className="v2-segmented" role="group" aria-label={t("v2.tasks.layoutToggle")}>
+                <button
+                  type="button"
+                  className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
+                  aria-pressed={layout === "list"}
+                  onClick={() => setLayout("list")}
+                >
+                  <FontAwesomeIcon icon={faList} aria-hidden="true" />
+                  <span>{t("v2.reviews.layoutList")}</span>
+                </button>
+                <button
+                  type="button"
+                  className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
+                  aria-pressed={layout === "grid"}
+                  onClick={() => setLayout("grid")}
+                >
+                  <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                  <span>{t("v2.reviews.layoutGrid")}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                disabled={fetching}
+                onClick={() => refresh({ requestPolicy: "network-only" })}
+              >
+                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                <span>{t("common.refresh")}</span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="v2-toolbar-controls"
+            style={{
+              padding: "10px 16px",
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+              borderBottom: "1px solid var(--v2-rule)",
+              background: "var(--v2-canvas)",
+            }}
+          >
+            <ToolbarSearch
+              label={t("tasks.searchPlaceholder")}
+              value={filter.q}
+              onChange={(q) => updateFilter({ q }, true)}
+            />
+            <select
+              className="v2-select"
+              aria-label={t("tasks.sortLabel")}
+              value={filter.sort}
+              onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
+            >
+              {SORT_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`tasks.sorts.${key}`)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              aria-label={filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
+              onClick={() => updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })}
+            >
+              {filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              disabled={batchBusy || tasks.length === 0}
+              onClick={selectVisiblePage}
+            >
+              {t("taskBatch.selectVisible", { count: tasks.length })}
+            </button>
+          </div>
+
           {fetching && tasks.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
           ) : !error && tasks.length === 0 ? (
@@ -475,14 +534,13 @@ export function Component() {
               <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>
               <div>{t("tasks.empty.detail")}</div>
             </div>
-          ) : tasks.length > 0 ? (
+          ) : tasks.length > 0 && layout === "list" ? (
             <div className="v2-table-wrap">
               <table className="v2-table v2-table--responsive">
                 <thead>
                   <tr>
                     <th style={{ width: 34 }} />
                     <th>{t("v2.tasks.colFilm")}</th>
-                    <th>{t("v2.tasks.colStage")}</th>
                     <th>{t("v2.tasks.colProgress")}</th>
                     <th>{t("v2.tasks.colHealth")}</th>
                     <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
@@ -511,7 +569,7 @@ export function Component() {
                           />
                         </td>
                         <td>
-                          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
+                          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                               <button
                                 type="button"
@@ -532,18 +590,17 @@ export function Component() {
                                 {rowLabels.subtitle}
                               </div>
                             ) : null}
-                            <div className="v2-row-meta">
-                              {task.releaseDate ? `${task.releaseDate} · ` : ""}
-                              {pres.summary}
+                            <div className="v2-task-meta-line">
+                              {task.releaseDate ? (
+                                <time className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                                  {task.releaseDate}
+                                </time>
+                              ) : null}
+                              <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                              {stageBadges.substateLabel ? (
+                                <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
+                              ) : null}
                             </div>
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                            <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
-                            {stageBadges.substateLabel ? (
-                              <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" mono />
-                            ) : null}
                           </div>
                         </td>
                         <td style={{ minWidth: 120 }}>
@@ -599,6 +656,124 @@ export function Component() {
                   })}
                 </tbody>
               </table>
+            </div>
+          ) : tasks.length > 0 ? (
+            <div style={{ padding: 16 }}>
+              <div className={`v2-media-grid${activeTaskId ? " v2-media-grid--with-inspector" : ""}`}>
+                {tasks.map((task) => {
+                  const pres = taskCardPresentation(task);
+                  const rowLabels = v2TaskRowLabels(task);
+                  const stageBadges = v2TaskStageAndSubstate(task, t);
+                  const isSelected = task.id === activeTaskId;
+                  const isChecked = selectedIds.includes(task.id);
+                  const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
+                  return (
+                    <article
+                      key={task.id}
+                      className={`v2-media-card${isChecked ? " is-selected" : ""}${isSelected ? " is-active" : ""}`}
+                    >
+                      <div
+                        className="v2-media-card__cover"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => openTask(task.id)}
+                      >
+                        <img
+                          className="v2-media-card__img"
+                          src={coverSrc}
+                          alt={rowLabels.subtitle || rowLabels.code}
+                          loading="lazy"
+                          data-nsfw="true"
+                          onError={(event) => {
+                            event.currentTarget.style.display = "none";
+                          }}
+                        />
+                        <div className="v2-media-card__overlay-tl" onClick={(event) => event.stopPropagation()}>
+                          <label className="v2-media-card__check">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              aria-label={t("v2.tasks.selectRow", { code: task.code })}
+                              onChange={() => toggleSelection(task.id)}
+                            />
+                          </label>
+                        </div>
+                        {isCodeVr(task.code) ? (
+                          <div className="v2-media-card__overlay-br">
+                            <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div
+                        className="v2-media-card__body"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => openTask(task.id)}
+                      >
+                        <div className="v2-media-card__code-row">
+                          <span className="v2-mono" style={{ fontWeight: 600 }}>
+                            {rowLabels.code}
+                          </span>
+                          {task.releaseDate ? (
+                            <time className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                              {task.releaseDate}
+                            </time>
+                          ) : null}
+                        </div>
+                        {rowLabels.subtitle ? (
+                          <p className="v2-media-card__title" title={rowLabels.subtitle}>
+                            {rowLabels.subtitle}
+                          </p>
+                        ) : null}
+                        <div className="v2-task-meta-line">
+                          <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                          {stageBadges.substateLabel ? (
+                            <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
+                          ) : null}
+                        </div>
+                        {pres.showDownloadProgress ? (
+                          <div style={{ marginTop: 2 }}>
+                            <div className="v2-progress">
+                              <div
+                                className="v2-progress__fill"
+                                style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
+                              />
+                            </div>
+                            <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 3 }}>
+                              {pres.progressPercent.toFixed(1)}%
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="v2-media-card__footer">
+                        <span className="v2-mono" style={{ fontSize: 11, color: task.deadScore ? "var(--v2-danger)" : "var(--v2-ash)" }}>
+                          {task.deadScore
+                            ? `${formatStall(task.stallSeconds)} · ${task.deadScore}/100`
+                            : formatStall(task.stallSeconds)}
+                        </span>
+                        {task.stageStatus === "BLOCKED" ? (
+                          <button
+                            type="button"
+                            className="v2-btn v2-btn--sm"
+                            disabled={pendingRetry === task.id}
+                            onClick={() => void handleRetrySingle(task.id)}
+                          >
+                            {pendingRetry === task.id ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="v2-btn v2-btn--ghost v2-btn--sm"
+                            onClick={() => openTask(task.id)}
+                          >
+                            {t("taskRoute.details")}
+                          </button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
         </section>

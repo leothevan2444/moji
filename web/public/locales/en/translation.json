@@ -2880,7 +2880,8 @@
       "openFullDetail": "Open full task workflow",
       "replaceSource": "Replace source",
       "uploadMedia": "Upload local media",
-      "selectedCount": "{{count}} selected (kept across pages)"
+      "selectedCount": "{{count}} selected (kept across pages)",
+      "layoutToggle": "Task layout switcher"
     },
     "commandSearch": {
       "title": "Global quick search",
@@ -2897,11 +2898,33 @@
     "upcoming": {
       "today": "Releases today",
       "pastDays": "{{count}}d ago",
+      "viewToggle": "Upcoming layout switcher",
+      "viewGrid": "Cards",
+      "viewCalendar": "Calendar",
+      "prevMonth": "Previous month",
+      "nextMonth": "Next month",
+      "jumpToday": "Current month",
+      "monthLabel": "{{year}}-{{month}}",
+      "unscheduled": "Unscheduled",
+      "emptyMonth": "No upcoming releases in this month",
+      "moreItems": "+{{count}} more",
+      "weekdays": [
+        "Mon",
+        "Tue",
+        "Wed",
+        "Thu",
+        "Fri",
+        "Sat",
+        "Sun"
+      ],
       "buckets": {
         "dueOrWeek": "Due & within 7 days",
         "month": "Within 30 days",
         "later": "Later"
       }
+    },
+    "settings": {
+      "groupsLabel": "Settings groups"
     },
     "performers": {
       "activeChecks": "Active checks",

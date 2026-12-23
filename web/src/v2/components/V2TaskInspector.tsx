@@ -45,6 +45,8 @@ export interface V2TaskInspectorProps {
   readonly retrying: boolean;
   readonly onDeleted?: (id: string) => void;
   readonly onUpdated?: () => void;
+  readonly pushToast?: V2OutletContext["pushToast"];
+  readonly copyText?: V2OutletContext["copyText"];
 }
 
 type InspectorTab = "overview" | "files" | "report";
@@ -66,10 +68,16 @@ export function V2TaskInspector({
   retrying,
   onDeleted,
   onUpdated,
+  pushToast: pushToastProp,
+  copyText: copyTextProp,
 }: Readonly<V2TaskInspectorProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { pushToast, copyText } = useOutletContext<V2OutletContext>();
+  const outlet = useOutletContext<V2OutletContext | null>();
+  const pushToast: V2OutletContext["pushToast"] =
+    pushToastProp ?? outlet?.pushToast ?? (() => undefined);
+  const copyText: V2OutletContext["copyText"] =
+    copyTextProp ?? outlet?.copyText ?? (async () => undefined);
 
   const [tab, setTab] = useState<InspectorTab>(initialMode === "files" ? "files" : "overview");
   const [actionMode, setActionMode] = useState<InspectorActionMode>(

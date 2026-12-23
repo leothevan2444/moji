@@ -1,9 +1,10 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBinoculars } from "@fortawesome/free-solid-svg-icons";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext } from "react-router";
+import { Link, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider } from "urql";
+import { taskHref } from "../../components/tasks/taskLocation";
 import { settingsClient } from "../../graphql/client";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
 import {
@@ -67,9 +68,12 @@ function DownloaderHealthCell() {
 
 export function Component() {
   const { t } = useTranslation();
+  const location = useLocation();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
   const [pendingRetry, setPendingRetry] = useState<string | null>(null);
+  const openTaskInPlace = (taskId: string) =>
+    navigate(taskHref(location, taskId), { preventScrollReset: true });
 
   const {
     homeData: data,
@@ -273,7 +277,7 @@ export function Component() {
                   const pres = taskCardPresentation(task);
                   const rowLabels = v2TaskRowLabels(task);
                   return (
-                    <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
+                    <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => openTaskInPlace(task.id)}>
                       <td>
                         <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
                           <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -282,7 +286,7 @@ export function Component() {
                               className="v2-row-link v2-mono"
                               onClick={(event) => {
                                 event.stopPropagation();
-                                navigate(`/tasks/${task.id}`);
+                                openTaskInPlace(task.id);
                               }}
                             >
                               {rowLabels.code}
@@ -303,7 +307,7 @@ export function Component() {
                         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                           <V2StatusBadge label={pres.label} tone={mapTaskToneToV2(pres.tone)} />
                           {task.qbittorrentState ? (
-                            <V2StatusBadge label={qbittorrentStateLabel(task.qbittorrentState, t)} mono />
+                            <V2StatusBadge label={qbittorrentStateLabel(task.qbittorrentState, t)} />
                           ) : null}
                         </div>
                       </td>
@@ -355,7 +359,7 @@ export function Component() {
                     const pres = taskCardPresentation(task);
                     const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
                     return (
-                      <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
+                      <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => openTaskInPlace(task.id)}>
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                             <V2SceneThumb
@@ -372,7 +376,7 @@ export function Component() {
                                   className="v2-row-link v2-mono"
                                   onClick={(event) => {
                                     event.stopPropagation();
-                                    navigate(`/tasks/${task.id}`);
+                                    openTaskInPlace(task.id);
                                   }}
                                 >
                                   {task.code}
@@ -419,7 +423,7 @@ export function Component() {
                   {recentTasks.map((task) => {
                     const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
                     return (
-                      <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => navigate(`/tasks/${task.id}`)}>
+                      <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => openTaskInPlace(task.id)}>
                         <td>
                           <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                             <V2SceneThumb
@@ -435,7 +439,7 @@ export function Component() {
                                 className="v2-row-link v2-mono"
                                 onClick={(event) => {
                                   event.stopPropagation();
-                                  navigate(`/tasks/${task.id}`);
+                                  openTaskInPlace(task.id);
                                 }}
                               >
                                 {task.code}

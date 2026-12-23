@@ -90,84 +90,86 @@ export function Component() {
     </section>
   );
 
+  const panelLabel = (tab: SettingsTab, item: string) =>
+    t(
+      tab === "indexers" && item === "connection"
+        ? "indexers.external"
+        : `settingsLayout.panels.${item}`,
+    );
+
   return (
     <div className="v2-settings-shell">
-      <nav className="v2-settings-nav" aria-label={t("settings.title")}>
-        {SETTINGS_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            aria-current={active === tab ? "page" : undefined}
-            className={`v2-settings-nav__item${active === tab ? " is-active" : ""}`}
-            onClick={() => navigate(`/settings/${tab}`)}
-          >
-            {t(`settings.tabs.${tab}`)}
-          </button>
-        ))}
+      <nav className="v2-settings-nav" aria-label={t("v2.settings.groupsLabel")}>
+        {SETTINGS_TABS.map((tab) => {
+          const isActive = active === tab;
+          const tabPanels: readonly string[] = SETTINGS_PANELS[tab];
+          return (
+            <div key={tab} className={`v2-settings-nav__group${isActive ? " is-active" : ""}`}>
+              <button
+                type="button"
+                aria-current={isActive && tabPanels.length === 0 ? "page" : undefined}
+                aria-expanded={tabPanels.length > 0 ? isActive : undefined}
+                className={`v2-settings-nav__item${isActive ? " is-active" : ""}`}
+                onClick={() => navigate(`/settings/${tab}`)}
+              >
+                {t(`settings.tabs.${tab}`)}
+              </button>
+              {isActive && tabPanels.length > 0 ? (
+                <div
+                  className="v2-settings-subnav"
+                  role="tablist"
+                  aria-orientation="vertical"
+                  aria-label={t(`settings.tabs.${tab}`)}
+                >
+                  {tabPanels.map((item, index) => (
+                    <button
+                      key={item}
+                      type="button"
+                      role="tab"
+                      id={`v2-settings-tab-${item}`}
+                      aria-selected={panel === item}
+                      aria-controls="v2-settings-panel"
+                      tabIndex={panel === item ? 0 : -1}
+                      className={`v2-settings-subnav__item${panel === item ? " is-active" : ""}`}
+                      onClick={() => selectPanel(item)}
+                      onKeyDown={(event) => {
+                        const dir =
+                          event.key === "ArrowDown" || event.key === "ArrowRight"
+                            ? 1
+                            : event.key === "ArrowUp" || event.key === "ArrowLeft"
+                              ? -1
+                              : 0;
+                        const target =
+                          event.key === "Home"
+                            ? 0
+                            : event.key === "End"
+                              ? tabPanels.length - 1
+                              : dir
+                                ? (index + dir + tabPanels.length) % tabPanels.length
+                                : null;
+                        if (target === null) return;
+                        event.preventDefault();
+                        selectPanel(tabPanels[target]);
+                        document.getElementById(`v2-settings-tab-${tabPanels[target]}`)?.focus();
+                      }}
+                    >
+                      {panelLabel(tab, item)}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
       </nav>
 
       <div className="v2-settings-host">
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-            borderBottom: "1px solid var(--v2-rule)",
-            paddingBottom: 10,
-          }}
-        >
+        <div className="v2-settings-head">
           <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
             {t(`settings.tabs.${active}`)}
           </h2>
-          {panels.length > 0 ? (
-            <div className="v2-segmented" role="tablist" aria-label={t(`settings.tabs.${active}`)}>
-              {panels.map((item, index) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="tab"
-                  id={`v2-settings-tab-${item}`}
-                  aria-selected={panel === item}
-                  aria-controls="v2-settings-panel"
-                  tabIndex={panel === item ? 0 : -1}
-                  className={`v2-segmented__btn${panel === item ? " is-active" : ""}`}
-                  onClick={() => selectPanel(item)}
-                  onKeyDown={(event) => {
-                    const rtl = document.documentElement.dir === "rtl";
-                    const dir =
-                      event.key === "ArrowRight"
-                        ? rtl
-                          ? -1
-                          : 1
-                        : event.key === "ArrowLeft"
-                          ? rtl
-                            ? 1
-                            : -1
-                          : 0;
-                    const target =
-                      event.key === "Home"
-                        ? 0
-                        : event.key === "End"
-                          ? panels.length - 1
-                          : dir
-                            ? (index + dir + panels.length) % panels.length
-                            : null;
-                    if (target === null) return;
-                    event.preventDefault();
-                    selectPanel(panels[target]);
-                    document.getElementById(`v2-settings-tab-${panels[target]}`)?.focus();
-                  }}
-                >
-                  {t(
-                    active === "indexers" && item === "connection"
-                      ? "indexers.external"
-                      : `settingsLayout.panels.${item}`,
-                  )}
-                </button>
-              ))}
-            </div>
+          {panel ? (
+            <span className="v2-settings-head__sub">{panelLabel(active, panel)}</span>
           ) : null}
         </div>
 

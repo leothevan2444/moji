@@ -25,6 +25,7 @@ type UpcomingRelease {
   decision: String!
   errorCode: String!
   metadataCheckedAt: String!
+  performerNames: [String!]!
   performers: [UpcomingPerformer!]!
 }
 type UpcomingPerformer {

@@ -613,7 +613,11 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
       reason: "group_review",
       code: "REV-501",
       title: "REV-501 Pending Multi-Performer Review Item For Inspector And Batch Testing",
-      actors: manyActors.slice(0, 6),
+      actors: ["Aoi Takahashi", "Haruka Sato", "Guest Unlinked Review Actor"],
+      stashActors: [
+        { id: "perf-1", name: "Aoi Takahashi" },
+        { id: "perf-2", name: "Haruka Sato" },
+      ],
       createdAt: "2026-12-21T08:00:00Z",
     },
     {
@@ -625,6 +629,7 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
       title:
         "REV-900 Ultra Long Historical Compilation Title Repeated To Stress Test 390px Narrow Viewport Card Height Clamping And Prevent 1644px Overflow Across Multiple Lines Of Metadata And Performer Links",
       actors: manyActors,
+      stashActors: manyActors.map((name, idx) => ({ id: `perf-${idx + 1}`, name })),
       createdAt: "2026-12-20T08:00:00Z",
     },
   ];
@@ -648,8 +653,8 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
       rev.createdAt,
       now,
     );
-    rev.actors.forEach((name, idx) => {
-      insertReviewPerf.run(rev.key, `perf-${idx + 1}`, name, idx);
+    rev.stashActors.forEach((actor, idx) => {
+      insertReviewPerf.run(rev.key, actor.id, actor.name, idx);
     });
   }
 
@@ -670,11 +675,19 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
     const releaseDate = i <= 5 ? "2026-12-25" : "2027-01-15";
     const actors =
       i === 1
-        ? Array.from({ length: 8 }, (_, idx) => ({
+        ? Array.from({ length: 6 }, (_, idx) => ({
             ID: `perf-${idx + 1}`,
             Name: `Multi Actor ${idx + 1}`,
           }))
         : [{ ID: "perf-1", Name: "Aoi Takahashi" }];
+    const allPerformerNames =
+      i === 1
+        ? [
+            ...actors.map((a) => a.Name),
+            "Unlinked Upcoming Actor 7",
+            "Unlinked Upcoming Actor 8",
+          ]
+        : actors.map((a) => a.Name);
     const title =
       i === 1
         ? `${code} Multi-Performer Ensemble Upcoming Feature With All Eight Performer Links Accessible`
@@ -688,8 +701,8 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
         Date: releaseDate,
         URL: `${endpoint}/scenes/up-${i}`,
         ImageURL: cover,
-        PerformerCount: actors.length,
-        PerformerNames: actors.map((a) => a.Name),
+        PerformerCount: allPerformerNames.length,
+        PerformerNames: allPerformerNames,
       },
       OriginalDate: releaseDate,
       Endpoint: endpoint,

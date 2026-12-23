@@ -1876,6 +1876,7 @@ type ComplexityRoot struct {
 		ImageURL          func(childComplexity int) int
 		Key               func(childComplexity int) int
 		MetadataCheckedAt func(childComplexity int) int
+		PerformerNames    func(childComplexity int) int
 		Performers        func(childComplexity int) int
 		SourceURL         func(childComplexity int) int
 		State             func(childComplexity int) int
@@ -11833,6 +11834,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.UpcomingRelease.MetadataCheckedAt(childComplexity), true
 
+	case "UpcomingRelease.performerNames":
+		if e.complexity.UpcomingRelease.PerformerNames == nil {
+			break
+		}
+
+		return e.complexity.UpcomingRelease.PerformerNames(childComplexity), true
+
 	case "UpcomingRelease.performers":
 		if e.complexity.UpcomingRelease.Performers == nil {
 			break
@@ -14773,6 +14781,7 @@ type UpcomingRelease {
   decision: String!
   errorCode: String!
   metadataCheckedAt: String!
+  performerNames: [String!]!
   performers: [UpcomingPerformer!]!
 }
 type UpcomingPerformer {
@@ -48365,6 +48374,8 @@ func (ec *executionContext) fieldContext_Mutation_refreshUpcomingRelease(ctx con
 				return ec.fieldContext_UpcomingRelease_errorCode(ctx, field)
 			case "metadataCheckedAt":
 				return ec.fieldContext_UpcomingRelease_metadataCheckedAt(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_UpcomingRelease_performerNames(ctx, field)
 			case "performers":
 				return ec.fieldContext_UpcomingRelease_performers(ctx, field)
 			}
@@ -84494,6 +84505,50 @@ func (ec *executionContext) fieldContext_UpcomingRelease_metadataCheckedAt(_ con
 	return fc, nil
 }
 
+func (ec *executionContext) _UpcomingRelease_performerNames(ctx context.Context, field graphql.CollectedField, obj *model.UpcomingRelease) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_UpcomingRelease_performerNames(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerNames, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_UpcomingRelease_performerNames(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "UpcomingRelease",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _UpcomingRelease_performers(ctx context.Context, field graphql.CollectedField, obj *model.UpcomingRelease) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_UpcomingRelease_performers(ctx, field)
 	if err != nil {
@@ -84603,6 +84658,8 @@ func (ec *executionContext) fieldContext_UpcomingReleaseConnection_items(_ conte
 				return ec.fieldContext_UpcomingRelease_errorCode(ctx, field)
 			case "metadataCheckedAt":
 				return ec.fieldContext_UpcomingRelease_metadataCheckedAt(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_UpcomingRelease_performerNames(ctx, field)
 			case "performers":
 				return ec.fieldContext_UpcomingRelease_performers(ctx, field)
 			}
@@ -103303,6 +103360,11 @@ func (ec *executionContext) _UpcomingRelease(ctx context.Context, sel ast.Select
 			}
 		case "metadataCheckedAt":
 			out.Values[i] = ec._UpcomingRelease_metadataCheckedAt(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "performerNames":
+			out.Values[i] = ec._UpcomingRelease_performerNames(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

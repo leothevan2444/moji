@@ -155,30 +155,74 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     const activePill = page.locator("header.v2-topbar a.v2-activity-pill").first();
     await expect(activePill).toBeVisible();
 
-    // Console left rail stays locked to viewport height (sticky) and Active/Recent 24h rows show covers
-    const railCheck = await page.evaluate(() => {
+    // Console left rail stays locked to viewport height (sticky), topbar search is centered, and Active/Recent 24h rows show covers
+    const shellGeometry = await page.evaluate(() => {
       const rail = document.querySelector(".v2-rail");
-      if (!rail) return null;
+      const topbar = document.querySelector(".v2-topbar");
+      const trigger = document.querySelector(".v2-cmd-trigger");
+      if (!rail || !topbar || !trigger) return null;
       const cs = getComputedStyle(rail);
-      const rect = rail.getBoundingClientRect();
-      return { position: cs.position, height: Math.round(rect.height), innerHeight: window.innerHeight };
+      const railRect = rail.getBoundingClientRect();
+      const topRect = topbar.getBoundingClientRect();
+      const trigRect = trigger.getBoundingClientRect();
+      return {
+        position: cs.position,
+        height: Math.round(railRect.height),
+        innerHeight: window.innerHeight,
+        searchCenterDelta: Math.abs(
+          (trigRect.left + trigRect.right) / 2 - (topRect.left + topRect.right) / 2,
+        ),
+      };
     });
-    expect(railCheck?.position).toBe("sticky");
-    expect(railCheck?.height).toBe(railCheck?.innerHeight);
+    expect(shellGeometry?.position).toBe("sticky");
+    expect(shellGeometry?.height).toBe(shellGeometry?.innerHeight);
+    expect(shellGeometry?.searchCenterDelta ?? 999).toBeLessThan(12);
     await expect(page.locator(".v2-console-split img")).toHaveCount(2);
+
+    // Opening a task from Console opens in-place centered modal WITHOUT navigating to /tasks
+    await page.locator(".v2-console-split .v2-row-link").first().click();
+    await expect(page).toHaveURL(/\/\?task=/);
+    const consoleModal = page.locator(".v2-inspector-overlay--modal .v2-inspector-sheet");
+    await expect(consoleModal).toBeVisible();
+    await expect(consoleModal).toContainText("MOJI-102");
+    await page.keyboard.press("Escape");
+    await expect(consoleModal).toHaveCount(0);
 
     await activePill.click();
     await expect(page).toHaveURL(/\/tasks\?status=active/);
 
     // Switch to all tasks and inspect seeded rows
     await page.goto("/tasks");
+    await expect(page.locator(".v2-table thead th")).toHaveCount(5);
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
 
-    // Stage badges are strictly one of the 4 buckets; inspector keeps cover/title/actors/date/actions outside tabs
-    const stageBadgesText = await page.locator(".v2-table tbody tr td:nth-child(3)").allInnerTexts();
-    expect(stageBadgesText.some((txt) => txt.includes("需处理"))).toBe(true);
-    expect(stageBadgesText.some((txt) => txt.includes("进行中"))).toBe(true);
-    expect(stageBadgesText.some((txt) => txt.includes("已完成"))).toBe(true);
+    // Stage & substate badges are merged into the Film & Code column right after release date, with matching font families
+    const filmCellBadges = await page.locator(".v2-table tbody tr td:nth-child(2)").allInnerTexts();
+    expect(filmCellBadges.some((txt) => txt.includes("需处理"))).toBe(true);
+    expect(filmCellBadges.some((txt) => txt.includes("进行中"))).toBe(true);
+    expect(filmCellBadges.some((txt) => txt.includes("已完成"))).toBe(true);
+    expect(filmCellBadges.join("\n")).not.toContain("下载与入库链路已完成");
+
+    const badgeFontCheck = await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll(".v2-task-meta-line")).find(
+        (el) => el.querySelectorAll(".v2-badge").length >= 2,
+      );
+      if (!row) return null;
+      const [stage, sub] = Array.from(row.querySelectorAll(".v2-badge"));
+      return {
+        stageFont: getComputedStyle(stage).fontFamily,
+        subFont: getComputedStyle(sub).fontFamily,
+      };
+    });
+    expect(badgeFontCheck).not.toBeNull();
+    expect(badgeFontCheck?.subFont).toBe(badgeFontCheck?.stageFont);
+
+    // Switch Tasks to Grid view and back to List view
+    await page.getByRole("button", { name: /网格|Grid/ }).click();
+    await expect(page).toHaveURL(/layout=grid/);
+    await expect(page.locator(".v2-media-grid .v2-media-card")).toHaveCount(4);
+    await page.getByRole("button", { name: /列表|List/ }).click();
+    await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
 
     await page.locator(".v2-table tbody .v2-row-link").first().click();
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
@@ -242,6 +286,7 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-shell")).toBeVisible();
 
     // Reviews pending view at desktop: action buttons stay side-by-side without wrapping
+    // and detail inspector shows BOTH Stash-linked actors and non-Stash plain-text actors
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/reviews");
     const reviewBtns = page.locator(".v2-table tbody tr").first().locator("td:last-child button");
@@ -253,13 +298,24 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     });
     expect(sameLine).toBe(true);
 
-    // Performers adaptive grid keeps portrait cards compact (< 190px wide at 1440px)
+    await page.locator(".v2-table tbody .v2-row-link").first().click();
+    const reviewInspector = page.locator(".v2-inspector");
+    await expect(reviewInspector).toBeVisible();
+    await expect(reviewInspector.locator('a[href="/performers/perf-1"]')).toContainText("Aoi Takahashi");
+    await expect(reviewInspector).toContainText("Guest Unlinked Review Actor");
+    expect(
+      await reviewInspector.locator("a", { hasText: "Guest Unlinked Review Actor" }).count(),
+    ).toBe(0);
+
+    // Performers adaptive grid keeps portrait cards compact (< 190px wide at 1440px) and uses bell icons for subscriptions
     await page.goto("/performers");
     const actorCardWidth = await page
       .locator(".v2-portrait-grid .v2-media-card")
       .first()
       .evaluate((el) => Math.round(el.getBoundingClientRect().width));
     expect(actorCardWidth).toBeLessThan(190);
+    expect(await page.locator('svg[data-icon="bell"]').count()).toBeGreaterThan(0);
+    expect(await page.locator('svg[data-icon="bookmark"]').count()).toBe(0);
 
     // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02)
     await page.setViewportSize({ width: 390, height: 844 });
@@ -271,16 +327,24 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
       .evaluate((el) => Math.round(el.getBoundingClientRect().height));
     expect(rowHeight).toBeLessThan(360);
 
-    // Upcoming at desktop: multi-actor links (RWD-05), full Pagination (FUN-05), page switch clears detail (BUG-07)
+    // Upcoming at desktop: uniform single-line actor cards, full linked + unlinked actors in detail, Calendar view, Pagination (BUG-07)
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/upcoming");
     const firstCard = page.locator(".v2-media-card").first();
     await expect(firstCard).toBeVisible();
-    expect(await firstCard.locator(".v2-actor-link").count()).toBe(8);
 
-    // Open detail for UP-001
+    const cardHeights = await page.locator(".v2-media-card").evaluateAll((els) =>
+      els.slice(0, 4).map((el) => Math.round(el.getBoundingClientRect().height)),
+    );
+    expect(Math.max(...cardHeights) - Math.min(...cardHeights)).toBeLessThanOrEqual(2);
+
+    // Open detail for UP-001 -> all 8 actors visible (6 linked + 2 plain-text unlinked)
     await firstCard.locator("button").first().click();
-    await expect(page.locator(".v2-inspector")).toContainText("UP-001");
+    const upcomingInspector = page.locator(".v2-inspector");
+    await expect(upcomingInspector).toContainText("UP-001");
+    expect(await upcomingInspector.locator('a[href^="/performers/"]').count()).toBe(6);
+    await expect(upcomingInspector).toContainText("Unlinked Upcoming Actor 7");
+    await expect(upcomingInspector).toContainText("Unlinked Upcoming Actor 8");
 
     // Full pagination has page number jump input and next button
     await expect(page.locator(".v2-pagination-host input.pagination__input")).toBeVisible();
@@ -288,6 +352,15 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page).toHaveURL(/page=2/);
     // Detail inspector cleared on page change (BUG-07)
     await expect(page.locator(".v2-inspector")).toHaveCount(0);
+
+    // Switch Upcoming to Calendar view and open UP-001 directly from the calendar cell
+    await page.getByRole("button", { name: /日历|Calendar/ }).click();
+    await expect(page).toHaveURL(/view=calendar/);
+    await expect(page.locator(".v2-calendar__grid")).toBeVisible();
+    const calendarChip = page.locator(".v2-calendar__event", { hasText: "UP-001" }).first();
+    await expect(calendarChip).toBeVisible();
+    await calendarChip.click();
+    await expect(page.locator(".v2-inspector")).toContainText("UP-001");
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -300,23 +373,31 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.goto("/?ui=v2", { waitUntil: "networkidle" });
     await expect(page.locator(".v2-shell")).toBeVisible();
 
-    // 1024px medium width: rail auto-collapses, inspector overlays while master table stays >= 650px (RWD-03)
+    // 1024px medium width: rail auto-collapses, inspector renders as a centered standalone modal (< 1024px, > 600px) while master table stays >= 650px
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/tasks");
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
     await page.locator(".v2-table tbody .v2-row-link").first().click();
-    await expect(page.locator(".v2-inspector-sheet")).toBeVisible();
-    const layout1024 = await page.evaluate(() => ({
-      railWidth: Math.round(document.querySelector(".v2-rail")?.getBoundingClientRect().width ?? 0),
-      tableWidth: Math.round(document.querySelector(".v2-table")?.getBoundingClientRect().width ?? 0),
-    }));
+    await expect(page.locator(".v2-inspector-overlay--modal .v2-inspector-sheet")).toBeVisible();
+    const layout1024 = await page.evaluate(() => {
+      const sheet = document.querySelector(".v2-inspector-sheet")?.getBoundingClientRect();
+      return {
+        railWidth: Math.round(document.querySelector(".v2-rail")?.getBoundingClientRect().width ?? 0),
+        tableWidth: Math.round(document.querySelector(".v2-table")?.getBoundingClientRect().width ?? 0),
+        sheetWidth: Math.round(sheet?.width ?? 0),
+        centerDelta: sheet ? Math.abs((sheet.left + sheet.right) / 2 - window.innerWidth / 2) : 999,
+      };
+    });
     expect(layout1024.railWidth).toBeLessThanOrEqual(64);
     expect(layout1024.tableWidth).toBeGreaterThanOrEqual(650);
+    expect(layout1024.sheetWidth).toBeGreaterThanOrEqual(700);
+    expect(layout1024.sheetWidth).toBeLessThan(1024);
+    expect(layout1024.centerDelta).toBeLessThanOrEqual(4);
     await page.keyboard.press("Escape");
 
     // 390px mobile: zero horizontal overflow, full-screen detail at top=0 with back button (RWD-01, RWD-04, UX-06)
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const route of ["/", "/tasks", "/reviews", "/upcoming", "/ops/torrents", "/performers"]) {
+    for (const route of ["/", "/tasks", "/reviews", "/upcoming", "/upcoming?view=calendar", "/ops/torrents", "/performers", "/settings/indexers"]) {
       await page.goto(route);
       await expect(page.locator(".v2-shell")).toBeVisible();
       const overflow = await page.evaluate(
@@ -324,6 +405,14 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
       );
       expect(overflow, `Mobile overflow on ${route}`).toBe(false);
     }
+
+    // 390px Console task click opens full-screen detail overlay in-place without leaving /
+    await page.goto("/");
+    await page.locator(".v2-console-split .v2-row-link").first().click();
+    await expect(page).toHaveURL(/\/\?task=/);
+    await expect(page.locator(".v2-inspector-overlay--full .v2-inspector-sheet")).toBeVisible();
+    await page.locator(".v2-inspector-sheet__backbar button").click();
+    await expect(page.locator(".v2-inspector-sheet")).toHaveCount(0);
 
     await page.goto("/tasks");
     await page.locator(".v2-table tbody .v2-row-link").first().click();
@@ -395,6 +484,14 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Performers empty state copy does NOT say "no matching films" (UI-04)
     await page.goto("/performers?q=NO_SUCH_PERFORMER_XYZ");
     await expect(page.locator(".v2-panel")).not.toContainText("没有匹配的影片");
+
+    // Settings merges sub-tabs into the left sidebar navigation (no top-right segmented tablist)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/indexers");
+    await expect(page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]')).toHaveCount(4);
+    await expect(page.locator(".v2-settings-host .v2-segmented")).toHaveCount(0);
+    await page.locator('.v2-settings-subnav [role="tab"]').nth(1).click();
+    await expect(page).toHaveURL(/panel=/);
 
     // Real settings autosave persists developer_mode
     await page.goto("/settings/system");

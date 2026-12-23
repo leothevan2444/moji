@@ -52,6 +52,7 @@ import { formatBytes, formatBytesRate, formatDateTime, formatLogEntries } from "
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { progressPercent } from "../../utils/taskUtils";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import { taskHref } from "../../components/tasks/taskLocation";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import type { V2OutletContext } from "../V2AppLayout";
@@ -472,6 +473,7 @@ function V2StatsSection() {
 
 function V2TorrentsInner() {
   const { t } = useTranslation();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
@@ -773,7 +775,8 @@ function V2TorrentsInner() {
                             <V2StatusBadge label={t("downloader.associationConflict")} tone="danger" />
                           ) : torrent.taskId ? (
                             <Link
-                              to={`/tasks/${torrent.taskId}`}
+                              to={taskHref(location, torrent.taskId)}
+                              preventScrollReset
                               className="v2-mono"
                               style={{ color: "var(--v2-accent)", fontWeight: 600 }}
                             >

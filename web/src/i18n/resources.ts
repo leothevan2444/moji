@@ -267,7 +267,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           openFullDetail: "在完整任务窗口中处理",
           replaceSource: "更换来源",
           uploadMedia: "上传本地文件",
-          selectedCount: "已选择 {{count}} 项（跨页保留）"
+          selectedCount: "已选择 {{count}} 项（跨页保留）",
+          layoutToggle: "任务视图切换"
         },
         commandSearch: {
           title: "全站快速检索",
@@ -284,11 +285,25 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         upcoming: {
           today: "今日发行",
           pastDays: "已过 {{count}} 天",
+          viewToggle: "待发行视图切换",
+          viewGrid: "卡片",
+          viewCalendar: "日历",
+          prevMonth: "上个月",
+          nextMonth: "下个月",
+          jumpToday: "回到本月",
+          monthLabel: "{{year}} 年 {{month}} 月",
+          unscheduled: "日期未定",
+          emptyMonth: "本月暂无待发行影片",
+          moreItems: "+{{count}} 部",
+          weekdays: ["一", "二", "三", "四", "五", "六", "日"],
           buckets: {
             dueOrWeek: "已到期与 7 天内",
             month: "30 天内",
             later: "更晚"
           }
+        },
+        settings: {
+          groupsLabel: "设置分组"
         },
         performers: {
           activeChecks: "进行中的检查",
@@ -581,7 +596,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           openFullDetail: "Open full task workflow",
           replaceSource: "Replace source",
           uploadMedia: "Upload local media",
-          selectedCount: "{{count}} selected (kept across pages)"
+          selectedCount: "{{count}} selected (kept across pages)",
+          layoutToggle: "Task layout switcher"
         },
         commandSearch: {
           title: "Global quick search",
@@ -598,11 +614,25 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         upcoming: {
           today: "Releases today",
           pastDays: "{{count}}d ago",
+          viewToggle: "Upcoming layout switcher",
+          viewGrid: "Cards",
+          viewCalendar: "Calendar",
+          prevMonth: "Previous month",
+          nextMonth: "Next month",
+          jumpToday: "Current month",
+          monthLabel: "{{year}}-{{month}}",
+          unscheduled: "Unscheduled",
+          emptyMonth: "No upcoming releases in this month",
+          moreItems: "+{{count}} more",
+          weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
           buckets: {
             dueOrWeek: "Due & within 7 days",
             month: "Within 30 days",
             later: "Later"
           }
+        },
+        settings: {
+          groupsLabel: "Settings groups"
         },
         performers: {
           activeChecks: "Active checks",

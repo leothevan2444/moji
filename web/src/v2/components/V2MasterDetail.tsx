@@ -11,6 +11,14 @@ export interface V2MasterDetailProps {
   readonly children: ReactNode;
 }
 
+export interface V2InspectorOverlayProps {
+  readonly open: boolean;
+  readonly fullScreen: boolean;
+  readonly onClose?: () => void;
+  readonly backLabel?: string;
+  readonly children: ReactNode;
+}
+
 function readOverlayBreakpoint(): { overlay: boolean; fullScreen: boolean } {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return { overlay: false, fullScreen: false };
@@ -21,25 +29,8 @@ function readOverlayBreakpoint(): { overlay: boolean; fullScreen: boolean } {
   };
 }
 
-/**
- * Unified Master-Detail shell for Tasks, Reviews, Upcoming, Torrents,
- * Performers check history, and Discover film confirmation:
- * - >= 1280px: docked side-by-side split
- * - 1024px..1279px: edge slide-over inspector so master table keeps full width
- * - < 1024px: full-screen slide-over detail with back button, Escape close,
- *   and focus/scroll preservation back to the master list
- */
-export function V2MasterDetail({
-  inspector,
-  inspectorOpen,
-  onCloseInspector,
-  backLabel,
-  children,
-}: Readonly<V2MasterDetailProps>) {
-  const { t } = useTranslation();
+export function useV2InspectorBreakpoint() {
   const [bp, setBp] = useState(readOverlayBreakpoint);
-  const triggerRef = useRef<HTMLElement | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -59,38 +50,103 @@ export function V2MasterDetail({
     };
   }, []);
 
-  const showOverlay = inspectorOpen && Boolean(inspector) && bp.overlay;
+  return bp;
+}
+
+/**
+ * Shared overlay presentation for inspector panels:
+ * - fullScreen=false (>= 1024px): centered standalone modal window with enlarged width
+ *   strictly below the 1024px narrow threshold so resizing across 1024px never flickers.
+ * - fullScreen=true (< 1024px): full-screen detail subpage with sticky back bar.
+ */
+export function V2InspectorOverlay({
+  open,
+  fullScreen,
+  onClose,
+  backLabel,
+  children,
+}: Readonly<V2InspectorOverlayProps>) {
+  const { t } = useTranslation();
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!showOverlay) return;
+    if (!open) return;
     const active = document.activeElement;
     triggerRef.current = active instanceof HTMLElement ? active : null;
     sheetRef.current?.focus({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && onCloseInspector) {
+      if (event.key === "Escape" && onClose) {
         event.preventDefault();
-        onCloseInspector();
+        onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
 
-    const prevOverflow = bp.fullScreen ? document.body.style.overflow : "";
-    if (bp.fullScreen) {
-      document.body.style.overflow = "hidden";
-    }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      if (bp.fullScreen) {
-        document.body.style.overflow = prevOverflow;
-      }
+      document.body.style.overflow = prevOverflow;
       if (triggerRef.current?.isConnected) {
         triggerRef.current.focus({ preventScroll: true });
       }
       triggerRef.current = null;
     };
-  }, [showOverlay, bp.fullScreen, onCloseInspector]);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className={`v2-inspector-overlay ${fullScreen ? "v2-inspector-overlay--full" : "v2-inspector-overlay--modal"}`}
+      onClick={onClose}
+    >
+      <div
+        ref={sheetRef}
+        className="v2-inspector-sheet"
+        role="dialog"
+        aria-modal="true"
+        tabIndex={-1}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {fullScreen && onClose ? (
+          <div className="v2-inspector-sheet__backbar">
+            <button
+              type="button"
+              className="v2-btn v2-btn--ghost v2-btn--sm"
+              onClick={onClose}
+            >
+              <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+              <span>{backLabel ?? t("performerUi.back")}</span>
+            </button>
+          </div>
+        ) : null}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Unified Master-Detail shell for Tasks, Reviews, Upcoming, Torrents,
+ * Performers check history, and Discover film confirmation:
+ * - >= 1280px: docked side-by-side split
+ * - 1024px..1279px: centered standalone modal window over dimmed backdrop
+ * - < 1024px: full-screen detail subpage with back button, Escape close,
+ *   and focus/scroll preservation back to the master list
+ */
+export function V2MasterDetail({
+  inspector,
+  inspectorOpen,
+  onCloseInspector,
+  backLabel,
+  children,
+}: Readonly<V2MasterDetailProps>) {
+  const bp = useV2InspectorBreakpoint();
+  const showOverlay = inspectorOpen && Boolean(inspector) && bp.overlay;
 
   return (
     <div className="v2-master-detail">
@@ -98,33 +154,14 @@ export function V2MasterDetail({
 
       {inspectorOpen && inspector ? (
         showOverlay ? (
-          <div
-            className={`v2-inspector-overlay${bp.fullScreen ? " v2-inspector-overlay--full" : ""}`}
-            onClick={onCloseInspector}
+          <V2InspectorOverlay
+            open
+            fullScreen={bp.fullScreen}
+            onClose={onCloseInspector}
+            backLabel={backLabel}
           >
-            <div
-              ref={sheetRef}
-              className="v2-inspector-sheet"
-              role="dialog"
-              aria-modal={bp.fullScreen ? "true" : undefined}
-              tabIndex={-1}
-              onClick={(event) => event.stopPropagation()}
-            >
-              {bp.fullScreen && onCloseInspector ? (
-                <div className="v2-inspector-sheet__backbar">
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--ghost v2-btn--sm"
-                    onClick={onCloseInspector}
-                  >
-                    <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-                    <span>{backLabel ?? t("performerUi.back")}</span>
-                  </button>
-                </div>
-              ) : null}
-              {inspector}
-            </div>
-          </div>
+            {inspector}
+          </V2InspectorOverlay>
         ) : (
           inspector
         )

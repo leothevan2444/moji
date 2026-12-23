@@ -16,7 +16,7 @@ type upcomingAPIService struct {
 
 func (s *upcomingAPIService) ListUpcomingReleases(_ context.Context, q subscription.UpcomingQuery) (subscription.UpcomingPage, error) {
 	s.query = q
-	return subscription.UpcomingPage{Items: []subscription.UpcomingRelease{{Release: subscription.Release{Key: "future", Code: "ABC-123", Date: "2026-11-01"}, State: "WAITING", MetadataCheckedAt: time.Now(), Performers: []subscription.ReviewPerformer{{ID: "p1", Name: "Actor"}}}}, Performers: []subscription.ReviewPerformer{{ID: "p1", Name: "Actor"}}, TotalCount: 1, Page: 1, PageSize: 8, TotalPages: 1, SubscribedCount: 1, Timezone: "Asia/Shanghai"}, nil
+	return subscription.UpcomingPage{Items: []subscription.UpcomingRelease{{Release: subscription.Release{Key: "future", Code: "ABC-123", Date: "2026-11-01", PerformerNames: []string{"Actor", "Guest Performer"}}, State: "WAITING", MetadataCheckedAt: time.Now(), Performers: []subscription.ReviewPerformer{{ID: "p1", Name: "Actor"}}}}, Performers: []subscription.ReviewPerformer{{ID: "p1", Name: "Actor"}}, TotalCount: 1, Page: 1, PageSize: 8, TotalPages: 1, SubscribedCount: 1, Timezone: "Asia/Shanghai"}, nil
 }
 func (s *upcomingAPIService) RefreshUpcomingRelease(ctx context.Context, key string) (*subscription.UpcomingRelease, error) {
 	p, _ := s.ListUpcomingReleases(ctx, s.query)
@@ -31,21 +31,32 @@ func TestUpcomingGraphQLContract(t *testing.T) {
 			UpcomingReleases struct {
 				TotalCount int
 				Timezone   string
-				Items      []struct{ Key, Code, Date, State string }
+				Items      []struct {
+					Key            string
+					Code           string
+					Date           string
+					State          string
+					PerformerNames []string
+				}
 			}
 		}
 		Errors []any
 	}
-	executeGraphQLInto(t, resolver, `query{upcomingReleases(input:{days:7,pageSize:8,performerId:"p1"}){totalCount timezone items{key code date state performers{id name}}}}`, &response)
-	if len(response.Errors) > 0 || response.Data.UpcomingReleases.TotalCount != 1 || len(response.Data.UpcomingReleases.Items) != 1 || service.query.Days != 7 || service.query.PerformerID != "p1" {
+	executeGraphQLInto(t, resolver, `query{upcomingReleases(input:{days:7,pageSize:8,performerId:"p1"}){totalCount timezone items{key code date state performerNames performers{id name}}}}`, &response)
+	if len(response.Errors) > 0 || response.Data.UpcomingReleases.TotalCount != 1 || len(response.Data.UpcomingReleases.Items) != 1 || len(response.Data.UpcomingReleases.Items[0].PerformerNames) != 2 || response.Data.UpcomingReleases.Items[0].PerformerNames[1] != "Guest Performer" || service.query.Days != 7 || service.query.PerformerID != "p1" {
 		t.Fatalf("contract %+v query %+v", response, service.query)
 	}
 	var mutation struct {
-		Data   struct{ RefreshUpcomingRelease struct{ Key string } }
+		Data struct {
+			RefreshUpcomingRelease struct {
+				Key            string
+				PerformerNames []string
+			}
+		}
 		Errors []any
 	}
-	executeGraphQLInto(t, resolver, `mutation{refreshUpcomingRelease(key:"future"){key state}}`, &mutation)
-	if len(mutation.Errors) > 0 || mutation.Data.RefreshUpcomingRelease.Key != "future" {
+	executeGraphQLInto(t, resolver, `mutation{refreshUpcomingRelease(key:"future"){key state performerNames}}`, &mutation)
+	if len(mutation.Errors) > 0 || mutation.Data.RefreshUpcomingRelease.Key != "future" || len(mutation.Data.RefreshUpcomingRelease.PerformerNames) != 2 {
 		t.Fatalf("mutation %+v", mutation)
 	}
 }

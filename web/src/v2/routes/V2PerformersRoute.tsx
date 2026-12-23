@@ -1,14 +1,14 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faBell,
   faBinoculars,
-  faBookmark,
   faClipboardQuestion,
   faClockRotateLeft,
   faHeart,
   faRotate,
 } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   buildPerformerSceneQueueInput,
@@ -18,6 +18,7 @@ import { parsePerformerSearchParams, serializePerformerSearchParams } from "../.
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import type { PerformerBatchResultView } from "../../components/drawers/PerformerBatchResultDrawer";
 import { Drawer } from "../../components/layout/Drawer";
+import { taskHref } from "../../components/tasks/taskLocation";
 import { activityRankForDisplay } from "../../components/performers/performerActivityStatus";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
 import {
@@ -69,6 +70,7 @@ export function Component() {
   useAppTimezone();
   const { t } = useTranslation();
   const { performerId } = useParams();
+  const location = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
@@ -467,7 +469,9 @@ export function Component() {
         onClearSelection={sceneSelection.clear}
         onQueueSelected={() => void queueSelectedScenes()}
         onQueueOne={(scene) => void queueSingleScene(scene)}
-        onOpenTask={(taskId) => navigate(`/tasks/${taskId}`)}
+        onOpenTask={(taskId) =>
+          navigate(taskHref(location, taskId), { preventScrollReset: true })
+        }
       />
     );
   }
@@ -767,7 +771,7 @@ export function Component() {
                             )}
                             onClick={() => void toggleSubscribe(performer)}
                           >
-                            <FontAwesomeIcon icon={faBookmark} aria-hidden="true" />
+                            <FontAwesomeIcon icon={faBell} aria-hidden="true" />
                           </button>
                           <button
                             type="button"
@@ -823,7 +827,8 @@ export function Component() {
                   disabled={batchBusy}
                   onClick={() => void runBatchSubscribe(unsubscribedIDs)}
                 >
-                  {t("performerUi.addSubscription")} ({unsubscribedIDs.length})
+                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
+                  <span>{t("performerUi.addSubscription")} ({unsubscribedIDs.length})</span>
                 </button>
               ) : null}
               {subscribedIDs.length > 0 ? (
@@ -833,7 +838,8 @@ export function Component() {
                   disabled={batchBusy}
                   onClick={() => void runBatchUnsubscribe(subscribedIDs)}
                 >
-                  {t("performerUi.removeSubscription")} ({subscribedIDs.length})
+                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
+                  <span>{t("performerUi.removeSubscription")} ({subscribedIDs.length})</span>
                 </button>
               ) : null}
               <button

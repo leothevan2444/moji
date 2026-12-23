@@ -2192,6 +2192,7 @@ type UpcomingRelease struct {
 	Decision          string               `json:"decision"`
 	ErrorCode         string               `json:"errorCode"`
 	MetadataCheckedAt string               `json:"metadataCheckedAt"`
+	PerformerNames    []string             `json:"performerNames"`
 	Performers        []*UpcomingPerformer `json:"performers"`
 }
 

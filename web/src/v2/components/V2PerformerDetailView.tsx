@@ -2,8 +2,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowLeft,
   faArrowUpRightFromSquare,
+  faBell,
   faBinoculars,
-  faBookmark,
   faClipboardQuestion,
   faHeart,
   faPlus,
@@ -257,7 +257,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                   disabled={pendingSubscription}
                   onClick={props.onToggleSubscribe}
                 >
-                  <FontAwesomeIcon icon={faBookmark} aria-hidden="true" />
+                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
                   <span>
                     {t(performer.subscribed ? "performerUi.removeSubscription" : "performerUi.addSubscription")}
                   </span>

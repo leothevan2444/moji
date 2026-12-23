@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import i18n from "../../i18n/i18n";
 import { UpcomingReleaseCard, type UpcomingRelease } from "./UpcomingReleaseCard";
 
-const release: UpcomingRelease = { key: "future", code: "ABC-123", title: "Future film", date: "2026-11-12", imageUrl: "", sourceUrl: "", state: "WAITING", decision: "DOWNLOADED", errorCode: "", metadataCheckedAt: "2026-10-31T00:00:00Z", performers: [{ id: "p1", name: "Actor" }] };
+const release: UpcomingRelease = { key: "future", code: "ABC-123", title: "Future film", date: "2026-11-12", imageUrl: "", sourceUrl: "", state: "WAITING", decision: "DOWNLOADED", errorCode: "", metadataCheckedAt: "2026-10-31T00:00:00Z", performerNames: ["Actor"], performers: [{ id: "p1", name: "Actor" }] };
 beforeEach(async () => { await i18n.changeLanguage("en"); });
 afterEach(cleanup);
 it("opens with the keyboard while performer links remain independent", async () => {

@@ -13,6 +13,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
+import { taskHref } from "../../components/tasks/taskLocation";
 import {
   parseDiscoverSearchParams,
   serializeDiscoverSearchParams,
@@ -62,6 +63,7 @@ function SceneActionControl({
   onDownload: () => void;
 }) {
   const { t } = useTranslation();
+  const location = useLocation();
   if (scene.inLibrary) {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -82,7 +84,7 @@ function SceneActionControl({
   }
   if (scene.taskId) {
     return (
-      <Link className="v2-btn v2-btn--sm" to={`/tasks/${scene.taskId}`}>
+      <Link className="v2-btn v2-btn--sm" to={taskHref(location, scene.taskId)} preventScrollReset>
         {t("trending.viewTask")}
       </Link>
     );
@@ -406,7 +408,7 @@ export function Component() {
             onCreated={(taskId) => {
               setConfirmResource(null);
               pushToast("tone-success", t("filmCreation.create"));
-              navigate(`/tasks/${taskId}`);
+              navigate(taskHref(location, taskId), { preventScrollReset: true });
             }}
           />
         ) : null
