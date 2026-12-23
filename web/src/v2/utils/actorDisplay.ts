@@ -3,6 +3,11 @@ export interface ActorDisplayItem {
   readonly id: string | null;
 }
 
+export interface ServerPerformerLink {
+  readonly name: string;
+  readonly stashPerformerId?: string | null;
+}
+
 /**
  * Merges the complete StashBox performer name list with Stash-linked performers.
  * Performers present in Stash receive their link ID; performers not yet in Stash
@@ -53,4 +58,24 @@ export function mergeActorLinks(
   }
 
   return result;
+}
+
+/**
+ * Prefers backend-resolved performerLinks (which match all Stash performers by primary name
+ * and alias_list, regardless of subscription state), falling back to client-side merging.
+ */
+export function normalizeActorLinks(
+  performerLinks: readonly ServerPerformerLink[] | null | undefined,
+  performerNames: readonly string[] | null | undefined,
+  stashPerformers: readonly { readonly id: string; readonly name: string }[] | null | undefined,
+): ActorDisplayItem[] {
+  if (performerLinks && performerLinks.length > 0) {
+    return performerLinks
+      .map((entry) => ({
+        name: entry.name.trim(),
+        id: entry.stashPerformerId?.trim() || null,
+      }))
+      .filter((entry) => Boolean(entry.name));
+  }
+  return mergeActorLinks(performerNames, stashPerformers);
 }

@@ -51,6 +51,7 @@ type ReleaseReview {
   updatedAt: String!
   performers: [ReleaseReviewPerformer!]!
   performerNames: [String!]!
+  performerLinks: [PerformerLink!]!
 }
 
 type ReleaseReviewConnection {

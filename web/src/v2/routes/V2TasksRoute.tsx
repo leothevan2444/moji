@@ -33,16 +33,25 @@ import {
   taskBatchEligibility,
   taskCardPresentation,
   taskSummary,
+  type DashboardTask,
 } from "../../utils/taskUtils";
 import { V2MasterDetail } from "../components/V2MasterDetail";
+import {
+  V2MediaGridCard,
+  V2MediaListRow,
+  V2SortDirectionButton,
+} from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
-import { V2TaskInspector } from "../components/V2TaskInspector";
-import { isCodeVr } from "../utils/upcomingGrouping";
 import {
-  v2TaskRowLabels,
-  v2TaskStageAndSubstate,
-} from "../utils/v2RouteMap";
+  V2TaskActionButtons,
+  V2TaskActionDialog,
+  type V2TaskDialogMode,
+} from "../components/V2TaskActions";
+import { V2TaskInspector } from "../components/V2TaskInspector";
+import type { ActorDisplayItem } from "../utils/actorDisplay";
+import { v2TaskRowLabels, v2TaskStageAndSubstate } from "../utils/v2RouteMap";
+import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
 import type { V2OutletContext } from "../V2AppLayout";
 
 const ConfirmDeleteDrawer = lazy(() =>
@@ -55,6 +64,10 @@ const TaskBatchResultDrawer = lazy(() =>
     default: m.TaskBatchResultDrawer,
   })),
 );
+
+const TASKS_VIEW_KEY = "moji:v2:view:tasks";
+const TASKS_VIEWS = ["list", "grid"] as const;
+type TasksLayout = (typeof TASKS_VIEWS)[number];
 
 const STATUS_TABS: readonly { readonly id: TaskStatusFilter; readonly key: string }[] = [
   { id: "all", key: "tasks.filters.all" },
@@ -80,6 +93,13 @@ function formatStall(seconds?: number | null): string {
   return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
 }
 
+function taskActors(task: DashboardTask): ActorDisplayItem[] {
+  return (task.film?.performers ?? [])
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .map((name) => ({ name, id: null }));
+}
+
 export function Component() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -90,8 +110,17 @@ export function Component() {
   const observedRecoveryGeneration = useRef(recoveryGeneration);
 
   const filter = parseTaskSearchParams(searchParams);
-  const completedWithin24h = searchParams.get("completedWithin") === "24h";
-  const layout: "list" | "grid" = searchParams.get("layout") === "grid" ? "grid" : "list";
+  // completedWithin=24h only applies to completed tasks; never combine with active/waiting/failed.
+  const rawCompleted24h = searchParams.get("completedWithin") === "24h";
+  const completedWithin24h =
+    rawCompleted24h && (filter.status === "completed" || filter.status === "all");
+  const effectiveStatus: TaskStatusFilter = completedWithin24h ? "completed" : filter.status;
+  const layout: TasksLayout = resolveViewMode(
+    searchParams.get("layout"),
+    TASKS_VIEW_KEY,
+    TASKS_VIEWS,
+    "list",
+  );
   const taskWindow = readTaskWindow(location);
   const activeTaskId = taskWindow?.id ?? null;
   const activeTaskMode = taskWindow?.mode ?? "details";
@@ -101,10 +130,14 @@ export function Component() {
   const [batchResult, setBatchResult] = useState<TaskBatchResultView | null>(null);
   const [pendingRetry, setPendingRetry] = useState<string | null>(null);
   const [deleteGeneration, setDeleteGeneration] = useState(0);
+  const [rowDialog, setRowDialog] = useState<{
+    task: DashboardTask;
+    mode: V2TaskDialogMode;
+  } | null>(null);
 
   // Clear cross-page selection when changing scope filters so hidden tasks from another
   // filter bucket are never accidentally acted upon.
-  const filterScopeKey = `${filter.status}|${filter.q}|${completedWithin24h ? "24h" : ""}`;
+  const filterScopeKey = `${effectiveStatus}|${filter.q}|${completedWithin24h ? "24h" : ""}`;
   const prevFilterScope = useRef(filterScopeKey);
   useEffect(() => {
     if (prevFilterScope.current !== filterScopeKey) {
@@ -126,7 +159,7 @@ export function Component() {
         failed: TaskListStatus.Attention,
         waiting: TaskListStatus.Waiting,
         completed: TaskListStatus.Completed,
-      }[filter.status],
+      }[effectiveStatus],
       sort: {
         title: TaskListSort.Title,
         createdAt: TaskListSort.Created,
@@ -138,7 +171,7 @@ export function Component() {
       direction: filter.direction === "asc" ? SortDirection.Asc : SortDirection.Desc,
       completedWithin24Hours: completedWithin24h,
     }),
-    [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, completedWithin24h],
+    [search, filter.page, filter.pageSize, effectiveStatus, filter.sort, filter.direction, completedWithin24h],
   );
 
   const [{ data, fetching, error }, refresh] = useQuery({
@@ -244,37 +277,37 @@ export function Component() {
       direction: "asc" | "desc";
       page: number;
       pageSize: number;
+      completedWithin24h: boolean;
     }>,
     replace = false,
   ) => {
+    const nextStatus = patch.status ?? effectiveStatus;
+    const nextCompleted24h =
+      patch.completedWithin24h !== undefined
+        ? patch.completedWithin24h && nextStatus === "completed"
+        : nextStatus === "completed" && completedWithin24h;
+
     const next = serializeTaskSearchParams({
       ...filter,
       ...patch,
+      status: nextStatus,
       page: patch.page ?? 1,
     });
-    if (completedWithin24h) next.set("completedWithin", "24h");
-    if (layout === "grid") next.set("layout", "grid");
+    if (nextCompleted24h) next.set("completedWithin", "24h");
+    if (searchParams.has("layout")) next.set("layout", layout);
     setSearchParams(next, { replace, preventScrollReset: true });
   };
 
-  const setLayout = (nextLayout: "list" | "grid") => {
+  const setLayout = (nextLayout: TasksLayout) => {
+    writeStoredViewMode(TASKS_VIEW_KEY, nextLayout);
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current);
-        if (nextLayout === "grid") next.set("layout", "grid");
-        else next.delete("layout");
+        next.set("layout", nextLayout);
         return next;
       },
       { replace: true, preventScrollReset: true },
     );
-  };
-
-  const toggle24h = () => {
-    const next = new URLSearchParams(searchParams);
-    if (completedWithin24h) next.delete("completedWithin");
-    else next.set("completedWithin", "24h");
-    next.delete("page");
-    setSearchParams(next, { replace: true, preventScrollReset: true });
   };
 
   const toggleSelection = (id: string) => {
@@ -400,266 +433,149 @@ export function Component() {
         ) : null
       }
     >
-        {error ? (
-          <div
-            className="v2-panel"
-            role="alert"
-            style={{
-              padding: "12px 16px",
-              borderColor: "var(--v2-danger-border)",
-              background: "var(--v2-danger-wash)",
-              color: "var(--v2-danger)",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 10,
-            }}
-          >
-            <span>{describeQueryError(error)}</span>
-            <button type="button" className="v2-btn v2-btn--sm" onClick={() => refresh({ requestPolicy: "network-only" })}>
-              {t("common.retry")}
+      {error ? (
+        <div
+          className="v2-panel"
+          role="alert"
+          style={{
+            padding: "12px 16px",
+            borderColor: "var(--v2-danger-border)",
+            background: "var(--v2-danger-wash)",
+            color: "var(--v2-danger)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <span>{describeQueryError(error)}</span>
+          <button type="button" className="v2-btn v2-btn--sm" onClick={() => refresh({ requestPolicy: "network-only" })}>
+            {t("common.retry")}
+          </button>
+        </div>
+      ) : null}
+
+      <section className="v2-panel">
+        <div className="v2-panel__header">
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`v2-btn v2-btn--sm${effectiveStatus === tab.id ? " v2-btn--active" : ""}`}
+                aria-pressed={effectiveStatus === tab.id}
+                onClick={() => updateFilter({ status: tab.id, completedWithin24h: false })}
+              >
+                <span>{t(tab.key)}</span>
+                <span className="v2-mono" style={{ opacity: 0.78 }}>{countFor(tab.id)}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="v2-toolbar-inline">
+            <div className="v2-segmented" role="group" aria-label={t("v2.tasks.layoutToggle")}>
+              <button
+                type="button"
+                className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
+                aria-pressed={layout === "list"}
+                onClick={() => setLayout("list")}
+              >
+                <FontAwesomeIcon icon={faList} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutList")}</span>
+              </button>
+              <button
+                type="button"
+                className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
+                aria-pressed={layout === "grid"}
+                onClick={() => setLayout("grid")}
+              >
+                <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutGrid")}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={fetching}
+              onClick={() => refresh({ requestPolicy: "network-only" })}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+              <span>{t("common.refresh")}</span>
             </button>
           </div>
-        ) : null}
+        </div>
 
-        <section className="v2-panel">
-          <div className="v2-panel__header">
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
-              {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`v2-btn v2-btn--sm${filter.status === tab.id ? " v2-btn--active" : ""}`}
-                  aria-pressed={filter.status === tab.id}
-                  onClick={() => updateFilter({ status: tab.id })}
-                >
-                  <span>{t(tab.key)}</span>
-                  <span className="v2-mono" style={{ opacity: 0.78 }}>{countFor(tab.id)}</span>
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`v2-btn v2-btn--sm${completedWithin24h ? " v2-btn--active" : ""}`}
-                aria-pressed={completedWithin24h}
-                onClick={toggle24h}
-              >
-                {t("v2.tasks.completedWithin24h")}
-              </button>
-            </div>
-
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <div className="v2-segmented" role="group" aria-label={t("v2.tasks.layoutToggle")}>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
-                  aria-pressed={layout === "list"}
-                  onClick={() => setLayout("list")}
-                >
-                  <FontAwesomeIcon icon={faList} aria-hidden="true" />
-                  <span>{t("v2.reviews.layoutList")}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
-                  aria-pressed={layout === "grid"}
-                  onClick={() => setLayout("grid")}
-                >
-                  <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
-                  <span>{t("v2.reviews.layoutGrid")}</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={fetching}
-                onClick={() => refresh({ requestPolicy: "network-only" })}
-              >
-                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-                <span>{t("common.refresh")}</span>
-              </button>
-            </div>
-          </div>
-
-          <div
-            className="v2-toolbar-controls"
-            style={{
-              padding: "10px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              borderBottom: "1px solid var(--v2-rule)",
-              background: "var(--v2-canvas)",
-            }}
-          >
-            <ToolbarSearch
-              label={t("tasks.searchPlaceholder")}
-              value={filter.q}
-              onChange={(q) => updateFilter({ q }, true)}
-            />
+        <div className="v2-toolbar-row v2-toolbar-controls">
+          <ToolbarSearch
+            label={t("tasks.searchPlaceholder")}
+            value={filter.q}
+            onChange={(q) => updateFilter({ q }, true)}
+          />
+          {effectiveStatus === "completed" ? (
             <select
               className="v2-select"
-              aria-label={t("tasks.sortLabel")}
-              value={filter.sort}
-              onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
+              aria-label={t("v2.tasks.timeScopeLabel")}
+              value={completedWithin24h ? "24h" : "all"}
+              onChange={(event) =>
+                updateFilter({
+                  status: "completed",
+                  completedWithin24h: event.target.value === "24h",
+                })
+              }
             >
-              {SORT_OPTIONS.map((key) => (
-                <option key={key} value={key}>
-                  {t(`tasks.sorts.${key}`)}
-                </option>
-              ))}
+              <option value="all">{t("v2.tasks.timeScopeAll")}</option>
+              <option value="24h">{t("v2.tasks.timeScope24h")}</option>
             </select>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              aria-label={filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
-              onClick={() => updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })}
-            >
-              {filter.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
-            </button>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              disabled={batchBusy || tasks.length === 0}
-              onClick={selectVisiblePage}
-            >
-              {t("taskBatch.selectVisible", { count: tasks.length })}
-            </button>
-          </div>
+          ) : null}
+          <select
+            className="v2-select"
+            aria-label={t("tasks.sortLabel")}
+            value={filter.sort}
+            onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
+          >
+            {SORT_OPTIONS.map((key) => (
+              <option key={key} value={key}>
+                {t(`tasks.sorts.${key}`)}
+              </option>
+            ))}
+          </select>
+          <V2SortDirectionButton
+            direction={filter.direction}
+            onToggle={() =>
+              updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })
+            }
+          />
+          <button
+            type="button"
+            className="v2-btn"
+            disabled={batchBusy || tasks.length === 0}
+            onClick={selectVisiblePage}
+          >
+            {t("v2.common.selectPageCount", { count: tasks.length })}
+          </button>
+        </div>
 
-          {fetching && tasks.length === 0 ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : !error && tasks.length === 0 ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
-              <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>
-              <div>{t("tasks.empty.detail")}</div>
-            </div>
-          ) : tasks.length > 0 && layout === "list" ? (
-            <div className="v2-table-wrap">
-              <table className="v2-table v2-table--responsive">
-                <thead>
-                  <tr>
-                    <th style={{ width: 34 }} />
-                    <th>{t("v2.tasks.colFilm")}</th>
-                    <th>{t("v2.tasks.colProgress")}</th>
-                    <th>{t("v2.tasks.colHealth")}</th>
-                    <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tasks.map((task) => {
-                    const pres = taskCardPresentation(task);
-                    const rowLabels = v2TaskRowLabels(task);
-                    const stageBadges = v2TaskStageAndSubstate(task, t);
-                    const isSelected = task.id === activeTaskId;
-                    const isChecked = selectedIds.includes(task.id);
-                    return (
-                      <tr
-                        key={task.id}
-                        className={isSelected ? "is-selected" : undefined}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => openTask(task.id)}
-                      >
-                        <td onClick={(event) => event.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            aria-label={t("v2.tasks.selectRow", { code: task.code })}
-                            onChange={() => toggleSelection(task.id)}
-                          />
-                        </td>
-                        <td>
-                          <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 4 }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                              <button
-                                type="button"
-                                className="v2-row-link v2-mono"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openTask(task.id);
-                                }}
-                              >
-                                {rowLabels.code}
-                              </button>
-                              {isCodeVr(task.code) ? (
-                                <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                              ) : null}
-                            </div>
-                            {rowLabels.subtitle ? (
-                              <div className="v2-row-truncate" title={rowLabels.subtitle}>
-                                {rowLabels.subtitle}
-                              </div>
-                            ) : null}
-                            <div className="v2-task-meta-line">
-                              {task.releaseDate ? (
-                                <time className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                                  {task.releaseDate}
-                                </time>
-                              ) : null}
-                              <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
-                              {stageBadges.substateLabel ? (
-                                <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
-                              ) : null}
-                            </div>
-                          </div>
-                        </td>
-                        <td style={{ minWidth: 120 }}>
-                          {pres.showDownloadProgress ? (
-                            <>
-                              <div className="v2-progress">
-                                <div
-                                  className="v2-progress__fill"
-                                  style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
-                                />
-                              </div>
-                              <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 4 }}>
-                                {pres.progressPercent.toFixed(1)}%
-                              </div>
-                            </>
-                          ) : (
-                            <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-ash)" }}>
-                              —
-                            </span>
-                          )}
-                        </td>
-                        <td className="v2-mono" style={{ fontSize: 12 }}>
-                          {task.deadScore ? (
-                            <span style={{ color: "var(--v2-danger)" }}>
-                              {formatStall(task.stallSeconds)} · {task.deadScore}/100
-                            </span>
-                          ) : (
-                            <span style={{ color: "var(--v2-ash)" }}>{formatStall(task.stallSeconds)}</span>
-                          )}
-                        </td>
-                        <td style={{ textAlign: "right" }} onClick={(event) => event.stopPropagation()}>
-                          {task.stageStatus === "BLOCKED" ? (
-                            <button
-                              type="button"
-                              className="v2-btn v2-btn--sm"
-                              disabled={pendingRetry === task.id}
-                              onClick={() => void handleRetrySingle(task.id)}
-                            >
-                              {pendingRetry === task.id ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="v2-btn v2-btn--ghost v2-btn--sm"
-                              onClick={() => openTask(task.id)}
-                            >
-                              {t("taskRoute.details")}
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          ) : tasks.length > 0 ? (
-            <div style={{ padding: 16 }}>
-              <div className={`v2-media-grid${activeTaskId ? " v2-media-grid--with-inspector" : ""}`}>
+        {fetching && tasks.length === 0 ? (
+          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+        ) : !error && tasks.length === 0 ? (
+          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
+            <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>
+            <div>{t("tasks.empty.detail")}</div>
+          </div>
+        ) : tasks.length > 0 && layout === "list" ? (
+          <div className="v2-table-wrap">
+            <table className="v2-table v2-table--responsive v2-table--media">
+              <thead>
+                <tr>
+                  <th style={{ width: 34 }} />
+                  <th>{t("v2.tasks.colFilm")}</th>
+                  <th>{t("v2.tasks.colReleaseDate")}</th>
+                  <th>{t("v2.tasks.colProgress")}</th>
+                  <th>{t("v2.tasks.colHealth")}</th>
+                  <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
+                </tr>
+              </thead>
+              <tbody>
                 {tasks.map((task) => {
                   const pres = taskCardPresentation(task);
                   const rowLabels = v2TaskRowLabels(task);
@@ -668,164 +584,231 @@ export function Component() {
                   const isChecked = selectedIds.includes(task.id);
                   const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
                   return (
-                    <article
+                    <V2MediaListRow
                       key={task.id}
-                      className={`v2-media-card${isChecked ? " is-selected" : ""}${isSelected ? " is-active" : ""}`}
-                    >
-                      <div
-                        className="v2-media-card__cover"
-                        style={{ cursor: "pointer" }}
-                        onClick={() => openTask(task.id)}
-                      >
-                        <img
-                          className="v2-media-card__img"
-                          src={coverSrc}
-                          alt={rowLabels.subtitle || rowLabels.code}
-                          loading="lazy"
-                          data-nsfw="true"
-                          onError={(event) => {
-                            event.currentTarget.style.display = "none";
-                          }}
-                        />
-                        <div className="v2-media-card__overlay-tl" onClick={(event) => event.stopPropagation()}>
-                          <label className="v2-media-card__check">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              aria-label={t("v2.tasks.selectRow", { code: task.code })}
-                              onChange={() => toggleSelection(task.id)}
-                            />
-                          </label>
-                        </div>
-                        {isCodeVr(task.code) ? (
-                          <div className="v2-media-card__overlay-br">
-                            <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div
-                        className="v2-media-card__body"
-                        style={{ cursor: "pointer" }}
-                        onClick={() => openTask(task.id)}
-                      >
-                        <div className="v2-media-card__code-row">
-                          <span className="v2-mono" style={{ fontWeight: 600 }}>
-                            {rowLabels.code}
-                          </span>
-                          {task.releaseDate ? (
-                            <time className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                              {task.releaseDate}
-                            </time>
-                          ) : null}
-                        </div>
-                        {rowLabels.subtitle ? (
-                          <p className="v2-media-card__title" title={rowLabels.subtitle}>
-                            {rowLabels.subtitle}
-                          </p>
-                        ) : null}
-                        <div className="v2-task-meta-line">
+                      active={isSelected || isChecked}
+                      checked={isChecked}
+                      checkboxLabel={t("v2.tasks.selectRow", { code: task.code })}
+                      onToggleCheck={() => toggleSelection(task.id)}
+                      onOpen={() => openTask(task.id)}
+                      coverSrc={coverSrc}
+                      code={rowLabels.code}
+                      headerBadges={
+                        <>
                           <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
                           {stageBadges.substateLabel ? (
                             <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
                           ) : null}
-                        </div>
-                        {pres.showDownloadProgress ? (
-                          <div style={{ marginTop: 2 }}>
-                            <div className="v2-progress">
-                              <div
-                                className="v2-progress__fill"
-                                style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
-                              />
-                            </div>
-                            <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 3 }}>
-                              {pres.progressPercent.toFixed(1)}%
-                            </div>
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="v2-media-card__footer">
-                        <span className="v2-mono" style={{ fontSize: 11, color: task.deadScore ? "var(--v2-danger)" : "var(--v2-ash)" }}>
-                          {task.deadScore
-                            ? `${formatStall(task.stallSeconds)} · ${task.deadScore}/100`
-                            : formatStall(task.stallSeconds)}
-                        </span>
-                        {task.stageStatus === "BLOCKED" ? (
-                          <button
-                            type="button"
-                            className="v2-btn v2-btn--sm"
-                            disabled={pendingRetry === task.id}
-                            onClick={() => void handleRetrySingle(task.id)}
+                        </>
+                      }
+                      title={rowLabels.subtitle}
+                      actors={taskActors(task)}
+                      extraCells={
+                        <>
+                          <td
+                            className="v2-mono v2-media-row__date-cell"
+                            style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}
                           >
-                            {pendingRetry === task.id ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="v2-btn v2-btn--ghost v2-btn--sm"
-                            onClick={() => openTask(task.id)}
-                          >
-                            {t("taskRoute.details")}
-                          </button>
-                        )}
-                      </div>
-                    </article>
+                            {task.releaseDate || "—"}
+                          </td>
+                          <td style={{ minWidth: 112 }}>
+                            {pres.showDownloadProgress ? (
+                              <>
+                                <div className="v2-progress">
+                                  <div
+                                    className="v2-progress__fill"
+                                    style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
+                                  />
+                                </div>
+                                <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 4 }}>
+                                  {pres.progressPercent.toFixed(1)}%
+                                </div>
+                              </>
+                            ) : (
+                              <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-ash)" }}>
+                                —
+                              </span>
+                            )}
+                          </td>
+                          <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                            {task.deadScore ? (
+                              <span style={{ color: "var(--v2-danger)" }}>
+                                {formatStall(task.stallSeconds)} · {task.deadScore}/100
+                              </span>
+                            ) : (
+                              <span style={{ color: "var(--v2-ash)" }}>{formatStall(task.stallSeconds)}</span>
+                            )}
+                          </td>
+                        </>
+                      }
+                      actions={
+                        <V2TaskActionButtons
+                          task={task}
+                          compact
+                          disabled={batchBusy}
+                          retrying={pendingRetry === task.id}
+                          onRetry={(id) => void handleRetrySingle(id)}
+                          onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+                        />
+                      }
+                    />
                   );
                 })}
-              </div>
-            </div>
-          ) : null}
-        </section>
-
-        {pageInfo ? (
-          <V2Pagination
-            label={t("v2.nav.tasks")}
-            page={pageInfo.page}
-            pageSize={filter.pageSize ?? 24}
-            totalPages={Math.max(1, pageInfo.totalPages)}
-            totalCount={pageInfo.totalCount}
-            loading={fetching}
-            onPageChange={(nextPage) => updateFilter({ page: nextPage })}
-            onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
-          />
-        ) : null}
-
-        {selectedIds.length > 0 ? (
-          <div className="v2-batch-bar">
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <span className="v2-mono" style={{ fontWeight: 600 }}>
-                {t("taskBatch.selected", { count: selectedIds.length })}
-              </span>
-              <button
-                type="button"
-                className="v2-btn v2-btn--ghost v2-btn--sm"
-                disabled={batchBusy}
-                onClick={() => setSelectedIds([])}
-              >
-                {t("taskBatch.clear")}
-              </button>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                className="v2-btn v2-btn--primary v2-btn--sm"
-                disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
-                onClick={() => void handleBatchRetry()}
-              >
-                {t("taskBatch.retry", { count: eligibleRetryIds.length })}
-              </button>
-              <button
-                type="button"
-                className="v2-btn v2-btn--danger v2-btn--sm"
-                disabled={batchBusy || selectionFetching}
-                onClick={() => setConfirmDeleteIds([...selectedIds])}
-              >
-                {t("taskBatch.delete", { count: selectedIds.length })}
-              </button>
+              </tbody>
+            </table>
+          </div>
+        ) : tasks.length > 0 ? (
+          <div style={{ padding: 16 }}>
+            <div className={`v2-media-grid${activeTaskId ? " v2-media-grid--with-inspector" : ""}`}>
+              {tasks.map((task) => {
+                const pres = taskCardPresentation(task);
+                const rowLabels = v2TaskRowLabels(task);
+                const stageBadges = v2TaskStageAndSubstate(task, t);
+                const isSelected = task.id === activeTaskId;
+                const isChecked = selectedIds.includes(task.id);
+                const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
+                return (
+                  <V2MediaGridCard
+                    key={task.id}
+                    active={isSelected}
+                    selected={isChecked}
+                    onOpen={() => openTask(task.id)}
+                    coverSrc={coverSrc}
+                    coverAlt={rowLabels.subtitle || rowLabels.code}
+                    code={rowLabels.code}
+                    releaseDate={task.releaseDate}
+                    title={rowLabels.subtitle || rowLabels.code}
+                    actors={taskActors(task)}
+                    topLeft={
+                      <label className="v2-media-card__check">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          aria-label={t("v2.tasks.selectRow", { code: task.code })}
+                          onChange={() => toggleSelection(task.id)}
+                        />
+                      </label>
+                    }
+                    topRightBadges={
+                      <>
+                        <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                        {stageBadges.substateLabel ? (
+                          <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
+                        ) : null}
+                      </>
+                    }
+                    extraBody={
+                      pres.showDownloadProgress ? (
+                        <div style={{ marginTop: 2 }}>
+                          <div className="v2-progress">
+                            <div
+                              className="v2-progress__fill"
+                              style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
+                            />
+                          </div>
+                          <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 3 }}>
+                            {pres.progressPercent.toFixed(1)}%
+                          </div>
+                        </div>
+                      ) : null
+                    }
+                    footerMeta={
+                      <span
+                        className="v2-mono"
+                        style={{
+                          fontSize: 11,
+                          color: task.deadScore ? "var(--v2-danger)" : "var(--v2-ash)",
+                        }}
+                      >
+                        {task.deadScore
+                          ? `${formatStall(task.stallSeconds)} · ${task.deadScore}/100`
+                          : formatStall(task.stallSeconds)}
+                      </span>
+                    }
+                    footerActions={
+                      <V2TaskActionButtons
+                        task={task}
+                        iconOnly
+                        compact
+                        disabled={batchBusy}
+                        retrying={pendingRetry === task.id}
+                        onRetry={(id) => void handleRetrySingle(id)}
+                        onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+                      />
+                    }
+                  />
+                );
+              })}
             </div>
           </div>
         ) : null}
+      </section>
+
+      {pageInfo ? (
+        <V2Pagination
+          label={t("v2.nav.tasks")}
+          page={pageInfo.page}
+          pageSize={filter.pageSize ?? 24}
+          totalPages={Math.max(1, pageInfo.totalPages)}
+          totalCount={pageInfo.totalCount}
+          loading={fetching}
+          onPageChange={(nextPage) => updateFilter({ page: nextPage })}
+          onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
+        />
+      ) : null}
+
+      {selectedIds.length > 0 ? (
+        <div className="v2-batch-bar">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span className="v2-mono" style={{ fontWeight: 600 }}>
+              {t("taskBatch.selected", { count: selectedIds.length })}
+            </span>
+            <button
+              type="button"
+              className="v2-btn v2-btn--ghost v2-btn--sm"
+              disabled={batchBusy}
+              onClick={() => setSelectedIds([])}
+            >
+              {t("taskBatch.clear")}
+            </button>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="v2-btn v2-btn--primary v2-btn--sm"
+              disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
+              onClick={() => void handleBatchRetry()}
+            >
+              {t("taskBatch.retry", { count: eligibleRetryIds.length })}
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--danger v2-btn--sm"
+              disabled={batchBusy || selectionFetching}
+              onClick={() => setConfirmDeleteIds([...selectedIds])}
+            >
+              {t("taskBatch.delete", { count: selectedIds.length })}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <V2TaskActionDialog
+        taskId={rowDialog?.task.id ?? null}
+        initialTask={rowDialog?.task ?? null}
+        mode={rowDialog?.mode ?? null}
+        onClose={() => setRowDialog(null)}
+        onUpdated={() => {
+          refresh({ requestPolicy: "network-only", silent: true });
+          if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+        }}
+        onDeleted={(id) => {
+          setSelectedIds((prev) => prev.filter((entry) => entry !== id));
+          if (activeTaskId === id) closeInspector();
+        }}
+        pushToast={pushToast}
+      />
+
       {confirmDeleteIds.length > 0 ? (
         <Drawer
           className="drawer--task-delete"

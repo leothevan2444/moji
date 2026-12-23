@@ -4,9 +4,29 @@ import type { DashboardTask } from "./taskUtils";
 
 export function taskSummaryToDashboard(value: FragmentType<typeof TaskListSummaryFragmentDoc> | TaskListSummaryFragment): DashboardTask {
   const summary = useFragment(TaskListSummaryFragmentDoc, value as FragmentType<typeof TaskListSummaryFragmentDoc>);
+  const summaryWithMeta = summary as TaskListSummaryFragment & {
+    filmTitle?: string | null;
+    performerNames?: readonly string[];
+  };
+  const hasFilmMeta = Boolean(summaryWithMeta.filmTitle || summaryWithMeta.performerNames?.length);
+  const film = hasFilmMeta
+    ? {
+        endpoint: "",
+        sceneId: "",
+        code: summary.code,
+        title: summaryWithMeta.filmTitle ?? "",
+        date: summary.releaseDate ?? null,
+        studio: null,
+        performers: [...(summaryWithMeta.performerNames ?? [])],
+        imageUrl: null,
+        url: null,
+        durationSeconds: null,
+        confirmationDigest: "",
+      }
+    : undefined;
   return { files: [], torrentUrl: "", contentPath: null, torrentHash: null, savePath: null, category: null, tags: null,
     mojiSourcePath: null, transferAction: null, mojiTransferPath: null, transferError: null,
     stashGenerateJobId: null, stashIdentifyJobId: null, stashScanJobId: null,
     stashScanPath: null, stashScanError: null, stashScanHint: null, stashScanStartedAt: null,
-    ...summary, stashSceneIds: summary.stashSceneId ? [summary.stashSceneId] : [], __typename: "Task" } as DashboardTask;
+    ...summary, ...(film ? { film } : {}), stashSceneIds: summary.stashSceneId ? [summary.stashSceneId] : [], __typename: "Task" } as DashboardTask;
 }

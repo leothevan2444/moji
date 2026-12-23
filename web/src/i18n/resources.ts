@@ -224,8 +224,11 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         topBar: {
           commandTrigger: "搜索影片、演员、任务与种子…",
           activeCount: "{{count}} 个进行中",
-          nsfwOn: "NSFW 已遮罩",
+          nsfwOn: "NSFW",
           nsfwOff: "NSFW"
+        },
+        common: {
+          selectPageCount: "选择本页（{{count}}）"
         },
         console: {
           breadcrumb: "控制台 / 介入中心",
@@ -252,12 +255,16 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         tasks: {
           colFilm: "影片与番号",
           colStage: "阶段与状态",
+          colReleaseDate: "发行日期",
           colProgress: "进度 / 传输",
           colHealth: "卡滞与死种",
           colAction: "操作",
           deadScore: "死种 {{score}}/100",
           stalled: "卡滞 {{duration}}",
           completedWithin24h: "24h 入库",
+          timeScopeLabel: "完成时间范围",
+          timeScopeAll: "全部时间",
+          timeScope24h: "最近 24 小时入库",
           selectRow: "选择任务 {{code}}",
           inspectorOverview: "概览与流程",
           inspectorFiles: "文件与下载",
@@ -267,6 +274,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           openFullDetail: "在完整任务窗口中处理",
           replaceSource: "更换来源",
           uploadMedia: "上传本地文件",
+          restartSourcing: "重新选种",
+          deleteAction: "删除",
           selectedCount: "已选择 {{count}} 项（跨页保留）",
           layoutToggle: "任务视图切换"
         },
@@ -286,7 +295,7 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           today: "今日发行",
           pastDays: "已过 {{count}} 天",
           viewToggle: "待发行视图切换",
-          viewGrid: "卡片",
+          viewGrid: "网格",
           viewCalendar: "日历",
           prevMonth: "上个月",
           nextMonth: "下个月",
@@ -295,6 +304,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           unscheduled: "日期未定",
           emptyMonth: "本月暂无待发行影片",
           moreItems: "+{{count}} 部",
+          expandDay: "展开其余 {{count}} 部",
+          collapseDay: "收起",
           weekdays: ["一", "二", "三", "四", "五", "六", "日"],
           buckets: {
             dueOrWeek: "已到期与 7 天内",
@@ -553,8 +564,11 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         topBar: {
           commandTrigger: "Search films, performers, tasks, or torrents…",
           activeCount: "{{count}} active",
-          nsfwOn: "NSFW masked",
+          nsfwOn: "NSFW",
           nsfwOff: "NSFW"
+        },
+        common: {
+          selectPageCount: "Select page ({{count}})"
         },
         console: {
           breadcrumb: "Console / Triage",
@@ -581,12 +595,16 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         tasks: {
           colFilm: "Film & code",
           colStage: "Stage & state",
+          colReleaseDate: "Release date",
           colProgress: "Progress / transfer",
           colHealth: "Stall & dead score",
           colAction: "Action",
           deadScore: "Dead {{score}}/100",
           stalled: "Stalled {{duration}}",
           completedWithin24h: "24h ingested",
+          timeScopeLabel: "Completed window",
+          timeScopeAll: "All time",
+          timeScope24h: "Ingested in last 24h",
           selectRow: "Select task {{code}}",
           inspectorOverview: "Overview & pipeline",
           inspectorFiles: "Files & download",
@@ -596,6 +614,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           openFullDetail: "Open full task workflow",
           replaceSource: "Replace source",
           uploadMedia: "Upload local media",
+          restartSourcing: "Restart sourcing",
+          deleteAction: "Delete",
           selectedCount: "{{count}} selected (kept across pages)",
           layoutToggle: "Task layout switcher"
         },
@@ -615,7 +635,7 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           today: "Releases today",
           pastDays: "{{count}}d ago",
           viewToggle: "Upcoming layout switcher",
-          viewGrid: "Cards",
+          viewGrid: "Grid",
           viewCalendar: "Calendar",
           prevMonth: "Previous month",
           nextMonth: "Next month",
@@ -624,6 +644,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           unscheduled: "Unscheduled",
           emptyMonth: "No upcoming releases in this month",
           moreItems: "+{{count}} more",
+          expandDay: "Show {{count}} more",
+          collapseDay: "Collapse",
           weekdays: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
           buckets: {
             dueOrWeek: "Due & within 7 days",

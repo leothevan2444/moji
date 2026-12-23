@@ -22,6 +22,7 @@ type ReleaseReview struct {
 	SceneID, ImageURL  string
 	Status             ReviewStatus
 	Performers         []ReviewPerformer
+	PerformerLinks     []PerformerLink
 	UpdatedAt          time.Time
 	Error, FailureCode string
 	InLibrary          bool

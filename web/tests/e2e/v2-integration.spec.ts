@@ -81,8 +81,14 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     const nsfwBtn = page.locator("header.v2-topbar button[aria-pressed]").first();
     await nsfwBtn.click();
     await expect(page.locator("html")).toHaveAttribute("data-nsfw-mask", "true");
+    await expect(nsfwBtn).toHaveText("NSFW");
     await nsfwBtn.click();
     await expect(page.locator("html")).toHaveAttribute("data-nsfw-mask", "false");
+    await expect(nsfwBtn).toHaveText("NSFW");
+
+    // Topbar no longer renders "N 个进行中" pill; command shortcut adapts to non-macOS platform (Ctrl+K)
+    await expect(page.locator("header.v2-topbar a.v2-activity-pill")).toHaveCount(0);
+    await expect(page.locator("header.v2-topbar .v2-keycap")).toHaveText("Ctrl+K");
 
     await page.locator("header.v2-topbar button").last().click();
     await expect(page.locator(".help__layout")).toBeVisible();
@@ -151,10 +157,6 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-shell")).toBeVisible();
     await expect(page.locator(".v2-shell")).toBeVisible();
 
-    // Active task pill in topbar goes to ?status=active (BUG-04)
-    const activePill = page.locator("header.v2-topbar a.v2-activity-pill").first();
-    await expect(activePill).toBeVisible();
-
     // Console left rail stays locked to viewport height (sticky), topbar search is centered, and Active/Recent 24h rows show covers
     const shellGeometry = await page.evaluate(() => {
       const rail = document.querySelector(".v2-rail");
@@ -185,26 +187,35 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     const consoleModal = page.locator(".v2-inspector-overlay--modal .v2-inspector-sheet");
     await expect(consoleModal).toBeVisible();
     await expect(consoleModal).toContainText("MOJI-102");
+    // Task inspector header shows BOTH colored stage badge and gray substate badge right beside code
+    expect(await consoleModal.locator(".v2-inspector__badges .v2-badge").count()).toBe(2);
     await page.keyboard.press("Escape");
     await expect(consoleModal).toHaveCount(0);
 
-    await activePill.click();
+    // Console "全部任务" link goes to ?status=active (BUG-04)
+    await page.locator(".v2-console-split a.v2-inline-link").first().click();
     await expect(page).toHaveURL(/\/tasks\?status=active/);
 
     // Switch to all tasks and inspect seeded rows
     await page.goto("/tasks");
-    await expect(page.locator(".v2-table thead th")).toHaveCount(5);
+    // 6 columns: checkbox, film & code, release date, progress, health, actions
+    await expect(page.locator(".v2-table thead th")).toHaveCount(6);
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+    // "24h 入库" is NOT in the first-row status tab group
+    await expect(page.locator('[role="group"]').first()).not.toContainText("24h");
 
-    // Stage & substate badges are merged into the Film & Code column right after release date, with matching font families
+    // Stage & substate badges sit right beside the code; no "任务详情" text in action column; delete button says "删除"
     const filmCellBadges = await page.locator(".v2-table tbody tr td:nth-child(2)").allInnerTexts();
     expect(filmCellBadges.some((txt) => txt.includes("需处理"))).toBe(true);
     expect(filmCellBadges.some((txt) => txt.includes("进行中"))).toBe(true);
     expect(filmCellBadges.some((txt) => txt.includes("已完成"))).toBe(true);
     expect(filmCellBadges.join("\n")).not.toContain("下载与入库链路已完成");
+    const actionsText = (await page.locator(".v2-table tbody tr td:last-child").allInnerTexts()).join("\n");
+    expect(actionsText).not.toContain("任务详情");
+    expect(actionsText).toContain("删除");
 
     const badgeFontCheck = await page.evaluate(() => {
-      const row = Array.from(document.querySelectorAll(".v2-task-meta-line")).find(
+      const row = Array.from(document.querySelectorAll(".v2-media-row__head")).find(
         (el) => el.querySelectorAll(".v2-badge").length >= 2,
       );
       if (!row) return null;
@@ -217,9 +228,11 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     expect(badgeFontCheck).not.toBeNull();
     expect(badgeFontCheck?.subFont).toBe(badgeFontCheck?.stageFont);
 
-    // Switch Tasks to Grid view and back to List view
+    // Switch Tasks to Grid view -> persisted in localStorage when revisiting /tasks without ?layout=
     await page.getByRole("button", { name: /网格|Grid/ }).click();
     await expect(page).toHaveURL(/layout=grid/);
+    await expect(page.locator(".v2-media-grid .v2-media-card")).toHaveCount(4);
+    await page.goto("/tasks");
     await expect(page.locator(".v2-media-grid .v2-media-card")).toHaveCount(4);
     await page.getByRole("button", { name: /列表|List/ }).click();
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
@@ -228,6 +241,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
     await expect(page.locator(".v2-inspector__summary .v2-inspector__actors")).toContainText("Aoi Takahashi");
     await expect(page.locator(".v2-inspector__summary .v2-inspector__cover-img")).toBeVisible();
+    // Clicking "删除" inside inspector opens standalone Portal Drawer WITHOUT replacing inspector content
+    await page.locator(".v2-inspector__actions button.v2-btn--danger").click();
+    await expect(page.locator(".drawer--task-delete")).toBeVisible();
+    await expect(page.locator(".v2-inspector__summary")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".drawer--task-delete")).toHaveCount(0);
     // Switch to Files tab and verify summary stays mounted outside tabpanel
     await page.locator('.v2-inspector__tabs [role="tab"]').nth(1).click();
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
@@ -262,10 +281,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.getByRole("button", { name: /进行中|Running|Active/ }).first().click();
     await expect(page.locator(".v2-batch-bar")).toHaveCount(0);
 
-    // Deep link /tasks/:id/resolve opens inspector in resolve mode (BUG-10)
+    // Deep link /tasks/:id/resolve opens inspector AND standalone resolve Drawer without replacing inspector
     await page.goto("/tasks/task-blocked-1/resolve");
     await expect(page.locator(".v2-inspector")).toBeVisible();
     await expect(page.locator(".v2-inspector")).toContainText("MOJI-101");
+    await expect(page.locator(".drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // Triage queue uses previous/next item semantics (UX-07)
     await page.goto("/tasks/triage");
@@ -301,8 +322,14 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.locator(".v2-table tbody .v2-row-link").first().click();
     const reviewInspector = page.locator(".v2-inspector");
     await expect(reviewInspector).toBeVisible();
+    // Inspector header holds both status and reason badges right beside code; no duplicate date under code
+    expect(await reviewInspector.locator(".v2-inspector__badges .v2-badge").count()).toBe(2);
+    // All Stash performers link (including unsubscribed Ren Kobayashi & alias 佐藤遥); non-Stash stays plain text; separated by 、
     await expect(reviewInspector.locator('a[href="/performers/perf-1"]')).toContainText("Aoi Takahashi");
+    await expect(reviewInspector.locator('a[href="/performers/perf-2"]')).toContainText("佐藤遥");
+    await expect(reviewInspector.locator('a[href="/performers/perf-3"]')).toContainText("Ren Kobayashi");
     await expect(reviewInspector).toContainText("Guest Unlinked Review Actor");
+    await expect(reviewInspector.locator(".v2-actor-wrap")).toContainText("、");
     expect(
       await reviewInspector.locator("a", { hasText: "Guest Unlinked Review Actor" }).count(),
     ).toBe(0);
@@ -317,19 +344,42 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     expect(await page.locator('svg[data-icon="bell"]').count()).toBeGreaterThan(0);
     expect(await page.locator('svg[data-icon="bookmark"]').count()).toBe(0);
 
-    // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02)
+    // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02) & checkbox sits top-right
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/reviews?view=HISTORY");
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(1);
-    const rowHeight = await page
+    const reviewMobileMetrics = await page
       .locator(".v2-table tbody tr")
       .first()
-      .evaluate((el) => Math.round(el.getBoundingClientRect().height));
-    expect(rowHeight).toBeLessThan(360);
+      .evaluate((el) => {
+        const rowRect = el.getBoundingClientRect();
+        const chk = el.querySelector('input[type="checkbox"]')?.getBoundingClientRect();
+        return {
+          height: Math.round(rowRect.height),
+          chkRightDist: chk ? Math.round(rowRect.right - chk.right) : 999,
+          chkTopDist: chk ? Math.round(chk.top - rowRect.top) : 999,
+        };
+      });
+    expect(reviewMobileMetrics.height).toBeLessThan(360);
+    expect(reviewMobileMetrics.chkRightDist).toBeLessThan(32);
+    expect(reviewMobileMetrics.chkTopDist).toBeLessThan(32);
 
-    // Upcoming at desktop: uniform single-line actor cards, full linked + unlinked actors in detail, Calendar view, Pagination (BUG-07)
+    // Upcoming defaults to Calendar view; current month disables "回到本月"; day > 2 items shows 2 + expand toggle
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/upcoming");
+    await expect(page.locator(".v2-calendar__grid")).toBeVisible();
+    await expect(page.getByRole("button", { name: /回到本月|Current month/ })).toBeDisabled();
+    const expandBtn = page.locator(".v2-calendar__expand-btn").first();
+    await expect(expandBtn).toBeVisible();
+    await expect(page.locator(".v2-calendar__event")).toHaveCount(2);
+    await expandBtn.click();
+    await expect(page.locator(".v2-calendar__event")).toHaveCount(5);
+    await expandBtn.click();
+    await expect(page.locator(".v2-calendar__event")).toHaveCount(2);
+
+    // Switch Upcoming to Grid view (named "网格") -> persists in localStorage across reload
+    await page.getByRole("button", { name: /网格|Grid/ }).click();
+    await expect(page).toHaveURL(/view=grid/);
     const firstCard = page.locator(".v2-media-card").first();
     await expect(firstCard).toBeVisible();
 
@@ -338,12 +388,14 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     );
     expect(Math.max(...cardHeights) - Math.min(...cardHeights)).toBeLessThanOrEqual(2);
 
-    // Open detail for UP-001 -> all 8 actors visible (6 linked + 2 plain-text unlinked)
+    // Open detail for UP-001 -> all 8 actors visible (subscribed + unsubscribed + alias linked, rest plain text)
     await firstCard.locator("button").first().click();
     const upcomingInspector = page.locator(".v2-inspector");
     await expect(upcomingInspector).toContainText("UP-001");
-    expect(await upcomingInspector.locator('a[href^="/performers/"]').count()).toBe(6);
-    await expect(upcomingInspector).toContainText("Unlinked Upcoming Actor 7");
+    await expect(upcomingInspector.locator(".v2-inspector__badges .v2-badge").first()).toBeVisible();
+    await expect(upcomingInspector.locator('a[href="/performers/perf-1"]')).toContainText("Aoi Takahashi");
+    await expect(upcomingInspector.locator('a[href="/performers/perf-2"]')).toContainText("佐藤遥");
+    await expect(upcomingInspector.locator('a[href="/performers/perf-3"]')).toContainText("Ren Kobayashi");
     await expect(upcomingInspector).toContainText("Unlinked Upcoming Actor 8");
 
     // Full pagination has page number jump input and next button
@@ -353,14 +405,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Detail inspector cleared on page change (BUG-07)
     await expect(page.locator(".v2-inspector")).toHaveCount(0);
 
-    // Switch Upcoming to Calendar view and open UP-001 directly from the calendar cell
+    // Revisiting /upcoming without ?view= remembers Grid view
+    await page.goto("/upcoming");
+    await expect(page.locator(".v2-media-card").first()).toBeVisible();
+    // Switch back to Calendar view
     await page.getByRole("button", { name: /日历|Calendar/ }).click();
-    await expect(page).toHaveURL(/view=calendar/);
     await expect(page.locator(".v2-calendar__grid")).toBeVisible();
-    const calendarChip = page.locator(".v2-calendar__event", { hasText: "UP-001" }).first();
-    await expect(calendarChip).toBeVisible();
-    await calendarChip.click();
-    await expect(page.locator(".v2-inspector")).toContainText("UP-001");
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -423,8 +473,8 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await sheet.locator(".v2-inspector-sheet__backbar button").click();
     await expect(sheet).toHaveCount(0);
 
-    // 390px Upcoming cards render 2 per row (RWD-07)
-    await page.goto("/upcoming");
+    // 390px Upcoming Grid cards render 2 per row (RWD-07)
+    await page.goto("/upcoming?view=grid");
     await expect(page.locator(".v2-media-card").first()).toBeVisible();
     const cardsRow = await page.evaluate(() => {
       const cards = Array.from(document.querySelectorAll(".v2-media-card"));

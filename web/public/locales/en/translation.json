@@ -2837,8 +2837,11 @@
     "topBar": {
       "commandTrigger": "Search films, performers, tasks, or torrents…",
       "activeCount": "{{count}} active",
-      "nsfwOn": "NSFW masked",
+      "nsfwOn": "NSFW",
       "nsfwOff": "NSFW"
+    },
+    "common": {
+      "selectPageCount": "Select page ({{count}})"
     },
     "console": {
       "breadcrumb": "Console / Triage",
@@ -2865,12 +2868,16 @@
     "tasks": {
       "colFilm": "Film & code",
       "colStage": "Stage & state",
+      "colReleaseDate": "Release date",
       "colProgress": "Progress / transfer",
       "colHealth": "Stall & dead score",
       "colAction": "Action",
       "deadScore": "Dead {{score}}/100",
       "stalled": "Stalled {{duration}}",
       "completedWithin24h": "24h ingested",
+      "timeScopeLabel": "Completed window",
+      "timeScopeAll": "All time",
+      "timeScope24h": "Ingested in last 24h",
       "selectRow": "Select task {{code}}",
       "inspectorOverview": "Overview & pipeline",
       "inspectorFiles": "Files & download",
@@ -2880,6 +2887,8 @@
       "openFullDetail": "Open full task workflow",
       "replaceSource": "Replace source",
       "uploadMedia": "Upload local media",
+      "restartSourcing": "Restart sourcing",
+      "deleteAction": "Delete",
       "selectedCount": "{{count}} selected (kept across pages)",
       "layoutToggle": "Task layout switcher"
     },
@@ -2899,7 +2908,7 @@
       "today": "Releases today",
       "pastDays": "{{count}}d ago",
       "viewToggle": "Upcoming layout switcher",
-      "viewGrid": "Cards",
+      "viewGrid": "Grid",
       "viewCalendar": "Calendar",
       "prevMonth": "Previous month",
       "nextMonth": "Next month",
@@ -2908,6 +2917,8 @@
       "unscheduled": "Unscheduled",
       "emptyMonth": "No upcoming releases in this month",
       "moreItems": "+{{count}} more",
+      "expandDay": "Show {{count}} more",
+      "collapseDay": "Collapse",
       "weekdays": [
         "Mon",
         "Tue",

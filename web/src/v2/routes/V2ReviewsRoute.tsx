@@ -6,10 +6,9 @@ import {
   faList,
   faRotate,
   faTriangleExclamation,
-  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
@@ -36,13 +35,23 @@ import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscrip
 import { useTaskEvents } from "../../hooks/useTaskEvents";
 import { describeQueryError } from "../../services/queryError";
 import { formatDateTime, safeHttpUrl } from "../../utils";
+import { V2ActorList } from "../components/V2ActorList";
 import { V2MasterDetail } from "../components/V2MasterDetail";
+import {
+  V2InspectorHeader,
+  V2MediaGridCard,
+  V2MediaListRow,
+  V2SortDirectionButton,
+} from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
-import { V2SceneThumb } from "../components/V2SceneThumb";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
-import { mergeActorLinks } from "../utils/actorDisplay";
+import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
+import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
 import type { V2OutletContext } from "../V2AppLayout";
+
+const REVIEWS_VIEW_KEY = "moji:v2:view:reviews";
+const REVIEWS_VIEWS = ["list", "grid"] as const;
 
 const REVIEW_REASONS = [
   "solo_behavior_review",
@@ -174,11 +183,6 @@ function PerformerMultiFilter({
   );
 }
 
-function actorNames(item: ReviewFilm): string {
-  if (item.performerNames.length) return item.performerNames.join("、");
-  return item.performers.map((actor) => actor.name).join("、");
-}
-
 export function Component() {
   useAppTimezone();
   const { t } = useTranslation();
@@ -209,7 +213,12 @@ export function Component() {
     ? (params.get("sort") as ReleaseReviewSort)
     : ReleaseReviewSort.Seen;
   const direction = params.get("direction") === "ASC" ? SortDirection.Asc : SortDirection.Desc;
-  const layout: ReviewLayout = params.get("layout") === "grid" ? "grid" : "list";
+  const layout: ReviewLayout = resolveViewMode(
+    params.get("layout"),
+    REVIEWS_VIEW_KEY,
+    REVIEWS_VIEWS,
+    "list",
+  );
   const activeKey = params.get("film") || null;
 
   const updateParams = useCallback(
@@ -233,6 +242,11 @@ export function Component() {
     },
     [setParams],
   );
+
+  const selectLayout = (nextLayout: ReviewLayout) => {
+    writeStoredViewMode(REVIEWS_VIEW_KEY, nextLayout);
+    updateParams({ layout: nextLayout });
+  };
 
   const [{ data, fetching, error }, reload] = useQuery({
     query: ReleaseReviewsDocument,
@@ -587,26 +601,29 @@ export function Component() {
 
   const inspectorNode = activeKey ? (
     <aside className="v2-inspector" aria-label={t("releaseReview.detail")}>
-      <div className="v2-inspector__header">
-        <div style={{ minWidth: 0 }}>
-          <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
-            {activeFilm?.code || t("releaseReview.detail")}
-          </div>
-          {activeFilm?.date ? (
-            <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-              {activeFilm.date}
-            </div>
-          ) : null}
-        </div>
-        <button
-          type="button"
-          className="v2-btn v2-btn--ghost v2-btn--sm"
-          aria-label={t("v2.tasks.closeInspector")}
-          onClick={() => updateParams({ film: "" })}
-        >
-          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-        </button>
-      </div>
+      <V2InspectorHeader
+        code={activeFilm?.code || t("releaseReview.detail")}
+        badges={
+          activeFilm ? (
+            <>
+              <V2StatusBadge
+                label={
+                  activeFilm.error
+                    ? t("releaseReview.views.RETRY")
+                    : t(`releaseReview.states.${activeFilm.status}`)
+                }
+                tone={reviewStatusTone(activeFilm)}
+              />
+              <V2StatusBadge
+                label={t(`releaseReview.reasons.${activeFilm.reasonCode}`, {
+                  defaultValue: t("releaseReview.reasons.unknown"),
+                })}
+              />
+            </>
+          ) : null
+        }
+        onClose={() => updateParams({ film: "" })}
+      />
 
       <div className="v2-inspector__body">
         {detail.error ? (
@@ -644,22 +661,9 @@ export function Component() {
               ) : null}
             </div>
 
-            <div>
-              <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                {activeFilm.title || activeFilm.code}
-              </h3>
-              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <V2StatusBadge
-                  label={t(`releaseReview.states.${activeFilm.status}`)}
-                  tone={reviewStatusTone(activeFilm)}
-                />
-                <V2StatusBadge
-                  label={t(`releaseReview.reasons.${activeFilm.reasonCode}`, {
-                    defaultValue: t("releaseReview.reasons.unknown"),
-                  })}
-                />
-              </div>
-            </div>
+            <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
+              {activeFilm.title || activeFilm.code}
+            </h3>
 
             <dl className="v2-kv-grid">
               <div className="v2-kv-item">
@@ -674,28 +678,17 @@ export function Component() {
               </div>
               <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
                 <dt>{t("releaseReview.metadata.performers")}</dt>
-                <dd style={{ display: "flex", gap: "4px 10px", flexWrap: "wrap" }}>
-                  {(() => {
-                    const actors = mergeActorLinks(activeFilm.performerNames, activeFilm.performers);
-                    if (!actors.length) {
-                      return <span>{t("releaseReview.metadata.unknownPerformers")}</span>;
-                    }
-                    return actors.map((actor) =>
-                      actor.id ? (
-                        <Link
-                          key={`stash:${actor.id}`}
-                          to={`/performers/${encodeURIComponent(actor.id)}`}
-                          style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                        >
-                          {actor.name}
-                        </Link>
-                      ) : (
-                        <span key={`name:${actor.name}`} style={{ color: "var(--v2-ink)" }}>
-                          {actor.name}
-                        </span>
-                      ),
-                    );
-                  })()}
+                <dd>
+                  <V2ActorList
+                    actors={normalizeActorLinks(
+                      activeFilm.performerLinks,
+                      activeFilm.performerNames,
+                      activeFilm.performers,
+                    )}
+                    layout="wrap"
+                    accentLinks
+                    emptyText={t("releaseReview.metadata.unknownPerformers")}
+                  />
                 </dd>
               </div>
               <div className="v2-kv-item">
@@ -846,13 +839,13 @@ export function Component() {
               ))}
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div className="v2-toolbar-inline">
               <div className="v2-segmented" role="group" aria-label={t("v2.reviews.layoutToggle")}>
                 <button
                   type="button"
                   className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
                   aria-pressed={layout === "list"}
-                  onClick={() => updateParams({ layout: "list" })}
+                  onClick={() => selectLayout("list")}
                 >
                   <FontAwesomeIcon icon={faList} aria-hidden="true" />
                   <span>{t("v2.reviews.layoutList")}</span>
@@ -861,7 +854,7 @@ export function Component() {
                   type="button"
                   className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
                   aria-pressed={layout === "grid"}
-                  onClick={() => updateParams({ layout: "grid" })}
+                  onClick={() => selectLayout("grid")}
                 >
                   <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
                   <span>{t("v2.reviews.layoutGrid")}</span>
@@ -869,7 +862,7 @@ export function Component() {
               </div>
               <button
                 type="button"
-                className="v2-btn v2-btn--sm"
+                className="v2-btn"
                 disabled={fetching}
                 onClick={refresh}
               >
@@ -879,17 +872,7 @@ export function Component() {
             </div>
           </div>
 
-          <div
-            style={{
-              padding: "10px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              borderBottom: "1px solid var(--v2-rule)",
-              background: "var(--v2-canvas)",
-            }}
-          >
+          <div className="v2-toolbar-row">
             <ToolbarSearch
               label={t("releaseReview.search")}
               value={search}
@@ -925,22 +908,19 @@ export function Component() {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              onClick={() =>
+            <V2SortDirectionButton
+              direction={direction === SortDirection.Asc ? "asc" : "desc"}
+              onToggle={() =>
                 updateParams({ direction: direction === SortDirection.Asc ? "DESC" : "ASC" })
               }
-            >
-              {direction === SortDirection.Asc ? t("sortControls.asc") : t("sortControls.desc")}
-            </button>
+            />
             <button
               type="button"
-              className="v2-btn v2-btn--sm"
+              className="v2-btn"
               disabled={batchBusy || listLoading || items.length === 0}
               onClick={selectPage}
             >
-              {t("releaseReview.selectPage")}
+              {t("v2.common.selectPageCount", { count: items.filter(canSelectReview).length })}
             </button>
           </div>
 
@@ -980,7 +960,7 @@ export function Component() {
             </div>
           ) : layout === "list" ? (
             <div className="v2-table-wrap">
-              <table className="v2-table v2-table--responsive">
+              <table className="v2-table v2-table--responsive v2-table--media">
                 <thead>
                   <tr>
                     <th style={{ width: 34 }} />
@@ -999,91 +979,53 @@ export function Component() {
                     const reasonLabel = t(`releaseReview.reasons.${item.reasonCode}`, {
                       defaultValue: t("releaseReview.reasons.unknown"),
                     });
+                    const actors = normalizeActorLinks(
+                      item.performerLinks,
+                      item.performerNames,
+                      item.performers,
+                    );
+                    const statusBadge = (
+                      <V2StatusBadge
+                        label={
+                          item.error
+                            ? t("releaseReview.views.RETRY")
+                            : t(`releaseReview.states.${item.status}`)
+                        }
+                        tone={reviewStatusTone(item)}
+                      />
+                    );
                     return (
-                      <tr
+                      <V2MediaListRow
                         key={item.key}
-                        className={isActive || isChecked ? "is-selected" : undefined}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => updateParams({ film: item.key })}
-                      >
-                        <td onClick={(event) => event.stopPropagation()}>
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            disabled={rowBusy || !selectable}
-                            aria-label={t("releaseReview.select", { code: item.code || item.title })}
-                            onChange={() => toggleSelect(item)}
-                          />
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                            <V2SceneThumb
-                              src={item.imageUrl}
-                              alt={item.code || item.title}
-                              code={item.code}
-                              width={72}
-                              height={40}
-                            />
-                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                                <button
-                                  type="button"
-                                  className="v2-row-link v2-mono"
-                                  onClick={(event) => {
-                                    event.stopPropagation();
-                                    updateParams({ film: item.key });
-                                  }}
-                                >
-                                  {item.code || "—"}
-                                </button>
-                              </div>
-                              {item.title && item.title !== item.code ? (
-                                <div className="v2-clamp-2" style={{ fontWeight: 500 }} title={item.title}>
-                                  {item.title}
-                                </div>
-                              ) : null}
-                              <div
-                                className="v2-clamp-1"
-                                style={{ fontSize: 12, color: "var(--v2-secondary)" }}
-                                title={actorNames(item) || undefined}
-                              >
-                                {actorNames(item) || t("releaseReview.metadata.unknownPerformers")}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
-                            <V2StatusBadge
-                              label={
-                                item.error
-                                  ? t("releaseReview.views.RETRY")
-                                  : t(`releaseReview.states.${item.status}`)
-                              }
-                              tone={reviewStatusTone(item)}
-                            />
-                            <span style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{reasonLabel}</span>
-                          </div>
-                        </td>
-                        <td className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}>
-                          <div>{item.date || t("releaseReview.unknownDate")}</div>
-                          <div style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {formatDateTime(item.seenAt, "compact")}
-                          </div>
-                        </td>
-                        <td
-                          style={{ textAlign: "right", whiteSpace: "nowrap" }}
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          <div
-                            style={{
-                              display: "inline-flex",
-                              gap: 6,
-                              flexWrap: "nowrap",
-                              justifyContent: "flex-end",
-                              alignItems: "center",
-                            }}
-                          >
+                        active={isActive || isChecked}
+                        checked={isChecked}
+                        checkboxDisabled={rowBusy || !selectable}
+                        checkboxLabel={t("releaseReview.select", { code: item.code || item.title })}
+                        onToggleCheck={() => toggleSelect(item)}
+                        onOpen={() => updateParams({ film: item.key })}
+                        coverSrc={item.imageUrl}
+                        code={item.code || "—"}
+                        headerBadges={statusBadge}
+                        title={item.title && item.title !== item.code ? item.title : null}
+                        actors={actors}
+                        emptyActorsText={t("releaseReview.metadata.unknownPerformers")}
+                        extraCells={
+                          <>
+                            <td className="v2-media-row__meta-cell" style={{ whiteSpace: "nowrap" }}>
+                              <span style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                                {reasonLabel}
+                              </span>
+                            </td>
+                            <td
+                              className="v2-mono v2-media-row__date-cell"
+                              style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}
+                            >
+                              {item.date || t("releaseReview.unknownDate")}
+                            </td>
+                          </>
+                        }
+                        actions={
+                          <>
                             {canReviewAction(item, ReleaseReviewAction.Download) ? (
                               <button
                                 type="button"
@@ -1123,9 +1065,9 @@ export function Component() {
                                 {t("releaseReview.openTask")}
                               </button>
                             ) : null}
-                          </div>
-                        </td>
-                      </tr>
+                          </>
+                        }
+                      />
                     );
                   })}
                 </tbody>
@@ -1139,89 +1081,54 @@ export function Component() {
                   const selectable = canSelectReview(item);
                   const isChecked = selected.has(item.key);
                   const isActive = activeKey === item.key;
-                  const vr = isCodeVr(item.code);
+                  const actors = normalizeActorLinks(
+                    item.performerLinks,
+                    item.performerNames,
+                    item.performers,
+                  );
+                  const statusBadge = (
+                    <V2StatusBadge
+                      label={
+                        item.error
+                          ? t("releaseReview.views.RETRY")
+                          : t(`releaseReview.states.${item.status}`)
+                      }
+                      tone={reviewStatusTone(item)}
+                    />
+                  );
                   return (
-                    <article
+                    <V2MediaGridCard
                       key={item.key}
-                      className={`v2-media-card${isChecked ? " is-selected" : ""}${isActive ? " is-active" : ""}`}
-                    >
-                      <div
-                        className="v2-media-card__cover"
-                        style={{ cursor: "pointer" }}
-                        onClick={() => updateParams({ film: item.key })}
-                      >
-                        {item.imageUrl ? (
-                          <img
-                            className="v2-media-card__img"
-                            src={item.imageUrl}
-                            alt={item.code || item.title}
-                            loading="lazy"
-                            data-nsfw="true"
+                      active={isActive}
+                      selected={isChecked}
+                      onOpen={() => updateParams({ film: item.key })}
+                      coverSrc={item.imageUrl}
+                      code={item.code || "—"}
+                      releaseDate={item.date || t("releaseReview.unknownDate")}
+                      title={item.title || item.code}
+                      actors={actors}
+                      emptyActorsText={t("releaseReview.metadata.unknownPerformers")}
+                      topLeft={
+                        <label className="v2-media-card__check">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            disabled={rowBusy || !selectable}
+                            aria-label={t("releaseReview.select", { code: item.code || item.title })}
+                            onChange={() => toggleSelect(item)}
                           />
-                        ) : (
-                          <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
-                        )}
-                        <div className="v2-media-card__overlay-tl" onClick={(event) => event.stopPropagation()}>
-                          <label className="v2-media-card__check">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              disabled={rowBusy || !selectable}
-                              aria-label={t("releaseReview.select", { code: item.code || item.title })}
-                              onChange={() => toggleSelect(item)}
-                            />
-                          </label>
-                        </div>
-                        {vr ? (
-                          <div className="v2-media-card__overlay-br">
-                            <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
-                          </div>
-                        ) : null}
-                      </div>
-                      <div
-                        className="v2-media-card__body"
-                        style={{ cursor: "pointer" }}
-                        onClick={() => updateParams({ film: item.key })}
-                      >
-                        <div className="v2-media-card__code-row">
-                          <span className="v2-mono" style={{ fontWeight: 600 }}>
-                            {item.code || "—"}
-                          </span>
-                          <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                            {item.date || t("releaseReview.unknownDate")}
-                          </span>
-                        </div>
-                        <p className="v2-media-card__title" title={item.title}>
-                          {item.title || item.code}
-                        </p>
-                        <div className="v2-media-card__meta">
-                          {actorNames(item) || t("releaseReview.metadata.unknownPerformers")}
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                          <V2StatusBadge
-                            label={
-                              item.error
-                                ? t("releaseReview.views.RETRY")
-                                : t(`releaseReview.states.${item.status}`)
-                            }
-                            tone={reviewStatusTone(item)}
-                          />
-                        </div>
-                      </div>
-                      <div className="v2-media-card__footer">
+                        </label>
+                      }
+                      topRightBadges={statusBadge}
+                      footerMeta={
                         <span className="v2-media-card__meta" style={{ fontSize: 11 }}>
                           {t(`releaseReview.reasons.${item.reasonCode}`, {
                             defaultValue: t("releaseReview.reasons.unknown"),
                           })}
                         </span>
-                        <div
-                          style={{
-                            display: "inline-flex",
-                            gap: 6,
-                            flexWrap: "nowrap",
-                            flexShrink: 0,
-                          }}
-                        >
+                      }
+                      footerActions={
+                        <>
                           {canReviewAction(item, ReleaseReviewAction.Download) ? (
                             <button
                               type="button"
@@ -1252,9 +1159,18 @@ export function Component() {
                               {t("releaseReview.reconsider")}
                             </button>
                           ) : null}
-                        </div>
-                      </div>
-                    </article>
+                          {item.taskId ? (
+                            <button
+                              type="button"
+                              className="v2-btn v2-btn--sm"
+                              onClick={() => openTaskInPlace(item.taskId!)}
+                            >
+                              {t("releaseReview.openTask")}
+                            </button>
+                          ) : null}
+                        </>
+                      }
+                    />
                   );
                 })}
               </div>

@@ -6,6 +6,7 @@ export interface V2SceneThumbProps {
   readonly code?: string | null;
   readonly width?: number;
   readonly height?: number;
+  readonly showVrBadge?: boolean;
 }
 
 export function V2SceneThumb({
@@ -14,6 +15,7 @@ export function V2SceneThumb({
   code,
   width = 72,
   height = 48,
+  showVrBadge = true,
 }: Readonly<V2SceneThumbProps>) {
   const [failed, setFailed] = useState(false);
 
@@ -21,7 +23,7 @@ export function V2SceneThumb({
     setFailed(false);
   }, [src]);
 
-  const isVr = Boolean(code && code.toUpperCase().includes("VR"));
+  const isVr = showVrBadge && Boolean(code && code.toUpperCase().includes("VR"));
   return (
     <div
       style={{

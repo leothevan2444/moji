@@ -24,6 +24,7 @@ type UpcomingRelease struct {
 	LastErrorCode     string
 	Revision          int
 	Performers        []ReviewPerformer
+	PerformerLinks    []PerformerLink `json:"-"`
 }
 type UpcomingQuery struct {
 	Search, PerformerID, Before string

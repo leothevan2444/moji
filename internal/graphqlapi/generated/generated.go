@@ -900,6 +900,11 @@ type ComplexityRoot struct {
 		Title func(childComplexity int) int
 	}
 
+	PerformerLink struct {
+		Name             func(childComplexity int) int
+		StashPerformerID func(childComplexity int) int
+	}
+
 	PerformerScenePerson struct {
 		ID   func(childComplexity int) int
 		Name func(childComplexity int) int
@@ -1056,6 +1061,7 @@ type ComplexityRoot struct {
 		FailureCode    func(childComplexity int) int
 		ImageURL       func(childComplexity int) int
 		Key            func(childComplexity int) int
+		PerformerLinks func(childComplexity int) int
 		PerformerNames func(childComplexity int) int
 		Performers     func(childComplexity int) int
 		ReasonCode     func(childComplexity int) int
@@ -1710,9 +1716,11 @@ type ComplexityRoot struct {
 		DeadReasons           func(childComplexity int) int
 		DeadScore             func(childComplexity int) int
 		DownloadCompletedAt   func(childComplexity int) int
+		FilmTitle             func(childComplexity int) int
 		ID                    func(childComplexity int) int
 		IngestCompletedAt     func(childComplexity int) int
 		LastProgressAt        func(childComplexity int) int
+		PerformerNames        func(childComplexity int) int
 		Progress              func(childComplexity int) int
 		QbittorrentState      func(childComplexity int) int
 		ReleaseDate           func(childComplexity int) int
@@ -1876,6 +1884,7 @@ type ComplexityRoot struct {
 		ImageURL          func(childComplexity int) int
 		Key               func(childComplexity int) int
 		MetadataCheckedAt func(childComplexity int) int
+		PerformerLinks    func(childComplexity int) int
 		PerformerNames    func(childComplexity int) int
 		Performers        func(childComplexity int) int
 		SourceURL         func(childComplexity int) int
@@ -6682,6 +6691,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PerformerLatestRelease.Title(childComplexity), true
 
+	case "PerformerLink.name":
+		if e.complexity.PerformerLink.Name == nil {
+			break
+		}
+
+		return e.complexity.PerformerLink.Name(childComplexity), true
+
+	case "PerformerLink.stashPerformerId":
+		if e.complexity.PerformerLink.StashPerformerID == nil {
+			break
+		}
+
+		return e.complexity.PerformerLink.StashPerformerID(childComplexity), true
+
 	case "PerformerScenePerson.id":
 		if e.complexity.PerformerScenePerson.ID == nil {
 			break
@@ -7658,6 +7681,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ReleaseReview.Key(childComplexity), true
+
+	case "ReleaseReview.performerLinks":
+		if e.complexity.ReleaseReview.PerformerLinks == nil {
+			break
+		}
+
+		return e.complexity.ReleaseReview.PerformerLinks(childComplexity), true
 
 	case "ReleaseReview.performerNames":
 		if e.complexity.ReleaseReview.PerformerNames == nil {
@@ -10966,6 +10996,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.TaskSummary.DownloadCompletedAt(childComplexity), true
 
+	case "TaskSummary.filmTitle":
+		if e.complexity.TaskSummary.FilmTitle == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.FilmTitle(childComplexity), true
+
 	case "TaskSummary.id":
 		if e.complexity.TaskSummary.ID == nil {
 			break
@@ -10986,6 +11023,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TaskSummary.LastProgressAt(childComplexity), true
+
+	case "TaskSummary.performerNames":
+		if e.complexity.TaskSummary.PerformerNames == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.PerformerNames(childComplexity), true
 
 	case "TaskSummary.progress":
 		if e.complexity.TaskSummary.Progress == nil {
@@ -11833,6 +11877,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.UpcomingRelease.MetadataCheckedAt(childComplexity), true
+
+	case "UpcomingRelease.performerLinks":
+		if e.complexity.UpcomingRelease.PerformerLinks == nil {
+			break
+		}
+
+		return e.complexity.UpcomingRelease.PerformerLinks(childComplexity), true
 
 	case "UpcomingRelease.performerNames":
 		if e.complexity.UpcomingRelease.PerformerNames == nil {
@@ -13020,6 +13071,7 @@ type ReleaseReview {
   updatedAt: String!
   performers: [ReleaseReviewPerformer!]!
   performerNames: [String!]!
+  performerLinks: [PerformerLink!]!
 }
 
 type ReleaseReviewConnection {
@@ -14563,6 +14615,8 @@ type TaskSummary {
   stageErrorCode: String
   stageErrorMessage: String
   torrentName: String
+  filmTitle: String
+  performerNames: [String!]!
   releaseDate: String
   progress: Float!
   qbittorrentState: String
@@ -14770,6 +14824,10 @@ input UpcomingReleaseQueryInput {
   page: Int = 1
   pageSize: Int = 24
 }
+type PerformerLink {
+  name: String!
+  stashPerformerId: ID
+}
 type UpcomingRelease {
   key: ID!
   code: String!
@@ -14783,6 +14841,7 @@ type UpcomingRelease {
   metadataCheckedAt: String!
   performerNames: [String!]!
   performers: [UpcomingPerformer!]!
+  performerLinks: [PerformerLink!]!
 }
 type UpcomingPerformer {
   id: ID!
@@ -27949,6 +28008,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_attentionTasks(_ conte
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -28053,6 +28116,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_activeTasks(_ context.
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -28157,6 +28224,10 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_recentTasks(_ context.
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -39987,6 +40058,10 @@ func (ec *executionContext) fieldContext_LocalSearchItem_task(_ context.Context,
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -48378,6 +48453,8 @@ func (ec *executionContext) fieldContext_Mutation_refreshUpcomingRelease(ctx con
 				return ec.fieldContext_UpcomingRelease_performerNames(ctx, field)
 			case "performers":
 				return ec.fieldContext_UpcomingRelease_performers(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_UpcomingRelease_performerLinks(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type UpcomingRelease", field.Name)
 		},
@@ -49787,6 +49864,91 @@ func (ec *executionContext) fieldContext_PerformerLatestRelease_date(_ context.C
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerLink_name(ctx context.Context, field graphql.CollectedField, obj *model.PerformerLink) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerLink_name(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Name, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerLink_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerLink",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PerformerLink_stashPerformerId(ctx context.Context, field graphql.CollectedField, obj *model.PerformerLink) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_PerformerLink_stashPerformerId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashPerformerID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOID2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_PerformerLink_stashPerformerId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PerformerLink",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
 		},
 	}
 	return fc, nil
@@ -57287,6 +57449,56 @@ func (ec *executionContext) fieldContext_ReleaseReview_performerNames(_ context.
 	return fc, nil
 }
 
+func (ec *executionContext) _ReleaseReview_performerLinks(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReview) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ReleaseReview_performerLinks(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerLinks, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.PerformerLink)
+	fc.Result = res
+	return ec.marshalNPerformerLink2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLinkᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ReleaseReview_performerLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReleaseReview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_PerformerLink_name(ctx, field)
+			case "stashPerformerId":
+				return ec.fieldContext_PerformerLink_stashPerformerId(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerLink", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ReleaseReviewConnection_items(ctx context.Context, field graphql.CollectedField, obj *model.ReleaseReviewConnection) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_ReleaseReviewConnection_items(ctx, field)
 	if err != nil {
@@ -57360,6 +57572,8 @@ func (ec *executionContext) fieldContext_ReleaseReviewConnection_items(_ context
 				return ec.fieldContext_ReleaseReview_performers(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_ReleaseReview_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_ReleaseReview_performerLinks(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ReleaseReview", field.Name)
 		},
@@ -58247,6 +58461,8 @@ func (ec *executionContext) fieldContext_ReleaseReviewResult_release(_ context.C
 				return ec.fieldContext_ReleaseReview_performers(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_ReleaseReview_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_ReleaseReview_performerLinks(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ReleaseReview", field.Name)
 		},
@@ -74112,6 +74328,10 @@ func (ec *executionContext) fieldContext_TaskAttentionQueue_items(_ context.Cont
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -75551,6 +75771,10 @@ func (ec *executionContext) fieldContext_TaskEvent_summary(_ context.Context, fi
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -77086,6 +77310,10 @@ func (ec *executionContext) fieldContext_TaskPage_items(_ context.Context, field
 				return ec.fieldContext_TaskSummary_stageErrorMessage(ctx, field)
 			case "torrentName":
 				return ec.fieldContext_TaskSummary_torrentName(ctx, field)
+			case "filmTitle":
+				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+			case "performerNames":
+				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -79105,6 +79333,91 @@ func (ec *executionContext) _TaskSummary_torrentName(ctx context.Context, field 
 }
 
 func (ec *executionContext) fieldContext_TaskSummary_torrentName(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_filmTitle(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_filmTitle(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.FilmTitle, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_filmTitle(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_performerNames(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_performerNames(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerNames, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]string)
+	fc.Result = res
+	return ec.marshalNString2ᚕstringᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_performerNames(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "TaskSummary",
 		Field:      field,
@@ -84599,6 +84912,56 @@ func (ec *executionContext) fieldContext_UpcomingRelease_performers(_ context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _UpcomingRelease_performerLinks(ctx context.Context, field graphql.CollectedField, obj *model.UpcomingRelease) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_UpcomingRelease_performerLinks(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerLinks, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.PerformerLink)
+	fc.Result = res
+	return ec.marshalNPerformerLink2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLinkᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_UpcomingRelease_performerLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "UpcomingRelease",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_PerformerLink_name(ctx, field)
+			case "stashPerformerId":
+				return ec.fieldContext_PerformerLink_stashPerformerId(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerLink", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _UpcomingReleaseConnection_items(ctx context.Context, field graphql.CollectedField, obj *model.UpcomingReleaseConnection) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_UpcomingReleaseConnection_items(ctx, field)
 	if err != nil {
@@ -84662,6 +85025,8 @@ func (ec *executionContext) fieldContext_UpcomingReleaseConnection_items(_ conte
 				return ec.fieldContext_UpcomingRelease_performerNames(ctx, field)
 			case "performers":
 				return ec.fieldContext_UpcomingRelease_performers(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_UpcomingRelease_performerLinks(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type UpcomingRelease", field.Name)
 		},
@@ -96370,6 +96735,47 @@ func (ec *executionContext) _PerformerLatestRelease(ctx context.Context, sel ast
 	return out
 }
 
+var performerLinkImplementors = []string{"PerformerLink"}
+
+func (ec *executionContext) _PerformerLink(ctx context.Context, sel ast.SelectionSet, obj *model.PerformerLink) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, performerLinkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PerformerLink")
+		case "name":
+			out.Values[i] = ec._PerformerLink_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stashPerformerId":
+			out.Values[i] = ec._PerformerLink_stashPerformerId(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var performerScenePersonImplementors = []string{"PerformerScenePerson"}
 
 func (ec *executionContext) _PerformerScenePerson(ctx context.Context, sel ast.SelectionSet, obj *model.PerformerScenePerson) graphql.Marshaler {
@@ -98326,6 +98732,11 @@ func (ec *executionContext) _ReleaseReview(ctx context.Context, sel ast.Selectio
 			}
 		case "performerNames":
 			out.Values[i] = ec._ReleaseReview_performerNames(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "performerLinks":
+			out.Values[i] = ec._ReleaseReview_performerLinks(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -102365,6 +102776,13 @@ func (ec *executionContext) _TaskSummary(ctx context.Context, sel ast.SelectionS
 			out.Values[i] = ec._TaskSummary_stageErrorMessage(ctx, field, obj)
 		case "torrentName":
 			out.Values[i] = ec._TaskSummary_torrentName(ctx, field, obj)
+		case "filmTitle":
+			out.Values[i] = ec._TaskSummary_filmTitle(ctx, field, obj)
+		case "performerNames":
+			out.Values[i] = ec._TaskSummary_performerNames(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "releaseDate":
 			out.Values[i] = ec._TaskSummary_releaseDate(ctx, field, obj)
 		case "progress":
@@ -103370,6 +103788,11 @@ func (ec *executionContext) _UpcomingRelease(ctx context.Context, sel ast.Select
 			}
 		case "performers":
 			out.Values[i] = ec._UpcomingRelease_performers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "performerLinks":
+			out.Values[i] = ec._UpcomingRelease_performerLinks(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -106018,6 +106441,60 @@ func (ec *executionContext) marshalNPerformerCheckActivity2ᚖgithubᚗcomᚋleo
 		return graphql.Null
 	}
 	return ec._PerformerCheckActivity(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPerformerLink2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLinkᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PerformerLink) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNPerformerLink2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLink(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNPerformerLink2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLink(ctx context.Context, sel ast.SelectionSet, v *model.PerformerLink) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._PerformerLink(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNPerformerScenePerson2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerScenePersonᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PerformerScenePerson) graphql.Marshaler {

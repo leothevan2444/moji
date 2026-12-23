@@ -94,10 +94,10 @@ func (s *Service) nextUpcomingCheck(date string, now time.Time) time.Time {
 	}
 	return next
 }
-func (s *Service) activeUpcomingPerformers(ctx context.Context) (map[string]*stashgraphql.PerformerFragment, error) {
+func (s *Service) listUpcomingStashPerformers(ctx context.Context) ([]*stashgraphql.PerformerFragment, map[string]*stashgraphql.PerformerFragment, error) {
 	actors, err := s.stash.AllPerformers(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	active := map[string]*stashgraphql.PerformerFragment{}
 	for _, actor := range actors {
@@ -105,14 +105,18 @@ func (s *Service) activeUpcomingPerformers(ctx context.Context) (map[string]*sta
 			active[actor.ID] = actor
 		}
 	}
-	return active, nil
+	return actors, active, nil
+}
+func (s *Service) activeUpcomingPerformers(ctx context.Context) (map[string]*stashgraphql.PerformerFragment, error) {
+	_, active, err := s.listUpcomingStashPerformers(ctx)
+	return active, err
 }
 func (s *Service) ListUpcomingReleases(ctx context.Context, q UpcomingQuery) (UpcomingPage, error) {
 	store, err := s.upcomingStore()
 	if err != nil {
 		return UpcomingPage{}, err
 	}
-	active, err := s.activeUpcomingPerformers(ctx)
+	allActors, active, err := s.listUpcomingStashPerformers(ctx)
 	if err != nil {
 		return UpcomingPage{}, err
 	}
@@ -143,6 +147,11 @@ func (s *Service) ListUpcomingReleases(ctx context.Context, q UpcomingQuery) (Up
 				page.Items[i].Performers[j].Name = actor.Name
 			}
 		}
+		page.Items[i].PerformerLinks = matchStashPerformerLinks(
+			page.Items[i].Release.PerformerNames,
+			page.Items[i].Performers,
+			allActors,
+		)
 	}
 	page.SubscribedCount = len(ids)
 	page.Timezone = s.timezone()
@@ -152,11 +161,15 @@ func (s *Service) ListUpcomingReleases(ctx context.Context, q UpcomingQuery) (Up
 func (s *Service) RefreshUpcomingRelease(ctx context.Context, key string) (*UpcomingRelease, error) {
 	s.upcomingMu.Lock()
 	defer s.upcomingMu.Unlock()
-	active, err := s.activeUpcomingPerformers(ctx)
+	allActors, active, err := s.listUpcomingStashPerformers(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return s.refreshUpcomingLocked(ctx, key, active)
+	record, err := s.refreshUpcomingLocked(ctx, key, active)
+	if record != nil {
+		record.PerformerLinks = matchStashPerformerLinks(record.Release.PerformerNames, record.Performers, allActors)
+	}
+	return record, err
 }
 
 // ProcessDueUpcoming scans durable records independently of bounded actor catalog pages.

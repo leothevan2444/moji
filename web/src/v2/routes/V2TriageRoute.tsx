@@ -51,6 +51,7 @@ export function Component() {
           stallCounting: false,
           deadScore: 0,
           deadReasons: [],
+          performerNames: [],
         }),
       ),
     [data?.taskAttentionQueue.items],

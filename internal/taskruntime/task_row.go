@@ -13,6 +13,8 @@ import (
 
 type sqliteTaskRow struct {
 	FilmReleaseDate         sql.NullString `db:"film_release_date"`
+	FilmTitle               sql.NullString `db:"film_title"`
+	FilmPerformersJSON      sql.NullString `db:"film_performers_json"`
 	FilmJSON                sql.NullString `db:"film_json"`
 	SourcingMode            string         `db:"sourcing_mode"`
 	ResourceConfirmed       bool           `db:"resource_confirmed"`
@@ -90,7 +92,23 @@ func (r sqliteTaskRow) toTask() (*Task, error) {
 	if r.CheckpointVersion > 1 || r.FilePlanVersion > 1 {
 		return nil, fmt.Errorf("taskruntime: unsupported checkpoint version for task %q", r.ID)
 	}
-	task := &Task{filmReleaseDate: nullableStringValue(r.FilmReleaseDate), Film: snapshot, SourcingMode: r.SourcingMode, ResourceConfirmed: r.ResourceConfirmed,
+	var projectedPerformers []string
+	if r.FilmPerformersJSON.Valid && r.FilmPerformersJSON.String != "" {
+		var people []film.Person
+		if err := json.Unmarshal([]byte(r.FilmPerformersJSON.String), &people); err == nil {
+			projectedPerformers = make([]string, 0, len(people))
+			for _, person := range people {
+				if name := strings.TrimSpace(person.Name); name != "" {
+					projectedPerformers = append(projectedPerformers, name)
+				}
+			}
+		}
+	}
+	task := &Task{
+		filmReleaseDate:    nullableStringValue(r.FilmReleaseDate),
+		filmTitle:          nullableStringValue(r.FilmTitle),
+		filmPerformerNames: projectedPerformers,
+		Film:               snapshot, SourcingMode: r.SourcingMode, ResourceConfirmed: r.ResourceConfirmed,
 		Revision:                r.Revision,
 		Generation:              r.Generation,
 		RestartStateJSON:        nullableStringValue(r.RestartStateJSON),

@@ -1,5 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faAnglesLeft,
+  faAnglesRight,
   faBinoculars,
   faCalendarDay,
   faChartColumn,
@@ -10,6 +12,7 @@ import {
   faFileLines,
   faGear,
   faInbox,
+  faMagnifyingGlass,
   faRectangleList,
   faSliders,
   faUsers,
@@ -57,7 +60,17 @@ import { V2CommandSearch } from "./components/V2CommandSearch";
 import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2MasterDetail";
 import { V2TaskInspector } from "./components/V2TaskInspector";
 import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
-import { mapV2PathToV1, v2RunningTasksHref } from "./utils/v2RouteMap";
+import { mapV2PathToV1 } from "./utils/v2RouteMap";
+
+function commandShortcutLabel(): string {
+  if (typeof navigator === "undefined") return "Ctrl+K";
+  const platform =
+    (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ??
+    navigator.platform ??
+    navigator.userAgent ??
+    "";
+  return /mac|iphone|ipad|ipod/i.test(platform) ? "⌘K" : "Ctrl+K";
+}
 
 const HelpDrawer = lazy(() =>
   import("../components/drawers/HelpDrawer").then((module) => ({
@@ -313,9 +326,9 @@ export function V2AppLayout() {
                 : t("v2.console.breadcrumb");
 
   const attentionCount = homeData?.homeOverview.attention ?? 0;
-  const activeTaskCount = homeData?.homeOverview.active ?? 0;
   const pendingReviewCount = releaseData?.releaseWorkSummary.pendingCount ?? 0;
   const upcomingCount = releaseData?.releaseWorkSummary.upcomingCount ?? 0;
+  const shortcutLabel = useMemo(() => commandShortcutLabel(), []);
 
   // Outside /tasks (list & /tasks/:id routes), open task details in-place over the current page
   // using the responsive modal (non-narrow) or full-screen subpage (narrow) strategy.
@@ -380,13 +393,12 @@ export function V2AppLayout() {
             {!railCollapsed ? (
               <button
                 type="button"
-                className="v2-btn v2-btn--ghost v2-btn--sm"
-                style={{ width: 26, padding: 0 }}
+                className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
                 aria-label={t("v2.nav.collapse")}
                 title={t("v2.nav.collapse")}
                 onClick={() => setRailCollapsed(true)}
               >
-                «
+                <FontAwesomeIcon icon={faAnglesLeft} aria-hidden="true" />
               </button>
             ) : null}
           </div>
@@ -467,7 +479,7 @@ export function V2AppLayout() {
               title={t("v2.nav.expand")}
               onClick={() => setRailCollapsed(false)}
             >
-              »
+              <FontAwesomeIcon icon={faAnglesRight} aria-hidden="true" />
             </button>
           ) : null}
           <NavLink
@@ -510,17 +522,14 @@ export function V2AppLayout() {
                 setSearchOpen(true);
               }}
             >
-              <span>{t("v2.topBar.commandTrigger")}</span>
-              <span className="v2-keycap">⌘K</span>
+              <span className="v2-cmd-trigger__text">
+                <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
+                <span>{t("v2.topBar.commandTrigger")}</span>
+              </span>
+              <span className="v2-keycap">{shortcutLabel}</span>
             </button>
           </div>
           <div className="v2-topbar__right">
-            {activeTaskCount > 0 ? (
-              <Link to={v2RunningTasksHref()} className="v2-activity-pill" aria-busy="true">
-                <span className="v2-dot v2-dot--accent" aria-hidden="true" />
-                <span className="v2-mono">{t("v2.topBar.activeCount", { count: activeTaskCount })}</span>
-              </Link>
-            ) : null}
             {activeChecks > 0 ? (
               <Link to="/performers" className="v2-activity-pill" aria-busy="true">
                 <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
@@ -535,7 +544,7 @@ export function V2AppLayout() {
               aria-pressed={masked}
               onClick={toggleNsfw}
             >
-              {masked ? t("v2.topBar.nsfwOn") : t("v2.topBar.nsfwOff")}
+              {t("v2.topBar.nsfwOff")}
             </button>
             <ThemeMenu {...theme} />
             <button

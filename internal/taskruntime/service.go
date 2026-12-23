@@ -69,8 +69,10 @@ const (
 )
 
 type Task struct {
-	// Header-only projection of the persisted film date; never a second stored value.
+	// Header-only projection of persisted film metadata; never a second stored value.
 	filmReleaseDate         string
+	filmTitle               string
+	filmPerformerNames      []string
 	SelectionReportJSON     string
 	Film                    *film.Snapshot
 	SourcingMode            string

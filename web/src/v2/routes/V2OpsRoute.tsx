@@ -1,5 +1,8 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faArrowDown,
+  faArrowRight,
+  faArrowUp,
   faChartColumn,
   faCopy,
   faDatabase,
@@ -299,8 +302,9 @@ function V2StatsSection() {
         <section className="v2-panel">
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("stats.blocked.title")}</h3>
-            <Link to="/tasks?status=failed" style={{ fontSize: 12, color: "var(--v2-accent)" }}>
-              {t("stats.blocked.viewTasks")} →
+            <Link to="/tasks?status=failed" className="v2-inline-link">
+              <span>{t("stats.blocked.viewTasks")}</span>
+              <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
           <div style={{ padding: 16 }}>
@@ -350,8 +354,9 @@ function V2StatsSection() {
         <section className="v2-panel">
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("stats.waiting.title")}</h3>
-            <Link to="/tasks?status=waiting" style={{ fontSize: 12, color: "var(--v2-accent)" }}>
-              {t("stats.waiting.viewWaiting")} →
+            <Link to="/tasks?status=waiting" className="v2-inline-link">
+              <span>{t("stats.waiting.viewWaiting")}</span>
+              <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
           <div style={{ padding: 16 }}>
@@ -799,8 +804,14 @@ function V2TorrentsInner() {
                           </div>
                         </td>
                         <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                          <div>↓ {formatBytesRate(torrent.downloadSpeed)}</div>
-                          <div style={{ color: "var(--v2-secondary)" }}>↑ {formatBytesRate(torrent.uploadSpeed)}</div>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" style={{ fontSize: 10 }} />
+                            <span>{formatBytesRate(torrent.downloadSpeed)}</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--v2-secondary)" }}>
+                            <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" style={{ fontSize: 10 }} />
+                            <span>{formatBytesRate(torrent.uploadSpeed)}</span>
+                          </div>
                         </td>
                         <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
                           <div>{torrent.ratio.toFixed(2)}</div>

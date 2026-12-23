@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBinoculars, faRotate, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faArrowLeft, faBinoculars, faRotate, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useMemo } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -134,7 +134,8 @@ export function V2CheckHistoryInspector({
               style={{ alignSelf: "flex-start" }}
               onClick={() => onSelectRun(null)}
             >
-              ← {t("performerActivity.recentRuns")}
+              <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
+              <span>{t("performerActivity.recentRuns")}</span>
             </button>
             {detailError ? (
               <div role="alert" style={{ color: "var(--v2-danger)", fontSize: 12 }}>

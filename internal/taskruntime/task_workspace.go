@@ -187,7 +187,7 @@ func taskWorkspaceGroup(t *Task) string {
 
 // The production projection never reads attachments, file plans or checkpoint JSON.
 const taskSummarySelect = `SELECT t.id,t.source,t.code,t.stage,t.stage_status,t.stage_error_code,t.stage_error_message,
- json_extract(t.film_json,'$.Date') AS film_release_date,t.revision,t.created_at,t.updated_at,k.sourcing_last_checked_at,k.sourcing_next_check_at,
+ json_extract(t.film_json,'$.Date') AS film_release_date,json_extract(t.film_json,'$.Title') AS film_title,json_extract(t.film_json,'$.Performers') AS film_performers_json,t.revision,t.created_at,t.updated_at,k.sourcing_last_checked_at,k.sourcing_next_check_at,
  k.sourcing_completed_at,k.download_completed_at,k.ingest_completed_at,i.stash_ingest_phase,CASE WHEN json_extract(i.stash_scene_ids_json,'$[0]') IS NOT NULL THEN json_array(json_extract(i.stash_scene_ids_json,'$[0]')) END AS stash_scene_ids_json,d.torrent_url,d.torrent_hash,d.content_path,i.stash_scan_job_id
  FROM tasks t LEFT JOIN task_checkpoints k ON k.task_id=t.id LEFT JOIN task_ingest i ON i.task_id=t.id LEFT JOIN task_downloads d ON d.task_id=t.id`
 
@@ -509,6 +509,28 @@ func (t *Task) FilmReleaseDate() string {
 		return strings.TrimSpace(t.Film.Date)
 	}
 	return strings.TrimSpace(t.filmReleaseDate)
+}
+
+// FilmTitle reads the persisted snapshot title or its lightweight header projection.
+func (t *Task) FilmTitle() string {
+	if t.Film != nil {
+		return strings.TrimSpace(t.Film.Title)
+	}
+	return strings.TrimSpace(t.filmTitle)
+}
+
+// FilmPerformerNames reads performer names from the persisted snapshot or lightweight header projection.
+func (t *Task) FilmPerformerNames() []string {
+	if t.Film != nil {
+		names := make([]string, 0, len(t.Film.Performers))
+		for _, p := range t.Film.Performers {
+			if name := strings.TrimSpace(p.Name); name != "" {
+				names = append(names, name)
+			}
+		}
+		return names
+	}
+	return append([]string(nil), t.filmPerformerNames...)
 }
 func taskSortTitle(t *Task) string {
 	if title := strings.TrimSpace(t.Code); title != "" {

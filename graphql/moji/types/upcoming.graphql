@@ -14,6 +14,10 @@ input UpcomingReleaseQueryInput {
   page: Int = 1
   pageSize: Int = 24
 }
+type PerformerLink {
+  name: String!
+  stashPerformerId: ID
+}
 type UpcomingRelease {
   key: ID!
   code: String!
@@ -27,6 +31,7 @@ type UpcomingRelease {
   metadataCheckedAt: String!
   performerNames: [String!]!
   performers: [UpcomingPerformer!]!
+  performerLinks: [PerformerLink!]!
 }
 type UpcomingPerformer {
   id: ID!

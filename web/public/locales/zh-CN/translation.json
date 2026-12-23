@@ -2829,8 +2829,11 @@
     "topBar": {
       "commandTrigger": "搜索影片、演员、任务与种子…",
       "activeCount": "{{count}} 个进行中",
-      "nsfwOn": "NSFW 已遮罩",
+      "nsfwOn": "NSFW",
       "nsfwOff": "NSFW"
+    },
+    "common": {
+      "selectPageCount": "选择本页（{{count}}）"
     },
     "console": {
       "breadcrumb": "控制台 / 介入中心",
@@ -2857,12 +2860,16 @@
     "tasks": {
       "colFilm": "影片与番号",
       "colStage": "阶段与状态",
+      "colReleaseDate": "发行日期",
       "colProgress": "进度 / 传输",
       "colHealth": "卡滞与死种",
       "colAction": "操作",
       "deadScore": "死种 {{score}}/100",
       "stalled": "卡滞 {{duration}}",
       "completedWithin24h": "24h 入库",
+      "timeScopeLabel": "完成时间范围",
+      "timeScopeAll": "全部时间",
+      "timeScope24h": "最近 24 小时入库",
       "selectRow": "选择任务 {{code}}",
       "inspectorOverview": "概览与流程",
       "inspectorFiles": "文件与下载",
@@ -2872,6 +2879,8 @@
       "openFullDetail": "在完整任务窗口中处理",
       "replaceSource": "更换来源",
       "uploadMedia": "上传本地文件",
+      "restartSourcing": "重新选种",
+      "deleteAction": "删除",
       "selectedCount": "已选择 {{count}} 项（跨页保留）",
       "layoutToggle": "任务视图切换"
     },
@@ -2891,7 +2900,7 @@
       "today": "今日发行",
       "pastDays": "已过 {{count}} 天",
       "viewToggle": "待发行视图切换",
-      "viewGrid": "卡片",
+      "viewGrid": "网格",
       "viewCalendar": "日历",
       "prevMonth": "上个月",
       "nextMonth": "下个月",
@@ -2900,6 +2909,8 @@
       "unscheduled": "日期未定",
       "emptyMonth": "本月暂无待发行影片",
       "moreItems": "+{{count}} 部",
+      "expandDay": "展开其余 {{count}} 部",
+      "collapseDay": "收起",
       "weekdays": [
         "一",
         "二",

@@ -5,7 +5,6 @@ import {
   faGrip,
   faRotate,
   faRotateRight,
-  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
@@ -24,17 +23,28 @@ import {
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscriptionEvents";
 import { describeQueryError } from "../../services/queryError";
+import { V2ActorList } from "../components/V2ActorList";
 import { V2MasterDetail } from "../components/V2MasterDetail";
+import {
+  V2InspectorHeader,
+  V2MediaGridCard,
+  V2SortDirectionButton,
+} from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import { V2UpcomingCalendar } from "../components/V2UpcomingCalendar";
-import { mergeActorLinks } from "../utils/actorDisplay";
+import { normalizeActorLinks } from "../utils/actorDisplay";
 import {
   classifyUpcomingDate,
   groupUpcomingItems,
   isCodeVr,
   type UpcomingCountdown,
 } from "../utils/upcomingGrouping";
+import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
+
+const UPCOMING_VIEW_KEY = "moji:v2:view:upcoming";
+const UPCOMING_VIEWS = ["calendar", "grid"] as const;
+type UpcomingViewMode = (typeof UPCOMING_VIEWS)[number];
 
 function formatCountdownPill(
   countdown: UpcomingCountdown,
@@ -55,7 +65,12 @@ export function Component() {
     ? rawSize
     : 24;
   const page = Math.max(1, Number(params.get("page")) || 1);
-  const viewMode: "grid" | "calendar" = params.get("view") === "calendar" ? "calendar" : "grid";
+  const viewMode: UpcomingViewMode = resolveViewMode(
+    params.get("view"),
+    UPCOMING_VIEW_KEY,
+    UPCOMING_VIEWS,
+    "calendar",
+  );
   const search = params.get("q") ?? "";
   const performerId = params.get("performer") ?? "";
   const daysRaw = Number(params.get("days"));
@@ -130,6 +145,11 @@ export function Component() {
     );
   };
 
+  const selectViewMode = (nextView: UpcomingViewMode) => {
+    writeStoredViewMode(UPCOMING_VIEW_KEY, nextView);
+    patch("view", nextView);
+  };
+
   const statusFor = useCallback(
     (item: UpcomingRelease): { label: string; tone: "success" | "warning" } | null => {
       if (item.state === "HANDED_OFF") {
@@ -179,6 +199,9 @@ export function Component() {
 
   const selectedSourceUrl = selected ? safeUpcomingSource(selected.sourceUrl) : null;
   const selectedStatus = selected ? statusFor(selected) : null;
+  const selectedCountdown = selected
+    ? classifyUpcomingDate(selected.date, timezone, serverToday)
+    : null;
 
   return (
     <V2MasterDetail
@@ -187,24 +210,24 @@ export function Component() {
       inspector={
         selected ? (
           <aside className="v2-inspector" aria-label={selected.code || t("upcoming.title")}>
-            <div className="v2-inspector__header">
-              <div style={{ minWidth: 0 }}>
-                <div className="v2-mono" style={{ fontSize: 14, fontWeight: 600 }}>
-                  {selected.code || t("upcoming.unknownCode")}
-                </div>
-                <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                  {t("upcoming.expected", { date: selected.date })}
-                </div>
-              </div>
-              <button
-                type="button"
-                className="v2-btn v2-btn--ghost v2-btn--sm"
-                aria-label={t("v2.tasks.closeInspector")}
-                onClick={() => setSelected(null)}
-              >
-                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-              </button>
-            </div>
+            <V2InspectorHeader
+              code={selected.code || t("upcoming.unknownCode")}
+              badges={
+                <>
+                  {selectedCountdown ? (
+                    <V2StatusBadge
+                      label={formatCountdownPill(selectedCountdown, t)}
+                      tone={selectedCountdown.urgent ? "warning" : "accent"}
+                      mono
+                    />
+                  ) : null}
+                  {selectedStatus ? (
+                    <V2StatusBadge label={selectedStatus.label} tone={selectedStatus.tone} />
+                  ) : null}
+                </>
+              }
+              onClose={() => setSelected(null)}
+            />
 
             <div className="v2-inspector__body">
               <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
@@ -225,24 +248,9 @@ export function Component() {
                 ) : null}
               </div>
 
-              <div>
-                <h3 style={{ margin: "0 0 8px", fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                  {selected.title}
-                </h3>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <V2StatusBadge
-                    label={formatCountdownPill(
-                      classifyUpcomingDate(selected.date, timezone, serverToday),
-                      t,
-                    )}
-                    tone="accent"
-                    mono
-                  />
-                  {selectedStatus ? (
-                    <V2StatusBadge label={selectedStatus.label} tone={selectedStatus.tone} />
-                  ) : null}
-                </div>
-              </div>
+              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
+                {selected.title}
+              </h3>
 
               <dl className="v2-kv-grid">
                 <div className="v2-kv-item">
@@ -255,28 +263,17 @@ export function Component() {
                 </div>
                 <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
                   <dt>{t("upcoming.performer")}</dt>
-                  <dd style={{ display: "flex", gap: "4px 10px", flexWrap: "wrap" }}>
-                    {(() => {
-                      const actors = mergeActorLinks(selected.performerNames, selected.performers);
-                      if (!actors.length) {
-                        return <span>{t("releaseReview.metadata.unknownPerformers")}</span>;
-                      }
-                      return actors.map((actor) =>
-                        actor.id ? (
-                          <Link
-                            key={`stash:${actor.id}`}
-                            to={`/performers/${encodeURIComponent(actor.id)}`}
-                            style={{ color: "var(--v2-accent)", textDecoration: "underline" }}
-                          >
-                            {actor.name}
-                          </Link>
-                        ) : (
-                          <span key={`name:${actor.name}`} style={{ color: "var(--v2-ink)" }}>
-                            {actor.name}
-                          </span>
-                        ),
-                      );
-                    })()}
+                  <dd>
+                    <V2ActorList
+                      actors={normalizeActorLinks(
+                        selected.performerLinks,
+                        selected.performerNames,
+                        selected.performers,
+                      )}
+                      layout="wrap"
+                      accentLinks
+                      emptyText={t("releaseReview.metadata.unknownPerformers")}
+                    />
                   </dd>
                 </div>
               </dl>
@@ -296,7 +293,17 @@ export function Component() {
                 </div>
               ) : null}
 
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", paddingTop: 10, borderTop: "1px solid var(--v2-rule)" }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  flexWrap: "wrap",
+                  paddingTop: 10,
+                  borderTop: "1px solid var(--v2-rule)",
+                }}
+              >
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
                     type="button"
@@ -331,309 +338,226 @@ export function Component() {
         ) : null
       }
     >
-        <section className="v2-panel">
-          <div className="v2-panel__header">
-            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-              <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("upcoming.title")}</h2>
-              {data ? (
-                <V2StatusBadge
-                  label={t("pagination.items", { total: data.totalCount })}
-                  mono
-                />
-              ) : null}
-              {data?.timezone ? (
-                <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                  {data.timezone}
-                </span>
-              ) : null}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <div className="v2-segmented" role="group" aria-label={t("v2.upcoming.viewToggle")}>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${viewMode === "grid" ? " is-active" : ""}`}
-                  aria-pressed={viewMode === "grid"}
-                  onClick={() => patch("view", "")}
-                >
-                  <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
-                  <span>{t("v2.upcoming.viewGrid")}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${viewMode === "calendar" ? " is-active" : ""}`}
-                  aria-pressed={viewMode === "calendar"}
-                  onClick={() => patch("view", "calendar")}
-                >
-                  <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
-                  <span>{t("v2.upcoming.viewCalendar")}</span>
-                </button>
-              </div>
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={result.fetching}
-                onClick={refresh}
-              >
-                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-                <span>{t("common.refresh")}</span>
-              </button>
-            </div>
-          </div>
-
-          <div
-            style={{
-              padding: "10px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              background: "var(--v2-canvas)",
-            }}
-          >
-            <ToolbarSearch
-              label={t("upcoming.search")}
-              value={search}
-              onChange={(value) => patch("q", value)}
-            />
-            <select
-              className="v2-select"
-              aria-label={t("upcoming.performer")}
-              value={performerId}
-              onChange={(event) => patch("performer", event.target.value)}
-            >
-              <option value="">{t("upcoming.allPerformers")}</option>
-              {(data?.performers ?? []).map((actor) => (
-                <option key={actor.id} value={actor.id}>
-                  {actor.name}
-                </option>
-              ))}
-            </select>
-            <select
-              className="v2-select"
-              aria-label={t("upcoming.range")}
-              value={days ? String(days) : ""}
-              onChange={(event) => patch("days", event.target.value)}
-            >
-              <option value="">{t("upcoming.allDates")}</option>
-              <option value="7">{t("upcoming.week")}</option>
-              <option value="30">{t("upcoming.month")}</option>
-            </select>
-            <select
-              className="v2-select"
-              aria-label={t("discoverUi.toolbar.sort")}
-              value={sort}
-              onChange={(event) => patch("sort", event.target.value)}
-            >
-              <option value="date">{t("upcoming.sortDate")}</option>
-              <option value="title">{t("upcoming.sortTitle")}</option>
-            </select>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
-              onClick={() => patch("direction", direction === "asc" ? "desc" : "asc")}
-            >
-              {direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
-            </button>
-          </div>
-        </section>
-
-        {result.error ? (
-          <div
-            className="v2-panel"
-            role="alert"
-            style={{
-              padding: "12px 16px",
-              borderColor: "var(--v2-danger-border)",
-              background: "var(--v2-danger-wash)",
-              color: "var(--v2-danger)",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <span>{describeQueryError(result.error)}</span>
-            <button type="button" className="v2-btn v2-btn--sm" onClick={refresh}>
-              {t("common.retry")}
-            </button>
-          </div>
-        ) : null}
-
-        {result.fetching && !data ? (
-          <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
-            {t("common.loading")}
-          </div>
-        ) : !result.error && data && data.items.length === 0 ? (
-          <div
-            className="v2-panel"
-            style={{
-              padding: 28,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 12,
-            }}
-          >
-            <span style={{ color: "var(--v2-secondary)" }}>
-              {t(
-                data.subscribedCount === 0
-                  ? "upcoming.noSubscriptions"
-                  : search || performerId || days
-                    ? "upcoming.noMatch"
-                    : "upcoming.empty",
-              )}
-            </span>
-            {data.subscribedCount === 0 ? (
-              <Link className="v2-btn v2-btn--primary v2-btn--sm" to="/performers">
-                {t("upcoming.performers")}
-              </Link>
+      <section className="v2-panel">
+        <div className="v2-panel__header">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("upcoming.title")}</h2>
+            {data ? (
+              <V2StatusBadge label={t("pagination.items", { total: data.totalCount })} mono />
+            ) : null}
+            {data?.timezone ? (
+              <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                {data.timezone}
+              </span>
             ) : null}
           </div>
-        ) : viewMode === "calendar" ? (
-          <V2UpcomingCalendar
-            items={data?.items ?? []}
-            selectedKey={selected?.key ?? null}
-            serverToday={serverToday}
-            onSelect={(item) => {
-              setSelected(item);
-              setFeedback(null);
-            }}
+
+          <div className="v2-toolbar-inline">
+            <div className="v2-segmented" role="group" aria-label={t("v2.upcoming.viewToggle")}>
+              <button
+                type="button"
+                className={`v2-segmented__btn${viewMode === "calendar" ? " is-active" : ""}`}
+                aria-pressed={viewMode === "calendar"}
+                onClick={() => selectViewMode("calendar")}
+              >
+                <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
+                <span>{t("v2.upcoming.viewCalendar")}</span>
+              </button>
+              <button
+                type="button"
+                className={`v2-segmented__btn${viewMode === "grid" ? " is-active" : ""}`}
+                aria-pressed={viewMode === "grid"}
+                onClick={() => selectViewMode("grid")}
+              >
+                <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                <span>{t("v2.upcoming.viewGrid")}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={result.fetching}
+              onClick={refresh}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+              <span>{t("common.refresh")}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="v2-toolbar-row">
+          <ToolbarSearch
+            label={t("upcoming.search")}
+            value={search}
+            onChange={(value) => patch("q", value)}
           />
-        ) : (
-          grouped.map((group) => (
-            <section key={group.bucket ?? "all"} className="v2-section-group">
-              {group.bucket ? (
-                <div className="v2-section-group-header">
-                  <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
-                  <span className="v2-mono">{group.entries.length}</span>
-                </div>
-              ) : null}
-              <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
-                {group.entries.map(({ item, countdown }) => {
-                  const badge = statusFor(item);
-                  const isActive = selected?.key === item.key;
-                  const vr = isCodeVr(item.code);
-                  const actors = mergeActorLinks(item.performerNames, item.performers);
-                  const actorTooltip = actors.map((actor) => actor.name).join("、");
-                  return (
-                    <article
-                      key={item.key}
-                      className={`v2-media-card v2-media-card--upcoming${isActive ? " is-active" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        style={{
-                          padding: 0,
-                          border: "none",
-                          background: "transparent",
-                          textAlign: "left",
-                          cursor: "pointer",
-                          display: "flex",
-                          flexDirection: "column",
-                          flex: 1,
-                        }}
-                        aria-label={t("upcoming.open", {
-                          name: item.code || t("upcoming.unknownCode"),
-                        })}
-                        onClick={() => {
-                          setSelected(item);
-                          setFeedback(null);
-                        }}
-                      >
-                        <div className="v2-media-card__cover">
-                          {item.imageUrl ? (
-                            <img
-                              className="v2-media-card__img"
-                              src={item.imageUrl}
-                              alt={item.code || item.title}
-                              loading="lazy"
-                              data-nsfw="true"
-                            />
-                          ) : (
-                            <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>
-                              —
-                            </span>
-                          )}
-                          <div className="v2-media-card__overlay-tl">
-                            <span
-                              className={`v2-media-card__pill${
-                                countdown.urgent ? " v2-media-card__pill--urgent" : ""
-                              }`}
-                            >
-                              {formatCountdownPill(countdown, t)}
-                            </span>
-                          </div>
-                          {vr ? (
-                            <div className="v2-media-card__overlay-br">
-                              <span className="v2-media-card__pill v2-media-card__pill--vr">
-                                VR
-                              </span>
-                            </div>
-                          ) : null}
-                        </div>
+          <select
+            className="v2-select"
+            aria-label={t("upcoming.performer")}
+            value={performerId}
+            onChange={(event) => patch("performer", event.target.value)}
+          >
+            <option value="">{t("upcoming.allPerformers")}</option>
+            {(data?.performers ?? []).map((actor) => (
+              <option key={actor.id} value={actor.id}>
+                {actor.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className="v2-select"
+            aria-label={t("upcoming.range")}
+            value={days ? String(days) : ""}
+            onChange={(event) => patch("days", event.target.value)}
+          >
+            <option value="">{t("upcoming.allDates")}</option>
+            <option value="7">{t("upcoming.week")}</option>
+            <option value="30">{t("upcoming.month")}</option>
+          </select>
+          <select
+            className="v2-select"
+            aria-label={t("discoverUi.toolbar.sort")}
+            value={sort}
+            onChange={(event) => patch("sort", event.target.value)}
+          >
+            <option value="date">{t("upcoming.sortDate")}</option>
+            <option value="title">{t("upcoming.sortTitle")}</option>
+          </select>
+          <V2SortDirectionButton
+            direction={direction}
+            onToggle={() => patch("direction", direction === "asc" ? "desc" : "asc")}
+          />
+        </div>
+      </section>
 
-                        <div className="v2-media-card__body">
-                          <div className="v2-media-card__code-row">
-                            <span className="v2-mono" style={{ fontWeight: 600 }}>
-                              {item.code || t("upcoming.unknownCode")}
-                            </span>
-                            <time
-                              className="v2-mono"
-                              style={{ fontSize: 11, color: "var(--v2-secondary)" }}
-                              dateTime={item.date || undefined}
-                            >
-                              {item.date}
-                            </time>
-                          </div>
-                          <p className="v2-media-card__title" title={item.title}>
-                            {item.title}
-                          </p>
-                        </div>
-                      </button>
+      {result.error ? (
+        <div
+          className="v2-panel"
+          role="alert"
+          style={{
+            padding: "12px 16px",
+            borderColor: "var(--v2-danger-border)",
+            background: "var(--v2-danger-wash)",
+            color: "var(--v2-danger)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+          }}
+        >
+          <span>{describeQueryError(result.error)}</span>
+          <button type="button" className="v2-btn v2-btn--sm" onClick={refresh}>
+            {t("common.retry")}
+          </button>
+        </div>
+      ) : null}
 
-                      <div className="v2-media-card__footer v2-media-card__footer--upcoming">
-                        <div className="v2-actor-line" title={actorTooltip || undefined}>
-                          {actors.length > 0 ? (
-                            actors.map((actor, index) => (
-                              <span key={actor.id ? `stash:${actor.id}` : `name:${actor.name}`}>
-                                {index > 0 ? "、" : null}
-                                {actor.id ? (
-                                  <Link
-                                    to={`/performers/${encodeURIComponent(actor.id)}`}
-                                    className="v2-actor-link"
-                                  >
-                                    {actor.name}
-                                  </Link>
-                                ) : (
-                                  <span className="v2-actor-text">{actor.name}</span>
-                                )}
-                              </span>
-                            ))
-                          ) : (
-                            <span className="v2-actor-text">—</span>
-                          )}
-                        </div>
-                        {badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null}
-                      </div>
-                    </article>
-                  );
-                })}
+      {result.fetching && !data ? (
+        <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
+          {t("common.loading")}
+        </div>
+      ) : !result.error && data && data.items.length === 0 ? (
+        <div
+          className="v2-panel"
+          style={{
+            padding: 28,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <span style={{ color: "var(--v2-secondary)" }}>
+            {t(
+              data.subscribedCount === 0
+                ? "upcoming.noSubscriptions"
+                : search || performerId || days
+                  ? "upcoming.noMatch"
+                  : "upcoming.empty",
+            )}
+          </span>
+          {data.subscribedCount === 0 ? (
+            <Link className="v2-btn v2-btn--primary v2-btn--sm" to="/performers">
+              {t("upcoming.performers")}
+            </Link>
+          ) : null}
+        </div>
+      ) : viewMode === "calendar" ? (
+        <V2UpcomingCalendar
+          items={data?.items ?? []}
+          selectedKey={selected?.key ?? null}
+          serverToday={serverToday}
+          onSelect={(item) => {
+            setSelected(item);
+            setFeedback(null);
+          }}
+        />
+      ) : (
+        grouped.map((group) => (
+          <section key={group.bucket ?? "all"} className="v2-section-group">
+            {group.bucket ? (
+              <div className="v2-section-group-header">
+                <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
+                <span className="v2-mono">{group.entries.length}</span>
               </div>
-            </section>
-          ))
-        )}
+            ) : null}
+            <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
+              {group.entries.map(({ item, countdown }) => {
+                const badge = statusFor(item);
+                const actors = normalizeActorLinks(
+                  item.performerLinks,
+                  item.performerNames,
+                  item.performers,
+                );
+                return (
+                  <V2MediaGridCard
+                    key={item.key}
+                    active={selected?.key === item.key}
+                    uniformTitle
+                    onOpen={() => {
+                      setSelected(item);
+                      setFeedback(null);
+                    }}
+                    openLabel={t("upcoming.open", {
+                      name: item.code || t("upcoming.unknownCode"),
+                    })}
+                    coverSrc={item.imageUrl}
+                    code={item.code || t("upcoming.unknownCode")}
+                    releaseDate={item.date}
+                    title={item.title}
+                    actors={actors}
+                    showActorsInBody
+                    topLeft={
+                      <span
+                        className={`v2-media-card__pill${
+                          countdown.urgent ? " v2-media-card__pill--urgent" : ""
+                        }`}
+                      >
+                        {formatCountdownPill(countdown, t)}
+                      </span>
+                    }
+                    topRightBadges={
+                      badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null
+                    }
+                  />
+                );
+              })}
+            </div>
+          </section>
+        ))
+      )}
 
-        {viewMode === "grid" ? (
-          <V2Pagination
-            label={t("upcoming.title")}
-            page={data?.page ?? page}
-            pageSize={pageSize}
-            totalPages={data?.totalPages ?? null}
-            totalCount={data?.totalCount ?? null}
-            loading={result.fetching}
-            onPageChange={(next) => patch("page", String(next))}
-            onPageSizeChange={(next) => patch("pageSize", String(next))}
-          />
-        ) : null}
+      {viewMode === "grid" ? (
+        <V2Pagination
+          label={t("upcoming.title")}
+          page={data?.page ?? page}
+          pageSize={pageSize}
+          totalPages={data?.totalPages ?? null}
+          totalCount={data?.totalCount ?? null}
+          loading={result.fetching}
+          onPageChange={(next) => patch("page", String(next))}
+          onPageSizeChange={(next) => patch("pageSize", String(next))}
+        />
+      ) : null}
     </V2MasterDetail>
   );
 }

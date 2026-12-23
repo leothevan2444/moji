@@ -1,41 +1,26 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faArrowLeft,
-  faArrowRotateLeft,
-  faMagnifyingGlass,
-  faTrash,
-  faUpload,
-  faXmark,
-} from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useState } from "react";
-import { useNavigate, useOutletContext } from "react-router";
+import { useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { SceneArtwork } from "../../components/common/SceneArtwork";
-import { ConfirmDeleteDrawer } from "../../components/drawers/ConfirmDeleteDrawer";
-import { BlockedSourcingResolution } from "../../components/tasks/BlockedSourcingResolution";
+import { Drawer } from "../../components/layout/Drawer";
 import { TaskFiles } from "../../components/tasks/TaskFiles";
 import type { TaskWindowMode } from "../../components/tasks/taskLocation";
-import { TaskMediaUpload } from "../../components/tasks/TaskMediaUpload";
-import {
-  SelectTaskReportCandidateDocument,
-  TaskDeletionSettingsDocument,
-} from "../../graphql/generated/graphql";
-import { useFreshQuery } from "../../hooks/useFreshQuery";
+import { SelectTaskReportCandidateDocument } from "../../graphql/generated/graphql";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
-import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatDateTime } from "../../utils/formatters";
-import {
-  canReplaceTaskSource,
-  canUploadTaskMedia,
-  taskPresentation,
-  taskSummary,
-  type DashboardTask,
-} from "../../utils/taskUtils";
+import { taskPresentation, type DashboardTask } from "../../utils/taskUtils";
 import { isCodeVr } from "../utils/upcomingGrouping";
+import { v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
-import { mapTaskToneToV2, V2StatusBadge } from "./V2StatusBadge";
+import { V2InspectorHeader } from "./V2MediaPrimitives";
+import { V2StatusBadge } from "./V2StatusBadge";
+import {
+  V2TaskActionButtons,
+  V2TaskActionDialog,
+  type V2TaskDialogMode,
+} from "./V2TaskActions";
 
 export interface V2TaskInspectorProps {
   readonly taskId: string | null;
@@ -50,7 +35,6 @@ export interface V2TaskInspectorProps {
 }
 
 type InspectorTab = "overview" | "files" | "report";
-type InspectorActionMode = "none" | "resolve" | "upload" | "restart" | "delete" | "reportChoice";
 type ReportEvaluation = NonNullable<DashboardTask["selectionReport"]>["evaluations"][number];
 
 interface ReportChoiceState {
@@ -72,7 +56,6 @@ export function V2TaskInspector({
   copyText: copyTextProp,
 }: Readonly<V2TaskInspectorProps>) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const outlet = useOutletContext<V2OutletContext | null>();
   const pushToast: V2OutletContext["pushToast"] =
     pushToastProp ?? outlet?.pushToast ?? (() => undefined);
@@ -80,10 +63,10 @@ export function V2TaskInspector({
     copyTextProp ?? outlet?.copyText ?? (async () => undefined);
 
   const [tab, setTab] = useState<InspectorTab>(initialMode === "files" ? "files" : "overview");
-  const [actionMode, setActionMode] = useState<InspectorActionMode>(
-    initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : "none",
+  const [dialogMode, setDialogMode] = useState<V2TaskDialogMode | null>(
+    initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : null,
   );
-  const [editing, setEditing] = useState(false);
+  const [editingFiles, setEditingFiles] = useState(false);
   const [reportChoice, setReportChoice] = useState<ReportChoiceState | null>(null);
   const [reportChoiceError, setReportChoiceError] = useState("");
   const [{ fetching: selectingCandidate }, selectReportCandidate] = useMutation(
@@ -92,22 +75,15 @@ export function V2TaskInspector({
 
   useEffect(() => {
     setTab(initialMode === "files" ? "files" : "overview");
-    setActionMode(
-      initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : "none",
+    setDialogMode(
+      initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : null,
     );
-    setEditing(false);
+    setEditingFiles(false);
     setReportChoice(null);
     setReportChoiceError("");
   }, [taskId, initialMode]);
 
   const [read, refresh] = useTaskDetail(taskId);
-  const { deleteTask, deletingTask, restartTaskSourcing, restartingTaskSourcing } =
-    useTaskMutations();
-  const [policy, refreshPolicy] = useFreshQuery({
-    query: TaskDeletionSettingsDocument,
-    pause: actionMode !== "delete",
-    requestPolicy: "cache-and-network",
-  });
 
   const reload = () => {
     refresh({ requestPolicy: "network-only", silent: true });
@@ -126,9 +102,10 @@ export function V2TaskInspector({
 
   const task = read.data?.task as DashboardTask | null | undefined;
   const presentation = task ? taskPresentation(task) : null;
+  const stageBadges = task ? v2TaskStageAndSubstate(task, t) : null;
   const hasReport = Boolean(task?.selectionReport);
   const activeTab: InspectorTab = tab === "report" && !hasReport ? "overview" : tab;
-  const busy = retrying || editing || deletingTask || restartingTaskSourcing || selectingCandidate;
+  const busy = retrying || editingFiles || selectingCandidate;
 
   const report = task?.selectionReport ?? null;
   const reportChoiceStale = Boolean(
@@ -149,7 +126,6 @@ export function V2TaskInspector({
       reportId: report.reportId,
       replacing: task.stage === "DOWNLOADING",
     });
-    setActionMode("reportChoice");
   };
 
   const confirmReportChoice = async () => {
@@ -167,7 +143,6 @@ export function V2TaskInspector({
       if (result.error) throw result.error;
       if (!result.data?.selectTaskReportCandidate) throw new Error();
       setReportChoice(null);
-      setActionMode("none");
     } catch (error) {
       setReportChoiceError(describeQueryError(error));
     } finally {
@@ -190,334 +165,68 @@ export function V2TaskInspector({
     return t(`resourceSelection.reasons.${reason}`, { defaultValue: reason });
   };
 
-  const handleRestart = async () => {
-    if (busy || !task) return;
-    const result = await restartTaskSourcing({ id: task.id });
-    if (result.error) {
-      pushToast("tone-danger", describeQueryError(result.error));
-      return;
-    }
-    if (!result.data?.restartTaskSourcing?.id) {
-      pushToast("tone-danger", t("taskRestart.noResult"));
-      return;
-    }
-    pushToast(
-      "tone-success",
-      t("taskRestart.ready", { task: taskSummary(result.data.restartTaskSourcing) }),
-    );
-    setActionMode("none");
-    reload();
-  };
-
-  const handleDelete = async (deleteStashScene: boolean) => {
-    if (busy || !task || !policy.data) return;
-    const result = await deleteTask({
-      id: task.id,
-      deleteStashScene: Boolean(task.stashSceneIds.length) && deleteStashScene,
-    });
-    if (result.error) {
-      pushToast("tone-danger", describeQueryError(result.error));
-      return;
-    }
-    if (!result.data?.deleteTask?.id) {
-      pushToast("tone-danger", t("taskRoute.deleteNoResult"));
-      return;
-    }
-    pushToast("tone-success", t("taskRoute.deleted", { task: taskSummary(task) }));
-    setActionMode("none");
-    onDeleted?.(task.id);
-    onClose();
-  };
-
   return (
-    <aside className="v2-inspector" aria-label={t("taskRoute.details")}>
-      <div className="v2-inspector__header">
-        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-          {actionMode !== "none" ? (
-            <button
-              type="button"
-              className="v2-btn v2-btn--ghost v2-btn--sm"
-              disabled={busy}
-              aria-label={t("performerUi.back")}
-              onClick={() => setActionMode("none")}
-            >
-              <FontAwesomeIcon icon={faArrowLeft} aria-hidden="true" />
-            </button>
-          ) : null}
-          <h2 className="v2-mono" style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>
-            {task?.code || taskId}
-          </h2>
-          {presentation ? (
-            <V2StatusBadge label={presentation.label} tone={mapTaskToneToV2(presentation.tone)} />
-          ) : null}
-        </div>
-        <button
-          type="button"
-          className="v2-btn v2-btn--ghost v2-btn--sm"
-          disabled={busy}
-          aria-label={t("v2.tasks.closeInspector")}
-          onClick={onClose}
-        >
-          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-        </button>
-      </div>
+    <>
+      <aside className="v2-inspector" aria-label={t("taskRoute.details")}>
+        <V2InspectorHeader
+          code={task?.code || taskId}
+          vr={task ? isCodeVr(task.code) : false}
+          badges={
+            stageBadges ? (
+              <>
+                <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                {stageBadges.substateLabel ? (
+                  <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
+                ) : null}
+              </>
+            ) : null
+          }
+          closeDisabled={busy}
+          onClose={onClose}
+        />
 
-      <div className="v2-inspector__scroll">
-        {read.error ? (
-          <div className="v2-inspector__body">
-            <div
-              role="alert"
-              style={{
-                padding: 10,
-                borderRadius: 6,
-                background: "var(--v2-danger-wash)",
-                border: "1px solid var(--v2-danger-border)",
-                color: "var(--v2-danger)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: 8,
-              }}
-            >
-              <span>{describeQueryError(read.error)}</span>
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                onClick={() => refresh({ requestPolicy: "network-only" })}
-              >
-                {t("common.retry")}
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        {read.fetching && !task ? (
-          <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
-            {t("taskRoute.loading")}
-          </div>
-        ) : null}
-
-        {!read.fetching && !task && !read.error ? (
-          <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
-            {t("taskRoute.notFound")}
-          </div>
-        ) : null}
-
-        {task && presentation ? (
-          actionMode !== "none" ? (
+        <div className="v2-inspector__scroll">
+          {read.error ? (
             <div className="v2-inspector__body">
-              {actionMode === "resolve" ? (
-            <div className="v2-settings-host">
-              {canReplaceTaskSource(task) ? (
-                <BlockedSourcingResolution
-                  key={task.id}
-                  task={task}
-                  onNotify={pushToast}
-                  onBusyChange={setEditing}
-                  onResolved={() => {
-                    setEditing(false);
-                    setActionMode("none");
-                    reload();
-                  }}
-                />
-              ) : (
-                <div style={{ color: "var(--v2-secondary)" }}>{t("taskUi.cannotResolveDetail")}</div>
-              )}
-            </div>
-          ) : actionMode === "upload" ? (
-            <div className="v2-settings-host">
-              {canUploadTaskMedia(task) ? (
-                <TaskMediaUpload
-                  key={task.id}
-                  task={task}
-                  onNotify={pushToast}
-                  onBusyChange={setEditing}
-                  onCancel={() => setActionMode("none")}
-                  onUploaded={() => {
-                    setEditing(false);
-                    setActionMode("none");
-                    reload();
-                  }}
-                />
-              ) : (
-                <div style={{ color: "var(--v2-secondary)" }}>{t("taskUpload.unavailableDetail")}</div>
-              )}
-            </div>
-          ) : actionMode === "restart" ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontWeight: 600 }}>{t("taskRestart.title")}</div>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--v2-secondary)" }}>
-                {t("taskRestart.description")}
-              </p>
-              <p style={{ margin: 0, fontSize: 12, color: "var(--v2-warning)" }}>
-                {t("taskRestart.warning")}
-              </p>
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--sm"
-                  disabled={busy}
-                  onClick={() => setActionMode("none")}
-                >
-                  {t("taskRoute.cancel")}
-                </button>
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--danger v2-btn--sm"
-                  disabled={busy}
-                  onClick={() => void handleRestart()}
-                >
-                  {t(restartingTaskSourcing ? "taskRestart.pending" : "taskRestart.confirm")}
-                </button>
-              </div>
-            </div>
-          ) : actionMode === "delete" ? (
-            <div className="v2-settings-host">
-              {policy.fetching ? (
-                <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-              ) : policy.error ? (
-                <div role="alert" style={{ color: "var(--v2-danger)" }}>
-                  <p>{describeQueryError(policy.error)}</p>
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    onClick={() => refreshPolicy({ requestPolicy: "network-only" })}
-                  >
-                    {t("common.retry")}
-                  </button>
-                </div>
-              ) : policy.data ? (
-                <ConfirmDeleteDrawer
-                  taskLabel={taskSummary(task)}
-                  hasStashScenes={Boolean(task.stashSceneIds.length)}
-                  deletePolicy={policy.data.settings.system.taskDeletePolicy}
-                  pending={busy}
-                  onConfirm={(deleteStash) => void handleDelete(deleteStash)}
-                  onCancel={() => setActionMode("none")}
-                  onConfigure={() => navigate("/settings/tasks?panel=deletion")}
-                />
-              ) : null}
-            </div>
-          ) : actionMode === "reportChoice" && reportChoice ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>
-                {t(reportChoice.replacing ? "reportChoice.replace" : "reportChoice.confirm")}
-              </div>
-              {report?.evaluations.find((item) => item.selected) ? (
-                <div
-                  style={{
-                    padding: 10,
-                    borderRadius: 6,
-                    background: "var(--v2-recessed)",
-                    border: "1px solid var(--v2-rule)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: 4,
-                  }}
-                >
-                  <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-secondary)" }}>
-                    {t("reportChoice.current")}
-                  </span>
-                  <span className="v2-mono" style={{ fontSize: 12, wordBreak: "break-all" }}>
-                    {report.evaluations.find((item) => item.selected)?.title ||
-                      t("resourceSelection.unnamedResource")}
-                  </span>
-                </div>
-              ) : null}
               <div
+                role="alert"
                 style={{
                   padding: 10,
                   borderRadius: 6,
-                  background: "var(--v2-accent-wash)",
-                  border: "1px solid var(--v2-accent-border)",
+                  background: "var(--v2-danger-wash)",
+                  border: "1px solid var(--v2-danger-border)",
+                  color: "var(--v2-danger)",
                   display: "flex",
-                  flexDirection: "column",
-                  gap: 4,
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
-                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-accent)" }}>
-                  {t("reportChoice.target")}
-                </span>
-                <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}>
-                  {reportChoice.target.title || t("resourceSelection.unnamedResource")}
-                </span>
-                <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
-                  {reportChoice.target.size != null ? formatBytes(reportChoice.target.size) : "—"} · S{" "}
-                  {reportChoice.target.seeders ?? "—"}
-                </span>
-              </div>
-              {reportChoice.target.status !== "ACCEPTABLE" ? (
-                <p style={{ margin: 0, fontSize: 12, color: "var(--v2-warning)" }}>
-                  {t("reportChoice.override")}
-                </p>
-              ) : null}
-              {reportChoice.replacing ? (
-                <p style={{ margin: 0, fontSize: 12, color: "var(--v2-danger)" }}>
-                  {t("reportChoice.warning")}
-                </p>
-              ) : null}
-              {reportChoiceError ? (
-                <div
-                  role="alert"
-                  style={{
-                    padding: 8,
-                    borderRadius: 6,
-                    background: "var(--v2-danger-wash)",
-                    border: "1px solid var(--v2-danger-border)",
-                    color: "var(--v2-danger)",
-                    fontSize: 12,
-                  }}
-                >
-                  {reportChoiceError}
-                </div>
-              ) : reportChoiceStale && !selectingCandidate ? (
-                <div
-                  role="alert"
-                  style={{
-                    padding: 8,
-                    borderRadius: 6,
-                    background: "var(--v2-warning-wash)",
-                    border: "1px solid var(--v2-warning-border)",
-                    color: "var(--v2-warning)",
-                    fontSize: 12,
-                  }}
-                >
-                  {t("reportChoice.changed")}
-                </div>
-              ) : null}
-              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <span>{describeQueryError(read.error)}</span>
                 <button
                   type="button"
                   className="v2-btn v2-btn--sm"
-                  disabled={selectingCandidate}
-                  onClick={() => {
-                    setReportChoice(null);
-                    setReportChoiceError("");
-                    setActionMode("none");
-                  }}
+                  onClick={() => refresh({ requestPolicy: "network-only" })}
                 >
-                  {t("taskRoute.cancel")}
-                </button>
-                <button
-                  type="button"
-                  className={`v2-btn v2-btn--sm ${reportChoice.replacing ? "v2-btn--danger" : "v2-btn--primary"}`}
-                  disabled={selectingCandidate || reportChoiceStale}
-                  aria-busy={selectingCandidate}
-                  onClick={() => void confirmReportChoice()}
-                >
-                  {t(
-                    selectingCandidate
-                      ? "reportChoice.pending"
-                      : reportChoice.replacing
-                        ? "reportChoice.replace"
-                        : "reportChoice.confirm",
-                  )}
+                  {t("common.retry")}
                 </button>
               </div>
             </div>
           ) : null}
+
+          {read.fetching && !task ? (
+            <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
+              {t("taskRoute.loading")}
             </div>
-          ) : (
+          ) : null}
+
+          {!read.fetching && !task && !read.error ? (
+            <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
+              {t("taskRoute.notFound")}
+            </div>
+          ) : null}
+
+          {task && presentation ? (
             <>
               <div className="v2-inspector__summary">
                 {task.film?.imageUrl ? (
@@ -542,7 +251,7 @@ export function V2TaskInspector({
                   </div>
                   {task.film?.performers?.length ? (
                     <div className="v2-inspector__actors">
-                      {task.film.performers.join(" / ")}
+                      {task.film.performers.join("、")}
                     </div>
                   ) : null}
                   <div className="v2-mono v2-inspector__date">
@@ -553,58 +262,14 @@ export function V2TaskInspector({
                 </div>
 
                 <div className="v2-inspector__actions">
-                  {task.stageStatus === "BLOCKED" ? (
-                    <button
-                      type="button"
-                      className="v2-btn v2-btn--primary v2-btn--sm"
-                      disabled={busy}
-                      onClick={() => onRetry(task.id)}
-                    >
-                      {retrying ? t("taskUi.card.retrying") : t("taskUi.card.retry")}
-                    </button>
-                  ) : null}
-                  {canReplaceTaskSource(task) ? (
-                    <button
-                      type="button"
-                      className="v2-btn v2-btn--sm"
-                      disabled={busy}
-                      onClick={() => setActionMode("resolve")}
-                    >
-                      <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
-                      <span>{t("v2.tasks.replaceSource")}</span>
-                    </button>
-                  ) : null}
-                  {canUploadTaskMedia(task) ? (
-                    <button
-                      type="button"
-                      className="v2-btn v2-btn--sm"
-                      disabled={busy}
-                      onClick={() => setActionMode("upload")}
-                    >
-                      <FontAwesomeIcon icon={faUpload} aria-hidden="true" />
-                      <span>{t("v2.tasks.uploadMedia")}</span>
-                    </button>
-                  ) : null}
-                  {task.stage === "DOWNLOADING" ? (
-                    <button
-                      type="button"
-                      className="v2-btn v2-btn--sm"
-                      disabled={busy}
-                      onClick={() => setActionMode("restart")}
-                    >
-                      <FontAwesomeIcon icon={faArrowRotateLeft} aria-hidden="true" />
-                      <span>{t("taskRestart.title")}</span>
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--danger v2-btn--sm"
+                  <V2TaskActionButtons
+                    task={task}
+                    compact
                     disabled={busy}
-                    onClick={() => setActionMode("delete")}
-                  >
-                    <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
-                    <span>{t("taskRoute.deleteTitle")}</span>
-                  </button>
+                    retrying={retrying}
+                    onRetry={onRetry}
+                    onOpenDialog={(_target, mode) => setDialogMode(mode)}
+                  />
                 </div>
               </div>
 
@@ -642,228 +307,370 @@ export function V2TaskInspector({
 
               <div className="v2-inspector__body">
                 {activeTab === "overview" ? (
-                <>
-                  <div
-                    style={{
-                      padding: 12,
-                      borderRadius: 6,
-                      background: "var(--v2-recessed)",
-                      border: "1px solid var(--v2-rule)",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 4,
-                    }}
-                  >
-                    <div style={{ fontWeight: 600, fontSize: 12 }}>{presentation.summary}</div>
-                    {presentation.detail ? (
-                      <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                        {presentation.detail}
-                      </div>
-                    ) : null}
-                  </div>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {presentation.lifecycle.map((step) => (
-                      <div
-                        key={step.key}
-                        style={{
-                          padding: "8px 10px",
-                          borderRadius: 6,
-                          border: "1px solid var(--v2-rule)",
-                          display: "flex",
-                          flexDirection: "column",
-                          gap: 3,
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <span style={{ fontWeight: 600, fontSize: 12 }}>{step.label}</span>
-                          <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {step.time
-                              ? formatDateTime(step.time, "compact")
-                              : t(`taskFlow.states.${step.state}`, { defaultValue: step.state })}
-                          </span>
+                  <>
+                    <div
+                      style={{
+                        padding: 12,
+                        borderRadius: 6,
+                        background: "var(--v2-recessed)",
+                        border: "1px solid var(--v2-rule)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 4,
+                      }}
+                    >
+                      <div style={{ fontWeight: 600, fontSize: 12 }}>{presentation.summary}</div>
+                      {presentation.detail ? (
+                        <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                          {presentation.detail}
                         </div>
-                        <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{step.detail}</div>
-                      </div>
-                    ))}
-                  </div>
-                </>
-              ) : null}
-
-              {activeTab === "files" ? (
-                <div className="v2-settings-host">
-                  <TaskFiles
-                    key={task.id}
-                    task={task}
-                    onCopy={copyText}
-                    onBusyChange={setEditing}
-                    onResolved={() => {
-                      setEditing(false);
-                      reload();
-                    }}
-                  />
-                </div>
-              ) : null}
-
-              {activeTab === "report" && report ? (
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                    {report.groupName == null
-                      ? t("resourceSelection.unrecordedGroup")
-                      : report.groupName || t("resourceSelection.noGroupUsed")}{" "}
-                    ·{" "}
-                    {t(
-                      `resourceSelection.ends.${
-                        report.end === "PREFERRED" && report.groupName === ""
-                          ? "BEST_AVAILABLE"
-                          : report.end
-                      }`,
-                      { defaultValue: report.end },
-                    )}
-                  </div>
-                  {report.partial ? (
-                    <div style={{ fontSize: 12, color: "var(--v2-warning)" }}>
-                      {t("resourceSelection.partial")}
+                      ) : null}
                     </div>
-                  ) : null}
-                  <div style={{ fontSize: 12, fontWeight: 600 }}>
-                    {t("resourceSelection.evaluatedResources", { count: report.evaluations.length })}
-                  </div>
-                  <ol
-                    style={{
-                      margin: 0,
-                      padding: 0,
-                      listStyle: "none",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 8,
-                    }}
-                  >
-                    {report.evaluations.map((evaluation, index) => {
-                      const canChoose = Boolean(
-                        report.canSelect && report.reportId && task.revision && !evaluation.selected,
-                      );
-                      const unavailableText = evaluation.unavailableReason
-                        ? t(
-                            evaluation.unavailableReason === "IDENTITY"
-                              ? "reportChoice.identity"
-                              : "reportChoice.missing",
-                          )
-                        : null;
-                      return (
-                        <li
-                          key={evaluation.candidateId || `${evaluation.title}-${index}`}
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                      {presentation.lifecycle.map((step) => (
+                        <div
+                          key={step.key}
                           style={{
-                            padding: 10,
+                            padding: "8px 10px",
                             borderRadius: 6,
-                            border: `1px solid ${evaluation.selected ? "var(--v2-success-border)" : "var(--v2-rule)"}`,
-                            background: evaluation.selected
-                              ? "var(--v2-success-wash)"
-                              : "var(--v2-surface)",
+                            border: "1px solid var(--v2-rule)",
                             display: "flex",
                             flexDirection: "column",
-                            gap: 6,
+                            gap: 3,
                           }}
                         >
-                          <div
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span style={{ fontWeight: 600, fontSize: 12 }}>{step.label}</span>
+                            <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                              {step.time
+                                ? formatDateTime(step.time, "compact")
+                                : t(`taskFlow.states.${step.state}`, { defaultValue: step.state })}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{step.detail}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
+
+                {activeTab === "files" ? (
+                  <div className="v2-settings-host">
+                    <TaskFiles
+                      key={task.id}
+                      task={task}
+                      onCopy={copyText}
+                      onBusyChange={setEditingFiles}
+                      onResolved={() => {
+                        setEditingFiles(false);
+                        reload();
+                      }}
+                    />
+                  </div>
+                ) : null}
+
+                {activeTab === "report" && report ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                      {report.groupName == null
+                        ? t("resourceSelection.unrecordedGroup")
+                        : report.groupName || t("resourceSelection.noGroupUsed")}{" "}
+                      ·{" "}
+                      {t(
+                        `resourceSelection.ends.${
+                          report.end === "PREFERRED" && report.groupName === ""
+                            ? "BEST_AVAILABLE"
+                            : report.end
+                        }`,
+                        { defaultValue: report.end },
+                      )}
+                    </div>
+                    {report.partial ? (
+                      <div style={{ fontSize: 12, color: "var(--v2-warning)" }}>
+                        {t("resourceSelection.partial")}
+                      </div>
+                    ) : null}
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>
+                      {t("resourceSelection.evaluatedResources", { count: report.evaluations.length })}
+                    </div>
+                    <ol
+                      style={{
+                        margin: 0,
+                        padding: 0,
+                        listStyle: "none",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 8,
+                      }}
+                    >
+                      {report.evaluations.map((evaluation, index) => {
+                        const canChoose = Boolean(
+                          report.canSelect && report.reportId && task.revision && !evaluation.selected,
+                        );
+                        const unavailableText = evaluation.unavailableReason
+                          ? t(
+                              evaluation.unavailableReason === "IDENTITY"
+                                ? "reportChoice.identity"
+                                : "reportChoice.missing",
+                            )
+                          : null;
+                        return (
+                          <li
+                            key={evaluation.candidateId || `${evaluation.title}-${index}`}
                             style={{
+                              padding: 10,
+                              borderRadius: 6,
+                              border: `1px solid ${evaluation.selected ? "var(--v2-success-border)" : "var(--v2-rule)"}`,
+                              background: evaluation.selected
+                                ? "var(--v2-success-wash)"
+                                : "var(--v2-surface)",
                               display: "flex",
-                              alignItems: "flex-start",
-                              justifyContent: "space-between",
-                              gap: 8,
+                              flexDirection: "column",
+                              gap: 6,
                             }}
                           >
                             <div
-                              className="v2-mono"
-                              style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}
-                            >
-                              {evaluation.title || t("resourceSelection.unnamedResource")}
-                            </div>
-                            {evaluation.selected ? (
-                              <V2StatusBadge
-                                label={t("resourceSelection.selectedWatermark")}
-                                tone="success"
-                              />
-                            ) : canChoose ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--sm"
-                                disabled={Boolean(unavailableText || !evaluation.candidateId)}
-                                title={unavailableText ?? evaluation.title}
-                                onClick={() => openReportChoice(evaluation)}
-                              >
-                                {t("reportChoice.choose")}
-                              </button>
-                            ) : null}
-                          </div>
-
-                          <div
-                            className="v2-mono"
-                            style={{
-                              display: "flex",
-                              justifyContent: "space-between",
-                              alignItems: "center",
-                              gap: 8,
-                              fontSize: 11,
-                              color: "var(--v2-secondary)",
-                            }}
-                          >
-                            <span>
-                              {evaluation.size != null
-                                ? formatBytes(evaluation.size)
-                                : t("resourceSelection.truth.UNKNOWN")}{" "}
-                              · S{" "}
-                              {evaluation.seeders != null
-                                ? evaluation.seeders
-                                : t("resourceSelection.truth.UNKNOWN")}
-                            </span>
-                            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                              {evaluation.recommended && !evaluation.selected ? (
-                                <V2StatusBadge
-                                  label={t("reportChoice.recommended")}
-                                  tone="accent"
-                                />
-                              ) : null}
-                              <span>
-                                {evaluation.tierName ||
-                                  t(`resourceSelection.statuses.${evaluation.status}`, {
-                                    defaultValue: evaluation.status,
-                                  })}
-                              </span>
-                            </span>
-                          </div>
-
-                          {evaluation.reasons.length > 0 ? (
-                            <ul
                               style={{
-                                margin: 0,
-                                paddingLeft: 16,
+                                display: "flex",
+                                alignItems: "flex-start",
+                                justifyContent: "space-between",
+                                gap: 8,
+                              }}
+                            >
+                              <div
+                                className="v2-mono"
+                                style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}
+                              >
+                                {evaluation.title || t("resourceSelection.unnamedResource")}
+                              </div>
+                              {evaluation.selected ? (
+                                <V2StatusBadge
+                                  label={t("resourceSelection.selectedWatermark")}
+                                  tone="success"
+                                />
+                              ) : canChoose ? (
+                                <button
+                                  type="button"
+                                  className="v2-btn v2-btn--sm"
+                                  disabled={Boolean(unavailableText || !evaluation.candidateId)}
+                                  title={unavailableText ?? evaluation.title}
+                                  onClick={() => openReportChoice(evaluation)}
+                                >
+                                  {t("reportChoice.choose")}
+                                </button>
+                              ) : null}
+                            </div>
+
+                            <div
+                              className="v2-mono"
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 8,
                                 fontSize: 11,
                                 color: "var(--v2-secondary)",
                               }}
                             >
-                              {evaluation.reasons.map((reason, rIdx) => (
-                                <li key={rIdx}>{formatReportReason(evaluation, reason)}</li>
-                              ))}
-                            </ul>
-                          ) : null}
+                              <span>
+                                {evaluation.size != null
+                                  ? formatBytes(evaluation.size)
+                                  : t("resourceSelection.truth.UNKNOWN")}{" "}
+                                · S{" "}
+                                {evaluation.seeders != null
+                                  ? evaluation.seeders
+                                  : t("resourceSelection.truth.UNKNOWN")}
+                              </span>
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                                {evaluation.recommended && !evaluation.selected ? (
+                                  <V2StatusBadge
+                                    label={t("reportChoice.recommended")}
+                                    tone="accent"
+                                  />
+                                ) : null}
+                                <span>
+                                  {evaluation.tierName ||
+                                    t(`resourceSelection.statuses.${evaluation.status}`, {
+                                      defaultValue: evaluation.status,
+                                    })}
+                                </span>
+                              </span>
+                            </div>
 
-                          {canChoose && unavailableText ? (
-                            <small style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                              {unavailableText}
-                            </small>
-                          ) : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
-              ) : null}
+                            {evaluation.reasons.length > 0 ? (
+                              <ul
+                                style={{
+                                  margin: 0,
+                                  paddingLeft: 16,
+                                  fontSize: 11,
+                                  color: "var(--v2-secondary)",
+                                }}
+                              >
+                                {evaluation.reasons.map((reason, rIdx) => (
+                                  <li key={rIdx}>{formatReportReason(evaluation, reason)}</li>
+                                ))}
+                              </ul>
+                            ) : null}
+
+                            {canChoose && unavailableText ? (
+                              <small style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                                {unavailableText}
+                              </small>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                ) : null}
               </div>
             </>
-          )
-        ) : null}
-      </div>
-    </aside>
+          ) : null}
+        </div>
+      </aside>
+
+      {/* Secondary task actions & confirmations always open in standalone Portal modals */}
+      <V2TaskActionDialog
+        taskId={taskId}
+        initialTask={task}
+        mode={dialogMode}
+        onClose={() => setDialogMode(null)}
+        onUpdated={reload}
+        onDeleted={(id) => {
+          onDeleted?.(id);
+          onClose();
+        }}
+        pushToast={pushToast}
+      />
+
+      {reportChoice ? (
+        <Drawer
+          visibleDrawer="confirm"
+          closing={false}
+          title={t(reportChoice.replacing ? "reportChoice.replace" : "reportChoice.confirm")}
+          closeDisabled={selectingCandidate}
+          onClose={() => {
+            if (!selectingCandidate) {
+              setReportChoice(null);
+              setReportChoiceError("");
+            }
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {report?.evaluations.find((item) => item.selected) ? (
+              <div
+                style={{
+                  padding: 10,
+                  borderRadius: 6,
+                  background: "var(--v2-recessed)",
+                  border: "1px solid var(--v2-rule)",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 4,
+                }}
+              >
+                <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-secondary)" }}>
+                  {t("reportChoice.current")}
+                </span>
+                <span className="v2-mono" style={{ fontSize: 12, wordBreak: "break-all" }}>
+                  {report.evaluations.find((item) => item.selected)?.title ||
+                    t("resourceSelection.unnamedResource")}
+                </span>
+              </div>
+            ) : null}
+            <div
+              style={{
+                padding: 10,
+                borderRadius: 6,
+                background: "var(--v2-accent-wash)",
+                border: "1px solid var(--v2-accent-border)",
+                display: "flex",
+                flexDirection: "column",
+                gap: 4,
+              }}
+            >
+              <span style={{ fontSize: 11, fontWeight: 600, color: "var(--v2-accent)" }}>
+                {t("reportChoice.target")}
+              </span>
+              <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}>
+                {reportChoice.target.title || t("resourceSelection.unnamedResource")}
+              </span>
+              <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                {reportChoice.target.size != null ? formatBytes(reportChoice.target.size) : "—"} · S{" "}
+                {reportChoice.target.seeders ?? "—"}
+              </span>
+            </div>
+            {reportChoice.target.status !== "ACCEPTABLE" ? (
+              <p style={{ margin: 0, fontSize: 12, color: "var(--v2-warning)" }}>
+                {t("reportChoice.override")}
+              </p>
+            ) : null}
+            {reportChoice.replacing ? (
+              <p style={{ margin: 0, fontSize: 12, color: "var(--v2-danger)" }}>
+                {t("reportChoice.warning")}
+              </p>
+            ) : null}
+            {reportChoiceError ? (
+              <div
+                role="alert"
+                style={{
+                  padding: 8,
+                  borderRadius: 6,
+                  background: "var(--v2-danger-wash)",
+                  border: "1px solid var(--v2-danger-border)",
+                  color: "var(--v2-danger)",
+                  fontSize: 12,
+                }}
+              >
+                {reportChoiceError}
+              </div>
+            ) : reportChoiceStale && !selectingCandidate ? (
+              <div
+                role="alert"
+                style={{
+                  padding: 8,
+                  borderRadius: 6,
+                  background: "var(--v2-warning-wash)",
+                  border: "1px solid var(--v2-warning-border)",
+                  color: "var(--v2-warning)",
+                  fontSize: 12,
+                }}
+              >
+                {t("reportChoice.changed")}
+              </div>
+            ) : null}
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+              <button
+                type="button"
+                className="v2-btn"
+                disabled={selectingCandidate}
+                onClick={() => {
+                  setReportChoice(null);
+                  setReportChoiceError("");
+                }}
+              >
+                {t("taskRoute.cancel")}
+              </button>
+              <button
+                type="button"
+                className={`v2-btn ${reportChoice.replacing ? "v2-btn--danger" : "v2-btn--primary"}`}
+                disabled={selectingCandidate || reportChoiceStale}
+                aria-busy={selectingCandidate}
+                onClick={() => void confirmReportChoice()}
+              >
+                {t(
+                  selectingCandidate
+                    ? "reportChoice.pending"
+                    : reportChoice.replacing
+                      ? "reportChoice.replace"
+                      : "reportChoice.confirm",
+                )}
+              </button>
+            </div>
+          </div>
+        </Drawer>
+      ) : null}
+    </>
   );
 }

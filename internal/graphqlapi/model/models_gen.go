@@ -960,6 +960,11 @@ type PerformerLatestRelease struct {
 	Date  string `json:"date"`
 }
 
+type PerformerLink struct {
+	Name             string  `json:"name"`
+	StashPerformerID *string `json:"stashPerformerId,omitempty"`
+}
+
 type PerformerListOptions struct {
 	Filter    *PerformerListFilter `json:"filter,omitempty"`
 	Sort      *PerformerListSort   `json:"sort,omitempty"`
@@ -1138,6 +1143,7 @@ type ReleaseReview struct {
 	UpdatedAt      string                    `json:"updatedAt"`
 	Performers     []*ReleaseReviewPerformer `json:"performers"`
 	PerformerNames []string                  `json:"performerNames"`
+	PerformerLinks []*PerformerLink          `json:"performerLinks"`
 }
 
 type ReleaseReviewConnection struct {
@@ -1970,6 +1976,8 @@ type TaskSummary struct {
 	StageErrorCode        *string         `json:"stageErrorCode,omitempty"`
 	StageErrorMessage     *string         `json:"stageErrorMessage,omitempty"`
 	TorrentName           *string         `json:"torrentName,omitempty"`
+	FilmTitle             *string         `json:"filmTitle,omitempty"`
+	PerformerNames        []string        `json:"performerNames"`
 	ReleaseDate           *string         `json:"releaseDate,omitempty"`
 	Progress              float64         `json:"progress"`
 	QbittorrentState      *string         `json:"qbittorrentState,omitempty"`
@@ -2194,6 +2202,7 @@ type UpcomingRelease struct {
 	MetadataCheckedAt string               `json:"metadataCheckedAt"`
 	PerformerNames    []string             `json:"performerNames"`
 	Performers        []*UpcomingPerformer `json:"performers"`
+	PerformerLinks    []*PerformerLink     `json:"performerLinks"`
 }
 
 type UpcomingReleaseConnection struct {

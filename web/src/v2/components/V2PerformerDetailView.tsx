@@ -343,17 +343,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
       ) : null}
 
       <section className="v2-panel">
-        <div
-          style={{
-            padding: "10px 16px",
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            flexWrap: "wrap",
-            background: "var(--v2-canvas)",
-            borderBottom: "1px solid var(--v2-rule)",
-          }}
-        >
+        <div className="v2-toolbar-row">
           <ToolbarSearch
             label={t("performerUi.sceneSearch")}
             value={sceneSearch}
@@ -391,11 +381,11 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
           </select>
           <button
             type="button"
-            className="v2-btn v2-btn--sm"
+            className="v2-btn"
             disabled={queueingScenes || selectableCurrentPageKeys.length === 0}
             onClick={() => props.onSelectCurrentPage(selectableCurrentPageKeys)}
           >
-            {t("releaseReview.selectPage")} ({selectableCurrentPageKeys.length})
+            {t("v2.common.selectPageCount", { count: selectableCurrentPageKeys.length })}
           </button>
         </div>
 

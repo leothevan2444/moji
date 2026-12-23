@@ -47,6 +47,7 @@ import {
 } from "../../utils";
 import { V2CheckHistoryInspector } from "../components/V2CheckHistoryInspector";
 import { V2MasterDetail } from "../components/V2MasterDetail";
+import { V2SortDirectionButton } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
 import { V2StatusBadge } from "../components/V2StatusBadge";
@@ -561,17 +562,7 @@ export function Component() {
             </div>
           </div>
 
-          <div
-            style={{
-              padding: "10px 16px",
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              background: "var(--v2-canvas)",
-              borderBottom: "1px solid var(--v2-rule)",
-            }}
-          >
+          <div className="v2-toolbar-row">
             <ToolbarSearch
               label={t("performerUi.search")}
               value={state.q}
@@ -588,20 +579,19 @@ export function Component() {
               <option value="scene_count">{t("performerWorkspace.sorts.scene_count")}</option>
               <option value="activity">{t("performerWorkspace.sorts.activity")}</option>
             </select>
+            <V2SortDirectionButton
+              direction={state.direction}
+              onToggle={() =>
+                update({ direction: state.direction === "asc" ? "desc" : "asc", page: 1 })
+              }
+            />
             <button
               type="button"
-              className="v2-btn v2-btn--sm"
-              onClick={() => update({ direction: state.direction === "asc" ? "desc" : "asc", page: 1 })}
-            >
-              {state.direction === "asc" ? t("sortControls.asc") : t("sortControls.desc")}
-            </button>
-            <button
-              type="button"
-              className="v2-btn v2-btn--sm"
+              className="v2-btn"
               disabled={batchBusy || workspace.stashPerformers.length === 0}
               onClick={selectVisible}
             >
-              {t("releaseReview.selectPage")}
+              {t("v2.common.selectPageCount", { count: workspace.stashPerformers.length })}
             </button>
           </div>
 

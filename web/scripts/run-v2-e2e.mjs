@@ -613,10 +613,9 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
       reason: "group_review",
       code: "REV-501",
       title: "REV-501 Pending Multi-Performer Review Item For Inspector And Batch Testing",
-      actors: ["Aoi Takahashi", "Haruka Sato", "Guest Unlinked Review Actor"],
+      actors: ["Aoi Takahashi", "佐藤遥", "Ren Kobayashi", "Guest Unlinked Review Actor"],
       stashActors: [
         { id: "perf-1", name: "Aoi Takahashi" },
-        { id: "perf-2", name: "Haruka Sato" },
       ],
       createdAt: "2026-12-21T08:00:00Z",
     },
@@ -675,15 +674,17 @@ function seedCoreDatabase(coreDbPath, dataDir, helperBaseUrl) {
     const releaseDate = i <= 5 ? "2026-12-25" : "2027-01-15";
     const actors =
       i === 1
-        ? Array.from({ length: 6 }, (_, idx) => ({
-            ID: `perf-${idx + 1}`,
-            Name: `Multi Actor ${idx + 1}`,
-          }))
+        ? [{ ID: "perf-1", Name: "Aoi Takahashi" }]
         : [{ ID: "perf-1", Name: "Aoi Takahashi" }];
     const allPerformerNames =
       i === 1
         ? [
-            ...actors.map((a) => a.Name),
+            "Aoi Takahashi",
+            "Ren Kobayashi",
+            "佐藤遥",
+            "Unlinked Upcoming Actor 4",
+            "Unlinked Upcoming Actor 5",
+            "Unlinked Upcoming Actor 6",
             "Unlinked Upcoming Actor 7",
             "Unlinked Upcoming Actor 8",
           ]

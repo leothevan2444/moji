@@ -2,11 +2,11 @@ query UpcomingReleases($input: UpcomingReleaseQueryInput!) {
   upcomingReleases(input: $input) {
     totalCount page pageSize totalPages subscribedCount timezone today
     performers { id name }
-    items { key code title date imageUrl sourceUrl state decision errorCode metadataCheckedAt performerNames performers { id name } }
+    items { key code title date imageUrl sourceUrl state decision errorCode metadataCheckedAt performerNames performers { id name } performerLinks { name stashPerformerId } }
   }
 }
 mutation RefreshUpcomingRelease($key: ID!) {
   refreshUpcomingRelease(key: $key) {
-    key code title date imageUrl sourceUrl state decision errorCode metadataCheckedAt performerNames performers { id name }
+    key code title date imageUrl sourceUrl state decision errorCode metadataCheckedAt performerNames performers { id name } performerLinks { name stashPerformerId }
   }
 }

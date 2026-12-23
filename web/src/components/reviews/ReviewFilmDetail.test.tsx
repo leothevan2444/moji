@@ -27,6 +27,7 @@ const film: ReviewFilm = {
   updatedAt: "2026-01-03T00:00:00Z",
   performerNames: ["First performer", "Second performer"],
   performers: [],
+  performerLinks: [],
 };
 function setup(
   overrides: Partial<ReviewFilm> = {},

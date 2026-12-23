@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBinoculars } from "@fortawesome/free-solid-svg-icons";
+import { faArrowDown, faArrowRight, faBinoculars } from "@fortawesome/free-solid-svg-icons";
 import { useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -53,14 +53,20 @@ function DownloaderHealthCell() {
         <span className={`v2-dot ${error ? "v2-dot--danger" : healthy ? "v2-dot--success" : "v2-dot--warning"}`} />
         <span style={{ fontWeight: 600 }}>{t("downloader.title")}</span>
       </div>
-      <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}>
-        {error
-          ? t("v2.console.stashUnavailable")
-          : snap
-            ? `↓ ${formatBytesRate(snap.downloadSpeed)} · ${
-                snap.freeSpace == null ? "—" : t("v2.console.qbFreeSpace", { size: formatBytes(snap.freeSpace) })
-              }`
-            : "—"}
+      <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4 }}>
+        {error ? (
+          t("v2.console.stashUnavailable")
+        ) : snap ? (
+          <>
+            <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" style={{ fontSize: 10 }} />
+            <span>
+              {formatBytesRate(snap.downloadSpeed)} ·{" "}
+              {snap.freeSpace == null ? "—" : t("v2.console.qbFreeSpace", { size: formatBytes(snap.freeSpace) })}
+            </span>
+          </>
+        ) : (
+          "—"
+        )}
       </span>
     </div>
   );
@@ -345,8 +351,9 @@ export function Component() {
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
               {t("v2.console.activeTitle", { count: activeTasks.length })}
             </h3>
-            <Link to={v2RunningTasksHref()} style={{ fontSize: 12, color: "var(--v2-accent)" }}>
-              {t("v2.console.viewAllTasks")} →
+            <Link to={v2RunningTasksHref()} className="v2-inline-link">
+              <span>{t("v2.console.viewAllTasks")}</span>
+              <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
           {activeTasks.length === 0 ? (
@@ -410,8 +417,9 @@ export function Component() {
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
               {t("v2.console.recentTitle", { count: overview?.completedLast24Hours ?? recentTasks.length })}
             </h3>
-            <Link to="/ops/stats" style={{ fontSize: 12, color: "var(--v2-accent)" }}>
-              {t("v2.console.viewStats")} →
+            <Link to="/ops/stats" className="v2-inline-link">
+              <span>{t("v2.console.viewStats")}</span>
+              <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
           {recentTasks.length === 0 ? (

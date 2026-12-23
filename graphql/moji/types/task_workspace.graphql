@@ -25,6 +25,8 @@ type TaskSummary {
   stageErrorCode: String
   stageErrorMessage: String
   torrentName: String
+  filmTitle: String
+  performerNames: [String!]!
   releaseDate: String
   progress: Float!
   qbittorrentState: String

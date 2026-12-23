@@ -40,6 +40,8 @@ func taskSummaryToModel(t *taskruntime.Task) *model.TaskSummary {
 		StageErrorCode:        nilIfEmpty(t.StageErrorCode),
 		StageErrorMessage:     nilIfEmpty(string(message)),
 		TorrentName:           nilIfEmpty(t.TorrentName),
+		FilmTitle:             nilIfEmpty(t.FilmTitle()),
+		PerformerNames:        nonNilStrings(t.FilmPerformerNames()),
 		ReleaseDate:           nilIfEmpty(t.FilmReleaseDate()),
 		Progress:              t.Progress,
 		QbittorrentState:      nilIfEmpty(t.QBittorrentState),
