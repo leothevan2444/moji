@@ -1275,7 +1275,7 @@ function V2TorrentsInner() {
                 <dd className="v2-mono">{formatTorrentDuration(activeTorrent.seedingSeconds)}</dd>
               </div>
               <div className="v2-kv-item">
-                <dt>{t("torrentCard.activeTime")}</dt>
+                <dt>{t("downloader.activeTime")}</dt>
                 <dd className="v2-mono">
                   {activeTorrent.activeSeconds != null
                     ? formatTorrentDuration(activeTorrent.activeSeconds)
@@ -1283,7 +1283,7 @@ function V2TorrentsInner() {
                 </dd>
               </div>
               <div className="v2-kv-item">
-                <dt>{t("torrentCard.availability")}</dt>
+                <dt>{t("downloader.availability")}</dt>
                 <dd className="v2-mono">
                   {activeTorrent.availability != null && activeTorrent.availability >= 0
                     ? activeTorrent.availability.toFixed(2)
@@ -1299,7 +1299,7 @@ function V2TorrentsInner() {
                 <dd>{activeTorrent.tags || "—"}</dd>
               </div>
               <div className="v2-kv-item">
-                <dt>{t("torrentCard.lastSeenComplete")}</dt>
+                <dt>{t("downloader.seenComplete")}</dt>
                 <dd className="v2-mono">
                   {activeTorrent.lastSeenCompleteAt
                     ? formatDateTime(activeTorrent.lastSeenCompleteAt, "compact")

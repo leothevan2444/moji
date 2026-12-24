@@ -63,7 +63,7 @@ function reviewStatusTone(item: ReviewFilm): V2BadgeTone {
 }
 
 function DownloaderHealthCell() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [{ data, error }] = useQuery({
     query: DownloaderSummaryDocumentDocument,
     requestPolicy: "network-only",
@@ -71,13 +71,24 @@ function DownloaderHealthCell() {
   const snap = data?.downloader;
   const healthy = Boolean(snap?.connected && !snap.stale && !error);
   const attention = snap?.attentionCount ?? 0;
+  const cleanupPhaseKey = snap?.cleanup?.phase
+    ? `downloader.cleanupUi.phases.${snap.cleanup.phase}`
+    : "";
+  const cleanupLine = snap?.cleanup?.enabled
+    ? t("downloader.cleanupUi.label", {
+        state:
+          cleanupPhaseKey && i18n.exists(cleanupPhaseKey)
+            ? t(cleanupPhaseKey)
+            : snap.cleanup.phase,
+      })
+    : null;
 
   const tooltip = snap
     ? [
         `${t("downloader.title")} · ${snap.connectionStatus || (healthy ? t("v2.console.stashConnected") : t("v2.console.stashUnavailable"))}`,
         `${t("downloader.download")}: ${formatBytesRate(snap.downloadSpeed)} · ${t("downloader.upload")}: ${formatBytesRate(snap.uploadSpeed)}`,
-        `${t("downloader.torrents")}: ${snap.total}${attention > 0 ? ` · ${t("v2.console.indexersIssues", { count: attention })}` : ""}`,
-        snap.cleanup?.enabled ? `${t("downloader.cleanup")}: ${snap.cleanup.phase}` : null,
+        `${t("downloader.torrentList")}: ${snap.total}${attention > 0 ? ` · ${t("v2.console.indexersIssues", { count: attention })}` : ""}`,
+        cleanupLine,
       ]
         .filter(Boolean)
         .join("\n")
@@ -270,15 +281,23 @@ export function Component() {
       if (result.error) {
         pushToast("tone-danger", describeQueryError(result.error));
       } else {
-        pushToast(
-          "tone-success",
-          t(
-            action === ReleaseReviewAction.Download
-              ? "releaseReview.approvedOne"
-              : "releaseReview.rejectedOne",
-            { film: item.code || item.title },
-          ),
-        );
+        const payload = result.data?.processReleaseReviews;
+        if (!payload) {
+          pushToast("tone-danger", t("releaseReview.noResult"));
+        } else {
+          pushToast(
+            payload.failedCount
+              ? "tone-danger"
+              : payload.skippedCount
+                ? "tone-info"
+                : "tone-success",
+            t("releaseReview.resultSummary", {
+              succeeded: payload.succeededCount,
+              skipped: payload.skippedCount,
+              failed: payload.failedCount,
+            }),
+          );
+        }
         refreshReviews({ requestPolicy: "network-only", silent: true });
         refreshRelease({ requestPolicy: "network-only", silent: true });
         refreshOverview({ requestPolicy: "network-only", silent: true });
@@ -304,7 +323,7 @@ export function Component() {
       ? t("v2.console.scenesCount", { count: formatInt(stashStats.sceneCount) })
       : null,
     stashStats?.pendingMojiScanCount
-      ? `${t("home.pendingScan", { defaultValue: "Pending scan" })}: ${stashStats.pendingMojiScanCount}`
+      ? `${t("homeStash.pendingScans")}: ${stashStats.pendingMojiScanCount}`
       : null,
     stashStats?.lastError ? stashStats.lastError : null,
   ]
@@ -632,10 +651,13 @@ export function Component() {
                   const statusLabel = item.error
                     ? t("releaseReview.views.RETRY")
                     : t(`releaseReview.states.${item.status}`);
+                  const reasonKey = item.reasonCode
+                    ? `releaseReview.reasons.${item.reasonCode}`
+                    : "";
                   const reasonText = item.reasonCode
-                    ? t(`releaseReview.reasons.${item.reasonCode}`, {
-                        defaultValue: t("releaseReview.reasons.unknown"),
-                      })
+                    ? i18n.exists(reasonKey)
+                      ? t(reasonKey)
+                      : t("releaseReview.reasons.unknown")
                     : "—";
                   const actors = normalizeActorLinks(
                     item.performerLinks,

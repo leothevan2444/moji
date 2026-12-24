@@ -62,7 +62,7 @@ function SceneActionControl({
   };
   onDownload: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   if (scene.inLibrary) {
     return (
@@ -133,7 +133,7 @@ function V2TrendingSection({
   withInspector: boolean;
   onDownload: (endpoint: string, sceneId: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
   const [sources, retrySources] = useFreshQuery({ query: TaskFilmSourcesDocument });
   const options = sources.data?.taskFilmSources ?? [];
@@ -206,7 +206,7 @@ function V2TrendingGrid({
   withInspector: boolean;
   onDownload: (endpoint: string, sceneId: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { items, loading, loadingMore, error, moreError, hasMore, retry, loadMore } =
     useTrendingScenes(endpoint, withInspector ? 3 : 4);
 
@@ -306,7 +306,7 @@ function V2TrendingGrid({
 }
 
 export function Component() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
@@ -686,7 +686,9 @@ export function Component() {
                       className={`v2-btn v2-btn--sm${selected ? " v2-btn--active" : ""}`}
                       title={
                         site.errorCode
-                          ? t(`indexerErrors.${site.errorCode}`, { defaultValue: site.errorCode })
+                          ? i18n.exists(`indexerErrors.${site.errorCode}`)
+                            ? t(`indexerErrors.${site.errorCode}`)
+                            : site.errorCode
                           : undefined
                       }
                       onClick={() => toggleSiteFilter(site.instanceId)}

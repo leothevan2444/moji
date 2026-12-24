@@ -186,7 +186,15 @@ function PerformerMultiFilter({
 
 export function Component() {
   useAppTimezone();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const translateReason = (code?: string | null) => {
+    const key = code ? `releaseReview.reasons.${code}` : "";
+    return key && i18n.exists(key) ? t(key) : t("releaseReview.reasons.unknown");
+  };
+  const translateFailure = (code?: string | null) => {
+    const key = code ? `checkDetails.errors.${code}` : "";
+    return key && i18n.exists(key) ? t(key) : t("checkDetails.errors.MANUAL_REVIEW_REQUIRED");
+  };
   const location = useLocation();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
@@ -615,11 +623,7 @@ export function Component() {
                 }
                 tone={reviewStatusTone(activeFilm)}
               />
-              <V2StatusBadge
-                label={t(`releaseReview.reasons.${activeFilm.reasonCode}`, {
-                  defaultValue: t("releaseReview.reasons.unknown"),
-                })}
-              />
+              <V2StatusBadge label={translateReason(activeFilm.reasonCode)} />
             </>
           ) : null
         }
@@ -712,11 +716,7 @@ export function Component() {
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600, marginBottom: 4 }}>
                   <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-                  <span>
-                    {t(`checkDetails.errors.${activeFilm.failureCode}`, {
-                      defaultValue: t("checkDetails.errors.MANUAL_REVIEW_REQUIRED"),
-                    })}
-                  </span>
+                  <span>{translateFailure(activeFilm.failureCode)}</span>
                 </div>
                 {activeFilm.failureCode ? (
                   <div className="v2-mono" style={{ fontSize: 11, marginBottom: 4 }}>
@@ -1028,9 +1028,7 @@ export function Component() {
                     const selectable = canSelectReview(item);
                     const isChecked = selected.has(item.key);
                     const isActive = activeKey === item.key;
-                    const reasonLabel = t(`releaseReview.reasons.${item.reasonCode}`, {
-                      defaultValue: t("releaseReview.reasons.unknown"),
-                    });
+                    const reasonLabel = translateReason(item.reasonCode);
                     const actors = normalizeActorLinks(
                       item.performerLinks,
                       item.performerNames,
@@ -1174,9 +1172,7 @@ export function Component() {
                       topRightBadges={statusBadge}
                       footerMeta={
                         <span className="v2-media-card__meta" style={{ fontSize: 11 }}>
-                          {t(`releaseReview.reasons.${item.reasonCode}`, {
-                            defaultValue: t("releaseReview.reasons.unknown"),
-                          })}
+                          {translateReason(item.reasonCode)}
                         </span>
                       }
                       footerActions={

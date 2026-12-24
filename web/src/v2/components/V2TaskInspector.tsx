@@ -57,7 +57,8 @@ export function V2TaskInspector({
   pushToast: pushToastProp,
   copyText: copyTextProp,
 }: Readonly<V2TaskInspectorProps>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const safeTranslate = (key: string, fallback: string) => (i18n.exists(key) ? t(key) : fallback);
   const outlet = useOutletContext<V2OutletContext | null>();
   const pushToast: V2OutletContext["pushToast"] =
     pushToastProp ?? outlet?.pushToast ?? (() => undefined);
@@ -164,7 +165,7 @@ export function V2TaskInspector({
         rules: evaluation.excludedRules.join(", ") || t("resourceSelection.exclusionUnrecorded"),
       });
     }
-    return t(`resourceSelection.reasons.${reason}`, { defaultValue: reason });
+    return safeTranslate(`resourceSelection.reasons.${reason}`, reason);
   };
 
   return (
@@ -354,7 +355,7 @@ export function V2TaskInspector({
                             <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
                               {step.time
                                 ? formatDateTime(step.time, "compact")
-                                : t(`taskFlow.states.${step.state}`, { defaultValue: step.state })}
+                                : safeTranslate(`taskFlow.states.${step.state}`, step.state)}
                             </span>
                           </div>
                           <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{step.detail}</div>
@@ -386,13 +387,13 @@ export function V2TaskInspector({
                         ? t("resourceSelection.unrecordedGroup")
                         : report.groupName || t("resourceSelection.noGroupUsed")}{" "}
                       ·{" "}
-                      {t(
+                      {safeTranslate(
                         `resourceSelection.ends.${
                           report.end === "PREFERRED" && report.groupName === ""
                             ? "BEST_AVAILABLE"
                             : report.end
                         }`,
-                        { defaultValue: report.end },
+                        report.end,
                       )}
                     </div>
                     {report.partial ? (
@@ -500,9 +501,10 @@ export function V2TaskInspector({
                                 ) : null}
                                 <span>
                                   {evaluation.tierName ||
-                                    t(`resourceSelection.statuses.${evaluation.status}`, {
-                                      defaultValue: evaluation.status,
-                                    })}
+                                    safeTranslate(
+                                      `resourceSelection.statuses.${evaluation.status}`,
+                                      evaluation.status,
+                                    )}
                                 </span>
                               </span>
                             </div>
