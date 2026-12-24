@@ -8,8 +8,75 @@ import (
 	"context"
 
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/subscription"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
+
+type performerLinkBatchResolver interface {
+	ResolvePerformerLinksBatch(context.Context, [][]string) [][]subscription.PerformerLink
+}
+
+func plainPerformerLinks(names []string) []*model.PerformerLink {
+	out := make([]*model.PerformerLink, 0, len(names))
+	for _, name := range names {
+		if name != "" {
+			out = append(out, &model.PerformerLink{Name: name})
+		}
+	}
+	return out
+}
+
+func (r *queryResolver) stashBaseURL() string {
+	if r.SettingsEditor != nil {
+		if snap := r.SettingsEditor.Snapshot(); snap != nil {
+			return snap.Stash.URL
+		}
+	}
+	if r.RuntimeSettings != nil {
+		return r.RuntimeSettings.Stash.URL
+	}
+	return ""
+}
+
+func (r *queryResolver) enrichTaskDetail(ctx context.Context, item *model.Task) *model.Task {
+	if item == nil {
+		return nil
+	}
+	stashURL := r.stashBaseURL()
+	if stashURL != "" && len(item.StashSceneIds) > 0 && item.StashSceneIds[0] != "" {
+		item.StashSceneURL = stashTaskSceneURL(stashURL, item.StashSceneIds[0])
+	}
+	if resolver, ok := r.PerformerSubscription.(performerLinkBatchResolver); ok && item.Film != nil && len(item.Film.Performers) > 0 {
+		resolved := resolver.ResolvePerformerLinksBatch(ctx, [][]string{item.Film.Performers})
+		if len(resolved) == 1 {
+			item.PerformerLinks = performerLinksToModel(resolved[0])
+		}
+	}
+	return item
+}
+
+func (r *queryResolver) enrichTaskSummaries(ctx context.Context, items []*model.TaskSummary) []*model.TaskSummary {
+	if len(items) == 0 {
+		return items
+	}
+	stashURL := r.stashBaseURL()
+	nameLists := make([][]string, len(items))
+	for i, item := range items {
+		if stashURL != "" && item.StashSceneID != nil && *item.StashSceneID != "" {
+			item.StashSceneURL = stashTaskSceneURL(stashURL, *item.StashSceneID)
+		}
+		nameLists[i] = item.PerformerNames
+	}
+	if resolver, ok := r.PerformerSubscription.(performerLinkBatchResolver); ok {
+		resolved := resolver.ResolvePerformerLinksBatch(ctx, nameLists)
+		for i := range items {
+			if i < len(resolved) {
+				items[i].PerformerLinks = performerLinksToModel(resolved[i])
+			}
+		}
+	}
+	return items
+}
 
 // TaskDetailSnapshot is the resolver for the taskDetailSnapshot field.
 func (r *queryResolver) TaskDetailSnapshot(ctx context.Context, id string) (*model.TaskDetailSnapshot, error) {
@@ -23,13 +90,13 @@ func (r *queryResolver) TaskDetailSnapshot(ctx context.Context, id string) (*mod
 		if err != nil {
 			return nil, err
 		}
-		return &model.TaskDetailSnapshot{Task: taskToModel(p.Task), Sequence: p.Sequence, StreamID: p.StreamID}, nil
+		return &model.TaskDetailSnapshot{Task: r.enrichTaskDetail(ctx, taskToModel(p.Task)), Sequence: p.Sequence, StreamID: p.StreamID}, nil
 	}
 	task, err := r.TaskRuntime.FindTask(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return &model.TaskDetailSnapshot{Task: taskToModel(task)}, nil
+	return &model.TaskDetailSnapshot{Task: r.enrichTaskDetail(ctx, taskToModel(task))}, nil
 }
 
 // TaskPage is the resolver for the taskPage field.
@@ -68,7 +135,7 @@ func (r *queryResolver) TaskPage(ctx context.Context, input model.TaskPageInput)
 	if err != nil {
 		return nil, err
 	}
-	return &model.TaskPage{Items: taskSummaryModels(page.Items), TotalCount: page.TotalCount, Page: page.Page, PageSize: page.PageSize, TotalPages: page.TotalPages, Sequence: page.Sequence, StreamID: page.StreamID, Stats: workspaceStatsToModel(page.Stats), FilterCounts: &model.TaskFilterCounts{Total: page.FilterCounts.Total, Active: page.FilterCounts.Active, Waiting: page.FilterCounts.Waiting, Completed: page.FilterCounts.Completed, Attention: page.FilterCounts.Attention}}, nil
+	return &model.TaskPage{Items: r.enrichTaskSummaries(ctx, taskSummaryModels(page.Items)), TotalCount: page.TotalCount, Page: page.Page, PageSize: page.PageSize, TotalPages: page.TotalPages, Sequence: page.Sequence, StreamID: page.StreamID, Stats: workspaceStatsToModel(page.Stats), FilterCounts: &model.TaskFilterCounts{Total: page.FilterCounts.Total, Active: page.FilterCounts.Active, Waiting: page.FilterCounts.Waiting, Completed: page.FilterCounts.Completed, Attention: page.FilterCounts.Attention}}, nil
 }
 
 // TaskAttentionQueue is the resolver for the taskAttentionQueue field.
@@ -84,7 +151,7 @@ func (r *queryResolver) TaskAttentionQueue(ctx context.Context) (*model.TaskAtte
 	if err != nil {
 		return nil, err
 	}
-	return &model.TaskAttentionQueue{Items: taskSummaryModels(page.Items), Sequence: page.Sequence, StreamID: page.StreamID}, nil
+	return &model.TaskAttentionQueue{Items: r.enrichTaskSummaries(ctx, taskSummaryModels(page.Items)), Sequence: page.Sequence, StreamID: page.StreamID}, nil
 }
 
 // HomeTaskSnapshot is the resolver for the homeTaskSnapshot field.
@@ -100,5 +167,5 @@ func (r *queryResolver) HomeTaskSnapshot(ctx context.Context) (*model.HomeTaskSn
 	if err != nil {
 		return nil, err
 	}
-	return &model.HomeTaskSnapshot{Total: p.Total, Attention: p.Attention, Active: p.Active, Waiting: p.Waiting, CompletedLast24Hours: p.CompletedLast24Hours, AttentionTasks: taskSummaryModels(p.AttentionTasks), ActiveTasks: taskSummaryModels(p.ActiveTasks), RecentTasks: taskSummaryModels(p.RecentTasks), Sequence: p.Sequence, StreamID: p.StreamID}, nil
+	return &model.HomeTaskSnapshot{Total: p.Total, Attention: p.Attention, Active: p.Active, Waiting: p.Waiting, CompletedLast24Hours: p.CompletedLast24Hours, AttentionTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.AttentionTasks)), ActiveTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.ActiveTasks)), RecentTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.RecentTasks)), Sequence: p.Sequence, StreamID: p.StreamID}, nil
 }

@@ -44,14 +44,15 @@ import {
   performerBatchEligibility,
   performerInitials,
   performerThumbnailURL,
+  stashPerformerURL,
 } from "../../utils";
-import { V2CheckHistoryInspector } from "../components/V2CheckHistoryInspector";
-import { V2MasterDetail } from "../components/V2MasterDetail";
+import { ActivityLevelIcons } from "../../components/performers/ActivityLevelIcons";
 import { V2SortDirectionButton } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
-import { V2StatusBadge } from "../components/V2StatusBadge";
+import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import type { V2OutletContext } from "../V2AppLayout";
+import { useV2ShellSummary } from "../V2ShellSummaryContext";
 
 const PerformerBatchResultDrawer = lazy(() =>
   import("../../components/drawers/PerformerBatchResultDrawer").then((m) => ({
@@ -75,6 +76,7 @@ export function Component() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
+  const { openCheckHistory } = useV2ShellSummary();
 
   const state = parsePerformerSearchParams(params);
   const deferredSearch = useDeferredValue(state.q);
@@ -85,8 +87,6 @@ export function Component() {
   const [pendingSubscription, setPendingSubscription] = useState<string | null>(null);
   const [pendingSceneKeys, setPendingSceneKeys] = useState<string[]>([]);
   const [reloadingList, setReloadingList] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(false);
-  const [activeCheckRunId, setActiveCheckRunId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedIds([]);
@@ -224,8 +224,7 @@ export function Component() {
       pushToast("tone-danger", describeQueryError(result.error));
     } else if (result.run) {
       pushToast("tone-info", t("subscriptionChecks.started"));
-      setInspectorOpen(true);
-      setActiveCheckRunId(result.run.id);
+      openCheckHistory(result.run.id);
     }
   };
 
@@ -493,75 +492,69 @@ export function Component() {
     workspace.subscribingPerformers || workspace.unsubscribingPerformers || workspace.startingCheck;
 
   return (
-    <V2MasterDetail
-      inspectorOpen={inspectorOpen}
-      onCloseInspector={() => setInspectorOpen(false)}
-      inspector={
-        inspectorOpen ? (
-          <V2CheckHistoryInspector
-            activeRunId={activeCheckRunId}
-            onSelectRun={setActiveCheckRunId}
-            onClose={() => setInspectorOpen(false)}
-          />
-        ) : null
-      }
-    >
-        <section className="v2-panel">
-          <div className="v2-panel__header">
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              {FILTER_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`v2-btn v2-btn--sm${state.filter === tab.id ? " v2-btn--active" : ""}`}
-                  onClick={() => update({ filter: tab.id, page: 1 })}
-                >
-                  <span>{t(tab.key)}</span>
-                  <span className="v2-mono">{countMap[tab.id] ?? "—"}</span>
-                </button>
-              ))}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+    <>
+      <V2WorkspaceShell
+        headerLeft={
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            {FILTER_TABS.map((tab) => (
               <button
+                key={tab.id}
                 type="button"
-                className="v2-btn v2-btn--primary v2-btn--sm"
-                aria-busy={Boolean(workspace.checkActivity?.allRunId || workspace.startingCheck)}
-                disabled={Boolean(
-                  workspace.checkActivity?.allRunId ||
-                    workspace.startingCheck ||
-                    workspace.checksLoading,
-                )}
-                onClick={() => void startCheck()}
+                className={`v2-btn v2-btn--sm${state.filter === tab.id ? " v2-btn--active" : ""}`}
+                onClick={() => update({ filter: tab.id, page: 1 })}
               >
-                <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
-                <span>
-                  {workspace.checkActivity?.allRunId
-                    ? t("v2.console.checkingAll")
-                    : t("v2.console.checkAll")}
-                </span>
+                <span>{t(tab.key)}</span>
+                <span className="v2-mono">{countMap[tab.id] ?? "—"}</span>
               </button>
-              <button
-                type="button"
-                className={`v2-btn v2-btn--sm${inspectorOpen ? " v2-btn--active" : ""}`}
-                onClick={() => setInspectorOpen((open) => !open)}
-              >
-                <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
-                <span>{t("performerActivity.recentRuns")}</span>
-                {workspace.checkActivity?.activeCount ? (
-                  <span className="v2-mono">({workspace.checkActivity.activeCount})</span>
-                ) : null}
-              </button>
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={reloadingList || workspace.loadingStashPerformers}
-                onClick={() => void handleReload()}
-              >
-                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-              </button>
-            </div>
+            ))}
           </div>
-
+        }
+        headerRight={
+          <div className="v2-toolbar-inline">
+            <button
+              type="button"
+              className="v2-btn v2-btn--primary"
+              title={t("v2.console.checkAll")}
+              aria-busy={Boolean(workspace.checkActivity?.allRunId || workspace.startingCheck)}
+              disabled={Boolean(
+                workspace.checkActivity?.allRunId ||
+                  workspace.startingCheck ||
+                  workspace.checksLoading,
+              )}
+              onClick={() => void startCheck()}
+            >
+              <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
+              <span>
+                {workspace.checkActivity?.allRunId
+                  ? t("v2.console.checkingAll")
+                  : t("v2.console.checkAll")}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="v2-btn"
+              title={t("performerActivity.recentRuns")}
+              onClick={() => openCheckHistory(null)}
+            >
+              <FontAwesomeIcon icon={faClockRotateLeft} aria-hidden="true" />
+              <span>{t("performerActivity.recentRuns")}</span>
+              {workspace.checkActivity?.activeCount ? (
+                <span className="v2-mono">({workspace.checkActivity.activeCount})</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--icon"
+              aria-label={t("common.refresh")}
+              title={t("common.refresh")}
+              disabled={reloadingList || workspace.loadingStashPerformers}
+              onClick={() => void handleReload()}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+            </button>
+          </div>
+        }
+        toolbar={
           <div className="v2-toolbar-row">
             <ToolbarSearch
               label={t("performerUi.search")}
@@ -594,13 +587,73 @@ export function Component() {
               {t("v2.common.selectPageCount", { count: workspace.stashPerformers.length })}
             </button>
           </div>
-
-          {workspace.stashPerformersError ? (
-            <div role="alert" style={{ padding: 16, color: "var(--v2-danger)" }}>
-              {describeQueryError(workspace.stashPerformersError)}
+        }
+        error={workspace.stashPerformersError ? describeQueryError(workspace.stashPerformersError) : null}
+        onRetry={() => void handleReload()}
+        pagination={
+          <V2Pagination
+            label={t("v2.nav.performers")}
+            page={workspace.stashPerformerPage?.page ?? state.page}
+            pageSize={state.pageSize}
+            totalPages={workspace.stashPerformerPage?.totalPages ?? null}
+            totalCount={workspace.stashPerformerPage?.totalCount ?? null}
+            loading={workspace.loadingStashPerformers}
+            onPageChange={(page) => update({ page })}
+            onPageSizeChange={(pageSize) => update({ pageSize, page: 1 })}
+          />
+        }
+        batchBar={
+          selectedIds.length > 0 ? (
+            <div className="v2-batch-bar" role="region" aria-label={t("v2.nav.performers")}>
+              <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600 }}>
+                {t("v2.tasks.selectedCount", { count: selectedIds.length })}
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {unsubscribedIDs.length > 0 ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary v2-btn--sm"
+                    disabled={batchBusy}
+                    onClick={() => void runBatchSubscribe(unsubscribedIDs)}
+                  >
+                    <FontAwesomeIcon icon={faBell} aria-hidden="true" />
+                    <span>{t("performerUi.addSubscription")} ({unsubscribedIDs.length})</span>
+                  </button>
+                ) : null}
+                {subscribedIDs.length > 0 ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--sm"
+                    disabled={batchBusy}
+                    onClick={() => void runBatchUnsubscribe(subscribedIDs)}
+                  >
+                    <FontAwesomeIcon icon={faBell} aria-hidden="true" />
+                    <span>{t("performerUi.removeSubscription")} ({subscribedIDs.length})</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--sm"
+                  disabled={batchBusy}
+                  onClick={() => void startCheck(selectedIds)}
+                >
+                  <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
+                  <span>{t("v2.console.checkAll")} ({selectedIds.length})</span>
+                </button>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--ghost v2-btn--sm"
+                  disabled={batchBusy}
+                  onClick={() => setSelectedIds([])}
+                >
+                  {t("releaseReview.clear")}
+                </button>
+              </div>
             </div>
-          ) : null}
-
+          ) : null
+        }
+      >
+        <section className="v2-panel">
           {workspace.loadingStashPerformers && workspace.stashPerformers.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
           ) : !workspace.stashPerformersError && workspace.stashPerformers.length === 0 ? (
@@ -612,11 +665,7 @@ export function Component() {
             </div>
           ) : workspace.stashPerformers.length > 0 ? (
             <div style={{ padding: 16 }}>
-              <div
-                className={`v2-portrait-grid${
-                  inspectorOpen ? " v2-portrait-grid--with-inspector" : ""
-                }`}
-              >
+              <div className="v2-portrait-grid">
                 {workspace.stashPerformers.map((performer) => {
                   const sub = subscribedById.get(performer.id) ?? null;
                   const activity = activityById.get(performer.id);
@@ -624,6 +673,7 @@ export function Component() {
                   const revCount = reviewCounts[performer.id] ?? 0;
                   const checkRun = performerCheckRun(workspace.checkActivity, performer.id);
                   const thumb = performerThumbnailURL(performer.imagePath, stashBaseURL);
+                  const stashActorUrl = stashPerformerURL(performer.id, stashBaseURL);
                   const isSelected = selectedIds.includes(performer.id);
                   const checkDisabled =
                     pendingSubscription === performer.id ||
@@ -633,6 +683,21 @@ export function Component() {
                         workspace.startingCheck ||
                         workspace.checksLoading,
                     );
+                  const lastCheckedRel = sub?.lastCheckedAt
+                    ? formatRelative(sub.lastCheckedAt)
+                    : null;
+                  const checkTooltip = t("v2.performers.checkNowTip", {
+                    last: lastCheckedRel ?? t("performerUi.neverChecked"),
+                  });
+                  const rankTitle = rank
+                    ? t("performerActivity.rankLabel", { rank })
+                    : t("performerActivity.cardUnknown");
+                  const subscribeLabel = t(
+                    performer.subscribed
+                      ? "performerUi.unsubscribeName"
+                      : "performerUi.subscribeName",
+                    { name: performer.name },
+                  );
 
                   const detailHref = (() => {
                     const next = serializePerformerSearchParams(state);
@@ -642,7 +707,7 @@ export function Component() {
                   return (
                     <article
                       key={performer.id}
-                      className={`v2-media-card${isSelected ? " is-selected" : ""}`}
+                      className={`v2-media-card v2-performer-card${isSelected ? " is-selected" : ""}`}
                     >
                       <div className="v2-media-card__portrait">
                         <Link
@@ -670,6 +735,7 @@ export function Component() {
                             </span>
                           )}
                         </Link>
+
                         <div className="v2-media-card__overlay-tl">
                           <label className="v2-media-card__check">
                             <input
@@ -683,107 +749,122 @@ export function Component() {
                               onChange={() => toggleSelection(performer.id)}
                             />
                           </label>
-                        </div>
-                        <div className="v2-media-card__overlay-tr">
                           {sub?.lastError ? (
-                            <V2StatusBadge label={t("performerUi.failed")} tone="danger" />
-                          ) : performer.subscribed ? (
-                            <V2StatusBadge label={t("performerUi.subscribed")} tone="accent" />
-                          ) : null}
-                        </div>
-                      </div>
-
-                      <div className="v2-media-card__body">
-                        <div className="v2-media-card__code-row">
-                          <Link
-                            to={detailHref}
-                            style={{
-                              fontWeight: 600,
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                            title={performer.name}
-                          >
-                            {performer.name}
-                          </Link>
-                          {performer.favorite ? (
-                            <FontAwesomeIcon
-                              icon={faHeart}
-                              style={{ color: "var(--v2-danger)", fontSize: 11, flexShrink: 0 }}
-                              aria-label={t("performerUi.favorite")}
+                            <span
+                              className="v2-performer-card__error-dot"
+                              title={sub.lastError}
+                              aria-label={t("performerUi.failed")}
                             />
                           ) : null}
                         </div>
 
-                        {performer.aliasList.length > 0 ? (
-                          <div className="v2-media-card__meta" title={performer.aliasList.join(" / ")}>
-                            {performer.aliasList.join(" / ")}
-                          </div>
-                        ) : null}
-
-                        <div
-                          className="v2-mono"
-                          style={{
-                            fontSize: 11,
-                            color: "var(--v2-secondary)",
-                            display: "flex",
-                            justifyContent: "space-between",
-                            gap: 6,
-                          }}
-                        >
-                          <span>{rank ? `Lv.${rank}/5` : "Lv.—"}</span>
-                          <span>{performer.sceneCount} {t("v2.performers.scenesUnit")}</span>
-                        </div>
-                        {performer.subscribed ? (
-                          <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {checkRun
-                              ? t(`subscriptionChecks.itemStates.${checkRun.status}`)
-                              : sub?.lastCheckedAt
-                                ? formatRelative(sub.lastCheckedAt)
-                                : t("performerUi.neverChecked")}
-                          </div>
-                        ) : null}
-                      </div>
-
-                      <div className="v2-media-card__footer">
-                        <div style={{ display: "flex", gap: 4 }}>
+                        {/* Borderless Subscribe bell button in top-right (gray unsubscribed, yellow subscribed) */}
+                        <div className="v2-media-card__overlay-tr">
                           <button
                             type="button"
-                            className={`v2-btn v2-btn--sm${performer.subscribed ? " v2-btn--active" : ""}`}
+                            className={`v2-performer-bell-btn${performer.subscribed ? " is-subscribed" : ""}`}
                             disabled={pendingSubscription === performer.id}
                             aria-pressed={performer.subscribed}
-                            aria-label={t(
-                              performer.subscribed
-                                ? "performerUi.unsubscribeName"
-                                : "performerUi.subscribeName",
-                              { name: performer.name },
-                            )}
+                            aria-label={subscribeLabel}
+                            title={subscribeLabel}
                             onClick={() => void toggleSubscribe(performer)}
                           >
                             <FontAwesomeIcon icon={faBell} aria-hidden="true" />
                           </button>
+                        </div>
+
+                        {/* Pending review badge/button in bottom-right of cover */}
+                        {revCount > 0 ? (
+                          <div className="v2-media-card__overlay-br">
+                            <Link
+                              className="v2-performer-review-pill"
+                              to={`/reviews?performer=${encodeURIComponent(performer.id)}`}
+                              aria-label={t("releaseReview.actorEntry", { count: revCount })}
+                              title={t("releaseReview.actorEntry", { count: revCount })}
+                            >
+                              <FontAwesomeIcon icon={faClipboardQuestion} aria-hidden="true" />
+                              <span className="v2-mono">{revCount}</span>
+                            </Link>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="v2-performer-card__body">
+                        <div className="v2-performer-card__name-row">
+                          <Link
+                            to={detailHref}
+                            className={`v2-performer-name${performer.favorite ? " is-favorite" : ""}`}
+                            title={
+                              performer.favorite
+                                ? `${performer.name} · ${t("performerUi.favorite")}`
+                                : performer.name
+                            }
+                          >
+                            <span className="v2-performer-name__text">{performer.name}</span>
+                            {performer.favorite ? (
+                              <FontAwesomeIcon
+                                icon={faHeart}
+                                className="v2-performer-name__heart"
+                                aria-label={t("performerUi.favorite")}
+                              />
+                            ) : null}
+                          </Link>
+
                           <button
                             type="button"
-                            className="v2-btn v2-btn--sm"
+                            className="v2-performer-check-btn"
                             disabled={checkDisabled}
                             aria-busy={Boolean(checkRun || workspace.startingCheck)}
                             aria-label={t("performerUi.checkName", { name: performer.name })}
+                            title={checkTooltip}
                             onClick={() => void startCheck([performer.id])}
                           >
                             <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
+                            {checkRun ? (
+                              <span className="v2-mono v2-performer-check-btn__time">
+                                {t(`subscriptionChecks.itemStates.${checkRun.status}`)}
+                              </span>
+                            ) : lastCheckedRel ? (
+                              <span className="v2-mono v2-performer-check-btn__time">
+                                {lastCheckedRel}
+                              </span>
+                            ) : null}
                           </button>
                         </div>
-                        {revCount > 0 ? (
-                          <Link
-                            className="v2-btn v2-btn--sm"
-                            to={`/reviews?performer=${encodeURIComponent(performer.id)}`}
-                            aria-label={t("releaseReview.actorEntry", { count: revCount })}
-                          >
-                            <FontAwesomeIcon icon={faClipboardQuestion} aria-hidden="true" />
-                            <span className="v2-mono">{revCount}</span>
-                          </Link>
-                        ) : null}
+
+                        <div
+                          className="v2-performer-card__alias"
+                          title={performer.aliasList.length > 0 ? performer.aliasList.join(" / ") : undefined}
+                        >
+                          {performer.aliasList.length > 0 ? performer.aliasList.join(" / ") : "\u00A0"}
+                        </div>
+
+                        <div className="v2-performer-card__meta-row">
+                          <div className="v2-activity-flames">
+                            <ActivityLevelIcons
+                              rank={rank}
+                              label={rankTitle}
+                              title={rankTitle}
+                              crossedOut={rank === 0}
+                            />
+                          </div>
+                          {stashActorUrl ? (
+                            <a
+                              className="v2-performer-scenes-link v2-mono"
+                              href={stashActorUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={t("v2.performers.openInStash", { count: performer.sceneCount })}
+                              aria-label={t("v2.performers.openInStash", { count: performer.sceneCount })}
+                            >
+                              {performer.sceneCount} {t("v2.performers.scenesUnit")}
+                            </a>
+                          ) : (
+                            <span className="v2-performer-scenes-link v2-mono">
+                              {performer.sceneCount} {t("v2.performers.scenesUnit")}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </article>
                   );
@@ -792,66 +873,8 @@ export function Component() {
             </div>
           ) : null}
         </section>
+      </V2WorkspaceShell>
 
-        <V2Pagination
-          label={t("v2.nav.performers")}
-          page={workspace.stashPerformerPage?.page ?? state.page}
-          pageSize={state.pageSize}
-          totalPages={workspace.stashPerformerPage?.totalPages ?? null}
-          totalCount={workspace.stashPerformerPage?.totalCount ?? null}
-          loading={workspace.loadingStashPerformers}
-          onPageChange={(page) => update({ page })}
-          onPageSizeChange={(pageSize) => update({ pageSize, page: 1 })}
-        />
-
-        {selectedIds.length > 0 ? (
-          <div className="v2-batch-bar" role="region" aria-label={t("v2.nav.performers")}>
-            <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600 }}>
-              {t("v2.tasks.selectedCount", { count: selectedIds.length })}
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {unsubscribedIDs.length > 0 ? (
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--primary v2-btn--sm"
-                  disabled={batchBusy}
-                  onClick={() => void runBatchSubscribe(unsubscribedIDs)}
-                >
-                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
-                  <span>{t("performerUi.addSubscription")} ({unsubscribedIDs.length})</span>
-                </button>
-              ) : null}
-              {subscribedIDs.length > 0 ? (
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--sm"
-                  disabled={batchBusy}
-                  onClick={() => void runBatchUnsubscribe(subscribedIDs)}
-                >
-                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
-                  <span>{t("performerUi.removeSubscription")} ({subscribedIDs.length})</span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={batchBusy}
-                onClick={() => void startCheck(selectedIds)}
-              >
-                <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
-                <span>{t("v2.console.checkAll")} ({selectedIds.length})</span>
-              </button>
-              <button
-                type="button"
-                className="v2-btn v2-btn--ghost v2-btn--sm"
-                disabled={batchBusy}
-                onClick={() => setSelectedIds([])}
-              >
-                {t("releaseReview.clear")}
-              </button>
-            </div>
-          </div>
-        ) : null}
       {batchResult ? (
         <Drawer
           visibleDrawer="performer-batch-result"
@@ -866,6 +889,6 @@ export function Component() {
           </Suspense>
         </Drawer>
       ) : null}
-    </V2MasterDetail>
+    </>
   );
 }

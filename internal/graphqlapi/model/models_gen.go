@@ -866,6 +866,8 @@ type ManagedTorrent struct {
 	TaskID               string            `json:"taskId"`
 	TaskCode             string            `json:"taskCode"`
 	TaskCompleted        bool              `json:"taskCompleted"`
+	StallSeconds         int64             `json:"stallSeconds"`
+	StallCounting        bool              `json:"stallCounting"`
 	AssociationConflict  bool              `json:"associationConflict"`
 	ManagementTagMissing bool              `json:"managementTagMissing"`
 	CanDeleteFiles       bool              `json:"canDeleteFiles"`
@@ -1781,17 +1783,19 @@ type Task struct {
 	MojiTransferPath  *string `json:"mojiTransferPath,omitempty"`
 	TransferError     *string `json:"transferError,omitempty"`
 	// Current Stash ingest step: SCAN, GENERATE, IDENTIFY, or VERIFY
-	StashIngestPhase   *string  `json:"stashIngestPhase,omitempty"`
-	StashGenerateJobID *string  `json:"stashGenerateJobId,omitempty"`
-	StashIdentifyJobID *string  `json:"stashIdentifyJobId,omitempty"`
-	StashSceneIds      []string `json:"stashSceneIds"`
-	StashScanJobID     *string  `json:"stashScanJobId,omitempty"`
-	StashScanPath      *string  `json:"stashScanPath,omitempty"`
-	StashScanError     *string  `json:"stashScanError,omitempty"`
-	StashScanHint      *string  `json:"stashScanHint,omitempty"`
-	StashScanStartedAt *string  `json:"stashScanStartedAt,omitempty"`
-	CreatedAt          string   `json:"createdAt"`
-	UpdatedAt          string   `json:"updatedAt"`
+	StashIngestPhase   *string          `json:"stashIngestPhase,omitempty"`
+	StashGenerateJobID *string          `json:"stashGenerateJobId,omitempty"`
+	StashIdentifyJobID *string          `json:"stashIdentifyJobId,omitempty"`
+	StashSceneIds      []string         `json:"stashSceneIds"`
+	StashSceneURL      *string          `json:"stashSceneUrl,omitempty"`
+	PerformerLinks     []*PerformerLink `json:"performerLinks"`
+	StashScanJobID     *string          `json:"stashScanJobId,omitempty"`
+	StashScanPath      *string          `json:"stashScanPath,omitempty"`
+	StashScanError     *string          `json:"stashScanError,omitempty"`
+	StashScanHint      *string          `json:"stashScanHint,omitempty"`
+	StashScanStartedAt *string          `json:"stashScanStartedAt,omitempty"`
+	CreatedAt          string           `json:"createdAt"`
+	UpdatedAt          string           `json:"updatedAt"`
 	// Last observed execution change, excluding unchanged polling; null for untracked history.
 	LastProgressAt *string `json:"lastProgressAt,omitempty"`
 }
@@ -1964,37 +1968,39 @@ type TaskStashScene struct {
 
 // Small list/event projection. File plans, candidates and paths belong to task details.
 type TaskSummary struct {
-	ID                    string          `json:"id"`
-	Version               string          `json:"version"`
-	Revision              int64           `json:"revision"`
-	Source                TaskSource      `json:"source"`
-	Code                  string          `json:"code"`
-	Stage                 TaskStage       `json:"stage"`
-	StageStatus           TaskStageStatus `json:"stageStatus"`
-	StageLabel            string          `json:"stageLabel"`
-	StageStatusLabel      string          `json:"stageStatusLabel"`
-	StageErrorCode        *string         `json:"stageErrorCode,omitempty"`
-	StageErrorMessage     *string         `json:"stageErrorMessage,omitempty"`
-	TorrentName           *string         `json:"torrentName,omitempty"`
-	FilmTitle             *string         `json:"filmTitle,omitempty"`
-	PerformerNames        []string        `json:"performerNames"`
-	ReleaseDate           *string         `json:"releaseDate,omitempty"`
-	Progress              float64         `json:"progress"`
-	QbittorrentState      *string         `json:"qbittorrentState,omitempty"`
-	StallSeconds          int64           `json:"stallSeconds"`
-	StallCounting         bool            `json:"stallCounting"`
-	DeadScore             int             `json:"deadScore"`
-	DeadReasons           []string        `json:"deadReasons"`
-	StashSceneID          *string         `json:"stashSceneId,omitempty"`
-	StashIngestPhase      *string         `json:"stashIngestPhase,omitempty"`
-	SourcingNextCheckAt   *string         `json:"sourcingNextCheckAt,omitempty"`
-	SourcingLastCheckedAt *string         `json:"sourcingLastCheckedAt,omitempty"`
-	SourcingCompletedAt   *string         `json:"sourcingCompletedAt,omitempty"`
-	DownloadCompletedAt   *string         `json:"downloadCompletedAt,omitempty"`
-	IngestCompletedAt     *string         `json:"ingestCompletedAt,omitempty"`
-	LastProgressAt        *string         `json:"lastProgressAt,omitempty"`
-	CreatedAt             string          `json:"createdAt"`
-	UpdatedAt             string          `json:"updatedAt"`
+	ID                    string           `json:"id"`
+	Version               string           `json:"version"`
+	Revision              int64            `json:"revision"`
+	Source                TaskSource       `json:"source"`
+	Code                  string           `json:"code"`
+	Stage                 TaskStage        `json:"stage"`
+	StageStatus           TaskStageStatus  `json:"stageStatus"`
+	StageLabel            string           `json:"stageLabel"`
+	StageStatusLabel      string           `json:"stageStatusLabel"`
+	StageErrorCode        *string          `json:"stageErrorCode,omitempty"`
+	StageErrorMessage     *string          `json:"stageErrorMessage,omitempty"`
+	TorrentName           *string          `json:"torrentName,omitempty"`
+	FilmTitle             *string          `json:"filmTitle,omitempty"`
+	PerformerNames        []string         `json:"performerNames"`
+	PerformerLinks        []*PerformerLink `json:"performerLinks"`
+	ReleaseDate           *string          `json:"releaseDate,omitempty"`
+	Progress              float64          `json:"progress"`
+	QbittorrentState      *string          `json:"qbittorrentState,omitempty"`
+	StallSeconds          int64            `json:"stallSeconds"`
+	StallCounting         bool             `json:"stallCounting"`
+	DeadScore             int              `json:"deadScore"`
+	DeadReasons           []string         `json:"deadReasons"`
+	StashSceneID          *string          `json:"stashSceneId,omitempty"`
+	StashSceneURL         *string          `json:"stashSceneUrl,omitempty"`
+	StashIngestPhase      *string          `json:"stashIngestPhase,omitempty"`
+	SourcingNextCheckAt   *string          `json:"sourcingNextCheckAt,omitempty"`
+	SourcingLastCheckedAt *string          `json:"sourcingLastCheckedAt,omitempty"`
+	SourcingCompletedAt   *string          `json:"sourcingCompletedAt,omitempty"`
+	DownloadCompletedAt   *string          `json:"downloadCompletedAt,omitempty"`
+	IngestCompletedAt     *string          `json:"ingestCompletedAt,omitempty"`
+	LastProgressAt        *string          `json:"lastProgressAt,omitempty"`
+	CreatedAt             string           `json:"createdAt"`
+	UpdatedAt             string           `json:"updatedAt"`
 }
 
 type TaskWaitingReview struct {
@@ -2223,6 +2229,8 @@ type UpcomingReleaseQueryInput struct {
 	Search      *string              `json:"search,omitempty"`
 	PerformerID *string              `json:"performerId,omitempty"`
 	Days        *int                 `json:"days,omitempty"`
+	DateFrom    *string              `json:"dateFrom,omitempty"`
+	DateTo      *string              `json:"dateTo,omitempty"`
 	Page        *int                 `json:"page,omitempty"`
 	PageSize    *int                 `json:"pageSize,omitempty"`
 }
@@ -5374,6 +5382,83 @@ func (e *TorrentSearchState) UnmarshalJSON(b []byte) error {
 }
 
 func (e TorrentSearchState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type TorrentSort string
+
+const (
+	TorrentSortName           TorrentSort = "NAME"
+	TorrentSortTaskCode       TorrentSort = "TASK_CODE"
+	TorrentSortState          TorrentSort = "STATE"
+	TorrentSortProgress       TorrentSort = "PROGRESS"
+	TorrentSortSize           TorrentSort = "SIZE"
+	TorrentSortDownloadSpeed  TorrentSort = "DOWNLOAD_SPEED"
+	TorrentSortUploadSpeed    TorrentSort = "UPLOAD_SPEED"
+	TorrentSortRatio          TorrentSort = "RATIO"
+	TorrentSortSeedingSeconds TorrentSort = "SEEDING_SECONDS"
+	TorrentSortEta            TorrentSort = "ETA"
+	TorrentSortSeeds          TorrentSort = "SEEDS"
+	TorrentSortPeers          TorrentSort = "PEERS"
+	TorrentSortStallSeconds   TorrentSort = "STALL_SECONDS"
+)
+
+var AllTorrentSort = []TorrentSort{
+	TorrentSortName,
+	TorrentSortTaskCode,
+	TorrentSortState,
+	TorrentSortProgress,
+	TorrentSortSize,
+	TorrentSortDownloadSpeed,
+	TorrentSortUploadSpeed,
+	TorrentSortRatio,
+	TorrentSortSeedingSeconds,
+	TorrentSortEta,
+	TorrentSortSeeds,
+	TorrentSortPeers,
+	TorrentSortStallSeconds,
+}
+
+func (e TorrentSort) IsValid() bool {
+	switch e {
+	case TorrentSortName, TorrentSortTaskCode, TorrentSortState, TorrentSortProgress, TorrentSortSize, TorrentSortDownloadSpeed, TorrentSortUploadSpeed, TorrentSortRatio, TorrentSortSeedingSeconds, TorrentSortEta, TorrentSortSeeds, TorrentSortPeers, TorrentSortStallSeconds:
+		return true
+	}
+	return false
+}
+
+func (e TorrentSort) String() string {
+	return string(e)
+}
+
+func (e *TorrentSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = TorrentSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid TorrentSort", str)
+	}
+	return nil
+}
+
+func (e TorrentSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *TorrentSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e TorrentSort) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

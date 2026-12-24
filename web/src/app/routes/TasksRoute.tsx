@@ -206,5 +206,5 @@ function TaskQueueLoader(props: Omit<React.ComponentProps<typeof TaskProcessingQ
  const previous = useRef(recovery);
  useEffect(() => { if (previous.current !== recovery) { previous.current = recovery; refresh({requestPolicy:"network-only",silent:true}); } },[recovery,refresh]);
  if (!data) return <Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={props.onClose}>{error ? <><p role="alert">{describeQueryError(error)}</p><button type="button" disabled={fetching} onClick={() => refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></> : <LoadingIndicator label={t("common.loading")} />}</Drawer>;
- return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"", performerNames: [], stallSeconds: 0, stallCounting: false, deadScore: 0, deadReasons: [] }))} />;
+ return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"", performerNames: [], performerLinks: [], stallSeconds: 0, stallCounting: false, deadScore: 0, deadReasons: [] }))} />;
 }

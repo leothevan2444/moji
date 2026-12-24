@@ -40,6 +40,8 @@ query TaskDetailDocument($id: ID!) {
     stashGenerateJobId
     stashIdentifyJobId
     stashSceneIds
+    stashSceneUrl
+    performerLinks { name stashPerformerId }
     stashScanJobId
     stashScanPath
     stashScanError
@@ -193,6 +195,8 @@ mutation RestartTaskSourcingDocument($id: ID!) {
     stashGenerateJobId
     stashIdentifyJobId
     stashSceneIds
+    stashSceneUrl
+    performerLinks { name stashPerformerId }
     stashScanJobId
     stashScanPath
     stashScanError

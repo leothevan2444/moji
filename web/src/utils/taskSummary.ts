@@ -7,6 +7,8 @@ export function taskSummaryToDashboard(value: FragmentType<typeof TaskListSummar
   const summaryWithMeta = summary as TaskListSummaryFragment & {
     filmTitle?: string | null;
     performerNames?: readonly string[];
+    performerLinks?: readonly { name: string; stashPerformerId?: string | null }[];
+    stashSceneUrl?: string | null;
   };
   const hasFilmMeta = Boolean(summaryWithMeta.filmTitle || summaryWithMeta.performerNames?.length);
   const film = hasFilmMeta
@@ -28,5 +30,10 @@ export function taskSummaryToDashboard(value: FragmentType<typeof TaskListSummar
     mojiSourcePath: null, transferAction: null, mojiTransferPath: null, transferError: null,
     stashGenerateJobId: null, stashIdentifyJobId: null, stashScanJobId: null,
     stashScanPath: null, stashScanError: null, stashScanHint: null, stashScanStartedAt: null,
-    ...summary, ...(film ? { film } : {}), stashSceneIds: summary.stashSceneId ? [summary.stashSceneId] : [], __typename: "Task" } as DashboardTask;
+    ...summary,
+    performerLinks: summaryWithMeta.performerLinks ?? [],
+    stashSceneUrl: summaryWithMeta.stashSceneUrl ?? null,
+    ...(film ? { film } : {}),
+    stashSceneIds: summary.stashSceneId ? [summary.stashSceneId] : [],
+    __typename: "Task" } as DashboardTask;
 }

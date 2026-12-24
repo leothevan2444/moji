@@ -1,5 +1,5 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faGrip, faList, faRotate } from "@fortawesome/free-solid-svg-icons";
+import { faClipboardCheck, faGrip, faList, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -49,10 +49,12 @@ import {
   type V2TaskDialogMode,
 } from "../components/V2TaskActions";
 import { V2TaskInspector } from "../components/V2TaskInspector";
-import type { ActorDisplayItem } from "../utils/actorDisplay";
+import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
+import { normalizeActorLinks, type ActorDisplayItem } from "../utils/actorDisplay";
 import { v2TaskRowLabels, v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
 import type { V2OutletContext } from "../V2AppLayout";
+import { useV2ShellSummary } from "../V2ShellSummaryContext";
 
 const ConfirmDeleteDrawer = lazy(() =>
   import("../../components/drawers/ConfirmDeleteDrawer").then((m) => ({
@@ -94,10 +96,7 @@ function formatStall(seconds?: number | null): string {
 }
 
 function taskActors(task: DashboardTask): ActorDisplayItem[] {
-  return (task.film?.performers ?? [])
-    .map((name) => name.trim())
-    .filter(Boolean)
-    .map((name) => ({ name, id: null }));
+  return normalizeActorLinks(task.performerLinks, task.film?.performers, undefined);
 }
 
 export function Component() {
@@ -106,6 +105,7 @@ export function Component() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { pushToast } = useOutletContext<V2OutletContext>();
+  const { openTriageModal } = useV2ShellSummary();
   const recoveryGeneration = useTaskSnapshotRecoveryGeneration();
   const observedRecoveryGeneration = useRef(recoveryGeneration);
 
@@ -433,30 +433,8 @@ export function Component() {
         ) : null
       }
     >
-      {error ? (
-        <div
-          className="v2-panel"
-          role="alert"
-          style={{
-            padding: "12px 16px",
-            borderColor: "var(--v2-danger-border)",
-            background: "var(--v2-danger-wash)",
-            color: "var(--v2-danger)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-          }}
-        >
-          <span>{describeQueryError(error)}</span>
-          <button type="button" className="v2-btn v2-btn--sm" onClick={() => refresh({ requestPolicy: "network-only" })}>
-            {t("common.retry")}
-          </button>
-        </div>
-      ) : null}
-
-      <section className="v2-panel">
-        <div className="v2-panel__header">
+      <V2WorkspaceShell
+        headerLeft={
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
             {STATUS_TABS.map((tab) => (
               <button
@@ -471,13 +449,27 @@ export function Component() {
               </button>
             ))}
           </div>
-
+        }
+        headerRight={
           <div className="v2-toolbar-inline">
+            {(counts?.attention ?? 0) > 0 ? (
+              <button
+                type="button"
+                className="v2-btn v2-btn--primary"
+                title={t("v2.console.openQueue")}
+                onClick={openTriageModal}
+              >
+                <FontAwesomeIcon icon={faClipboardCheck} aria-hidden="true" />
+                <span>{t("v2.tasks.triageQueue")}</span>
+                <span className="v2-mono">{counts?.attention}</span>
+              </button>
+            ) : null}
             <div className="v2-segmented" role="group" aria-label={t("v2.tasks.layoutToggle")}>
               <button
                 type="button"
                 className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
                 aria-pressed={layout === "list"}
+                title={t("v2.reviews.layoutList")}
                 onClick={() => setLayout("list")}
               >
                 <FontAwesomeIcon icon={faList} aria-hidden="true" />
@@ -487,6 +479,7 @@ export function Component() {
                 type="button"
                 className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
                 aria-pressed={layout === "grid"}
+                title={t("v2.reviews.layoutGrid")}
                 onClick={() => setLayout("grid")}
               >
                 <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
@@ -497,64 +490,120 @@ export function Component() {
               type="button"
               className="v2-btn"
               disabled={fetching}
+              title={t("common.refresh")}
               onClick={() => refresh({ requestPolicy: "network-only" })}
             >
               <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
               <span>{t("common.refresh")}</span>
             </button>
           </div>
-        </div>
-
-        <div className="v2-toolbar-row v2-toolbar-controls">
-          <ToolbarSearch
-            label={t("tasks.searchPlaceholder")}
-            value={filter.q}
-            onChange={(q) => updateFilter({ q }, true)}
-          />
-          {effectiveStatus === "completed" ? (
+        }
+        toolbar={
+          <div className="v2-toolbar-row v2-toolbar-controls">
+            <ToolbarSearch
+              label={t("tasks.searchPlaceholder")}
+              value={filter.q}
+              onChange={(q) => updateFilter({ q }, true)}
+            />
+            {effectiveStatus === "completed" ? (
+              <select
+                className="v2-select"
+                aria-label={t("v2.tasks.timeScopeLabel")}
+                value={completedWithin24h ? "24h" : "all"}
+                onChange={(event) =>
+                  updateFilter({
+                    status: "completed",
+                    completedWithin24h: event.target.value === "24h",
+                  })
+                }
+              >
+                <option value="all">{t("v2.tasks.timeScopeAll")}</option>
+                <option value="24h">{t("v2.tasks.timeScope24h")}</option>
+              </select>
+            ) : null}
             <select
               className="v2-select"
-              aria-label={t("v2.tasks.timeScopeLabel")}
-              value={completedWithin24h ? "24h" : "all"}
-              onChange={(event) =>
-                updateFilter({
-                  status: "completed",
-                  completedWithin24h: event.target.value === "24h",
-                })
-              }
+              aria-label={t("tasks.sortLabel")}
+              value={filter.sort}
+              onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
             >
-              <option value="all">{t("v2.tasks.timeScopeAll")}</option>
-              <option value="24h">{t("v2.tasks.timeScope24h")}</option>
+              {SORT_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`tasks.sorts.${key}`)}
+                </option>
+              ))}
             </select>
-          ) : null}
-          <select
-            className="v2-select"
-            aria-label={t("tasks.sortLabel")}
-            value={filter.sort}
-            onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
-          >
-            {SORT_OPTIONS.map((key) => (
-              <option key={key} value={key}>
-                {t(`tasks.sorts.${key}`)}
-              </option>
-            ))}
-          </select>
-          <V2SortDirectionButton
-            direction={filter.direction}
-            onToggle={() =>
-              updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })
-            }
-          />
-          <button
-            type="button"
-            className="v2-btn"
-            disabled={batchBusy || tasks.length === 0}
-            onClick={selectVisiblePage}
-          >
-            {t("v2.common.selectPageCount", { count: tasks.length })}
-          </button>
-        </div>
-
+            <V2SortDirectionButton
+              direction={filter.direction}
+              onToggle={() =>
+                updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })
+              }
+            />
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={batchBusy || tasks.length === 0}
+              onClick={selectVisiblePage}
+            >
+              {t("v2.common.selectPageCount", { count: tasks.length })}
+            </button>
+          </div>
+        }
+        error={error ? describeQueryError(error) : null}
+        onRetry={() => refresh({ requestPolicy: "network-only" })}
+        pagination={
+          pageInfo ? (
+            <V2Pagination
+              label={t("v2.nav.tasks")}
+              page={pageInfo.page}
+              pageSize={filter.pageSize ?? 24}
+              totalPages={Math.max(1, pageInfo.totalPages)}
+              totalCount={pageInfo.totalCount}
+              loading={fetching}
+              onPageChange={(nextPage) => updateFilter({ page: nextPage })}
+              onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
+            />
+          ) : null
+        }
+        batchBar={
+          selectedIds.length > 0 ? (
+            <div className="v2-batch-bar">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span className="v2-mono" style={{ fontWeight: 600 }}>
+                  {t("taskBatch.selected", { count: selectedIds.length })}
+                </span>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--ghost v2-btn--sm"
+                  disabled={batchBusy}
+                  onClick={() => setSelectedIds([])}
+                >
+                  {t("taskBatch.clear")}
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--primary v2-btn--sm"
+                  disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
+                  onClick={() => void handleBatchRetry()}
+                >
+                  {t("taskBatch.retry", { count: eligibleRetryIds.length })}
+                </button>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--danger v2-btn--sm"
+                  disabled={batchBusy || selectionFetching}
+                  onClick={() => setConfirmDeleteIds([...selectedIds])}
+                >
+                  {t("taskBatch.delete", { count: selectedIds.length })}
+                </button>
+              </div>
+            </div>
+          ) : null
+        }
+      >
+      <section className="v2-panel">
         {fetching && tasks.length === 0 ? (
           <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
         ) : !error && tasks.length === 0 ? (
@@ -572,7 +621,7 @@ export function Component() {
                   <th>{t("v2.tasks.colReleaseDate")}</th>
                   <th>{t("v2.tasks.colProgress")}</th>
                   <th>{t("v2.tasks.colHealth")}</th>
-                  <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
+                  <th style={{ width: 224 }}>{t("v2.tasks.colAction")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -645,6 +694,7 @@ export function Component() {
                         <V2TaskActionButtons
                           task={task}
                           compact
+                          wrap
                           disabled={batchBusy}
                           retrying={pendingRetry === task.id}
                           onRetry={(id) => void handleRetrySingle(id)}
@@ -743,55 +793,7 @@ export function Component() {
           </div>
         ) : null}
       </section>
-
-      {pageInfo ? (
-        <V2Pagination
-          label={t("v2.nav.tasks")}
-          page={pageInfo.page}
-          pageSize={filter.pageSize ?? 24}
-          totalPages={Math.max(1, pageInfo.totalPages)}
-          totalCount={pageInfo.totalCount}
-          loading={fetching}
-          onPageChange={(nextPage) => updateFilter({ page: nextPage })}
-          onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
-        />
-      ) : null}
-
-      {selectedIds.length > 0 ? (
-        <div className="v2-batch-bar">
-          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <span className="v2-mono" style={{ fontWeight: 600 }}>
-              {t("taskBatch.selected", { count: selectedIds.length })}
-            </span>
-            <button
-              type="button"
-              className="v2-btn v2-btn--ghost v2-btn--sm"
-              disabled={batchBusy}
-              onClick={() => setSelectedIds([])}
-            >
-              {t("taskBatch.clear")}
-            </button>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="v2-btn v2-btn--primary v2-btn--sm"
-              disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
-              onClick={() => void handleBatchRetry()}
-            >
-              {t("taskBatch.retry", { count: eligibleRetryIds.length })}
-            </button>
-            <button
-              type="button"
-              className="v2-btn v2-btn--danger v2-btn--sm"
-              disabled={batchBusy || selectionFetching}
-              onClick={() => setConfirmDeleteIds([...selectedIds])}
-            >
-              {t("taskBatch.delete", { count: selectedIds.length })}
-            </button>
-          </div>
-        </div>
-      ) : null}
+      </V2WorkspaceShell>
 
       <V2TaskActionDialog
         taskId={rowDialog?.task.id ?? null}

@@ -42,6 +42,7 @@ func taskSummaryToModel(t *taskruntime.Task) *model.TaskSummary {
 		TorrentName:           nilIfEmpty(t.TorrentName),
 		FilmTitle:             nilIfEmpty(t.FilmTitle()),
 		PerformerNames:        nonNilStrings(t.FilmPerformerNames()),
+		PerformerLinks:        plainPerformerLinks(t.FilmPerformerNames()),
 		ReleaseDate:           nilIfEmpty(t.FilmReleaseDate()),
 		Progress:              t.Progress,
 		QbittorrentState:      nilIfEmpty(t.QBittorrentState),

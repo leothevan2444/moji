@@ -230,6 +230,36 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         common: {
           selectPageCount: "选择本页（{{count}}）"
         },
+        breadcrumbs: {
+          consoleRoot: "控制台",
+          consoleLeaf: "介入中心",
+          reviewsRoot: "发行复核",
+          reviewsPending: "待复核",
+          reviewsRetry: "需重试",
+          reviewsHistory: "历史记录",
+          tasksRoot: "任务管理",
+          tasksAll: "全部任务",
+          tasksRunning: "进行中",
+          tasksWaiting: "等待资源",
+          tasksCompleted: "已完成",
+          tasksFailed: "需处理",
+          tasksTriage: "顺序处理台",
+          performersRoot: "演员与订阅",
+          performersList: "演员库",
+          performersDetail: "演员详情",
+          upcomingRoot: "待发行",
+          upcomingCalendar: "日历视图",
+          upcomingGrid: "网格视图",
+          discoverRoot: "发现",
+          discoverStashbox: "StashBox 检索",
+          discoverIndexers: "索引器搜种",
+          opsRoot: "运行观测",
+          opsStats: "统计回顾",
+          opsTorrents: "种子列表",
+          opsLogs: "实时日志",
+          opsPerformance: "数据库性能",
+          settingsRoot: "系统设置"
+        },
         console: {
           breadcrumb: "控制台 / 介入中心",
           triageTitle: "人工介入收件箱",
@@ -238,6 +268,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           openQueue: "进入顺序处理台",
           triageClear: "当前没有需要人工处理的任务",
           triageClearDetail: "后台自动化运行中，最新进度与近期入库显示在下方。",
+          reviewsClear: "当前没有待复核发行",
+          reviewsClearDetail: "订阅检查发现的新发行均已处理完毕。",
           activeTitle: "正在进行（{{count}}）",
           recentTitle: "最近 24 小时入库（{{count}}）",
           viewAllTasks: "全部任务",
@@ -250,7 +282,15 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           stashUnavailable: "连接异常",
           scenesCount: "{{count}} 影片",
           indexersEnabled: "{{count}} 站点启用",
-          qbFreeSpace: "剩余 {{size}}"
+          indexersSites: "{{enabled}}/{{total}} 站点",
+          indexersIssues: "{{count}} 异常",
+          subscriptionSchedule: "订阅调度",
+          performersAttention: "{{count}} 异常",
+          qbFreeSpace: "剩余 {{size}}",
+          openStashSettings: "前往 Stash 设置",
+          openIndexerSettings: "前往索引器设置",
+          openTorrents: "前往种子列表",
+          openCheckHistory: "查看最近运行记录"
         },
         tasks: {
           colFilm: "影片与番号",
@@ -276,6 +316,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           uploadMedia: "上传本地文件",
           restartSourcing: "重新选种",
           deleteAction: "删除",
+          openInStash: "在 Stash 中查看",
+          triageQueue: "顺序处理台",
           selectedCount: "已选择 {{count}} 项（跨页保留）",
           layoutToggle: "任务视图切换"
         },
@@ -319,7 +361,11 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         performers: {
           activeChecks: "进行中的检查",
           lastChecked: "上次检查",
-          scenesUnit: "部"
+          scenesUnit: "部",
+          openInStash: "在 Stash 中打开该演员（{{count}} 部）",
+          performerCountTip: "演员数量：{{count}}",
+          tagCountTip: "标签数量：{{count}}",
+          checkNowTip: "检查此演员发行 · 上次检查：{{last}}"
         },
         discover: {
           searchMode: "发现搜索模式",
@@ -329,8 +375,16 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           sourcingMode: "资源来源"
         },
         ops: {
+          statsTab: "统计回顾",
           filterLogs: "按关键词筛选日志…",
-          performance: "数据库性能"
+          performance: "数据库性能",
+          colSelectedSize: "选定大小",
+          colSeeds: "种子",
+          colPeers: "用户",
+          colEta: "剩余时间",
+          colStall: "停滞时长",
+          detailPanelTitle: "种子详情",
+          sortBy: "按{{column}}排序"
         },
         migrationBridge: {
           title: "该模块正在按批次迁入新版操作台",
@@ -570,6 +624,36 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         common: {
           selectPageCount: "Select page ({{count}})"
         },
+        breadcrumbs: {
+          consoleRoot: "Console",
+          consoleLeaf: "Triage",
+          reviewsRoot: "Reviews",
+          reviewsPending: "Pending",
+          reviewsRetry: "Retry",
+          reviewsHistory: "History",
+          tasksRoot: "Tasks",
+          tasksAll: "All tasks",
+          tasksRunning: "Active",
+          tasksWaiting: "Waiting",
+          tasksCompleted: "Completed",
+          tasksFailed: "Attention",
+          tasksTriage: "Triage queue",
+          performersRoot: "Performers",
+          performersList: "Library",
+          performersDetail: "Detail",
+          upcomingRoot: "Upcoming",
+          upcomingCalendar: "Calendar",
+          upcomingGrid: "Grid",
+          discoverRoot: "Discover",
+          discoverStashbox: "StashBox",
+          discoverIndexers: "Indexers",
+          opsRoot: "Operations",
+          opsStats: "Analytics",
+          opsTorrents: "Torrents",
+          opsLogs: "Live logs",
+          opsPerformance: "DB Performance",
+          settingsRoot: "Settings"
+        },
         console: {
           breadcrumb: "Console / Triage",
           triageTitle: "Intervention inbox",
@@ -578,6 +662,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           openQueue: "Open triage queue",
           triageClear: "Nothing requires manual intervention",
           triageClearDetail: "Automation is running in the background. Active work and recent 24h ingests appear below.",
+          reviewsClear: "No releases pending review",
+          reviewsClearDetail: "All discovered releases have been handled.",
           activeTitle: "In progress ({{count}})",
           recentTitle: "Ingested in last 24h ({{count}})",
           viewAllTasks: "All tasks",
@@ -590,7 +676,15 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           stashUnavailable: "Unavailable",
           scenesCount: "{{count}} scenes",
           indexersEnabled: "{{count}} enabled",
-          qbFreeSpace: "{{size}} free"
+          indexersSites: "{{enabled}}/{{total}} sites",
+          indexersIssues: "{{count}} issues",
+          subscriptionSchedule: "Schedule",
+          performersAttention: "{{count}} issues",
+          qbFreeSpace: "{{size}} free",
+          openStashSettings: "Open Stash settings",
+          openIndexerSettings: "Open indexer settings",
+          openTorrents: "Open torrents",
+          openCheckHistory: "View recent check runs"
         },
         tasks: {
           colFilm: "Film & code",
@@ -616,6 +710,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           uploadMedia: "Upload local media",
           restartSourcing: "Restart sourcing",
           deleteAction: "Delete",
+          openInStash: "Open in Stash",
+          triageQueue: "Triage queue",
           selectedCount: "{{count}} selected (kept across pages)",
           layoutToggle: "Task layout switcher"
         },
@@ -659,7 +755,11 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         performers: {
           activeChecks: "Active checks",
           lastChecked: "Last checked",
-          scenesUnit: "scenes"
+          scenesUnit: "scenes",
+          openInStash: "Open performer in Stash ({{count}} scenes)",
+          performerCountTip: "Performers: {{count}}",
+          tagCountTip: "Tags: {{count}}",
+          checkNowTip: "Check releases · Last checked: {{last}}"
         },
         discover: {
           searchMode: "Discovery search mode",
@@ -669,8 +769,16 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           sourcingMode: "Sourcing mode"
         },
         ops: {
+          statsTab: "Analytics",
           filterLogs: "Filter logs by keyword…",
-          performance: "DB Performance"
+          performance: "DB Performance",
+          colSelectedSize: "Selected size",
+          colSeeds: "Seeds",
+          colPeers: "Peers",
+          colEta: "ETA",
+          colStall: "Stalled",
+          detailPanelTitle: "Torrent details",
+          sortBy: "Sort by {{column}}"
         },
         migrationBridge: {
           title: "This section is queued for the next v2 migration batch",

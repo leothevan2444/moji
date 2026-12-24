@@ -1,6 +1,7 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowRotateLeft,
+  faArrowUpRightFromSquare,
   faMagnifyingGlass,
   faRotateRight,
   faTrash,
@@ -32,6 +33,7 @@ export interface V2TaskActionButtonsProps {
   readonly task: DashboardTask;
   readonly iconOnly?: boolean;
   readonly compact?: boolean;
+  readonly wrap?: boolean;
   readonly disabled?: boolean;
   readonly retrying?: boolean;
   readonly onRetry: (taskId: string) => void;
@@ -46,6 +48,7 @@ export function V2TaskActionButtons({
   task,
   iconOnly = false,
   compact = false,
+  wrap = false,
   disabled = false,
   retrying = false,
   onRetry,
@@ -59,9 +62,26 @@ export function V2TaskActionButtons({
   const uploadLabel = t("v2.tasks.uploadMedia");
   const restartLabel = t("v2.tasks.restartSourcing");
   const deleteLabel = t("v2.tasks.deleteAction");
+  const openStashLabel = t("v2.tasks.openInStash");
+  const stashUrl = task.stage === "COMPLETED" ? task.stashSceneUrl : null;
 
   return (
-    <div className="v2-action-group">
+    <div className={wrap ? "v2-action-group v2-action-group--wrap" : "v2-action-group"}>
+      {stashUrl ? (
+        <a
+          className={`v2-btn${sizeClass}${iconClass}`}
+          href={stashUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={openStashLabel}
+          title={openStashLabel}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+          {!iconOnly ? <span>{openStashLabel}</span> : null}
+        </a>
+      ) : null}
+
       {task.stageStatus === "BLOCKED" ? (
         <button
           type="button"

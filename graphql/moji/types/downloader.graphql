@@ -1,7 +1,22 @@
+enum TorrentSort {
+  NAME
+  TASK_CODE
+  STATE
+  PROGRESS
+  SIZE
+  DOWNLOAD_SPEED
+  UPLOAD_SPEED
+  RATIO
+  SEEDING_SECONDS
+  ETA
+  SEEDS
+  PEERS
+  STALL_SECONDS
+}
 extend type Query {
   torrentPieces(hash: String!): TorrentPieceMap!
   downloaderTransferPreferences: DownloaderTransferPreferences
-  downloader(offset: Int = 0, limit: Int = 50, search: String, taskId: ID, attentionOnly: Boolean = false): DownloaderOverview!
+  downloader(offset: Int = 0, limit: Int = 50, search: String, taskId: ID, attentionOnly: Boolean = false, sort: TorrentSort, direction: SortDirection): DownloaderOverview!
 }
 extend type Mutation {
   updateDownloaderTransferPreferences(input: DownloaderTransferPreferencesInput!): DownloaderTransferPreferences!
@@ -42,6 +57,8 @@ type ManagedTorrent {
   taskId: ID!
   taskCode: String!
   taskCompleted: Boolean!
+  stallSeconds: Long!
+  stallCounting: Boolean!
   associationConflict: Boolean!
   managementTagMissing: Boolean!
   canDeleteFiles: Boolean!

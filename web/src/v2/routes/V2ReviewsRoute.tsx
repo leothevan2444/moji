@@ -45,6 +45,7 @@ import {
 } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
+import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
@@ -807,71 +808,75 @@ export function Component() {
       onCloseInspector={() => updateParams({ film: "" })}
       inspector={inspectorNode}
     >
-        <section className="v2-panel">
-          <div className="v2-panel__header">
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              {[
-                {
-                  id: ReleaseReviewView.Pending,
-                  label: t("releaseReview.views.PENDING"),
-                  count: counts.pendingCount,
-                },
-                {
-                  id: ReleaseReviewView.Retry,
-                  label: t("releaseReview.views.RETRY"),
-                  count: counts.failedCount,
-                },
-                {
-                  id: ReleaseReviewView.History,
-                  label: t("releaseReview.views.HISTORY"),
-                  count: counts.historyCount,
-                },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  className={`v2-btn v2-btn--sm${view === tab.id ? " v2-btn--active" : ""}`}
-                  onClick={() => updateParams({ view: tab.id })}
-                >
-                  <span>{tab.label}</span>
-                  <span className="v2-mono">{tab.count ?? "—"}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className="v2-toolbar-inline">
-              <div className="v2-segmented" role="group" aria-label={t("v2.reviews.layoutToggle")}>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
-                  aria-pressed={layout === "list"}
-                  onClick={() => selectLayout("list")}
-                >
-                  <FontAwesomeIcon icon={faList} aria-hidden="true" />
-                  <span>{t("v2.reviews.layoutList")}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
-                  aria-pressed={layout === "grid"}
-                  onClick={() => selectLayout("grid")}
-                >
-                  <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
-                  <span>{t("v2.reviews.layoutGrid")}</span>
-                </button>
-              </div>
+      <V2WorkspaceShell
+        headerLeft={
+          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            {[
+              {
+                id: ReleaseReviewView.Pending,
+                label: t("releaseReview.views.PENDING"),
+                count: counts.pendingCount,
+              },
+              {
+                id: ReleaseReviewView.Retry,
+                label: t("releaseReview.views.RETRY"),
+                count: counts.failedCount,
+              },
+              {
+                id: ReleaseReviewView.History,
+                label: t("releaseReview.views.HISTORY"),
+                count: counts.historyCount,
+              },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`v2-btn v2-btn--sm${view === tab.id ? " v2-btn--active" : ""}`}
+                onClick={() => updateParams({ view: tab.id })}
+              >
+                <span>{tab.label}</span>
+                <span className="v2-mono">{tab.count ?? "—"}</span>
+              </button>
+            ))}
+          </div>
+        }
+        headerRight={
+          <div className="v2-toolbar-inline">
+            <div className="v2-segmented" role="group" aria-label={t("v2.reviews.layoutToggle")}>
               <button
                 type="button"
-                className="v2-btn"
-                disabled={fetching}
-                onClick={refresh}
+                className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
+                aria-pressed={layout === "list"}
+                title={t("v2.reviews.layoutList")}
+                onClick={() => selectLayout("list")}
               >
-                <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-                <span>{t("common.refresh")}</span>
+                <FontAwesomeIcon icon={faList} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutList")}</span>
+              </button>
+              <button
+                type="button"
+                className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
+                aria-pressed={layout === "grid"}
+                title={t("v2.reviews.layoutGrid")}
+                onClick={() => selectLayout("grid")}
+              >
+                <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutGrid")}</span>
               </button>
             </div>
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={fetching}
+              title={t("common.refresh")}
+              onClick={refresh}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+              <span>{t("common.refresh")}</span>
+            </button>
           </div>
-
+        }
+        toolbar={
           <div className="v2-toolbar-row">
             <ToolbarSearch
               label={t("releaseReview.search")}
@@ -923,26 +928,73 @@ export function Component() {
               {t("v2.common.selectPageCount", { count: items.filter(canSelectReview).length })}
             </button>
           </div>
-
-          {error ? (
-            <div
-              role="alert"
-              style={{
-                padding: "12px 16px",
-                background: "var(--v2-danger-wash)",
-                color: "var(--v2-danger)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <span>{describeQueryError(error)}</span>
-              <button type="button" className="v2-btn v2-btn--sm" onClick={refresh}>
-                {t("common.retry")}
-              </button>
+        }
+        error={error ? describeQueryError(error) : null}
+        onRetry={refresh}
+        pagination={
+          <V2Pagination
+            label={t("releaseReview.title")}
+            page={connection?.page ?? page}
+            pageSize={pageSize}
+            totalPages={connection?.totalPages ?? null}
+            totalCount={counts.totalCount}
+            loading={listLoading}
+            onPageChange={(next) => updateParams({ page: String(next) })}
+            onPageSizeChange={(next) => updateParams({ pageSize: String(next) })}
+          />
+        }
+        batchBar={
+          selected.size > 0 ? (
+            <div className="v2-batch-bar" role="region" aria-label={t("releaseReview.selectionActions")}>
+              <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600 }}>
+                {t("releaseReview.selected", { count: selected.size })}
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                {view !== ReleaseReviewView.History ? (
+                  <>
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--primary v2-btn--sm"
+                      disabled={batchBusy || downloadBatch.length === 0}
+                      onClick={() => void runAction(downloadBatch, ReleaseReviewAction.Download, true)}
+                    >
+                      {t("releaseReview.downloadSelected", { count: downloadBatch.length })}
+                    </button>
+                    <button
+                      type="button"
+                      className="v2-btn v2-btn--sm"
+                      disabled={batchBusy || rejectBatch.length === 0}
+                      onClick={() => void runAction(rejectBatch, ReleaseReviewAction.Reject, true)}
+                    >
+                      {t("releaseReview.rejectSelected", { count: rejectBatch.length })}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary v2-btn--sm"
+                    disabled={batchBusy || reconsiderBatch.length === 0}
+                    onClick={() =>
+                      void runAction(reconsiderBatch, ReleaseReviewAction.Reconsider, true)
+                    }
+                  >
+                    {t("releaseReview.reconsiderSelected", { count: reconsiderBatch.length })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--ghost v2-btn--sm"
+                  disabled={batchBusy}
+                  onClick={() => setSelected(new Map())}
+                >
+                  {t("releaseReview.clear")}
+                </button>
+              </div>
             </div>
-          ) : null}
-
+          ) : null
+        }
+      >
+        <section className="v2-panel">
           {listLoading && items.length === 0 ? (
             <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
           ) : !error && items.length === 0 ? (
@@ -967,7 +1019,7 @@ export function Component() {
                     <th>{t("v2.tasks.colFilm")}</th>
                     <th>{t("releaseReview.reasonFilter")}</th>
                     <th>{t("releaseReview.metadata.releaseDate")}</th>
-                    <th style={{ textAlign: "right" }}>{t("v2.tasks.colAction")}</th>
+                    <th>{t("v2.tasks.colAction")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1177,66 +1229,7 @@ export function Component() {
             </div>
           )}
         </section>
-
-        <V2Pagination
-          label={t("releaseReview.title")}
-          page={connection?.page ?? page}
-          pageSize={pageSize}
-          totalPages={connection?.totalPages ?? null}
-          totalCount={counts.totalCount}
-          loading={listLoading}
-          onPageChange={(next) => updateParams({ page: String(next) })}
-          onPageSizeChange={(next) => updateParams({ pageSize: String(next) })}
-        />
-
-        {selected.size > 0 ? (
-          <div className="v2-batch-bar" role="region" aria-label={t("releaseReview.selectionActions")}>
-            <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600 }}>
-              {t("releaseReview.selected", { count: selected.size })}
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              {view !== ReleaseReviewView.History ? (
-                <>
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--primary v2-btn--sm"
-                    disabled={batchBusy || downloadBatch.length === 0}
-                    onClick={() => void runAction(downloadBatch, ReleaseReviewAction.Download, true)}
-                  >
-                    {t("releaseReview.downloadSelected", { count: downloadBatch.length })}
-                  </button>
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--sm"
-                    disabled={batchBusy || rejectBatch.length === 0}
-                    onClick={() => void runAction(rejectBatch, ReleaseReviewAction.Reject, true)}
-                  >
-                    {t("releaseReview.rejectSelected", { count: rejectBatch.length })}
-                  </button>
-                </>
-              ) : (
-                <button
-                  type="button"
-                  className="v2-btn v2-btn--primary v2-btn--sm"
-                  disabled={batchBusy || reconsiderBatch.length === 0}
-                  onClick={() =>
-                    void runAction(reconsiderBatch, ReleaseReviewAction.Reconsider, true)
-                  }
-                >
-                  {t("releaseReview.reconsiderSelected", { count: reconsiderBatch.length })}
-                </button>
-              )}
-              <button
-                type="button"
-                className="v2-btn v2-btn--ghost v2-btn--sm"
-                disabled={batchBusy}
-                onClick={() => setSelected(new Map())}
-              >
-                {t("releaseReview.clear")}
-              </button>
-            </div>
-          </div>
-        ) : null}
+      </V2WorkspaceShell>
     </V2MasterDetail>
   );
 }

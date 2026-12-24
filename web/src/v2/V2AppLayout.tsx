@@ -7,14 +7,17 @@ import {
   faChartColumn,
   faCircleQuestion,
   faCompass,
+  faDatabase,
   faDownload,
   faEllipsis,
   faFileLines,
   faGear,
+  faHardDrive,
   faInbox,
   faMagnifyingGlass,
   faRectangleList,
   faSliders,
+  faTerminal,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -56,11 +59,14 @@ import { useToast } from "../hooks/useToast";
 import { useLocale } from "../i18n/LocaleProvider";
 import { describeQueryError } from "../services/queryError";
 import { switchUiVersion } from "../uiVersion";
+import { V2CheckHistoryInspector } from "./components/V2CheckHistoryInspector";
 import { V2CommandSearch } from "./components/V2CommandSearch";
 import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2MasterDetail";
 import { V2TaskInspector } from "./components/V2TaskInspector";
+import { V2TaskTriageModal } from "./components/V2TaskTriageModal";
 import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
 import { mapV2PathToV1 } from "./utils/v2RouteMap";
+import { readStoredViewMode } from "./utils/viewPreference";
 
 function commandShortcutLabel(): string {
   if (typeof navigator === "undefined") return "Ctrl+K";
@@ -93,6 +99,121 @@ function defaultHelpTopicForPath(pathname: string): HelpTopicId {
   return "introduction";
 }
 
+function resolveV2Breadcrumb(
+  pathname: string,
+  search: string,
+  t: (key: string) => string,
+): { readonly root: string; readonly detail?: string } {
+  const params = new URLSearchParams(search);
+
+  if (pathname === "/" || pathname === "") {
+    return { root: t("v2.breadcrumbs.consoleRoot"), detail: t("v2.breadcrumbs.consoleLeaf") };
+  }
+
+  if (pathname.startsWith("/reviews")) {
+    const view = params.get("view");
+    const detail =
+      view === "RETRY"
+        ? t("v2.breadcrumbs.reviewsRetry")
+        : view === "HISTORY"
+          ? t("v2.breadcrumbs.reviewsHistory")
+          : t("v2.breadcrumbs.reviewsPending");
+    return { root: t("v2.breadcrumbs.reviewsRoot"), detail };
+  }
+
+  if (pathname.startsWith("/tasks")) {
+    if (pathname === "/tasks/triage") {
+      return { root: t("v2.breadcrumbs.tasksRoot"), detail: t("v2.breadcrumbs.tasksTriage") };
+    }
+    if (/^\/tasks\/[^/]+/.test(pathname)) {
+      return { root: t("v2.breadcrumbs.tasksRoot"), detail: t("taskRoute.details") };
+    }
+    const status = params.get("status");
+    const completedWithin = params.get("completedWithin");
+    const detail =
+      completedWithin === "24h"
+        ? t("v2.tasks.timeScope24h")
+        : status === "running"
+          ? t("v2.breadcrumbs.tasksRunning")
+          : status === "waiting"
+            ? t("v2.breadcrumbs.tasksWaiting")
+            : status === "completed"
+              ? t("v2.breadcrumbs.tasksCompleted")
+              : status === "failed"
+                ? t("v2.breadcrumbs.tasksFailed")
+                : t("v2.breadcrumbs.tasksAll");
+    return { root: t("v2.breadcrumbs.tasksRoot"), detail };
+  }
+
+  if (pathname.startsWith("/performers")) {
+    if (/^\/performers\/[^/]+/.test(pathname)) {
+      return {
+        root: t("v2.breadcrumbs.performersRoot"),
+        detail: t("v2.breadcrumbs.performersDetail"),
+      };
+    }
+    const filter = params.get("filter");
+    const detail =
+      filter === "subscribed"
+        ? t("performerWorkspace.filters.subscribed")
+        : filter === "favorite"
+          ? t("performerWorkspace.filters.favorite")
+          : filter === "review"
+            ? t("performerWorkspace.filters.review")
+            : filter === "error"
+              ? t("performerWorkspace.filters.error")
+              : t("v2.breadcrumbs.performersList");
+    return { root: t("v2.breadcrumbs.performersRoot"), detail };
+  }
+
+  if (pathname.startsWith("/upcoming")) {
+    const viewParam = params.get("view");
+    const effectiveView =
+      viewParam === "grid" || viewParam === "calendar"
+        ? viewParam
+        : readStoredViewMode("moji:v2:view:upcoming", ["calendar", "grid"] as const, "calendar");
+    return {
+      root: t("v2.breadcrumbs.upcomingRoot"),
+      detail:
+        effectiveView === "grid"
+          ? t("v2.breadcrumbs.upcomingGrid")
+          : t("v2.breadcrumbs.upcomingCalendar"),
+    };
+  }
+
+  if (pathname.startsWith("/discover")) {
+    const mode = params.get("mode") || params.get("tab");
+    const detail =
+      mode === "indexers" || mode === "jackett" || mode === "torrents"
+        ? t("v2.breadcrumbs.discoverIndexers")
+        : t("v2.breadcrumbs.discoverStashbox");
+    return { root: t("v2.breadcrumbs.discoverRoot"), detail };
+  }
+
+  if (pathname.startsWith("/ops") || pathname.startsWith("/stats")) {
+    const detail = pathname.startsWith("/ops/torrents")
+      ? t("v2.breadcrumbs.opsTorrents")
+      : pathname.startsWith("/ops/logs")
+        ? t("v2.breadcrumbs.opsLogs")
+        : pathname.startsWith("/ops/performance")
+          ? t("v2.breadcrumbs.opsPerformance")
+          : t("v2.breadcrumbs.opsStats");
+    return { root: t("v2.breadcrumbs.opsRoot"), detail };
+  }
+
+  if (pathname.startsWith("/settings")) {
+    const section = pathname.split("/")[2] || "indexers";
+    const sectionKey = `settings.tabs.${section}`;
+    const sectionLabel = t(sectionKey);
+    return {
+      root: t("v2.breadcrumbs.settingsRoot"),
+      detail: sectionLabel !== sectionKey ? sectionLabel : section,
+    };
+  }
+
+  return { root: t("v2.breadcrumbs.consoleRoot"), detail: t("v2.breadcrumbs.consoleLeaf") };
+}
+
 export function V2AppLayout() {
   const { t, i18n } = useTranslation();
   const location = useLocation();
@@ -114,8 +235,39 @@ export function V2AppLayout() {
   const [helpTopicId, setHelpTopicId] = useState<HelpTopicId>("introduction");
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [pendingTaskRetry, setPendingTaskRetry] = useState<string | null>(null);
+  const [checkHistoryOpen, setCheckHistoryOpen] = useState(false);
+  const [activeCheckRunId, setActiveCheckRunId] = useState<string | null>(null);
   const inspectorBp = useV2InspectorBreakpoint();
   const { retryTask } = useTaskMutations();
+
+  const openCheckHistory = useCallback((runId?: string | null) => {
+    setActiveCheckRunId(runId ?? null);
+    setCheckHistoryOpen(true);
+  }, []);
+
+  const triageOpen = params.get("triage") === "1";
+
+  const closeTriageModal = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("triage");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }, [setParams]);
+
+  const openTriageModal = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("triage", "1");
+        return next;
+      },
+      { preventScrollReset: true },
+    );
+  }, [setParams]);
 
   useEffect(() => {
     setMobileMoreOpen(false);
@@ -164,6 +316,8 @@ export function V2AppLayout() {
       refreshRelease,
       checksData,
       refreshChecks,
+      openCheckHistory,
+      openTriageModal,
     }),
     [
       homeData,
@@ -174,6 +328,8 @@ export function V2AppLayout() {
       refreshRelease,
       checksData,
       refreshChecks,
+      openCheckHistory,
+      openTriageModal,
     ],
   );
 
@@ -309,21 +465,10 @@ export function V2AppLayout() {
     [location.pathname],
   );
 
-  const breadcrumb = location.pathname.startsWith("/tasks")
-    ? t("v2.nav.tasks")
-    : location.pathname.startsWith("/reviews")
-      ? t("v2.nav.reviews")
-      : location.pathname.startsWith("/performers")
-        ? t("v2.nav.performers")
-        : location.pathname.startsWith("/upcoming")
-          ? t("v2.nav.upcoming")
-          : location.pathname.startsWith("/discover")
-            ? t("v2.nav.discover")
-            : location.pathname.startsWith("/stats") || location.pathname.startsWith("/ops")
-              ? t("v2.nav.stats")
-              : location.pathname.startsWith("/settings")
-                ? t("v2.nav.settings")
-                : t("v2.console.breadcrumb");
+  const breadcrumb = useMemo(
+    () => resolveV2Breadcrumb(location.pathname, location.search, t),
+    [location.pathname, location.search, t],
+  );
 
   const attentionCount = homeData?.homeOverview.attention ?? 0;
   const pendingReviewCount = releaseData?.releaseWorkSummary.pendingCount ?? 0;
@@ -454,19 +599,54 @@ export function V2AppLayout() {
             </NavLink>
 
             <div className="v2-rail__divider" />
+            {!railCollapsed ? (
+              <div className="v2-rail__section-title">{t("v2.breadcrumbs.opsRoot")}</div>
+            ) : null}
 
             <NavLink
               to="/ops/stats"
-              className={() =>
-                `v2-rail__item${location.pathname.startsWith("/ops") || location.pathname.startsWith("/stats") ? " is-active" : ""}`
+              className={({ isActive }) =>
+                `v2-rail__item${isActive || location.pathname.startsWith("/stats") ? " is-active" : ""}`
               }
-              title={t("v2.nav.stats")}
+              title={t("v2.ops.statsTab")}
             >
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
-                {!railCollapsed ? <span>{t("v2.nav.stats")}</span> : null}
+                {!railCollapsed ? <span>{t("v2.ops.statsTab")}</span> : null}
               </span>
             </NavLink>
+            <NavLink
+              to="/ops/torrents"
+              className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`}
+              title={t("downloader.torrentList")}
+            >
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faHardDrive} aria-hidden="true" />
+                {!railCollapsed ? <span>{t("downloader.torrentList")}</span> : null}
+              </span>
+            </NavLink>
+            <NavLink
+              to="/ops/logs"
+              className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`}
+              title={t("v2.breadcrumbs.opsLogs")}
+            >
+              <span className="v2-rail__label">
+                <FontAwesomeIcon icon={faTerminal} aria-hidden="true" />
+                {!railCollapsed ? <span>{t("v2.breadcrumbs.opsLogs")}</span> : null}
+              </span>
+            </NavLink>
+            {interfaceSettings.developerMode ? (
+              <NavLink
+                to="/ops/performance"
+                className={({ isActive }) => `v2-rail__item${isActive ? " is-active" : ""}`}
+                title={t("v2.ops.performance")}
+              >
+                <span className="v2-rail__label">
+                  <FontAwesomeIcon icon={faDatabase} aria-hidden="true" />
+                  {!railCollapsed ? <span>{t("v2.ops.performance")}</span> : null}
+                </span>
+              </NavLink>
+            ) : null}
           </nav>
         </div>
 
@@ -511,12 +691,21 @@ export function V2AppLayout() {
       <div className="v2-main-column">
         <header className="v2-topbar">
           <div className="v2-topbar__left">
-            <span className="v2-breadcrumb">{breadcrumb}</span>
+            <nav className="v2-breadcrumb" aria-label={t("navigation.label")}>
+              <span className="v2-breadcrumb__root">{breadcrumb.root}</span>
+              {breadcrumb.detail ? (
+                <>
+                  <span className="v2-breadcrumb__sep" aria-hidden="true">/</span>
+                  <span className="v2-breadcrumb__current">{breadcrumb.detail}</span>
+                </>
+              ) : null}
+            </nav>
           </div>
           <div className="v2-topbar__center">
             <button
               type="button"
               className="v2-cmd-trigger"
+              title={`${t("v2.topBar.commandTrigger")} (${shortcutLabel})`}
               onClick={() => {
                 setInitialSearch(undefined);
                 setSearchOpen(true);
@@ -531,16 +720,23 @@ export function V2AppLayout() {
           </div>
           <div className="v2-topbar__right">
             {activeChecks > 0 ? (
-              <Link to="/performers" className="v2-activity-pill" aria-busy="true">
+              <button
+                type="button"
+                className="v2-activity-pill"
+                aria-busy="true"
+                title={t("v2.console.openCheckHistory")}
+                onClick={() => openCheckHistory(null)}
+              >
                 <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                 <span>{t("v2.console.checkingAll")}</span>
                 <span className="v2-mono">{activeChecks}</span>
-              </Link>
+              </button>
             ) : null}
             <button
               type="button"
               className={`v2-btn v2-btn--sm${masked ? " v2-btn--active" : ""}`}
               aria-label={t("nsfwMask.label")}
+              title={t("nsfwMask.label")}
               aria-pressed={masked}
               onClick={toggleNsfw}
             >
@@ -549,7 +745,7 @@ export function V2AppLayout() {
             <ThemeMenu {...theme} />
             <button
               type="button"
-              className="v2-btn v2-btn--sm"
+              className="v2-btn v2-btn--sm v2-btn--icon"
               aria-label={t("help.title")}
               title={t("help.title")}
               onClick={() => openHelp()}
@@ -643,21 +839,29 @@ export function V2AppLayout() {
             <NavLink to="/ops/stats" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
-                <span>{t("v2.nav.stats")}</span>
+                <span>{t("v2.ops.statsTab")}</span>
               </span>
             </NavLink>
             <NavLink to="/ops/torrents" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
-                <span>{t("downloader.title")}</span>
+                <span>{t("downloader.torrentList")}</span>
               </span>
             </NavLink>
             <NavLink to="/ops/logs" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
               <span className="v2-rail__label">
                 <FontAwesomeIcon icon={faFileLines} aria-hidden="true" />
-                <span>{t("settings.tabs.logs")}</span>
+                <span>{t("v2.breadcrumbs.opsLogs")}</span>
               </span>
             </NavLink>
+            {interfaceSettings.developerMode ? (
+              <NavLink to="/ops/performance" className={({ isActive }) => `v2-mobile-more-item${isActive ? " is-active" : ""}`}>
+                <span className="v2-rail__label">
+                  <FontAwesomeIcon icon={faDatabase} aria-hidden="true" />
+                  <span>{t("v2.ops.performance")}</span>
+                </span>
+              </NavLink>
+            ) : null}
             <NavLink
               to="/settings/indexers"
               className={() => `v2-mobile-more-item${location.pathname.startsWith("/settings") ? " is-active" : ""}`}
@@ -710,6 +914,34 @@ export function V2AppLayout() {
           />
         ) : null}
       </V2InspectorOverlay>
+
+      <V2InspectorOverlay
+        open={checkHistoryOpen}
+        fullScreen={inspectorBp.fullScreen}
+        onClose={() => {
+          setCheckHistoryOpen(false);
+          setActiveCheckRunId(null);
+        }}
+      >
+        {checkHistoryOpen ? (
+          <V2CheckHistoryInspector
+            activeRunId={activeCheckRunId}
+            onSelectRun={setActiveCheckRunId}
+            onClose={() => {
+              setCheckHistoryOpen(false);
+              setActiveCheckRunId(null);
+            }}
+          />
+        ) : null}
+      </V2InspectorOverlay>
+
+      <V2TaskTriageModal
+        open={triageOpen}
+        onClose={closeTriageModal}
+        onCopy={copyText}
+        onNotify={pushToast}
+        onAnyResolved={() => refreshHome({ requestPolicy: "network-only", silent: true })}
+      />
 
       {helpOpen ? (
         <Drawer

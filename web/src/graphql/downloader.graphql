@@ -1,9 +1,9 @@
-query DownloaderDocument($offset: Int = 0, $limit: Int = 50, $search: String, $taskId: ID, $attentionOnly: Boolean = false) {
-  downloader(offset: $offset, limit: $limit, search: $search, taskId: $taskId, attentionOnly: $attentionOnly) {
+query DownloaderDocument($offset: Int = 0, $limit: Int = 50, $search: String, $taskId: ID, $attentionOnly: Boolean = false, $sort: TorrentSort, $direction: SortDirection) {
+  downloader(offset: $offset, limit: $limit, search: $search, taskId: $taskId, attentionOnly: $attentionOnly, sort: $sort, direction: $direction) {
     checkedAt connected stale storageAvailable cleanup {enabled phase reason fileBlock { ...TorrentFileBlockFields }} freeSpace downloadSpeed uploadSpeed downloadLimit uploadLimit connectionStatus dhtNodes completedBytes remainingBytes total attentionCount
     policy { enabled deleteFiles afterIngest capacityEnabled minFreeGb capacityOrder }
     torrents {
-      hash name state present taskId taskCode associationConflict managementTagMissing taskCompleted canDeleteFiles fileBlock { ...TorrentFileBlockFields } progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
+      hash name state present taskId taskCode associationConflict managementTagMissing taskCompleted stallSeconds stallCounting canDeleteFiles fileBlock { ...TorrentFileBlockFields } progress downloadSpeed uploadSpeed size completedBytes downloaded uploaded ratio seedingSeconds eta seeds peers seedsTotal peersTotal activeSeconds lastSeenCompleteAt availability savePath category tags lastSeenAt removedAt removalReason cleanupError needsAttention
     }
   }
 }

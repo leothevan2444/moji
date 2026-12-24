@@ -15,15 +15,20 @@ import { SETTINGS_TABS } from "../../constants";
 import { settingsClient } from "../../graphql/client";
 import type { SettingsTab } from "../../types";
 
+type V2SettingsTab = Exclude<SettingsTab, "logs">;
+
+const V2_SETTINGS_TABS: readonly V2SettingsTab[] = SETTINGS_TABS.filter(
+  (tab): tab is V2SettingsTab => tab !== "logs",
+);
+
 const tabs = {
   indexers: lazy(() => import("../../components/settings/IndexersSettingsTab")),
   stash: lazy(() => import("../../components/settings/StashSettingsTab")),
   tasks: lazy(() => import("../../components/settings/TaskSubscriptionSettingsTab")),
   downloader: lazy(() => import("../../components/settings/DownloaderSettingsTab")),
   system: lazy(() => import("../../components/settings/SystemSettingsTab")),
-  logs: lazy(() => import("../../components/settings/LogsSettingsTab")),
   about: lazy(() => import("../../components/settings/AboutSettingsTab")),
-} satisfies Record<SettingsTab, ReturnType<typeof lazy>>;
+} satisfies Record<V2SettingsTab, ReturnType<typeof lazy>>;
 
 class V2TabErrorBoundary extends ReactComponent<
   { resetKey: string; fallback: ReactNode; children: ReactNode },
@@ -52,17 +57,19 @@ export function Component() {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
 
+  if (section === "logs") return <Navigate replace to="/ops/logs" />;
+
   const legacy: Record<string, string> = {
     connections: "indexers",
     ingest: "stash",
     automation: "tasks",
   };
   if (legacy[section]) return <Navigate replace to={`/settings/${legacy[section]}`} />;
-  if (!SETTINGS_TABS.includes(section as SettingsTab)) {
+  if (!V2_SETTINGS_TABS.includes(section as V2SettingsTab)) {
     return <Navigate replace to="/settings/indexers" />;
   }
 
-  const active = section as SettingsTab;
+  const active = section as V2SettingsTab;
   const ActiveTab = tabs[active];
   const panels: readonly string[] = SETTINGS_PANELS[active];
   const requested =
@@ -90,7 +97,7 @@ export function Component() {
     </section>
   );
 
-  const panelLabel = (tab: SettingsTab, item: string) =>
+  const panelLabel = (tab: V2SettingsTab, item: string) =>
     t(
       tab === "indexers" && item === "connection"
         ? "indexers.external"
@@ -100,7 +107,7 @@ export function Component() {
   return (
     <div className="v2-settings-shell">
       <nav className="v2-settings-nav" aria-label={t("v2.settings.groupsLabel")}>
-        {SETTINGS_TABS.map((tab) => {
+        {V2_SETTINGS_TABS.map((tab) => {
           const isActive = active === tab;
           const tabPanels: readonly string[] = SETTINGS_PANELS[tab];
           return (

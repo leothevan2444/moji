@@ -20,6 +20,8 @@ export interface V2ShellSummaryValue {
   readonly refreshRelease: V2ShellRefresh;
   readonly checksData: HomeSubscriptionChecksQuery | undefined;
   readonly refreshChecks: V2ShellRefresh;
+  readonly openCheckHistory: (runId?: string | null) => void;
+  readonly openTriageModal: () => void;
 }
 
 export const V2ShellSummaryContext = createContext<V2ShellSummaryValue | null>(null);

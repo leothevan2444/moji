@@ -78,6 +78,8 @@ type Torrent struct {
 	ManagementTagMissing bool
 	TaskCompleted        bool
 	CanDeleteFiles       bool
+	StallSeconds         int64
+	StallCounting        bool
 	FileBlock            *torrentguard.Block `json:",omitempty"`
 	Progress             float64
 	DownloadSpeed        int64
@@ -355,6 +357,7 @@ func attach(t *Torrent, binding taskBinding) {
 	t.TaskID, t.TaskCode = "", ""
 	t.AssociationConflict = binding.conflict
 	t.TaskCompleted, t.CanDeleteFiles = false, false
+	t.StallSeconds, t.StallCounting = 0, false
 	if binding.conflict || binding.task == nil {
 		return
 	}
@@ -362,6 +365,8 @@ func attach(t *Torrent, binding taskBinding) {
 	t.TaskID, t.TaskCode = task.ID, task.Code
 	t.TaskCompleted = task.Stage == taskruntime.TaskStageCompleted && task.StageStatus == taskruntime.TaskStageStatusDone
 	t.CanDeleteFiles = independentDelivery(task)
+	t.StallSeconds = task.StallSeconds
+	t.StallCounting = task.StallCounting
 }
 
 func (s *Service) refresh(ctx context.Context, cleanup bool) error {

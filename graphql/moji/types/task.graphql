@@ -122,6 +122,8 @@ type Task {
   stashGenerateJobId: ID
   stashIdentifyJobId: ID
   stashSceneIds: [ID!]!
+  stashSceneUrl: String
+  performerLinks: [PerformerLink!]!
   stashScanJobId: ID
   stashScanPath: String
   stashScanError: String

@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"context"
 	"strings"
 
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
@@ -113,4 +114,30 @@ func matchStashPerformerLinks(
 
 func normalizePerformerNameKey(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
+}
+
+// ResolvePerformerLinksBatch matches Stash library IDs (by primary name and alias_list)
+// for a batch of performer name lists in a single AllPerformers lookup.
+func (s *Service) ResolvePerformerLinksBatch(ctx context.Context, nameLists [][]string) [][]PerformerLink {
+	out := make([][]PerformerLink, len(nameLists))
+	if len(nameLists) == 0 {
+		return out
+	}
+	var stashActors []*stashgraphql.PerformerFragment
+	hasAnyName := false
+	for _, list := range nameLists {
+		if len(list) > 0 {
+			hasAnyName = true
+			break
+		}
+	}
+	if hasAnyName && s != nil && s.stash != nil {
+		if actors, err := s.stash.AllPerformers(ctx); err == nil {
+			stashActors = actors
+		}
+	}
+	for i, list := range nameLists {
+		out[i] = matchStashPerformerLinks(list, nil, stashActors)
+	}
+	return out
 }

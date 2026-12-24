@@ -11,9 +11,11 @@ import { useTaskDetail } from "../../hooks/useTaskDetail";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatDateTime } from "../../utils/formatters";
 import { taskPresentation, type DashboardTask } from "../../utils/taskUtils";
+import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
+import { V2ActorList } from "./V2ActorList";
 import { V2InspectorHeader } from "./V2MediaPrimitives";
 import { V2StatusBadge } from "./V2StatusBadge";
 import {
@@ -249,9 +251,16 @@ export function V2TaskInspector({
                   <div className="v2-inspector__title">
                     {task.film?.title || task.torrentName || task.code}
                   </div>
-                  {task.film?.performers?.length ? (
+                  {task.performerLinks?.length || task.film?.performers?.length ? (
                     <div className="v2-inspector__actors">
-                      {task.film.performers.join("、")}
+                      <V2ActorList
+                        actors={normalizeActorLinks(
+                          task.performerLinks,
+                          task.film?.performers,
+                          undefined,
+                        )}
+                        layout="wrap"
+                      />
                     </div>
                   ) : null}
                   <div className="v2-mono v2-inspector__date">

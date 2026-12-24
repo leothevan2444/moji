@@ -2843,6 +2843,36 @@
     "common": {
       "selectPageCount": "Select page ({{count}})"
     },
+    "breadcrumbs": {
+      "consoleRoot": "Console",
+      "consoleLeaf": "Triage",
+      "reviewsRoot": "Reviews",
+      "reviewsPending": "Pending",
+      "reviewsRetry": "Retry",
+      "reviewsHistory": "History",
+      "tasksRoot": "Tasks",
+      "tasksAll": "All tasks",
+      "tasksRunning": "Active",
+      "tasksWaiting": "Waiting",
+      "tasksCompleted": "Completed",
+      "tasksFailed": "Attention",
+      "tasksTriage": "Triage queue",
+      "performersRoot": "Performers",
+      "performersList": "Library",
+      "performersDetail": "Detail",
+      "upcomingRoot": "Upcoming",
+      "upcomingCalendar": "Calendar",
+      "upcomingGrid": "Grid",
+      "discoverRoot": "Discover",
+      "discoverStashbox": "StashBox",
+      "discoverIndexers": "Indexers",
+      "opsRoot": "Operations",
+      "opsStats": "Analytics",
+      "opsTorrents": "Torrents",
+      "opsLogs": "Live logs",
+      "opsPerformance": "DB Performance",
+      "settingsRoot": "Settings"
+    },
     "console": {
       "breadcrumb": "Console / Triage",
       "triageTitle": "Intervention inbox",
@@ -2851,6 +2881,8 @@
       "openQueue": "Open triage queue",
       "triageClear": "Nothing requires manual intervention",
       "triageClearDetail": "Automation is running in the background. Active work and recent 24h ingests appear below.",
+      "reviewsClear": "No releases pending review",
+      "reviewsClearDetail": "All discovered releases have been handled.",
       "activeTitle": "In progress ({{count}})",
       "recentTitle": "Ingested in last 24h ({{count}})",
       "viewAllTasks": "All tasks",
@@ -2863,7 +2895,15 @@
       "stashUnavailable": "Unavailable",
       "scenesCount": "{{count}} scenes",
       "indexersEnabled": "{{count}} enabled",
-      "qbFreeSpace": "{{size}} free"
+      "indexersSites": "{{enabled}}/{{total}} sites",
+      "indexersIssues": "{{count}} issues",
+      "subscriptionSchedule": "Schedule",
+      "performersAttention": "{{count}} issues",
+      "qbFreeSpace": "{{size}} free",
+      "openStashSettings": "Open Stash settings",
+      "openIndexerSettings": "Open indexer settings",
+      "openTorrents": "Open torrents",
+      "openCheckHistory": "View recent check runs"
     },
     "tasks": {
       "colFilm": "Film & code",
@@ -2889,6 +2929,8 @@
       "uploadMedia": "Upload local media",
       "restartSourcing": "Restart sourcing",
       "deleteAction": "Delete",
+      "openInStash": "Open in Stash",
+      "triageQueue": "Triage queue",
       "selectedCount": "{{count}} selected (kept across pages)",
       "layoutToggle": "Task layout switcher"
     },
@@ -2940,7 +2982,11 @@
     "performers": {
       "activeChecks": "Active checks",
       "lastChecked": "Last checked",
-      "scenesUnit": "scenes"
+      "scenesUnit": "scenes",
+      "openInStash": "Open performer in Stash ({{count}} scenes)",
+      "performerCountTip": "Performers: {{count}}",
+      "tagCountTip": "Tags: {{count}}",
+      "checkNowTip": "Check releases · Last checked: {{last}}"
     },
     "discover": {
       "searchMode": "Discovery search mode",
@@ -2950,8 +2996,16 @@
       "sourcingMode": "Sourcing mode"
     },
     "ops": {
+      "statsTab": "Analytics",
       "filterLogs": "Filter logs by keyword…",
-      "performance": "DB Performance"
+      "performance": "DB Performance",
+      "colSelectedSize": "Selected size",
+      "colSeeds": "Seeds",
+      "colPeers": "Peers",
+      "colEta": "ETA",
+      "colStall": "Stalled",
+      "detailPanelTitle": "Torrent details",
+      "sortBy": "Sort by {{column}}"
     },
     "migrationBridge": {
       "title": "This section is queued for the next v2 migration batch",

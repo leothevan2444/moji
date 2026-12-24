@@ -33,7 +33,13 @@ import {
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import { V2UpcomingCalendar } from "../components/V2UpcomingCalendar";
+import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks } from "../utils/actorDisplay";
+import {
+  calendarMonthRange,
+  defaultCalendarMonth,
+  type CalendarMonth,
+} from "../utils/upcomingCalendar";
 import {
   classifyUpcomingDate,
   groupUpcomingItems,
@@ -77,22 +83,40 @@ export function Component() {
   const days = [7, 30].includes(daysRaw) ? daysRaw : undefined;
   const sort = params.get("sort") === "title" ? "title" : "date";
   const direction = params.get("direction") === "desc" ? "desc" : "asc";
+  const selectedKey = params.get("film") || null;
 
-  const [selected, setSelected] = useState<UpcomingRelease | null>(null);
+  const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>(() => defaultCalendarMonth());
+  const [calendarUserNavigated, setCalendarUserNavigated] = useState(false);
+  const [refreshedItem, setRefreshedItem] = useState<UpcomingRelease | null>(null);
   const [feedback, setFeedback] = useState<{ key: string; text: string } | null>(null);
+
+  const monthRange = useMemo(() => calendarMonthRange(calendarMonth), [calendarMonth]);
 
   const [result, execute] = useQuery({
     query: UpcomingReleasesDocument,
     variables: {
-      input: {
-        page: viewMode === "calendar" ? 1 : page,
-        pageSize: viewMode === "calendar" ? 100 : pageSize,
-        search,
-        performerId: performerId || undefined,
-        days,
-        sort: sort === "title" ? UpcomingReleaseSort.Title : UpcomingReleaseSort.Date,
-        direction: direction === "desc" ? SortDirection.Desc : SortDirection.Asc,
-      },
+      input:
+        viewMode === "calendar"
+          ? {
+              page: 1,
+              pageSize: 500,
+              search,
+              performerId: performerId || undefined,
+              days,
+              dateFrom: monthRange.dateFrom,
+              dateTo: monthRange.dateTo,
+              sort: UpcomingReleaseSort.Date,
+              direction: SortDirection.Asc,
+            }
+          : {
+              page,
+              pageSize,
+              search,
+              performerId: performerId || undefined,
+              days,
+              sort: sort === "title" ? UpcomingReleaseSort.Title : UpcomingReleaseSort.Date,
+              direction: direction === "desc" ? SortDirection.Desc : SortDirection.Asc,
+            },
     },
     requestPolicy: "cache-and-network",
   });
@@ -121,16 +145,42 @@ export function Component() {
   const serverToday = data?.today;
 
   useEffect(() => {
-    setSelected(null);
-    setFeedback(null);
-  }, [page, pageSize, search, performerId, days, sort, direction]);
+    if (calendarUserNavigated || !serverToday) return;
+    setCalendarMonth(defaultCalendarMonth(serverToday));
+  }, [calendarUserNavigated, serverToday]);
 
-  useEffect(() => {
-    if (result.fetching || !data) return;
-    setSelected((current) =>
-      current ? (data.items.find((item) => item.key === current.key) ?? null) : null,
+  const selected = useMemo<UpcomingRelease | null>(() => {
+    if (!selectedKey) return null;
+    if (refreshedItem && refreshedItem.key === selectedKey) return refreshedItem;
+    return data?.items.find((item) => item.key === selectedKey) ?? null;
+  }, [data?.items, refreshedItem, selectedKey]);
+
+  const openFilm = useCallback(
+    (item: UpcomingRelease) => {
+      setFeedback(null);
+      setParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          next.set("film", item.key);
+          return next;
+        },
+        { replace: false, preventScrollReset: true },
+      );
+    },
+    [setParams],
+  );
+
+  const closeFilm = useCallback(() => {
+    setFeedback(null);
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("film");
+        return next;
+      },
+      { replace: false, preventScrollReset: true },
     );
-  }, [data, result.fetching]);
+  }, [setParams]);
 
   const patch = (key: string, value: string) => {
     setParams(
@@ -138,7 +188,10 @@ export function Component() {
         const next = new URLSearchParams(previous);
         if (value) next.set(key, value);
         else next.delete(key);
-        if (key !== "page" && key !== "view") next.delete("page");
+        if (key !== "page" && key !== "view" && key !== "film") {
+          next.delete("page");
+          next.delete("film");
+        }
         return next;
       },
       { replace: true, preventScrollReset: true },
@@ -191,7 +244,7 @@ export function Component() {
       setFeedback({ key, text: describeQueryError(response.error) });
     } else if (response.data) {
       const updated = response.data.refreshUpcomingRelease;
-      setSelected((current) => (current?.key === updated.key ? updated : current));
+      setRefreshedItem(updated);
       setFeedback({ key, text: t("upcoming.updated") });
       refresh();
     }
@@ -206,7 +259,7 @@ export function Component() {
   return (
     <V2MasterDetail
       inspectorOpen={Boolean(selected)}
-      onCloseInspector={() => setSelected(null)}
+      onCloseInspector={closeFilm}
       inspector={
         selected ? (
           <aside className="v2-inspector" aria-label={selected.code || t("upcoming.title")}>
@@ -226,7 +279,7 @@ export function Component() {
                   ) : null}
                 </>
               }
-              onClose={() => setSelected(null)}
+              onClose={closeFilm}
             />
 
             <div className="v2-inspector__body">
@@ -338,8 +391,8 @@ export function Component() {
         ) : null
       }
     >
-      <section className="v2-panel">
-        <div className="v2-panel__header">
+      <V2WorkspaceShell
+        headerLeft={
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("upcoming.title")}</h2>
             {data ? (
@@ -351,13 +404,15 @@ export function Component() {
               </span>
             ) : null}
           </div>
-
+        }
+        headerRight={
           <div className="v2-toolbar-inline">
             <div className="v2-segmented" role="group" aria-label={t("v2.upcoming.viewToggle")}>
               <button
                 type="button"
                 className={`v2-segmented__btn${viewMode === "calendar" ? " is-active" : ""}`}
                 aria-pressed={viewMode === "calendar"}
+                title={t("v2.upcoming.viewCalendar")}
                 onClick={() => selectViewMode("calendar")}
               >
                 <FontAwesomeIcon icon={faCalendarDays} aria-hidden="true" />
@@ -367,6 +422,7 @@ export function Component() {
                 type="button"
                 className={`v2-segmented__btn${viewMode === "grid" ? " is-active" : ""}`}
                 aria-pressed={viewMode === "grid"}
+                title={t("v2.upcoming.viewGrid")}
                 onClick={() => selectViewMode("grid")}
               >
                 <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
@@ -377,187 +433,174 @@ export function Component() {
               type="button"
               className="v2-btn"
               disabled={result.fetching}
+              title={t("common.refresh")}
               onClick={refresh}
             >
               <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
               <span>{t("common.refresh")}</span>
             </button>
           </div>
-        </div>
-
-        <div className="v2-toolbar-row">
-          <ToolbarSearch
-            label={t("upcoming.search")}
-            value={search}
-            onChange={(value) => patch("q", value)}
-          />
-          <select
-            className="v2-select"
-            aria-label={t("upcoming.performer")}
-            value={performerId}
-            onChange={(event) => patch("performer", event.target.value)}
-          >
-            <option value="">{t("upcoming.allPerformers")}</option>
-            {(data?.performers ?? []).map((actor) => (
-              <option key={actor.id} value={actor.id}>
-                {actor.name}
-              </option>
-            ))}
-          </select>
-          <select
-            className="v2-select"
-            aria-label={t("upcoming.range")}
-            value={days ? String(days) : ""}
-            onChange={(event) => patch("days", event.target.value)}
-          >
-            <option value="">{t("upcoming.allDates")}</option>
-            <option value="7">{t("upcoming.week")}</option>
-            <option value="30">{t("upcoming.month")}</option>
-          </select>
-          <select
-            className="v2-select"
-            aria-label={t("discoverUi.toolbar.sort")}
-            value={sort}
-            onChange={(event) => patch("sort", event.target.value)}
-          >
-            <option value="date">{t("upcoming.sortDate")}</option>
-            <option value="title">{t("upcoming.sortTitle")}</option>
-          </select>
-          <V2SortDirectionButton
-            direction={direction}
-            onToggle={() => patch("direction", direction === "asc" ? "desc" : "asc")}
-          />
-        </div>
-      </section>
-
-      {result.error ? (
-        <div
-          className="v2-panel"
-          role="alert"
-          style={{
-            padding: "12px 16px",
-            borderColor: "var(--v2-danger-border)",
-            background: "var(--v2-danger-wash)",
-            color: "var(--v2-danger)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <span>{describeQueryError(result.error)}</span>
-          <button type="button" className="v2-btn v2-btn--sm" onClick={refresh}>
-            {t("common.retry")}
-          </button>
-        </div>
-      ) : null}
-
-      {result.fetching && !data ? (
-        <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
-          {t("common.loading")}
-        </div>
-      ) : !result.error && data && data.items.length === 0 ? (
-        <div
-          className="v2-panel"
-          style={{
-            padding: 28,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-          }}
-        >
-          <span style={{ color: "var(--v2-secondary)" }}>
-            {t(
-              data.subscribedCount === 0
-                ? "upcoming.noSubscriptions"
-                : search || performerId || days
-                  ? "upcoming.noMatch"
-                  : "upcoming.empty",
-            )}
-          </span>
-          {data.subscribedCount === 0 ? (
-            <Link className="v2-btn v2-btn--primary v2-btn--sm" to="/performers">
-              {t("upcoming.performers")}
-            </Link>
-          ) : null}
-        </div>
-      ) : viewMode === "calendar" ? (
-        <V2UpcomingCalendar
-          items={data?.items ?? []}
-          selectedKey={selected?.key ?? null}
-          serverToday={serverToday}
-          onSelect={(item) => {
-            setSelected(item);
-            setFeedback(null);
-          }}
-        />
-      ) : (
-        grouped.map((group) => (
-          <section key={group.bucket ?? "all"} className="v2-section-group">
-            {group.bucket ? (
-              <div className="v2-section-group-header">
-                <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
-                <span className="v2-mono">{group.entries.length}</span>
-              </div>
+        }
+        toolbar={
+          <div className="v2-toolbar-row">
+            <ToolbarSearch
+              label={t("upcoming.search")}
+              value={search}
+              onChange={(value) => patch("q", value)}
+            />
+            <select
+              className="v2-select"
+              aria-label={t("upcoming.performer")}
+              value={performerId}
+              onChange={(event) => patch("performer", event.target.value)}
+            >
+              <option value="">{t("upcoming.allPerformers")}</option>
+              {(data?.performers ?? []).map((actor) => (
+                <option key={actor.id} value={actor.id}>
+                  {actor.name}
+                </option>
+              ))}
+            </select>
+            <select
+              className="v2-select"
+              aria-label={t("upcoming.range")}
+              value={days ? String(days) : ""}
+              onChange={(event) => patch("days", event.target.value)}
+            >
+              <option value="">{t("upcoming.allDates")}</option>
+              <option value="7">{t("upcoming.week")}</option>
+              <option value="30">{t("upcoming.month")}</option>
+            </select>
+            {viewMode === "grid" ? (
+              <>
+                <select
+                  className="v2-select"
+                  aria-label={t("discoverUi.toolbar.sort")}
+                  value={sort}
+                  onChange={(event) => patch("sort", event.target.value)}
+                >
+                  <option value="date">{t("upcoming.sortDate")}</option>
+                  <option value="title">{t("upcoming.sortTitle")}</option>
+                </select>
+                <V2SortDirectionButton
+                  direction={direction}
+                  onToggle={() => patch("direction", direction === "asc" ? "desc" : "asc")}
+                />
+              </>
             ) : null}
-            <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
-              {group.entries.map(({ item, countdown }) => {
-                const badge = statusFor(item);
-                const actors = normalizeActorLinks(
-                  item.performerLinks,
-                  item.performerNames,
-                  item.performers,
-                );
-                return (
-                  <V2MediaGridCard
-                    key={item.key}
-                    active={selected?.key === item.key}
-                    uniformTitle
-                    onOpen={() => {
-                      setSelected(item);
-                      setFeedback(null);
-                    }}
-                    openLabel={t("upcoming.open", {
-                      name: item.code || t("upcoming.unknownCode"),
-                    })}
-                    coverSrc={item.imageUrl}
-                    code={item.code || t("upcoming.unknownCode")}
-                    releaseDate={item.date}
-                    title={item.title}
-                    actors={actors}
-                    showActorsInBody
-                    topLeft={
-                      <span
-                        className={`v2-media-card__pill${
-                          countdown.urgent ? " v2-media-card__pill--urgent" : ""
-                        }`}
-                      >
-                        {formatCountdownPill(countdown, t)}
-                      </span>
-                    }
-                    topRightBadges={
-                      badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null
-                    }
-                  />
-                );
-              })}
-            </div>
-          </section>
-        ))
-      )}
-
-      {viewMode === "grid" ? (
-        <V2Pagination
-          label={t("upcoming.title")}
-          page={data?.page ?? page}
-          pageSize={pageSize}
-          totalPages={data?.totalPages ?? null}
-          totalCount={data?.totalCount ?? null}
-          loading={result.fetching}
-          onPageChange={(next) => patch("page", String(next))}
-          onPageSizeChange={(next) => patch("pageSize", String(next))}
-        />
-      ) : null}
+          </div>
+        }
+        error={result.error ? describeQueryError(result.error) : null}
+        onRetry={refresh}
+        pagination={
+          viewMode === "grid" ? (
+            <V2Pagination
+              label={t("upcoming.title")}
+              page={data?.page ?? page}
+              pageSize={pageSize}
+              totalPages={data?.totalPages ?? null}
+              totalCount={data?.totalCount ?? null}
+              loading={result.fetching}
+              onPageChange={(next) => patch("page", String(next))}
+              onPageSizeChange={(next) => patch("pageSize", String(next))}
+            />
+          ) : null
+        }
+      >
+        {result.fetching && !data ? (
+          <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
+            {t("common.loading")}
+          </div>
+        ) : !result.error && data && data.items.length === 0 && viewMode === "grid" ? (
+          <div
+            className="v2-panel"
+            style={{
+              padding: 28,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <span style={{ color: "var(--v2-secondary)" }}>
+              {t(
+                data.subscribedCount === 0
+                  ? "upcoming.noSubscriptions"
+                  : search || performerId || days
+                    ? "upcoming.noMatch"
+                    : "upcoming.empty",
+              )}
+            </span>
+            {data.subscribedCount === 0 ? (
+              <Link className="v2-btn v2-btn--primary v2-btn--sm" to="/performers">
+                {t("upcoming.performers")}
+              </Link>
+            ) : null}
+          </div>
+        ) : viewMode === "calendar" ? (
+          <V2UpcomingCalendar
+            items={data?.items ?? []}
+            selectedKey={selected?.key ?? null}
+            serverToday={serverToday}
+            month={calendarMonth}
+            onMonthChange={(next) => {
+              setCalendarUserNavigated(true);
+              setCalendarMonth(next);
+            }}
+            onSelect={openFilm}
+          />
+        ) : (
+          grouped.map((group) => (
+            <section key={group.bucket ?? "all"} className="v2-section-group">
+              {group.bucket ? (
+                <div className="v2-section-group-header">
+                  <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
+                  <span className="v2-mono">{group.entries.length}</span>
+                </div>
+              ) : null}
+              <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
+                {group.entries.map(({ item, countdown }) => {
+                  const badge = statusFor(item);
+                  const actors = normalizeActorLinks(
+                    item.performerLinks,
+                    item.performerNames,
+                    item.performers,
+                  );
+                  return (
+                    <V2MediaGridCard
+                      key={item.key}
+                      active={selected?.key === item.key}
+                      uniformTitle
+                      onOpen={() => openFilm(item)}
+                      openLabel={t("upcoming.open", {
+                        name: item.code || t("upcoming.unknownCode"),
+                      })}
+                      coverSrc={item.imageUrl}
+                      code={item.code || t("upcoming.unknownCode")}
+                      releaseDate={item.date}
+                      title={item.title}
+                      actors={actors}
+                      showActorsInBody
+                      topLeft={
+                        <span
+                          className={`v2-media-card__pill${
+                            countdown.urgent ? " v2-media-card__pill--urgent" : ""
+                          }`}
+                        >
+                          {formatCountdownPill(countdown, t)}
+                        </span>
+                      }
+                      topRightBadges={
+                        badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null
+                      }
+                    />
+                  );
+                })}
+              </div>
+            </section>
+          ))
+        )}
+      </V2WorkspaceShell>
     </V2MasterDetail>
   );
 }

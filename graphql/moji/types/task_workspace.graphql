@@ -27,6 +27,7 @@ type TaskSummary {
   torrentName: String
   filmTitle: String
   performerNames: [String!]!
+  performerLinks: [PerformerLink!]!
   releaseDate: String
   progress: Float!
   qbittorrentState: String
@@ -35,6 +36,7 @@ type TaskSummary {
   deadScore: Int!
   deadReasons: [String!]!
   stashSceneId: ID
+  stashSceneUrl: String
   stashIngestPhase: String
   sourcingNextCheckAt: String
   sourcingLastCheckedAt: String

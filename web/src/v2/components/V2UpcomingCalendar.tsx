@@ -23,6 +23,8 @@ export interface V2UpcomingCalendarProps {
   readonly items: readonly UpcomingRelease[];
   readonly selectedKey: string | null;
   readonly serverToday?: string;
+  readonly month?: CalendarMonth;
+  readonly onMonthChange?: (month: CalendarMonth) => void;
   readonly onSelect: (item: UpcomingRelease) => void;
 }
 
@@ -30,19 +32,28 @@ export function V2UpcomingCalendar({
   items,
   selectedKey,
   serverToday,
+  month: controlledMonth,
+  onMonthChange,
   onSelect,
 }: Readonly<V2UpcomingCalendarProps>) {
   const { t } = useTranslation();
   const todayMonth = useMemo(() => defaultCalendarMonth(serverToday), [serverToday]);
-  const [month, setMonth] = useState<CalendarMonth>(() => todayMonth);
+  const [internalMonth, setInternalMonth] = useState<CalendarMonth>(() => todayMonth);
   const [userNavigated, setUserNavigated] = useState(false);
   const [expandedDates, setExpandedDates] = useState<Set<string>>(() => new Set());
 
+  const month = controlledMonth ?? internalMonth;
+  const updateMonth = (next: CalendarMonth) => {
+    setUserNavigated(true);
+    if (onMonthChange) onMonthChange(next);
+    else setInternalMonth(next);
+  };
+
   // Sync default month to serverToday when data first arrives, unless the user already navigated.
   useEffect(() => {
-    if (userNavigated || !serverToday) return;
-    setMonth(defaultCalendarMonth(serverToday));
-  }, [serverToday, userNavigated]);
+    if (controlledMonth || userNavigated || !serverToday) return;
+    setInternalMonth(defaultCalendarMonth(serverToday));
+  }, [controlledMonth, serverToday, userNavigated]);
 
   const isCurrentMonth = month.year === todayMonth.year && month.month === todayMonth.month;
 
@@ -68,13 +79,11 @@ export function V2UpcomingCalendar({
 
   const goToToday = () => {
     if (isCurrentMonth) return;
-    setUserNavigated(true);
-    setMonth(todayMonth);
+    updateMonth(todayMonth);
   };
 
   const shift = (delta: number) => {
-    setUserNavigated(true);
-    setMonth((prev) => shiftCalendarMonth(prev, delta));
+    updateMonth(shiftCalendarMonth(month, delta));
   };
 
   const toggleDateExpanded = (date: string) => {
@@ -91,8 +100,7 @@ export function V2UpcomingCalendar({
     if (!firstDated) return;
     const parsed = parseIsoDate(firstDated.date);
     if (!parsed) return;
-    setUserNavigated(true);
-    setMonth({ year: parsed.year, month: parsed.month });
+    updateMonth({ year: parsed.year, month: parsed.month });
   };
 
   return (

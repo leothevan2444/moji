@@ -76,6 +76,7 @@ export function V2InspectorHeader({
         className="v2-btn v2-btn--ghost v2-btn--icon v2-btn--sm"
         disabled={closeDisabled}
         aria-label={t("v2.tasks.closeInspector")}
+        title={t("v2.tasks.closeInspector")}
         onClick={onClose}
       >
         <FontAwesomeIcon icon={faXmark} aria-hidden="true" />

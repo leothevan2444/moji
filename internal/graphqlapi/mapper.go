@@ -98,6 +98,7 @@ func taskToModel(task *taskruntime.Task) *model.Task {
 		StashGenerateJobID:    nilIfEmpty(task.StashGenerateJobID),
 		StashIdentifyJobID:    nilIfEmpty(task.StashIdentifyJobID),
 		StashSceneIds:         task.StashSceneIDs(),
+		PerformerLinks:        plainPerformerLinks(task.FilmPerformerNames()),
 		StashScanJobID:        nilIfEmpty(task.StashScanJobID),
 		StashScanPath:         nilIfEmpty(task.StashScanPath),
 		StashScanError:        nilIfEmpty(task.StashScanError),

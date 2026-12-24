@@ -8,10 +8,13 @@ import {
   faHeart,
   faPlus,
   faRotate,
+  faTags,
+  faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
+import { ActivityLevelIcons } from "../../components/performers/ActivityLevelIcons";
 import {
   activityDisplayStatus,
   activityRankForDisplay,
@@ -34,6 +37,7 @@ import { performerCheckRun, type SubscriptionCheckActivityView } from "../../hoo
 import {
   formatDateTime,
   formatRelative,
+  formatRelativeDate,
   performerImageURL,
   performerInitials,
   progressPercent,
@@ -42,7 +46,6 @@ import {
 } from "../../utils";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { V2Pagination } from "./V2Pagination";
-import { mapTaskToneToV2, V2StatusBadge } from "./V2StatusBadge";
 
 function sceneSourceLabel(scene: StashPerformerSceneEntry, dualLabel: string): string {
   if (scene.hasStashSource && scene.hasStashBoxSource) return dualLabel;
@@ -138,6 +141,23 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
   );
   const avatarUrl = performer ? performerImageURL(performer.imagePath, stashBaseURL) : null;
   const stashUrl = performer ? stashPerformerURL(performer.id, stashBaseURL) : null;
+  const latestRelease = performerSummary?.latestRelease ?? null;
+  const rankDescription = displayedRank
+    ? t("performerActivity.rankLabel", { rank: displayedRank })
+    : t(`performerActivity.details.${ratingStatus}`);
+  const profileParts = performerDetail
+    ? [
+        performerDetail.birthdate,
+        performerDetail.country,
+        performerDetail.heightCm ? `${performerDetail.heightCm} cm` : null,
+      ].filter(Boolean)
+    : [];
+  const lastCheckedRel = performerSubscription?.lastCheckedAt
+    ? formatRelative(performerSubscription.lastCheckedAt)
+    : null;
+  const checkTooltip = t("v2.performers.checkNowTip", {
+    last: lastCheckedRel ?? t("performerUi.neverChecked"),
+  });
 
   const selectableCurrentPageKeys = scenes
     .filter(
@@ -194,7 +214,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
         </div>
       ) : performer ? (
         <section
-          className="v2-panel"
+          className="v2-panel v2-performer-hero"
           style={{
             padding: 18,
             display: "flex",
@@ -203,20 +223,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
             flexWrap: "wrap",
           }}
         >
-          <div
-            style={{
-              width: 104,
-              aspectRatio: "3 / 4",
-              borderRadius: 6,
-              overflow: "hidden",
-              border: "1px solid var(--v2-rule)",
-              background: "var(--v2-recessed)",
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
+          <div className="v2-performer-hero__avatar">
             {avatarUrl ? (
               <img
                 src={avatarUrl}
@@ -231,21 +238,79 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
             )}
           </div>
 
-          <div style={{ flex: 1, minWidth: 240, display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                  <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{performer.name}</h2>
-                  {performer.favorite ? (
-                    <FontAwesomeIcon icon={faHeart} style={{ color: "var(--v2-danger)" }} aria-label={t("performerUi.favorite")} />
-                  ) : null}
-                  {performer.subscribed ? (
-                    <V2StatusBadge label={t("performerUi.subscribed")} tone="accent" />
-                  ) : null}
+          <div style={{ flex: 1, minWidth: 260, display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <h2
+                    className={`v2-performer-name v2-performer-name--hero${performer.favorite ? " is-favorite" : ""}`}
+                    title={
+                      performer.favorite
+                        ? `${performer.name} · ${t("performerUi.favorite")}`
+                        : performer.name
+                    }
+                  >
+                    <span className="v2-performer-name__text">{performer.name}</span>
+                    {performer.favorite ? (
+                      <FontAwesomeIcon
+                        icon={faHeart}
+                        className="v2-performer-name__heart"
+                        aria-label={t("performerUi.favorite")}
+                      />
+                    ) : null}
+                  </h2>
+                  <button
+                    type="button"
+                    className={`v2-performer-bell-inline${performer.subscribed ? " is-subscribed" : ""}`}
+                    disabled={pendingSubscription}
+                    aria-pressed={performer.subscribed}
+                    aria-label={t(
+                      performer.subscribed
+                        ? "performerUi.removeSubscription"
+                        : "performerUi.addSubscription",
+                    )}
+                    title={t(
+                      performer.subscribed
+                        ? "performerUi.removeSubscription"
+                        : "performerUi.addSubscription",
+                    )}
+                    onClick={props.onToggleSubscribe}
+                  >
+                    <FontAwesomeIcon icon={faBell} aria-hidden="true" />
+                  </button>
+                  <div className="v2-activity-flames">
+                    <ActivityLevelIcons
+                      rank={displayedRank}
+                      label={rankDescription}
+                      title={rankDescription}
+                      crossedOut={displayedRank === 0}
+                    />
+                  </div>
                 </div>
+
                 {performer.aliasList.length ? (
-                  <div style={{ fontSize: 12, color: "var(--v2-secondary)", marginTop: 2 }}>
+                  <div style={{ fontSize: 12, color: "var(--v2-secondary)", marginTop: 4 }}>
                     {performer.aliasList.join(" / ")}
+                  </div>
+                ) : null}
+
+                {performerDetail?.disambiguation || profileParts.length || latestRelease ? (
+                  <div className="v2-performer-hero__facts">
+                    {performerDetail?.disambiguation ? (
+                      <span>{performerDetail.disambiguation}</span>
+                    ) : null}
+                    {profileParts.length ? (
+                      <span className="v2-mono">{profileParts.join(" · ")}</span>
+                    ) : null}
+                    {latestRelease ? (
+                      <span title={[latestRelease.title, t("performerActivity.latestSourceHelp")].join(" · ")}>
+                        {t("performerUi.latest")}:{" "}
+                        <strong className="v2-mono">
+                          {latestRelease.code || latestRelease.title}
+                        </strong>{" "}
+                        · {formatRelativeDate(latestRelease.date)}
+                      </span>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -253,33 +318,24 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <button
                   type="button"
-                  className={`v2-btn v2-btn--sm${performer.subscribed ? "" : " v2-btn--primary"}`}
-                  disabled={pendingSubscription}
-                  onClick={props.onToggleSubscribe}
-                >
-                  <FontAwesomeIcon icon={faBell} aria-hidden="true" />
-                  <span>
-                    {t(performer.subscribed ? "performerUi.removeSubscription" : "performerUi.addSubscription")}
-                  </span>
-                </button>
-                <button
-                  type="button"
                   className="v2-btn v2-btn--sm"
                   disabled={checkDisabled}
                   aria-busy={Boolean(checkRun || checkStarting)}
+                  title={checkTooltip}
                   onClick={props.onCheckOne}
                 >
                   <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                   <span>
                     {checkRun
                       ? t(`subscriptionChecks.itemStates.${checkRun.status}`)
-                      : t("performerUi.checkUpdatesHelp")}
+                      : lastCheckedRel ?? t("performerUi.checkUpdatesHelp")}
                   </span>
                 </button>
                 {reviewCount > 0 ? (
                   <Link
                     className="v2-btn v2-btn--sm"
                     to={`/reviews?performer=${encodeURIComponent(performer.id)}`}
+                    title={t("releaseReview.actorEntry", { count: reviewCount })}
                   >
                     <FontAwesomeIcon icon={faClipboardQuestion} aria-hidden="true" />
                     <span>{t("releaseReview.actorEntry", { count: reviewCount })}</span>
@@ -287,13 +343,16 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                 ) : null}
                 {stashUrl ? (
                   <a
-                    className="v2-btn v2-btn--ghost v2-btn--sm"
+                    className="v2-btn v2-btn--sm"
                     href={stashUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
+                    title={t("v2.performers.openInStash", { count: performer.sceneCount })}
                   >
                     <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
-                    <span>Stash</span>
+                    <span className="v2-mono">
+                      Stash · {performer.sceneCount} {t("v2.performers.scenesUnit")}
+                    </span>
                   </a>
                 ) : null}
               </div>
@@ -302,8 +361,8 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
             <dl
               className="v2-kv-grid"
               style={{
-                gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-                paddingTop: 8,
+                gridTemplateColumns: "repeat(auto-fit, minmax(135px, 1fr))",
+                paddingTop: 10,
                 borderTop: "1px solid var(--v2-rule)",
               }}
             >
@@ -312,29 +371,48 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                 <dd>{performerSummary?.matchedStashBox?.name ?? "—"}</dd>
               </div>
               <div className="v2-kv-item">
-                <dt>{t("performerActivity.rank")}</dt>
-                <dd className="v2-mono">
-                  {displayedRank ? `${displayedRank} / 5` : t(`performerActivity.states.${ratingStatus}`)}
+                <dt>{t("performerActivity.value")}</dt>
+                <dd className="v2-mono" title={rankDescription}>
+                  {performerActivity?.value != null
+                    ? `${performerActivity.lowerBound ? "≥ " : ""}${performerActivity.value.toFixed(2)}`
+                    : t(`performerActivity.states.${ratingStatus}`)}
                 </dd>
               </div>
               <div className="v2-kv-item">
                 <dt>{t("performerActivity.nextCheck")}</dt>
                 <dd className="v2-mono">
-                  {performerActivity?.nextCheckAt
+                  {performer.subscribed && performerActivity?.nextCheckAt
                     ? formatDateTime(performerActivity.nextCheckAt, "compact")
                     : "—"}
                 </dd>
               </div>
               <div className="v2-kv-item">
                 <dt>{t("performerUi.inLibrary")}</dt>
-                <dd className="v2-mono">{performer.sceneCount}</dd>
+                <dd className="v2-mono">
+                  {performerSummary?.totalSceneCount != null
+                    ? `${performer.sceneCount} / ${performerSummary.totalSceneCount}`
+                    : performer.sceneCount}
+                </dd>
               </div>
               <div className="v2-kv-item">
-                <dt>{t("v2.performers.lastChecked")}</dt>
-                <dd className="v2-mono">
-                  {performerSubscription?.lastCheckedAt
-                    ? formatRelative(performerSubscription.lastCheckedAt)
-                    : t("performerUi.neverChecked")}
+                <dt>{t("performerUi.checkStatus")}</dt>
+                <dd
+                  style={{
+                    color: performerSubscription?.lastError ? "var(--v2-danger)" : undefined,
+                  }}
+                  title={performerSubscription?.lastError ?? undefined}
+                >
+                  {checkRun
+                    ? t(`subscriptionChecks.itemStates.${checkRun.status}`)
+                    : t(
+                        performerSubscription?.lastError
+                          ? "performerUi.failed"
+                          : performer.subscribed
+                            ? performerSubscription?.lastCheckedAt
+                              ? "performerUi.normal"
+                              : "performerUi.neverChecked"
+                            : "performerUi.unsubscribed",
+                      )}
                 </dd>
               </div>
             </dl>
@@ -491,41 +569,100 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                       <p className="v2-media-card__title" title={scene.title || ""}>
                         {scene.title || t("performerUi.noTitle")}
                       </p>
-                      <div className="v2-media-card__meta">
-                        {scene.studioName || t("performerUi.unknownStudio")} · {scene.performerCount}{" "}
-                        {t("upcoming.performer")}
+                      <div className="v2-scene-card__meta-row">
+                        <span className="v2-scene-card__studio" title={scene.studioName || t("performerUi.unknownStudio")}>
+                          {scene.studioName || t("performerUi.unknownStudio")}
+                        </span>
+                        <div className="v2-scene-card__counts">
+                          <span
+                            className="v2-scene-card__count v2-mono"
+                            title={
+                              scene.performers.length > 0
+                                ? t("performerUi.cast", {
+                                    names: scene.performers.map((item) => item.name).join("、"),
+                                  })
+                                : t("v2.performers.performerCountTip", { count: scene.performerCount })
+                            }
+                            aria-label={t("v2.performers.performerCountTip", { count: scene.performerCount })}
+                          >
+                            <FontAwesomeIcon icon={faUsers} aria-hidden="true" />
+                            <span>{scene.performerCount}</span>
+                          </span>
+                          <span
+                            className="v2-scene-card__count v2-mono"
+                            title={
+                              scene.tags.length > 0
+                                ? t("performerUi.tags", {
+                                    names: scene.tags.map((item) => item.name).join("、"),
+                                  })
+                                : t("v2.performers.tagCountTip", { count: scene.tagCount })
+                            }
+                            aria-label={t("v2.performers.tagCountTip", { count: scene.tagCount })}
+                          >
+                            <FontAwesomeIcon icon={faTags} aria-hidden="true" />
+                            <span>{scene.tagCount}</span>
+                          </span>
+                        </div>
                       </div>
                     </div>
 
                     <div className="v2-media-card__footer">
                       <div>
                         {scene.inLibrary ? (
-                          <V2StatusBadge label={t("performerUi.inLibrary")} tone="success" />
+                          <span
+                            className="v2-scene-state v2-scene-state--success"
+                            title={t("performerUi.sceneInLibrary")}
+                          >
+                            <span className="v2-scene-state__dot" aria-hidden="true" />
+                            <span>{t("performerUi.inLibrary")}</span>
+                          </span>
                         ) : scene.mojiTask && taskState && taskLabel ? (
                           <button
                             type="button"
-                            className="v2-btn v2-btn--sm"
+                            className={`v2-scene-state v2-scene-state--interactive v2-scene-state--${
+                              taskState.tone === "tone-danger"
+                                ? "danger"
+                                : taskState.tone === "tone-success"
+                                  ? "success"
+                                  : taskState.tone === "tone-warn"
+                                    ? "warning"
+                                    : "accent"
+                            }`}
+                            title={t("performerUi.taskTitle", {
+                              stage: taskLabel,
+                              status: scene.mojiTask.stageStatusLabel,
+                            })}
                             onClick={() => props.onOpenTask(scene.mojiTask!.id)}
                           >
-                            <V2StatusBadge label={taskLabel} tone={mapTaskToneToV2(taskState.tone)} />
+                            <span className="v2-scene-state__dot" aria-hidden="true" />
+                            <span>{taskLabel}</span>
                           </button>
                         ) : scene.upcomingState ? (
-                          <V2StatusBadge
-                            label={upcomingLabel}
-                            tone={scene.upcomingState === "UNCONFIRMED" ? "warning" : "info"}
-                          />
+                          <span
+                            className={`v2-scene-state ${
+                              scene.upcomingState === "UNCONFIRMED"
+                                ? "v2-scene-state--warning"
+                                : "v2-scene-state--info"
+                            }`}
+                          >
+                            <span className="v2-scene-state__dot" aria-hidden="true" />
+                            <span>{upcomingLabel}</span>
+                          </span>
                         ) : hasReview ? (
                           <Link
-                            className="v2-btn v2-btn--sm"
+                            className="v2-scene-state v2-scene-state--interactive v2-scene-state--warning"
                             to={`/reviews?film=${encodeURIComponent(scene.key)}`}
+                            title={t(`releaseReview.states.${scene.reviewStatus}`)}
                           >
-                            {t(`releaseReview.states.${scene.reviewStatus}`)}
+                            <span className="v2-scene-state__dot" aria-hidden="true" />
+                            <span>{t(`releaseReview.states.${scene.reviewStatus}`)}</span>
                           </Link>
                         ) : (
                           <button
                             type="button"
                             className="v2-btn v2-btn--primary v2-btn--sm"
                             disabled={pendingOne || queueingScenes}
+                            title={t("performerUi.createTask")}
                             onClick={() => props.onQueueOne(scene)}
                           >
                             <FontAwesomeIcon icon={faPlus} aria-hidden="true" />
@@ -535,10 +672,11 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                       </div>
                       {scene.url ? (
                         <a
-                          className="v2-btn v2-btn--ghost v2-btn--sm"
+                          className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
                           href={scene.url}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
+                          title={t("performerUi.original")}
                           aria-label={t("performerUi.original")}
                         >
                           <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />

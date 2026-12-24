@@ -3,34 +3,33 @@ import {
   faArrowDown,
   faArrowRight,
   faArrowUp,
-  faChartColumn,
   faCopy,
-  faDatabase,
   faDownload,
-  faHardDrive,
   faPause,
   faPlay,
   faRotate,
-  faTerminal,
+  faRotateRight,
+  faSort,
+  faSortDown,
+  faSortUp,
   faTrash,
+  faTriangleExclamation,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Link, NavLink, useLocation, useOutletContext, useSearchParams } from "react-router";
+import { Link, useLocation, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider, useMutation, useSubscription } from "urql";
+import { TorrentPieces } from "../../components/downloader/TorrentPieces";
 import { LogEventStream } from "../../components/settings/LogEventStream";
 import { DailyStackedBars } from "../../components/stats/DailyStackedBars";
-import {
-  DistributionBars,
-  type DistributionBarItem,
-} from "../../components/stats/DistributionBars";
 import { LineSeries } from "../../components/stats/LineSeries";
 import {
   getGraphQLConnectionSnapshot,
   settingsClient,
   subscribeGraphQLConnection,
 } from "../../graphql/client";
+import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
 import {
   ControlTorrentDocumentDocument,
   DatabasePerformanceDocumentDocument,
@@ -41,9 +40,12 @@ import {
   LogLevel,
   LogsDocumentDocument,
   RefreshDownloaderDocumentDocument,
+  SortDirection,
   SubscriptionReviewDocument,
   TaskReviewDocument,
   TorrentAction,
+  TorrentFileBlockFieldsFragmentDoc,
+  TorrentSort,
   type DownloaderDocumentQuery,
 } from "../../graphql/generated/graphql";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
@@ -56,7 +58,7 @@ import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { progressPercent } from "../../utils/taskUtils";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import { taskHref } from "../../components/tasks/taskLocation";
-import { V2MasterDetail } from "../components/V2MasterDetail";
+import { V2PieChart, type V2PieItem } from "../components/V2PieChart";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import type { V2OutletContext } from "../V2AppLayout";
 
@@ -139,32 +141,37 @@ function V2StatsSection() {
       : "—";
 
   const durationStages: Array<{
-    key: "total" | "sourcing" | "downloading" | "delivering";
+    key: "sourcing" | "downloading" | "delivering";
     stat: DurationStat | null | undefined;
+    tone: V2PieItem["tone"];
   }> = tr
     ? [
-        { key: "total", stat: tr.durations.total },
-        { key: "sourcing", stat: tr.durations.sourcing },
-        { key: "downloading", stat: tr.durations.downloading },
-        { key: "delivering", stat: tr.durations.delivering },
+        { key: "sourcing", stat: tr.durations.sourcing, tone: "warning" },
+        { key: "downloading", stat: tr.durations.downloading, tone: "accent" },
+        { key: "delivering", stat: tr.durations.delivering, tone: "success" },
       ]
     : [];
 
-  const durationItems: DistributionBarItem[] = durationStages
+  const durationItems: V2PieItem[] = durationStages
     .filter(
-      (entry): entry is { key: "total" | "sourcing" | "downloading" | "delivering"; stat: DurationStat } =>
-        Boolean(entry.stat && entry.stat.sampleCount > 0),
+      (
+        entry,
+      ): entry is {
+        key: "sourcing" | "downloading" | "delivering";
+        stat: DurationStat;
+        tone: V2PieItem["tone"];
+      } => Boolean(entry.stat && entry.stat.sampleCount > 0),
     )
     .map((entry) => ({
       key: entry.key,
       label: t(`stats.durations.stages.${entry.key}`),
-      value: entry.stat.p90Seconds,
+      value: Math.max(0.1, entry.stat.medianSeconds),
       displayValue: `${t("stats.durations.median")} ${formatDuration(entry.stat.medianSeconds)}`,
       secondaryValue: `${t("stats.durations.p90")} ${formatDuration(entry.stat.p90Seconds)} · ${t("stats.durations.samples", { count: entry.stat.sampleCount })}`,
-      tone: entry.key === "total" ? "accent" : "muted",
+      tone: entry.tone,
     }));
 
-  const blockedItems: DistributionBarItem[] = (tr?.blockedReasons ?? []).map((reason) => {
+  const blockedItems: V2PieItem[] = (tr?.blockedReasons ?? []).map((reason) => {
     const issueKey = `workbench.issues.${reason.code}`;
     const stageKey = `stats.blocked.stages.${reason.stage}`;
     const stageLabel = i18n.exists(stageKey) ? t(stageKey) : reason.stage;
@@ -184,7 +191,7 @@ function V2StatsSection() {
     };
   });
 
-  const decisionItems: DistributionBarItem[] = sr
+  const decisionItems: V2PieItem[] = sr
     ? [
         { key: "auto", label: t("stats.subscriptions.autoQueued"), value: sr.autoQueued, displayValue: formatInt(sr.autoQueued), tone: "success" },
         { key: "review", label: t("stats.subscriptions.sentToReview"), value: sr.sentToReview, displayValue: formatInt(sr.sentToReview), tone: "accent" },
@@ -193,12 +200,12 @@ function V2StatsSection() {
       ]
     : [];
 
-  const waitingItems: DistributionBarItem[] = tr
+  const waitingItems: V2PieItem[] = tr
     ? [
-        { key: "underDay", label: t("stats.waiting.buckets.underDay"), value: tr.waiting.underDay, displayValue: formatInt(tr.waiting.underDay), tone: "accent" },
+        { key: "underDay", label: t("stats.waiting.buckets.underDay"), value: tr.waiting.underDay, displayValue: formatInt(tr.waiting.underDay), tone: "success" },
         { key: "underWeek", label: t("stats.waiting.buckets.underWeek"), value: tr.waiting.underWeek, displayValue: formatInt(tr.waiting.underWeek), tone: "accent" },
         { key: "underMonth", label: t("stats.waiting.buckets.underMonth"), value: tr.waiting.underMonth, displayValue: formatInt(tr.waiting.underMonth), tone: "warning" },
-        { key: "overMonth", label: t("stats.waiting.buckets.overMonth"), value: tr.waiting.overMonth, displayValue: formatInt(tr.waiting.overMonth), tone: "warning" },
+        { key: "overMonth", label: t("stats.waiting.buckets.overMonth"), value: tr.waiting.overMonth, displayValue: formatInt(tr.waiting.overMonth), tone: "danger" },
       ]
     : [];
 
@@ -287,14 +294,21 @@ function V2StatsSection() {
         <section className="v2-panel">
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("stats.durations.title")}</h3>
+            {tr?.durations.total && tr.durations.total.sampleCount > 0 ? (
+              <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)" }}>
+                {t("stats.durations.stages.total")} {formatDuration(tr.durations.total.medianSeconds)}
+              </span>
+            ) : null}
           </div>
           <div style={{ padding: 16 }}>
             {!tr ? (
               <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-            ) : durationItems.length === 0 ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("stats.durations.empty")}</div>
             ) : (
-              <DistributionBars items={durationItems} summaryLabel={t("stats.durations.title")} />
+              <V2PieChart
+                items={durationItems}
+                summaryLabel={t("stats.durations.title")}
+                emptyLabel={t("stats.durations.empty")}
+              />
             )}
           </div>
         </section>
@@ -310,10 +324,12 @@ function V2StatsSection() {
           <div style={{ padding: 16 }}>
             {!tr ? (
               <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-            ) : blockedItems.length === 0 ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("stats.blocked.empty")}</div>
             ) : (
-              <DistributionBars items={blockedItems} summaryLabel={t("stats.blocked.title")} />
+              <V2PieChart
+                items={blockedItems}
+                summaryLabel={t("stats.blocked.title")}
+                emptyLabel={t("stats.blocked.empty")}
+              />
             )}
           </div>
         </section>
@@ -345,7 +361,10 @@ function V2StatsSection() {
                   {t("stats.subscriptions.approved")}: {formatInt(sr.reviewApproved)} ·{" "}
                   {t("stats.subscriptions.rejected")}: {formatInt(sr.reviewRejected)}
                 </div>
-                <DistributionBars items={decisionItems} summaryLabel={t("stats.subscriptions.title")} />
+                <V2PieChart
+                  items={decisionItems}
+                  summaryLabel={t("stats.subscriptions.title")}
+                />
               </>
             )}
           </div>
@@ -362,10 +381,12 @@ function V2StatsSection() {
           <div style={{ padding: 16 }}>
             {!tr ? (
               <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-            ) : tr.waiting.count === 0 ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("stats.waiting.empty")}</div>
             ) : (
-              <DistributionBars items={waitingItems} summaryLabel={t("stats.waiting.title")} />
+              <V2PieChart
+                items={waitingItems}
+                summaryLabel={t("stats.waiting.title")}
+                emptyLabel={t("stats.waiting.empty")}
+              />
             )}
           </div>
         </section>
@@ -476,6 +497,67 @@ function V2StatsSection() {
   );
 }
 
+function formatTorrentEta(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds >= 8640000) return "—";
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function formatTorrentDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  return `${Math.max(1, m)}m`;
+}
+
+function SortableTorrentHeader({
+  label,
+  field,
+  activeField,
+  direction,
+  onSort,
+  align = "left",
+}: {
+  readonly label: string;
+  readonly field: TorrentSort;
+  readonly activeField: TorrentSort | null;
+  readonly direction: SortDirection;
+  readonly onSort: (field: TorrentSort) => void;
+  readonly align?: "left" | "right";
+}) {
+  const { t } = useTranslation();
+  const isActive = activeField === field;
+  return (
+    <th style={{ textAlign: align }}>
+      <button
+        type="button"
+        className={`v2-th-sort${isActive ? " is-active" : ""}`}
+        aria-sort={
+          isActive ? (direction === SortDirection.Asc ? "ascending" : "descending") : "none"
+        }
+        title={t("v2.ops.sortBy", { column: label })}
+        onClick={() => onSort(field)}
+      >
+        <span>{label}</span>
+        <FontAwesomeIcon
+          icon={!isActive ? faSort : direction === SortDirection.Asc ? faSortUp : faSortDown}
+          aria-hidden="true"
+          className="v2-th-sort__icon"
+        />
+      </button>
+    </th>
+  );
+}
+
 function V2TorrentsInner() {
   const { t } = useTranslation();
   const location = useLocation();
@@ -483,6 +565,8 @@ function V2TorrentsInner() {
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [sortField, setSortField] = useState<TorrentSort | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(SortDirection.Desc);
   const [pending, setPending] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeHash, setActiveHash] = useState<string | null>(() => searchParams.get("torrent"));
@@ -492,6 +576,22 @@ function V2TorrentsInner() {
   useEffect(() => {
     if (paramHash) setActiveHash(paramHash);
   }, [paramHash]);
+
+  const toggleSort = (field: TorrentSort) => {
+    setOffset(0);
+    if (sortField === field) {
+      setSortDirection((prev) =>
+        prev === SortDirection.Desc ? SortDirection.Asc : SortDirection.Desc,
+      );
+    } else {
+      setSortField(field);
+      setSortDirection(
+        field === TorrentSort.Name || field === TorrentSort.TaskCode || field === TorrentSort.Eta
+          ? SortDirection.Asc
+          : SortDirection.Desc,
+      );
+    }
+  };
 
   const closeActiveTorrent = () => {
     setActiveHash(null);
@@ -509,7 +609,14 @@ function V2TorrentsInner() {
 
   const [{ data, error, fetching }, requery] = useQuery({
     query: DownloaderDocumentDocument,
-    variables: { offset, limit: 30, search, attentionOnly },
+    variables: {
+      offset,
+      limit: 30,
+      search,
+      attentionOnly,
+      sort: sortField ?? undefined,
+      direction: sortField ? sortDirection : undefined,
+    },
     requestPolicy: "network-only",
   });
   const [, refreshServer] = useMutation(RefreshDownloaderDocumentDocument);
@@ -563,358 +670,655 @@ function V2TorrentsInner() {
     }
   };
 
-  const torrentInspector = activeTorrent ? (
-    <aside className="v2-inspector" aria-label={t("downloader.details")}>
-      <div className="v2-inspector__header">
-        <span className="v2-mono" style={{ fontWeight: 600 }}>
-          {activeTorrent.taskCode || activeTorrent.hash.slice(0, 12)}
-        </span>
-        <button
-          type="button"
-          className="v2-btn v2-btn--ghost v2-btn--sm"
-          aria-label={t("v2.tasks.closeInspector")}
-          onClick={closeActiveTorrent}
-        >
-          <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
-        </button>
-      </div>
-      <div className="v2-inspector__body">
-        <div style={{ fontWeight: 600, wordBreak: "break-word" }}>
-          {activeTorrent.name || activeTorrent.hash}
-        </div>
-        <dl className="v2-kv-grid">
-          <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-            <dt>{t("downloader.hash")}</dt>
-            <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.hash}</dd>
-          </div>
-          <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
-            <dt>{t("downloader.path")}</dt>
-            <dd className="v2-mono" style={{ fontSize: 11 }}>{activeTorrent.savePath || "—"}</dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.size")}</dt>
-            <dd className="v2-mono">{formatBytes(activeTorrent.size)}</dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.downloaded")}</dt>
-            <dd className="v2-mono">{formatBytes(activeTorrent.downloaded)}</dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.uploaded")}</dt>
-            <dd className="v2-mono">{formatBytes(activeTorrent.uploaded)}</dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.peers")}</dt>
-            <dd className="v2-mono">
-              {activeTorrent.seeds >= 0 ? activeTorrent.seeds : "—"} (
-              {activeTorrent.seedsTotal ?? "—"}) /{" "}
-              {activeTorrent.peers >= 0 ? activeTorrent.peers : "—"} (
-              {activeTorrent.peersTotal ?? "—"})
-            </dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.category")}</dt>
-            <dd>{activeTorrent.category || "—"}</dd>
-          </div>
-          <div className="v2-kv-item">
-            <dt>{t("downloader.tags")}</dt>
-            <dd>{activeTorrent.tags || "—"}</dd>
-          </div>
-        </dl>
-      </div>
-    </aside>
-  ) : null;
+  const activeIsPaused = activeTorrent
+    ? activeTorrent.state === "pausedDL" ||
+      activeTorrent.state === "pausedUP" ||
+      activeTorrent.state === "stoppedDL" ||
+      activeTorrent.state === "stoppedUP"
+    : false;
+  const activeFileBlock = activeTorrent?.fileBlock
+    ? readFragment(TorrentFileBlockFieldsFragmentDoc, activeTorrent.fileBlock)
+    : null;
+  const activeCanControl = Boolean(
+    activeTorrent &&
+      !controlsDisabled &&
+      activeTorrent.taskId &&
+      !activeTorrent.associationConflict &&
+      !activeTorrent.managementTagMissing,
+  );
 
   return (
-    <V2MasterDetail
-      inspectorOpen={Boolean(activeTorrent)}
-      onCloseInspector={closeActiveTorrent}
-      inspector={torrentInspector}
-    >
-        <section className="v2-health-strip">
-          <div className="v2-health-cell">
-            <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.download")}</span>
-            <strong className="v2-mono">{snapshot ? formatBytesRate(snapshot.downloadSpeed) : "—"}</strong>
-          </div>
-          <div className="v2-health-cell">
-            <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.upload")}</span>
-            <strong className="v2-mono">{snapshot ? formatBytesRate(snapshot.uploadSpeed) : "—"}</strong>
-          </div>
-          <div className="v2-health-cell">
-            <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.freeSpace")}</span>
-            <strong className="v2-mono">
-              {snapshot?.freeSpace != null ? formatBytes(snapshot.freeSpace) : "—"}
-            </strong>
-          </div>
-          <div className="v2-health-cell">
-            <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.torrentList")}</span>
-            <strong className="v2-mono">{snapshot ? snapshot.total : "—"}</strong>
-          </div>
-        </section>
+    <div className="v2-torrents-stack">
+      <section className="v2-health-strip">
+        <div className="v2-health-cell">
+          <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.download")}</span>
+          <strong className="v2-mono">{snapshot ? formatBytesRate(snapshot.downloadSpeed) : "—"}</strong>
+        </div>
+        <div className="v2-health-cell">
+          <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.upload")}</span>
+          <strong className="v2-mono">{snapshot ? formatBytesRate(snapshot.uploadSpeed) : "—"}</strong>
+        </div>
+        <div className="v2-health-cell">
+          <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.freeSpace")}</span>
+          <strong className="v2-mono">
+            {snapshot?.freeSpace != null ? formatBytes(snapshot.freeSpace) : "—"}
+          </strong>
+        </div>
+        <div className="v2-health-cell">
+          <span style={{ color: "var(--v2-secondary)", fontSize: 12 }}>{t("downloader.torrentList")}</span>
+          <strong className="v2-mono">{snapshot ? snapshot.total : "—"}</strong>
+        </div>
+      </section>
 
-        {snapshot && (snapshot.stale || error) ? (
-          <div
-            className="v2-panel"
-            role="status"
-            style={{
-              padding: "10px 14px",
-              background: "var(--v2-warning-wash)",
-              borderColor: "var(--v2-warning-border)",
-              color: "var(--v2-warning)",
-              fontSize: 12,
+      {snapshot && (snapshot.stale || error) ? (
+        <div
+          className="v2-panel"
+          role="status"
+          style={{
+            padding: "10px 14px",
+            background: "var(--v2-warning-wash)",
+            borderColor: "var(--v2-warning-border)",
+            color: "var(--v2-warning)",
+            fontSize: 12,
+          }}
+        >
+          {t("downloader.stale")}
+        </div>
+      ) : null}
+
+      {feedback ? (
+        <div
+          className="v2-panel"
+          role="alert"
+          style={{
+            padding: "10px 14px",
+            background: "var(--v2-danger-wash)",
+            borderColor: "var(--v2-danger-border)",
+            color: "var(--v2-danger)",
+            fontSize: 12,
+          }}
+        >
+          {feedback}
+        </div>
+      ) : null}
+
+      <section className="v2-panel">
+        <div
+          style={{
+            padding: "10px 16px",
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            flexWrap: "wrap",
+            background: "var(--v2-canvas)",
+            borderBottom: "1px solid var(--v2-rule)",
+          }}
+        >
+          <ToolbarSearch
+            label={t("downloader.search")}
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setOffset(0);
+            }}
+          />
+          <button
+            type="button"
+            className={`v2-btn v2-btn--sm${attentionOnly ? " v2-btn--active" : ""}`}
+            onClick={() => {
+              setAttentionOnly((value) => !value);
+              setOffset(0);
             }}
           >
-            {t("downloader.stale")}
-          </div>
-        ) : null}
-
-        {feedback ? (
-          <div
-            className="v2-panel"
-            role="alert"
-            style={{
-              padding: "10px 14px",
-              background: "var(--v2-danger-wash)",
-              borderColor: "var(--v2-danger-border)",
-              color: "var(--v2-danger)",
-              fontSize: 12,
-            }}
+            {t("downloader.attention", { count: snapshot?.attentionCount ?? 0 })}
+          </button>
+          <button
+            type="button"
+            className="v2-btn v2-btn--sm"
+            disabled={Boolean(pending) || fetching}
+            title={t("downloader.refresh")}
+            onClick={() => void handleRefresh()}
           >
-            {feedback}
-          </div>
-        ) : null}
+            <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+            <span>{t("downloader.refresh")}</span>
+          </button>
+        </div>
 
-        <section className="v2-panel">
+        {!snapshot && fetching ? (
+          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+        ) : torrents.length === 0 ? (
+          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("downloader.empty")}</div>
+        ) : (
+          <div className="v2-table-wrap">
+            <table className="v2-table v2-table--torrents" aria-label={t("downloader.torrentList")}>
+              <thead>
+                <tr>
+                  <SortableTorrentHeader
+                    label={t("downloader.torrent")}
+                    field={TorrentSort.Name}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("downloader.linkedTasks")}
+                    field={TorrentSort.TaskCode}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("downloader.stateProgress")}
+                    field={TorrentSort.Progress}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("v2.ops.colSelectedSize")}
+                    field={TorrentSort.Size}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("downloader.transferSpeeds")}
+                    field={TorrentSort.DownloadSpeed}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("v2.ops.colSeeds")}
+                    field={TorrentSort.Seeds}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("v2.ops.colPeers")}
+                    field={TorrentSort.Peers}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("v2.ops.colEta")}
+                    field={TorrentSort.Eta}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("v2.ops.colStall")}
+                    field={TorrentSort.StallSeconds}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <SortableTorrentHeader
+                    label={t("downloader.ratio")}
+                    field={TorrentSort.Ratio}
+                    activeField={sortField}
+                    direction={sortDirection}
+                    onSort={toggleSort}
+                  />
+                  <th>{t("downloader.actions")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {torrents.map((torrent) => {
+                  const pct = progressPercent(torrent.progress);
+                  const stateLabel = qbittorrentStateLabel(torrent.state, t);
+                  const isPaused =
+                    torrent.state === "pausedDL" ||
+                    torrent.state === "pausedUP" ||
+                    torrent.state === "stoppedDL" ||
+                    torrent.state === "stoppedUP";
+                  const canControl =
+                    !controlsDisabled &&
+                    Boolean(torrent.taskId) &&
+                    !torrent.associationConflict &&
+                    !torrent.managementTagMissing;
+
+                  return (
+                    <tr
+                      key={torrent.hash}
+                      className={activeHash === torrent.hash ? "is-selected" : undefined}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setActiveHash(torrent.hash)}
+                    >
+                      <td style={{ minWidth: 180, maxWidth: 300 }}>
+                        <button
+                          type="button"
+                          className="v2-row-link v2-clamp-2"
+                          title={torrent.name || torrent.hash}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setActiveHash(torrent.hash);
+                          }}
+                        >
+                          {torrent.name || torrent.hash}
+                        </button>
+                        <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                          {torrent.hash.slice(0, 12)}
+                        </div>
+                      </td>
+                      <td className="v2-torrents-cell--nowrap" onClick={(event) => event.stopPropagation()}>
+                        {torrent.associationConflict ? (
+                          <V2StatusBadge label={t("downloader.associationConflict")} tone="danger" />
+                        ) : torrent.taskId ? (
+                          <Link
+                            to={taskHref(location, torrent.taskId)}
+                            preventScrollReset
+                            className="v2-mono"
+                            style={{ color: "var(--v2-accent)", fontWeight: 600, whiteSpace: "nowrap" }}
+                          >
+                            {torrent.taskCode || torrent.taskId}
+                          </Link>
+                        ) : (
+                          <span style={{ color: "var(--v2-ash)" }}>—</span>
+                        )}
+                      </td>
+                      <td style={{ minWidth: 140 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
+                          <V2StatusBadge
+                            label={stateLabel}
+                            tone={torrent.needsAttention ? "danger" : "neutral"}
+                          />
+                          <span className="v2-mono" style={{ fontSize: 11 }}>{pct}%</span>
+                        </div>
+                        <div className="v2-progress">
+                          <div className="v2-progress__fill" style={{ width: `${pct}%` }} />
+                        </div>
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12 }}>
+                        {formatBytes(torrent.size)}
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12 }}>
+                        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                          <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" style={{ fontSize: 10 }} />
+                          <span>{formatBytesRate(torrent.downloadSpeed)}</span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--v2-secondary)" }}>
+                          <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" style={{ fontSize: 10 }} />
+                          <span>{formatBytesRate(torrent.uploadSpeed)}</span>
+                        </div>
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12 }}>
+                        {torrent.seeds >= 0 ? torrent.seeds : "—"}
+                        {torrent.seedsTotal != null ? (
+                          <span style={{ color: "var(--v2-ash)" }}> ({torrent.seedsTotal})</span>
+                        ) : null}
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12 }}>
+                        {torrent.peers >= 0 ? torrent.peers : "—"}
+                        {torrent.peersTotal != null ? (
+                          <span style={{ color: "var(--v2-ash)" }}> ({torrent.peersTotal})</span>
+                        ) : null}
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                        {formatTorrentEta(torrent.eta)}
+                      </td>
+                      <td
+                        className="v2-mono v2-torrents-cell--nowrap"
+                        style={{
+                          fontSize: 12,
+                          color: torrent.stallCounting
+                            ? "var(--v2-warning)"
+                            : torrent.stallSeconds > 0
+                              ? "var(--v2-secondary)"
+                              : "var(--v2-ash)",
+                        }}
+                      >
+                        {torrent.stallSeconds > 0 ? formatTorrentDuration(torrent.stallSeconds) : "—"}
+                      </td>
+                      <td className="v2-mono v2-torrents-cell--nowrap" style={{ fontSize: 12 }}>
+                        <div>{torrent.ratio.toFixed(2)}</div>
+                        <div style={{ fontSize: 11, color: "var(--v2-ash)" }}>
+                          {(torrent.seedingSeconds / 3600).toFixed(1)}h
+                        </div>
+                      </td>
+                      <td className="v2-torrents-cell--nowrap" onClick={(event) => event.stopPropagation()}>
+                        <div style={{ display: "inline-flex", gap: 4 }}>
+                          <button
+                            type="button"
+                            className="v2-btn v2-btn--sm v2-btn--icon"
+                            disabled={!canControl}
+                            aria-label={t(isPaused ? "downloader.resume" : "downloader.pause")}
+                            title={t(isPaused ? "downloader.resume" : "downloader.pause")}
+                            onClick={() =>
+                              void handleAction(
+                                torrent.hash,
+                                isPaused ? TorrentAction.Resume : TorrentAction.Pause,
+                              )
+                            }
+                          >
+                            <FontAwesomeIcon icon={isPaused ? faPlay : faPause} aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            className="v2-btn v2-btn--danger v2-btn--sm v2-btn--icon"
+                            disabled={!canControl}
+                            aria-label={t("downloader.remove")}
+                            title={t("downloader.remove")}
+                            onClick={() =>
+                              setConfirmRemove({ hash: torrent.hash, action: TorrentAction.Remove })
+                            }
+                          >
+                            <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {snapshot && snapshot.total > 30 ? (
           <div
             style={{
               padding: "10px 16px",
+              borderTop: "1px solid var(--v2-rule)",
               display: "flex",
-              alignItems: "center",
+              justifyContent: "flex-end",
               gap: 8,
-              flexWrap: "wrap",
-              background: "var(--v2-canvas)",
-              borderBottom: "1px solid var(--v2-rule)",
             }}
           >
-            <ToolbarSearch
-              label={t("downloader.search")}
-              value={search}
-              onChange={(value) => {
-                setSearch(value);
-                setOffset(0);
-              }}
-            />
             <button
               type="button"
-              className={`v2-btn v2-btn--sm${attentionOnly ? " v2-btn--active" : ""}`}
-              onClick={() => {
-                setAttentionOnly((value) => !value);
-                setOffset(0);
-              }}
+              className="v2-btn v2-btn--sm"
+              disabled={fetching || offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - 30))}
             >
-              {t("downloader.attention", { count: snapshot?.attentionCount ?? 0 })}
+              {t("downloader.previous")}
             </button>
             <button
               type="button"
               className="v2-btn v2-btn--sm"
-              disabled={Boolean(pending) || fetching}
-              onClick={() => void handleRefresh()}
+              disabled={fetching || offset + 30 >= snapshot.total}
+              onClick={() => setOffset(offset + 30)}
             >
-              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
-              <span>{t("downloader.refresh")}</span>
+              {t("downloader.next")}
             </button>
           </div>
+        ) : null}
+      </section>
 
-          {!snapshot && fetching ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : torrents.length === 0 ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("downloader.empty")}</div>
-          ) : (
-            <div className="v2-table-wrap">
-              <table className="v2-table v2-table--responsive" aria-label={t("downloader.torrentList")}>
-                <thead>
-                  <tr>
-                    <th>{t("downloader.torrent")}</th>
-                    <th>{t("downloader.linkedTasks")}</th>
-                    <th>{t("downloader.stateProgress")}</th>
-                    <th>{t("downloader.transferSpeeds")}</th>
-                    <th>{t("downloader.ratio")}</th>
-                    <th style={{ textAlign: "right" }}>{t("downloader.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {torrents.map((torrent) => {
-                    const pct = progressPercent(torrent.progress);
-                    const stateLabel = qbittorrentStateLabel(torrent.state, t);
-                    const isPaused =
-                      torrent.state === "pausedDL" ||
-                      torrent.state === "pausedUP" ||
-                      torrent.state === "stoppedDL" ||
-                      torrent.state === "stoppedUP";
-                    const canControl = !controlsDisabled && Boolean(torrent.taskId) && !torrent.associationConflict && !torrent.managementTagMissing;
-
-                    return (
-                      <tr
-                        key={torrent.hash}
-                        className={activeHash === torrent.hash ? "is-selected" : undefined}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => setActiveHash(torrent.hash)}
-                      >
-                        <td>
-                          <button
-                            type="button"
-                            className="v2-row-link v2-clamp-2"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              setActiveHash(torrent.hash);
-                            }}
-                          >
-                            {torrent.name || torrent.hash}
-                          </button>
-                          <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {torrent.hash.slice(0, 12)}
-                          </div>
-                        </td>
-                        <td onClick={(event) => event.stopPropagation()}>
-                          {torrent.associationConflict ? (
-                            <V2StatusBadge label={t("downloader.associationConflict")} tone="danger" />
-                          ) : torrent.taskId ? (
-                            <Link
-                              to={taskHref(location, torrent.taskId)}
-                              preventScrollReset
-                              className="v2-mono"
-                              style={{ color: "var(--v2-accent)", fontWeight: 600 }}
-                            >
-                              {torrent.taskCode || torrent.taskId}
-                            </Link>
-                          ) : (
-                            <span style={{ color: "var(--v2-ash)" }}>—</span>
-                          )}
-                        </td>
-                        <td style={{ minWidth: 150 }}>
-                          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginBottom: 4 }}>
-                            <V2StatusBadge
-                              label={stateLabel}
-                              tone={torrent.needsAttention ? "danger" : "neutral"}
-                            />
-                            <span className="v2-mono" style={{ fontSize: 11 }}>{pct}%</span>
-                          </div>
-                          <div className="v2-progress">
-                            <div className="v2-progress__fill" style={{ width: `${pct}%` }} />
-                          </div>
-                        </td>
-                        <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                            <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" style={{ fontSize: 10 }} />
-                            <span>{formatBytesRate(torrent.downloadSpeed)}</span>
-                          </div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 4, color: "var(--v2-secondary)" }}>
-                            <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" style={{ fontSize: 10 }} />
-                            <span>{formatBytesRate(torrent.uploadSpeed)}</span>
-                          </div>
-                        </td>
-                        <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                          <div>{torrent.ratio.toFixed(2)}</div>
-                          <div style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                            {(torrent.seedingSeconds / 3600).toFixed(1)}h
-                          </div>
-                        </td>
-                        <td style={{ textAlign: "right" }} onClick={(event) => event.stopPropagation()}>
-                          <div style={{ display: "inline-flex", gap: 4 }}>
-                            <button
-                              type="button"
-                              className="v2-btn v2-btn--sm"
-                              disabled={!canControl}
-                              title={t(isPaused ? "downloader.resume" : "downloader.pause")}
-                              onClick={() =>
-                                void handleAction(
-                                  torrent.hash,
-                                  isPaused ? TorrentAction.Resume : TorrentAction.Pause,
-                                )
-                              }
-                            >
-                              <FontAwesomeIcon icon={isPaused ? faPlay : faPause} aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              className="v2-btn v2-btn--danger v2-btn--sm"
-                              disabled={!canControl}
-                              title={t("downloader.remove")}
-                              onClick={() =>
-                                setConfirmRemove({ hash: torrent.hash, action: TorrentAction.Remove })
-                              }
-                            >
-                              <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {snapshot && snapshot.total > 30 ? (
-            <div
-              style={{
-                padding: "10px 16px",
-                borderTop: "1px solid var(--v2-rule)",
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 8,
-              }}
+      {confirmRemove ? (
+        <div className="v2-batch-bar" role="alertdialog" aria-label={t("downloader.confirmTitle")}>
+          <span style={{ fontSize: 12 }}>
+            {t(
+              confirmRemove.action === TorrentAction.RemoveFiles
+                ? "downloader.confirmRemoveFiles"
+                : "downloader.confirmRemove",
+            )}
+          </span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button
+              type="button"
+              className="v2-btn v2-btn--danger v2-btn--sm"
+              disabled={Boolean(pending)}
+              onClick={() => void handleAction(confirmRemove.hash, confirmRemove.action)}
             >
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={fetching || offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - 30))}
-              >
-                {t("downloader.previous")}
-              </button>
-              <button
-                type="button"
-                className="v2-btn v2-btn--sm"
-                disabled={fetching || offset + 30 >= snapshot.total}
-                onClick={() => setOffset(offset + 30)}
-              >
-                {t("downloader.next")}
-              </button>
-            </div>
-          ) : null}
-        </section>
+              {t("downloader.confirm")}
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              onClick={() => setConfirmRemove(null)}
+            >
+              {t("downloader.cancel")}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
-        {confirmRemove ? (
-          <div className="v2-batch-bar" role="alertdialog" aria-label={t("downloader.confirmTitle")}>
-            <span style={{ fontSize: 12 }}>
-              {t(
-                confirmRemove.action === TorrentAction.RemoveFiles
-                  ? "downloader.confirmRemoveFiles"
-                  : "downloader.confirmRemove",
-              )}
-            </span>
-            <div style={{ display: "flex", gap: 8 }}>
+      {/* Rich below-table torrent detail panel */}
+      {activeTorrent ? (
+        <section className="v2-panel v2-torrent-detail" aria-label={t("v2.ops.detailPanelTitle")}>
+          <div className="v2-panel__header">
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", minWidth: 0 }}>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
+                {t("v2.ops.detailPanelTitle")}
+              </h3>
+              <span className="v2-mono" style={{ fontWeight: 600, color: "var(--v2-accent)" }}>
+                {activeTorrent.taskCode || activeTorrent.hash.slice(0, 12)}
+              </span>
+              <V2StatusBadge
+                label={qbittorrentStateLabel(activeTorrent.state, t)}
+                tone={activeTorrent.needsAttention ? "danger" : "neutral"}
+              />
+              <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
+                {progressPercent(activeTorrent.progress)}%
+              </span>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                disabled={!activeCanControl}
+                title={t(activeIsPaused ? "downloader.resume" : "downloader.pause")}
+                onClick={() =>
+                  void handleAction(
+                    activeTorrent.hash,
+                    activeIsPaused ? TorrentAction.Resume : TorrentAction.Pause,
+                  )
+                }
+              >
+                <FontAwesomeIcon icon={activeIsPaused ? faPlay : faPause} aria-hidden="true" />
+                <span>{t(activeIsPaused ? "downloader.resume" : "downloader.pause")}</span>
+              </button>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                disabled={!activeCanControl}
+                title={t("downloader.recheck")}
+                onClick={() => void handleAction(activeTorrent.hash, TorrentAction.Recheck)}
+              >
+                <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
+                <span>{t("downloader.recheck")}</span>
+              </button>
               <button
                 type="button"
                 className="v2-btn v2-btn--danger v2-btn--sm"
-                disabled={Boolean(pending)}
-                onClick={() => void handleAction(confirmRemove.hash, confirmRemove.action)}
+                disabled={!activeCanControl}
+                title={t("downloader.remove")}
+                onClick={() =>
+                  setConfirmRemove({ hash: activeTorrent.hash, action: TorrentAction.Remove })
+                }
               >
-                {t("downloader.confirm")}
+                <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
+                <span>{t("downloader.remove")}</span>
               </button>
+              {activeTorrent.canDeleteFiles ? (
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--danger v2-btn--sm"
+                  disabled={!activeCanControl}
+                  title={t("downloader.removeFiles")}
+                  onClick={() =>
+                    setConfirmRemove({
+                      hash: activeTorrent.hash,
+                      action: TorrentAction.RemoveFiles,
+                    })
+                  }
+                >
+                  <span>{t("downloader.removeFiles")}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
-                className="v2-btn v2-btn--sm"
-                onClick={() => setConfirmRemove(null)}
+                className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
+                aria-label={t("v2.tasks.closeInspector")}
+                title={t("v2.tasks.closeInspector")}
+                onClick={closeActiveTorrent}
               >
-                {t("downloader.cancel")}
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
               </button>
             </div>
           </div>
-        ) : null}
-    </V2MasterDetail>
+
+          <div className="v2-torrent-detail__body">
+            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+              <div style={{ fontWeight: 600, wordBreak: "break-word" }}>
+                {activeTorrent.name || activeTorrent.hash}
+              </div>
+              {activeTorrent.taskId ? (
+                <Link
+                  to={taskHref(location, activeTorrent.taskId)}
+                  preventScrollReset
+                  className="v2-inline-link"
+                >
+                  <span>{t("releaseReview.openTask")} ({activeTorrent.taskCode || activeTorrent.taskId})</span>
+                  <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+                </Link>
+              ) : null}
+            </div>
+
+            {activeFileBlock || activeTorrent.associationConflict || activeTorrent.managementTagMissing ? (
+              <div className="v2-torrent-detail__alert" role="alert">
+                <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+                <span>
+                  {activeTorrent.associationConflict
+                    ? t("downloader.associationConflict")
+                    : activeTorrent.managementTagMissing
+                      ? t("downloader.managementTagMissing")
+                      : activeFileBlock
+                        ? `${activeFileBlock.reason}: ${activeFileBlock.otherName || activeFileBlock.otherPath}`
+                        : null}
+                </span>
+              </div>
+            ) : null}
+
+            <div className="v2-torrent-detail__pieces">
+              <TorrentPieces
+                hash={activeTorrent.hash}
+                observedAt={snapshot?.checkedAt ?? activeTorrent.lastSeenAt}
+                enabled={observationAvailable}
+              />
+            </div>
+
+            <dl className="v2-kv-grid v2-torrent-detail__grid">
+              <div className="v2-kv-item" style={{ gridColumn: "span 2" }}>
+                <dt>{t("downloader.hash")}</dt>
+                <dd className="v2-mono" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                  {activeTorrent.hash}
+                </dd>
+              </div>
+              <div className="v2-kv-item" style={{ gridColumn: "span 2" }}>
+                <dt>{t("downloader.path")}</dt>
+                <dd className="v2-mono" style={{ fontSize: 11, wordBreak: "break-all" }}>
+                  {activeTorrent.savePath || "—"}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("v2.ops.colSelectedSize")}</dt>
+                <dd className="v2-mono">{formatBytes(activeTorrent.size)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("torrentCard.completedSize")}</dt>
+                <dd className="v2-mono">{formatBytes(activeTorrent.completedBytes)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.downloaded")}</dt>
+                <dd className="v2-mono">{formatBytes(activeTorrent.downloaded)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.uploaded")}</dt>
+                <dd className="v2-mono">{formatBytes(activeTorrent.uploaded)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.download")}</dt>
+                <dd className="v2-mono">{formatBytesRate(activeTorrent.downloadSpeed)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.upload")}</dt>
+                <dd className="v2-mono">{formatBytesRate(activeTorrent.uploadSpeed)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("v2.ops.colSeeds")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.seeds >= 0 ? activeTorrent.seeds : "—"} (
+                  {activeTorrent.seedsTotal ?? "—"})
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("v2.ops.colPeers")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.peers >= 0 ? activeTorrent.peers : "—"} (
+                  {activeTorrent.peersTotal ?? "—"})
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("v2.ops.colEta")}</dt>
+                <dd className="v2-mono">{formatTorrentEta(activeTorrent.eta)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("v2.ops.colStall")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.stallSeconds > 0
+                    ? formatTorrentDuration(activeTorrent.stallSeconds)
+                    : "—"}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.ratio")}</dt>
+                <dd className="v2-mono">{activeTorrent.ratio.toFixed(2)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.seedTime")}</dt>
+                <dd className="v2-mono">{formatTorrentDuration(activeTorrent.seedingSeconds)}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("torrentCard.activeTime")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.activeSeconds != null
+                    ? formatTorrentDuration(activeTorrent.activeSeconds)
+                    : "—"}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("torrentCard.availability")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.availability != null && activeTorrent.availability >= 0
+                    ? activeTorrent.availability.toFixed(2)
+                    : "—"}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.category")}</dt>
+                <dd>{activeTorrent.category || "—"}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.tags")}</dt>
+                <dd>{activeTorrent.tags || "—"}</dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("torrentCard.lastSeenComplete")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.lastSeenCompleteAt
+                    ? formatDateTime(activeTorrent.lastSeenCompleteAt, "compact")
+                    : "—"}
+                </dd>
+              </div>
+              <div className="v2-kv-item">
+                <dt>{t("downloader.lastSeen")}</dt>
+                <dd className="v2-mono">
+                  {activeTorrent.lastSeenAt
+                    ? formatDateTime(activeTorrent.lastSeenAt, "compact")
+                    : "—"}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </section>
+      ) : null}
+    </div>
   );
 }
 
@@ -1225,7 +1629,6 @@ function V2PerformanceSection() {
 }
 
 export function Component() {
-  const { t } = useTranslation();
   const location = useLocation();
   const activeTab = location.pathname.startsWith("/ops/torrents")
     ? "torrents"
@@ -1237,39 +1640,6 @@ export function Component() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <div className="v2-ops-nav">
-        <nav className="v2-ops-tabs" aria-label={t("v2.nav.stats")}>
-          <NavLink
-            to="/ops/stats"
-            className={({ isActive }) => `v2-ops-tab${isActive ? " is-active" : ""}`}
-          >
-            <FontAwesomeIcon icon={faChartColumn} aria-hidden="true" />
-            <span>{t("stats.title")}</span>
-          </NavLink>
-          <NavLink
-            to="/ops/torrents"
-            className={({ isActive }) => `v2-ops-tab${isActive ? " is-active" : ""}`}
-          >
-            <FontAwesomeIcon icon={faHardDrive} aria-hidden="true" />
-            <span>{t("downloader.torrentList")}</span>
-          </NavLink>
-          <NavLink
-            to="/ops/logs"
-            className={({ isActive }) => `v2-ops-tab${isActive ? " is-active" : ""}`}
-          >
-            <FontAwesomeIcon icon={faTerminal} aria-hidden="true" />
-            <span>{t("settings.tabs.logs")}</span>
-          </NavLink>
-          <NavLink
-            to="/ops/performance"
-            className={({ isActive }) => `v2-ops-tab${isActive ? " is-active" : ""}`}
-          >
-            <FontAwesomeIcon icon={faDatabase} aria-hidden="true" />
-            <span>{t("v2.ops.performance")}</span>
-          </NavLink>
-        </nav>
-      </div>
-
       {activeTab === "stats" ? (
         <V2StatsSection />
       ) : activeTab === "torrents" ? (

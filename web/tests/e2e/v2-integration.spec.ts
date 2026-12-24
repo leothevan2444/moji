@@ -122,7 +122,7 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
 
     await expect(dialog.locator(".v2-search-remote__buttons button")).toHaveCount(2);
 
-    // Search standalone torrent: clicking navigates to /ops/torrents?torrent=... (FUN-02)
+    // Search standalone torrent: clicking navigates to /ops/torrents?torrent=... (FUN-02) and opens below-table detail panel (O6)
     await cmdInput.fill("STANDALONE");
     const torrentLink = dialog
       .locator(".search-result--work a[data-search-action]")
@@ -130,9 +130,9 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(torrentLink).toBeVisible({ timeout: 5000 });
     await torrentLink.click();
     await expect(page).toHaveURL(/\/ops\/torrents\?torrent=2222222222222222222222222222222222222222/);
-    await expect(page.locator(".v2-inspector")).toBeVisible();
-    await page.locator(".v2-inspector__header button").click();
-    await expect(page.locator(".v2-inspector")).toHaveCount(0);
+    await expect(page.locator(".v2-torrent-detail")).toBeVisible();
+    await page.locator(".v2-torrent-detail button[aria-label]").last().click();
+    await expect(page.locator(".v2-torrent-detail")).toHaveCount(0);
 
     // 320px narrow viewport close button stays inside viewport (RWD-06)
     await page.setViewportSize({ width: 320, height: 640 });
@@ -156,6 +156,22 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.goto("/?ui=v2", { waitUntil: "networkidle" });
     await expect(page.locator(".v2-shell")).toBeVisible();
     await expect(page.locator(".v2-shell")).toBeVisible();
+
+    // Detailed top-left breadcrumb (G1) & Console tabbed inbox + global triage modal (C1, C2, T3)
+    await expect(page.locator(".v2-breadcrumb")).toContainText(/控制台|Console/);
+    await expect(page.locator(".v2-breadcrumb__current")).toContainText(/介入中心|Triage/);
+    const inboxTabs = page.locator('.v2-console-inbox__left [role="tab"]');
+    await expect(inboxTabs).toHaveCount(2);
+    // Switch to pending reviews tab directly inside Console (reuses V2MediaListRow)
+    await inboxTabs.nth(1).click();
+    await expect(page.locator(".v2-table--media tbody tr").first()).toBeVisible();
+    await inboxTabs.nth(0).click();
+    // Open global streaming triage modal directly from Console without leaving /
+    await page.locator(".v2-console-inbox__right button").first().click();
+    await expect(page).toHaveURL(/\/\?triage=1/);
+    await expect(page.locator(".v2-triage-modal")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".v2-triage-modal")).toHaveCount(0);
 
     // Console left rail stays locked to viewport height (sticky), topbar search is centered, and Active/Recent 24h rows show covers
     const shellGeometry = await page.evaluate(() => {
@@ -198,9 +214,16 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
 
     // Switch to all tasks and inspect seeded rows
     await page.goto("/tasks");
-    // 6 columns: checkbox, film & code, release date, progress, health, actions
+    // 6 columns: checkbox, film & code, release date, progress, health, actions (left-aligned header)
     await expect(page.locator(".v2-table thead th")).toHaveCount(6);
+    const taskActionHeaderAlign = await page
+      .locator(".v2-table thead th")
+      .last()
+      .evaluate((el) => getComputedStyle(el).textAlign);
+    expect(taskActionHeaderAlign).toBe("left");
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
+    // Task performers link to /performers/:id (T5)
+    await expect(page.locator('.v2-table tbody a[href="/performers/perf-1"]').first()).toBeVisible();
     // "24h 入库" is NOT in the first-row status tab group
     await expect(page.locator('[role="group"]').first()).not.toContainText("24h");
 
@@ -288,12 +311,16 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".drawer")).toBeVisible();
     await page.keyboard.press("Escape");
 
-    // Triage queue uses previous/next item semantics (UX-07)
+    // Triage queue deep link opens global standalone modal with previous/next item semantics (T3, UX-07)
     await page.goto("/tasks/triage");
-    await expect(page.locator("main.v2-content")).toContainText(/上一个|Previous/i);
-    const triageText = await page.locator("main.v2-content").innerText();
+    await expect(page).toHaveURL(/triage=1/);
+    const triageDrawer = page.locator(".drawer");
+    await expect(triageDrawer).toBeVisible();
+    await expect(triageDrawer).toContainText(/上一个|Previous/i);
+    const triageText = await triageDrawer.innerText();
     expect(triageText).not.toContain("上一页");
     expect(triageText).not.toContain("下一页");
+    await page.keyboard.press("Escape");
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);
@@ -306,10 +333,15 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.goto("/?ui=v2", { waitUntil: "networkidle" });
     await expect(page.locator(".v2-shell")).toBeVisible();
 
-    // Reviews pending view at desktop: action buttons stay side-by-side without wrapping
+    // Reviews pending view at desktop: left-aligned action header (R1), action buttons stay side-by-side without wrapping
     // and detail inspector shows BOTH Stash-linked actors and non-Stash plain-text actors
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/reviews");
+    const reviewActionHeaderAlign = await page
+      .locator(".v2-table thead th")
+      .last()
+      .evaluate((el) => getComputedStyle(el).textAlign);
+    expect(reviewActionHeaderAlign).toBe("left");
     const reviewBtns = page.locator(".v2-table tbody tr").first().locator("td:last-child button");
     await expect(reviewBtns).toHaveCount(2);
     const sameLine = await reviewBtns.evaluateAll((els) => {
@@ -334,15 +366,33 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
       await reviewInspector.locator("a", { hasText: "Guest Unlinked Review Actor" }).count(),
     ).toBe(0);
 
-    // Performers adaptive grid keeps portrait cards compact (< 190px wide at 1440px) and uses bell icons for subscriptions
+    // Performers adaptive grid: borderless top-right bell, 5-flame activity, no card footer, equal heights, modal check history (P1, P2)
     await page.goto("/performers");
-    const actorCardWidth = await page
-      .locator(".v2-portrait-grid .v2-media-card")
-      .first()
-      .evaluate((el) => Math.round(el.getBoundingClientRect().width));
-    expect(actorCardWidth).toBeLessThan(190);
-    expect(await page.locator('svg[data-icon="bell"]').count()).toBeGreaterThan(0);
+    await expect(page.locator(".v2-portrait-grid .v2-performer-card").first()).toBeVisible();
+    const actorCardMetrics = await page.locator(".v2-portrait-grid .v2-performer-card").evaluateAll((els) =>
+      els.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          hasFooter: Boolean(el.querySelector(".v2-media-card__footer")),
+          hasBell: Boolean(el.querySelector(".v2-performer-bell-btn")),
+          flames: el.querySelectorAll(".performer-activity-icons svg").length,
+        };
+      }),
+    );
+    expect(actorCardMetrics.length).toBeGreaterThan(0);
+    expect(actorCardMetrics[0].width).toBeLessThan(190);
+    expect(actorCardMetrics.every((m) => !m.hasFooter && m.hasBell && m.flames === 5)).toBe(true);
+    const actorHeights = actorCardMetrics.map((m) => m.height);
+    expect(Math.max(...actorHeights) - Math.min(...actorHeights)).toBeLessThanOrEqual(2);
     expect(await page.locator('svg[data-icon="bookmark"]').count()).toBe(0);
+
+    // Recent runs opens in a standalone modal overlay (P1)
+    await page.getByRole("button", { name: /最近运行记录|Recent runs/ }).click();
+    await expect(page.locator(".v2-inspector-overlay .v2-inspector")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".v2-inspector-overlay")).toHaveCount(0);
 
     // Reviews history at 390px: ultra-long title + 12 actors stays compact (RWD-02) & checkbox sits top-right
     await page.setViewportSize({ width: 390, height: 844 });
@@ -388,8 +438,9 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     );
     expect(Math.max(...cardHeights) - Math.min(...cardHeights)).toBeLessThanOrEqual(2);
 
-    // Open detail for UP-001 -> all 8 actors visible (subscribed + unsubscribed + alias linked, rest plain text)
+    // Open detail for UP-001 -> persisted in URL (?film=) with browser Back/Forward support (U1)
     await firstCard.locator("button").first().click();
+    await expect(page).toHaveURL(/film=/);
     const upcomingInspector = page.locator(".v2-inspector");
     await expect(upcomingInspector).toContainText("UP-001");
     await expect(upcomingInspector.locator(".v2-inspector__badges .v2-badge").first()).toBeVisible();
@@ -397,6 +448,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(upcomingInspector.locator('a[href="/performers/perf-2"]')).toContainText("佐藤遥");
     await expect(upcomingInspector.locator('a[href="/performers/perf-3"]')).toContainText("Ren Kobayashi");
     await expect(upcomingInspector).toContainText("Unlinked Upcoming Actor 8");
+
+    // Browser Back closes detail; Forward reopens it
+    await page.goBack();
+    await expect(page.locator(".v2-inspector")).toHaveCount(0);
+    await page.goForward();
+    await expect(page.locator(".v2-inspector")).toContainText("UP-001");
 
     // Full pagination has page number jump input and next button
     await expect(page.locator(".v2-pagination-host input.pagination__input")).toBeVisible();
@@ -533,11 +590,28 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
 
     // Performers empty state copy does NOT say "no matching films" (UI-04)
     await page.goto("/performers?q=NO_SUCH_PERFORMER_XYZ");
-    await expect(page.locator(".v2-panel")).not.toContainText("没有匹配的影片");
+    await expect(page.locator("main.v2-content")).not.toContainText("没有匹配的影片");
 
-    // Settings merges sub-tabs into the left sidebar navigation (no top-right segmented tablist)
+    // Operations: left-rail sub-nav, no horizontal .v2-ops-tabs, 4 pie charts on Stats, sortable columns & below-table detail on Torrents (O1-O6)
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/ops/stats");
+    await expect(page.locator(".v2-rail a[href='/ops/stats']")).toContainText(/统计回顾|Analytics/);
+    await expect(page.locator(".v2-rail a[href='/ops/torrents']")).toBeVisible();
+    await expect(page.locator(".v2-rail a[href='/ops/logs']")).toBeVisible();
+    await expect(page.locator(".v2-ops-tabs")).toHaveCount(0);
+    await expect(page.locator(".v2-breadcrumb__current")).toContainText(/统计回顾|Analytics/);
+
+    await page.goto("/ops/torrents");
+    await expect(page.locator(".v2-table--torrents thead th")).toHaveCount(11);
+    await page.locator(".v2-table--torrents thead th button.v2-th-sort").first().click();
+    await expect(page.locator(".v2-table--torrents thead th button.v2-th-sort.is-active")).toHaveCount(1);
+
+    // Settings: 6 groups only (no logs tab), /settings/logs redirects to /ops/logs (S1)
+    await page.goto("/settings/logs");
+    await expect(page).toHaveURL(/\/ops\/logs$/);
+
     await page.goto("/settings/indexers");
+    await expect(page.locator(".v2-settings-nav__group")).toHaveCount(6);
     await expect(page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]')).toHaveCount(4);
     await expect(page.locator(".v2-settings-host .v2-segmented")).toHaveCount(0);
     await page.locator('.v2-settings-subnav [role="tab"]').nth(1).click();

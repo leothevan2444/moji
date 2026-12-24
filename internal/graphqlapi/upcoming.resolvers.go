@@ -43,7 +43,20 @@ func (r *queryResolver) UpcomingReleases(ctx context.Context, input model.Upcomi
 	if !ok {
 		return empty, nil
 	}
-	q := subscription.UpcomingQuery{Search: derefString(input.Search), PerformerID: derefString(input.PerformerID), Page: normalizePage(input.Page), PageSize: normalizePageSize(input.PageSize)}
+	dateFrom := derefString(input.DateFrom)
+	dateTo := derefString(input.DateTo)
+	pageSize := normalizePageSize(input.PageSize)
+	if (dateFrom != "" || dateTo != "") && input.PageSize != nil && *input.PageSize > 0 {
+		pageSize = min(*input.PageSize, 500)
+	}
+	q := subscription.UpcomingQuery{
+		Search:      derefString(input.Search),
+		PerformerID: derefString(input.PerformerID),
+		DateFrom:    dateFrom,
+		DateTo:      dateTo,
+		Page:        normalizePage(input.Page),
+		PageSize:    pageSize,
+	}
 	if input.Sort != nil {
 		q.Sort = string(*input.Sort)
 	}

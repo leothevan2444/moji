@@ -7,14 +7,93 @@ package graphqlapi
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/downloader"
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/ordering"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
+
+func sortDownloaderTorrents(items []downloader.Torrent, field *model.TorrentSort, direction *model.SortDirection) {
+	if field == nil || len(items) < 2 {
+		return
+	}
+	desc := direction != nil && *direction == model.SortDirectionDesc
+	knownETA := func(v int64) bool { return v > 0 && v < 8640000 }
+	sort.SliceStable(items, func(i, j int) bool {
+		a, b := items[i], items[j]
+		cmp := 0
+		switch *field {
+		case model.TorrentSortName:
+			cmp = ordering.Compare(a.Name, b.Name)
+		case model.TorrentSortTaskCode:
+			aHas, bHas := a.TaskCode != "", b.TaskCode != ""
+			if aHas != bHas {
+				return aHas
+			}
+			cmp = ordering.Compare(a.TaskCode, b.TaskCode)
+		case model.TorrentSortState:
+			cmp = strings.Compare(strings.ToLower(a.State), strings.ToLower(b.State))
+		case model.TorrentSortProgress:
+			if a.Progress < b.Progress {
+				cmp = -1
+			} else if a.Progress > b.Progress {
+				cmp = 1
+			}
+		case model.TorrentSortSize:
+			cmp = cmpInt64(a.Size, b.Size)
+		case model.TorrentSortDownloadSpeed:
+			cmp = cmpInt64(a.DownloadSpeed, b.DownloadSpeed)
+		case model.TorrentSortUploadSpeed:
+			cmp = cmpInt64(a.UploadSpeed, b.UploadSpeed)
+		case model.TorrentSortRatio:
+			if a.Ratio < b.Ratio {
+				cmp = -1
+			} else if a.Ratio > b.Ratio {
+				cmp = 1
+			}
+		case model.TorrentSortSeedingSeconds:
+			cmp = cmpInt64(a.SeedingSeconds, b.SeedingSeconds)
+		case model.TorrentSortEta:
+			aKnown, bKnown := knownETA(a.ETA), knownETA(b.ETA)
+			if aKnown != bKnown {
+				return aKnown
+			}
+			cmp = cmpInt64(a.ETA, b.ETA)
+		case model.TorrentSortSeeds:
+			cmp = cmpInt64(a.Seeds, b.Seeds)
+		case model.TorrentSortPeers:
+			cmp = cmpInt64(a.Peers, b.Peers)
+		case model.TorrentSortStallSeconds:
+			aActive, bActive := a.StallSeconds > 0, b.StallSeconds > 0
+			if aActive != bActive {
+				return aActive
+			}
+			cmp = cmpInt64(a.StallSeconds, b.StallSeconds)
+		}
+		if cmp == 0 {
+			return a.Hash < b.Hash
+		}
+		if desc {
+			return cmp > 0
+		}
+		return cmp < 0
+	})
+}
+
+func cmpInt64(a, b int64) int {
+	if a < b {
+		return -1
+	}
+	if a > b {
+		return 1
+	}
+	return 0
+}
 
 // UpdateDownloaderTransferPreferences is the resolver for the updateDownloaderTransferPreferences field.
 func (r *mutationResolver) UpdateDownloaderTransferPreferences(ctx context.Context, input model.DownloaderTransferPreferencesInput) (*model.DownloaderTransferPreferences, error) {
@@ -101,7 +180,7 @@ func (r *queryResolver) DownloaderTransferPreferences(ctx context.Context) (*mod
 }
 
 // Downloader is the resolver for the downloader field.
-func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool) (*model.DownloaderOverview, error) {
+func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool, sort *model.TorrentSort, direction *model.SortDirection) (*model.DownloaderOverview, error) {
 	out := &model.DownloaderOverview{Stale: true, Torrents: []*model.ManagedTorrent{}, Policy: downloaderPolicyModel(downloader.DefaultPolicy()), Cleanup: downloaderCleanupModel(downloader.CleanupStatus{})}
 	if r.Resolver.Downloader == nil {
 		return out, nil
@@ -147,6 +226,7 @@ func (r *queryResolver) Downloader(ctx context.Context, offset *int, limit *int,
 		filtered = append(filtered, t)
 	}
 	out.Total = len(filtered)
+	sortDownloaderTorrents(filtered, sort, direction)
 	start, size := 0, 50
 	if offset != nil && *offset > 0 {
 		start = *offset

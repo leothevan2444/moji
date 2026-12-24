@@ -755,6 +755,8 @@ type ComplexityRoot struct {
 		Seeds                func(childComplexity int) int
 		SeedsTotal           func(childComplexity int) int
 		Size                 func(childComplexity int) int
+		StallCounting        func(childComplexity int) int
+		StallSeconds         func(childComplexity int) int
 		State                func(childComplexity int) int
 		Tags                 func(childComplexity int) int
 		TaskCode             func(childComplexity int) int
@@ -979,7 +981,7 @@ type ComplexityRoot struct {
 	Query struct {
 		AccessSettings                func(childComplexity int) int
 		DiscoverScenes                func(childComplexity int, input model.DiscoverScenesInput) int
-		Downloader                    func(childComplexity int, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool) int
+		Downloader                    func(childComplexity int, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool, sort *model.TorrentSort, direction *model.SortDirection) int
 		DownloaderTransferPreferences func(childComplexity int) int
 		Health                        func(childComplexity int) int
 		HomeIndexerSummary            func(childComplexity int, hours int) int
@@ -1535,6 +1537,7 @@ type ComplexityRoot struct {
 		LastProgressAt        func(childComplexity int) int
 		MojiSourcePath        func(childComplexity int) int
 		MojiTransferPath      func(childComplexity int) int
+		PerformerLinks        func(childComplexity int) int
 		Progress              func(childComplexity int) int
 		QbittorrentState      func(childComplexity int) int
 		Revision              func(childComplexity int) int
@@ -1562,6 +1565,7 @@ type ComplexityRoot struct {
 		StashScanPath         func(childComplexity int) int
 		StashScanStartedAt    func(childComplexity int) int
 		StashSceneIds         func(childComplexity int) int
+		StashSceneURL         func(childComplexity int) int
 		Tags                  func(childComplexity int) int
 		TorrentHash           func(childComplexity int) int
 		TorrentName           func(childComplexity int) int
@@ -1720,6 +1724,7 @@ type ComplexityRoot struct {
 		ID                    func(childComplexity int) int
 		IngestCompletedAt     func(childComplexity int) int
 		LastProgressAt        func(childComplexity int) int
+		PerformerLinks        func(childComplexity int) int
 		PerformerNames        func(childComplexity int) int
 		Progress              func(childComplexity int) int
 		QbittorrentState      func(childComplexity int) int
@@ -1739,6 +1744,7 @@ type ComplexityRoot struct {
 		StallSeconds          func(childComplexity int) int
 		StashIngestPhase      func(childComplexity int) int
 		StashSceneID          func(childComplexity int) int
+		StashSceneURL         func(childComplexity int) int
 		TorrentName           func(childComplexity int) int
 		UpdatedAt             func(childComplexity int) int
 		Version               func(childComplexity int) int
@@ -1987,7 +1993,7 @@ type QueryResolver interface {
 	AccessSettings(ctx context.Context) (*model.AccessSettings, error)
 	TorrentPieces(ctx context.Context, hash string) (*model.TorrentPieceMap, error)
 	DownloaderTransferPreferences(ctx context.Context) (*model.DownloaderTransferPreferences, error)
-	Downloader(ctx context.Context, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool) (*model.DownloaderOverview, error)
+	Downloader(ctx context.Context, offset *int, limit *int, search *string, taskID *string, attentionOnly *bool, sort *model.TorrentSort, direction *model.SortDirection) (*model.DownloaderOverview, error)
 	TaskFilmSources(ctx context.Context) ([]*model.TaskFilmSource, error)
 	TaskFilmCandidates(ctx context.Context, input model.TaskFilmSearchInput) ([]*model.TaskFilm, error)
 	TaskFilm(ctx context.Context, endpoint string, sceneID string) (*model.TaskFilm, error)
@@ -5554,6 +5560,20 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ManagedTorrent.Size(childComplexity), true
 
+	case "ManagedTorrent.stallCounting":
+		if e.complexity.ManagedTorrent.StallCounting == nil {
+			break
+		}
+
+		return e.complexity.ManagedTorrent.StallCounting(childComplexity), true
+
+	case "ManagedTorrent.stallSeconds":
+		if e.complexity.ManagedTorrent.StallSeconds == nil {
+			break
+		}
+
+		return e.complexity.ManagedTorrent.StallSeconds(childComplexity), true
+
 	case "ManagedTorrent.state":
 		if e.complexity.ManagedTorrent.State == nil {
 			break
@@ -7042,7 +7062,7 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Query.Downloader(childComplexity, args["offset"].(*int), args["limit"].(*int), args["search"].(*string), args["taskId"].(*string), args["attentionOnly"].(*bool)), true
+		return e.complexity.Query.Downloader(childComplexity, args["offset"].(*int), args["limit"].(*int), args["search"].(*string), args["taskId"].(*string), args["attentionOnly"].(*bool), args["sort"].(*model.TorrentSort), args["direction"].(*model.SortDirection)), true
 
 	case "Query.downloaderTransferPreferences":
 		if e.complexity.Query.DownloaderTransferPreferences == nil {
@@ -10086,6 +10106,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Task.MojiTransferPath(childComplexity), true
 
+	case "Task.performerLinks":
+		if e.complexity.Task.PerformerLinks == nil {
+			break
+		}
+
+		return e.complexity.Task.PerformerLinks(childComplexity), true
+
 	case "Task.progress":
 		if e.complexity.Task.Progress == nil {
 			break
@@ -10274,6 +10301,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Task.StashSceneIds(childComplexity), true
+
+	case "Task.stashSceneUrl":
+		if e.complexity.Task.StashSceneURL == nil {
+			break
+		}
+
+		return e.complexity.Task.StashSceneURL(childComplexity), true
 
 	case "Task.tags":
 		if e.complexity.Task.Tags == nil {
@@ -11024,6 +11058,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.TaskSummary.LastProgressAt(childComplexity), true
 
+	case "TaskSummary.performerLinks":
+		if e.complexity.TaskSummary.PerformerLinks == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.PerformerLinks(childComplexity), true
+
 	case "TaskSummary.performerNames":
 		if e.complexity.TaskSummary.PerformerNames == nil {
 			break
@@ -11156,6 +11197,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TaskSummary.StashSceneID(childComplexity), true
+
+	case "TaskSummary.stashSceneUrl":
+		if e.complexity.TaskSummary.StashSceneURL == nil {
+			break
+		}
+
+		return e.complexity.TaskSummary.StashSceneURL(childComplexity), true
 
 	case "TaskSummary.torrentName":
 		if e.complexity.TaskSummary.TorrentName == nil {
@@ -12218,10 +12266,25 @@ extend type Mutation {
   deleteAPIKey(id: ID!): Boolean!
 }
 `, BuiltIn: false},
-	{Name: "../../../graphql/moji/types/downloader.graphql", Input: `extend type Query {
+	{Name: "../../../graphql/moji/types/downloader.graphql", Input: `enum TorrentSort {
+  NAME
+  TASK_CODE
+  STATE
+  PROGRESS
+  SIZE
+  DOWNLOAD_SPEED
+  UPLOAD_SPEED
+  RATIO
+  SEEDING_SECONDS
+  ETA
+  SEEDS
+  PEERS
+  STALL_SECONDS
+}
+extend type Query {
   torrentPieces(hash: String!): TorrentPieceMap!
   downloaderTransferPreferences: DownloaderTransferPreferences
-  downloader(offset: Int = 0, limit: Int = 50, search: String, taskId: ID, attentionOnly: Boolean = false): DownloaderOverview!
+  downloader(offset: Int = 0, limit: Int = 50, search: String, taskId: ID, attentionOnly: Boolean = false, sort: TorrentSort, direction: SortDirection): DownloaderOverview!
 }
 extend type Mutation {
   updateDownloaderTransferPreferences(input: DownloaderTransferPreferencesInput!): DownloaderTransferPreferences!
@@ -12262,6 +12325,8 @@ type ManagedTorrent {
   taskId: ID!
   taskCode: String!
   taskCompleted: Boolean!
+  stallSeconds: Long!
+  stallCounting: Boolean!
   associationConflict: Boolean!
   managementTagMissing: Boolean!
   canDeleteFiles: Boolean!
@@ -14479,6 +14544,8 @@ type Task {
   stashGenerateJobId: ID
   stashIdentifyJobId: ID
   stashSceneIds: [ID!]!
+  stashSceneUrl: String
+  performerLinks: [PerformerLink!]!
   stashScanJobId: ID
   stashScanPath: String
   stashScanError: String
@@ -14617,6 +14684,7 @@ type TaskSummary {
   torrentName: String
   filmTitle: String
   performerNames: [String!]!
+  performerLinks: [PerformerLink!]!
   releaseDate: String
   progress: Float!
   qbittorrentState: String
@@ -14625,6 +14693,7 @@ type TaskSummary {
   deadScore: Int!
   deadReasons: [String!]!
   stashSceneId: ID
+  stashSceneUrl: String
   stashIngestPhase: String
   sourcingNextCheckAt: String
   sourcingLastCheckedAt: String
@@ -14821,6 +14890,8 @@ input UpcomingReleaseQueryInput {
   search: String
   performerId: ID
   days: Int
+  dateFrom: String
+  dateTo: String
   page: Int = 1
   pageSize: Int = 24
 }
@@ -17322,6 +17393,16 @@ func (ec *executionContext) field_Query_downloader_args(ctx context.Context, raw
 		return nil, err
 	}
 	args["attentionOnly"] = arg4
+	arg5, err := ec.field_Query_downloader_argsSort(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg5
+	arg6, err := ec.field_Query_downloader_argsDirection(ctx, rawArgs)
+	if err != nil {
+		return nil, err
+	}
+	args["direction"] = arg6
 	return args, nil
 }
 func (ec *executionContext) field_Query_downloader_argsOffset(
@@ -17411,6 +17492,42 @@ func (ec *executionContext) field_Query_downloader_argsAttentionOnly(
 	}
 
 	var zeroVal *bool
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Query_downloader_argsSort(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*model.TorrentSort, error) {
+	if _, ok := rawArgs["sort"]; !ok {
+		var zeroVal *model.TorrentSort
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("sort"))
+	if tmp, ok := rawArgs["sort"]; ok {
+		return ec.unmarshalOTorrentSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentSort(ctx, tmp)
+	}
+
+	var zeroVal *model.TorrentSort
+	return zeroVal, nil
+}
+
+func (ec *executionContext) field_Query_downloader_argsDirection(
+	ctx context.Context,
+	rawArgs map[string]any,
+) (*model.SortDirection, error) {
+	if _, ok := rawArgs["direction"]; !ok {
+		var zeroVal *model.SortDirection
+		return zeroVal, nil
+	}
+
+	ctx = graphql.WithPathContext(ctx, graphql.NewPathWithField("direction"))
+	if tmp, ok := rawArgs["direction"]; ok {
+		return ec.unmarshalOSortDirection2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐSortDirection(ctx, tmp)
+	}
+
+	var zeroVal *model.SortDirection
 	return zeroVal, nil
 }
 
@@ -23928,6 +24045,10 @@ func (ec *executionContext) fieldContext_DownloaderOverview_torrents(_ context.C
 				return ec.fieldContext_ManagedTorrent_taskCode(ctx, field)
 			case "taskCompleted":
 				return ec.fieldContext_ManagedTorrent_taskCompleted(ctx, field)
+			case "stallSeconds":
+				return ec.fieldContext_ManagedTorrent_stallSeconds(ctx, field)
+			case "stallCounting":
+				return ec.fieldContext_ManagedTorrent_stallCounting(ctx, field)
 			case "associationConflict":
 				return ec.fieldContext_ManagedTorrent_associationConflict(ctx, field)
 			case "managementTagMissing":
@@ -25941,6 +26062,10 @@ func (ec *executionContext) fieldContext_HomeOverview_attentionTasks(_ context.C
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -26087,6 +26212,10 @@ func (ec *executionContext) fieldContext_HomeOverview_activeTasks(_ context.Cont
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -26233,6 +26362,10 @@ func (ec *executionContext) fieldContext_HomeOverview_recentTasks(_ context.Cont
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -28012,6 +28145,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_attentionTasks(_ conte
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -28028,6 +28163,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_attentionTasks(_ conte
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -28120,6 +28257,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_activeTasks(_ context.
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -28136,6 +28275,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_activeTasks(_ context.
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -28228,6 +28369,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_recentTasks(_ context.
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -28244,6 +28387,8 @@ func (ec *executionContext) fieldContext_HomeTaskSnapshot_recentTasks(_ context.
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -40062,6 +40207,8 @@ func (ec *executionContext) fieldContext_LocalSearchItem_task(_ context.Context,
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -40078,6 +40225,8 @@ func (ec *executionContext) fieldContext_LocalSearchItem_task(_ context.Context,
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -40941,6 +41090,94 @@ func (ec *executionContext) _ManagedTorrent_taskCompleted(ctx context.Context, f
 }
 
 func (ec *executionContext) fieldContext_ManagedTorrent_taskCompleted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ManagedTorrent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ManagedTorrent_stallSeconds(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_stallSeconds(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallSeconds, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int64)
+	fc.Result = res
+	return ec.marshalNLong2int64(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ManagedTorrent_stallSeconds(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ManagedTorrent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Long does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ManagedTorrent_stallCounting(ctx context.Context, field graphql.CollectedField, obj *model.ManagedTorrent) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_ManagedTorrent_stallCounting(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StallCounting, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_ManagedTorrent_stallCounting(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "ManagedTorrent",
 		Field:      field,
@@ -42527,6 +42764,10 @@ func (ec *executionContext) fieldContext_Mutation_syncTaskProgress(_ context.Con
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -42673,6 +42914,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerTaskStashScan(ctx conte
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -42830,6 +43075,10 @@ func (ec *executionContext) fieldContext_Mutation_triggerStashScans(_ context.Co
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -42976,6 +43225,10 @@ func (ec *executionContext) fieldContext_Mutation_retryTask(ctx context.Context,
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -43133,6 +43386,10 @@ func (ec *executionContext) fieldContext_Mutation_selectTaskReportCandidate(ctx 
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -43290,6 +43547,10 @@ func (ec *executionContext) fieldContext_Mutation_restartTaskSourcing(ctx contex
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -43447,6 +43708,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveBlockedSourcingTask(ctx
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -43604,6 +43869,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskFiles(ctx context.C
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -43761,6 +44030,10 @@ func (ec *executionContext) fieldContext_Mutation_deleteTask(ctx context.Context
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -44732,6 +45005,10 @@ func (ec *executionContext) fieldContext_Mutation_createFilmTask(ctx context.Con
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -48356,6 +48633,10 @@ func (ec *executionContext) fieldContext_Mutation_resolveTaskSourcingCandidate(c
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -52271,7 +52552,7 @@ func (ec *executionContext) _Query_downloader(ctx context.Context, field graphql
 	}()
 	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
 		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Query().Downloader(rctx, fc.Args["offset"].(*int), fc.Args["limit"].(*int), fc.Args["search"].(*string), fc.Args["taskId"].(*string), fc.Args["attentionOnly"].(*bool))
+		return ec.resolvers.Query().Downloader(rctx, fc.Args["offset"].(*int), fc.Args["limit"].(*int), fc.Args["search"].(*string), fc.Args["taskId"].(*string), fc.Args["attentionOnly"].(*bool), fc.Args["sort"].(*model.TorrentSort), fc.Args["direction"].(*model.SortDirection))
 	})
 	if err != nil {
 		ec.Error(ctx, err)
@@ -55147,6 +55428,10 @@ func (ec *executionContext) fieldContext_Query_task(ctx context.Context, field g
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -55377,6 +55662,10 @@ func (ec *executionContext) fieldContext_Query_tasks(_ context.Context, field gr
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -56215,6 +56504,10 @@ func (ec *executionContext) fieldContext_QueuePerformerSceneResult_task(_ contex
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -56402,6 +56695,10 @@ func (ec *executionContext) fieldContext_QueuePerformerScenesPayload_queuedTasks
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -73931,6 +74228,97 @@ func (ec *executionContext) fieldContext_Task_stashSceneIds(_ context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Task_stashSceneUrl(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_stashSceneUrl(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashSceneURL, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_stashSceneUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Task_performerLinks(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_Task_performerLinks(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerLinks, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.PerformerLink)
+	fc.Result = res
+	return ec.marshalNPerformerLink2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLinkᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_Task_performerLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Task",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_PerformerLink_name(ctx, field)
+			case "stashPerformerId":
+				return ec.fieldContext_PerformerLink_stashPerformerId(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerLink", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Task_stashScanJobId(ctx context.Context, field graphql.CollectedField, obj *model.Task) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_Task_stashScanJobId(ctx, field)
 	if err != nil {
@@ -74332,6 +74720,8 @@ func (ec *executionContext) fieldContext_TaskAttentionQueue_items(_ context.Cont
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -74348,6 +74738,8 @@ func (ec *executionContext) fieldContext_TaskAttentionQueue_items(_ context.Cont
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -74865,6 +75257,10 @@ func (ec *executionContext) fieldContext_TaskBatchResult_task(_ context.Context,
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -75316,6 +75712,10 @@ func (ec *executionContext) fieldContext_TaskDetailSnapshot_task(_ context.Conte
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -75775,6 +76175,8 @@ func (ec *executionContext) fieldContext_TaskEvent_summary(_ context.Context, fi
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -75791,6 +76193,8 @@ func (ec *executionContext) fieldContext_TaskEvent_summary(_ context.Context, fi
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -76068,6 +76472,10 @@ func (ec *executionContext) fieldContext_TaskEvent_task(_ context.Context, field
 				return ec.fieldContext_Task_stashIdentifyJobId(ctx, field)
 			case "stashSceneIds":
 				return ec.fieldContext_Task_stashSceneIds(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_Task_stashSceneUrl(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_Task_performerLinks(ctx, field)
 			case "stashScanJobId":
 				return ec.fieldContext_Task_stashScanJobId(ctx, field)
 			case "stashScanPath":
@@ -77314,6 +77722,8 @@ func (ec *executionContext) fieldContext_TaskPage_items(_ context.Context, field
 				return ec.fieldContext_TaskSummary_filmTitle(ctx, field)
 			case "performerNames":
 				return ec.fieldContext_TaskSummary_performerNames(ctx, field)
+			case "performerLinks":
+				return ec.fieldContext_TaskSummary_performerLinks(ctx, field)
 			case "releaseDate":
 				return ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 			case "progress":
@@ -77330,6 +77740,8 @@ func (ec *executionContext) fieldContext_TaskPage_items(_ context.Context, field
 				return ec.fieldContext_TaskSummary_deadReasons(ctx, field)
 			case "stashSceneId":
 				return ec.fieldContext_TaskSummary_stashSceneId(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
 			case "stashIngestPhase":
 				return ec.fieldContext_TaskSummary_stashIngestPhase(ctx, field)
 			case "sourcingNextCheckAt":
@@ -79430,6 +79842,56 @@ func (ec *executionContext) fieldContext_TaskSummary_performerNames(_ context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _TaskSummary_performerLinks(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_performerLinks(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.PerformerLinks, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.([]*model.PerformerLink)
+	fc.Result = res
+	return ec.marshalNPerformerLink2ᚕᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐPerformerLinkᚄ(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_performerLinks(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "name":
+				return ec.fieldContext_PerformerLink_name(ctx, field)
+			case "stashPerformerId":
+				return ec.fieldContext_PerformerLink_stashPerformerId(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type PerformerLink", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TaskSummary_releaseDate(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_TaskSummary_releaseDate(ctx, field)
 	if err != nil {
@@ -79768,6 +80230,47 @@ func (ec *executionContext) fieldContext_TaskSummary_stashSceneId(_ context.Cont
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _TaskSummary_stashSceneUrl(ctx context.Context, field graphql.CollectedField, obj *model.TaskSummary) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_TaskSummary_stashSceneUrl(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashSceneURL, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_TaskSummary_stashSceneUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "TaskSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
 		},
 	}
 	return fc, nil
@@ -90613,7 +91116,7 @@ func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.
 		asMap["pageSize"] = 24
 	}
 
-	fieldsInOrder := [...]string{"sort", "direction", "search", "performerId", "days", "page", "pageSize"}
+	fieldsInOrder := [...]string{"sort", "direction", "search", "performerId", "days", "dateFrom", "dateTo", "page", "pageSize"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -90655,6 +91158,20 @@ func (ec *executionContext) unmarshalInputUpcomingReleaseQueryInput(ctx context.
 				return it, err
 			}
 			it.Days = data
+		case "dateFrom":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("dateFrom"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DateFrom = data
+		case "dateTo":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("dateTo"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.DateTo = data
 		case "page":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("page"))
 			data, err := ec.unmarshalOInt2ᚖint(ctx, v)
@@ -95596,6 +96113,16 @@ func (ec *executionContext) _ManagedTorrent(ctx context.Context, sel ast.Selecti
 			}
 		case "taskCompleted":
 			out.Values[i] = ec._ManagedTorrent_taskCompleted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stallSeconds":
+			out.Values[i] = ec._ManagedTorrent_stallSeconds(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "stallCounting":
+			out.Values[i] = ec._ManagedTorrent_stallCounting(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -101714,6 +102241,13 @@ func (ec *executionContext) _Task(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "stashSceneUrl":
+			out.Values[i] = ec._Task_stashSceneUrl(ctx, field, obj)
+		case "performerLinks":
+			out.Values[i] = ec._Task_performerLinks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "stashScanJobId":
 			out.Values[i] = ec._Task_stashScanJobId(ctx, field, obj)
 		case "stashScanPath":
@@ -102783,6 +103317,11 @@ func (ec *executionContext) _TaskSummary(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "performerLinks":
+			out.Values[i] = ec._TaskSummary_performerLinks(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "releaseDate":
 			out.Values[i] = ec._TaskSummary_releaseDate(ctx, field, obj)
 		case "progress":
@@ -102814,6 +103353,8 @@ func (ec *executionContext) _TaskSummary(ctx context.Context, sel ast.SelectionS
 			}
 		case "stashSceneId":
 			out.Values[i] = ec._TaskSummary_stashSceneId(ctx, field, obj)
+		case "stashSceneUrl":
+			out.Values[i] = ec._TaskSummary_stashSceneUrl(ctx, field, obj)
 		case "stashIngestPhase":
 			out.Values[i] = ec._TaskSummary_stashIngestPhase(ctx, field, obj)
 		case "sourcingNextCheckAt":
@@ -110846,6 +111387,22 @@ func (ec *executionContext) unmarshalOTorrentSelectionSettingsInput2ᚖgithubᚗ
 	}
 	res, err := ec.unmarshalInputTorrentSelectionSettingsInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalOTorrentSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentSort(ctx context.Context, v any) (*model.TorrentSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.TorrentSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOTorrentSort2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTorrentSort(ctx context.Context, sel ast.SelectionSet, v *model.TorrentSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOTransferPatchInput2ᚖgithubᚗcomᚋleothevan2444ᚋmojiᚋinternalᚋgraphqlapiᚋmodelᚐTransferPatchInput(ctx context.Context, v any) (*model.TransferPatchInput, error) {

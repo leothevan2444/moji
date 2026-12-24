@@ -59,11 +59,25 @@ export function defaultCalendarMonth(serverToday?: string | null): CalendarMonth
   return { year: now.getFullYear(), month: now.getMonth() + 1 };
 }
 
+export function calendarMonthRange(target: CalendarMonth): {
+  readonly dateFrom: string;
+  readonly dateTo: string;
+} {
+  const daysInMonth = new Date(Date.UTC(target.year, target.month, 0)).getUTCDate();
+  return {
+    dateFrom: formatIsoDate(target.year, target.month, 1),
+    dateTo: formatIsoDate(target.year, target.month, daysInMonth),
+  };
+}
+
 /**
  * Builds a Monday-first calendar grid (35 or 42 cells) for the given month
  * and groups dated items into day cells while collecting unparseable dates.
+ * Items within the same day are deterministically ordered by code then title/key.
  */
-export function buildCalendarMonthGrid<T extends { readonly date: string }>(
+export function buildCalendarMonthGrid<
+  T extends { readonly date: string; readonly code?: string | null; readonly title?: string | null; readonly key?: string },
+>(
   target: CalendarMonth,
   items: readonly T[],
   serverToday?: string | null,
@@ -81,6 +95,21 @@ export function buildCalendarMonthGrid<T extends { readonly date: string }>(
     const list = byDate.get(key);
     if (list) list.push(item);
     else byDate.set(key, [item]);
+  }
+
+  for (const list of byDate.values()) {
+    list.sort((a, b) => {
+      const codeA = (a.code ?? "").trim();
+      const codeB = (b.code ?? "").trim();
+      const cmpCode = codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: "base" });
+      if (cmpCode !== 0) return cmpCode;
+      const titleCmp = (a.title ?? "").localeCompare(b.title ?? "", undefined, {
+        numeric: true,
+        sensitivity: "base",
+      });
+      if (titleCmp !== 0) return titleCmp;
+      return (a.key ?? "").localeCompare(b.key ?? "");
+    });
   }
 
   const todayKey = (() => {

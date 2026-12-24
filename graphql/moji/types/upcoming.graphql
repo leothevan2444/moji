@@ -11,6 +11,8 @@ input UpcomingReleaseQueryInput {
   search: String
   performerId: ID
   days: Int
+  dateFrom: String
+  dateTo: String
   page: Int = 1
   pageSize: Int = 24
 }

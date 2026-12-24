@@ -27,10 +27,10 @@ type UpcomingRelease struct {
 	PerformerLinks    []PerformerLink `json:"-"`
 }
 type UpcomingQuery struct {
-	Search, PerformerID, Before string
-	Sort                        string
-	Descending                  bool
-	Page, PageSize, Days        int
+	Search, PerformerID, Before, DateFrom, DateTo string
+	Sort                                          string
+	Descending                                    bool
+	Page, PageSize, Days                          int
 }
 type UpcomingPage struct {
 	Items                                  []UpcomingRelease
@@ -59,8 +59,12 @@ func normalizeUpcomingQuery(q UpcomingQuery) UpcomingQuery {
 	if q.PageSize < 1 {
 		q.PageSize = 24
 	}
-	if q.PageSize > 100 {
-		q.PageSize = 100
+	maxSize := 100
+	if q.DateFrom != "" || q.DateTo != "" {
+		maxSize = 500
+	}
+	if q.PageSize > maxSize {
+		q.PageSize = maxSize
 	}
 	return q
 }
@@ -119,6 +123,17 @@ func (s *MemoryStore) QueryUpcoming(_ context.Context, q UpcomingQuery, ids []st
 		}
 		if !match || q.Before != "" && r.Release.Date > q.Before {
 			continue
+		}
+		if q.DateFrom != "" || q.DateTo != "" {
+			d := strings.TrimSpace(r.Release.Date)
+			if len(d) == 10 {
+				if q.DateFrom != "" && d < q.DateFrom {
+					continue
+				}
+				if q.DateTo != "" && d > q.DateTo {
+					continue
+				}
+			}
 		}
 		if q.Search != "" && !strings.Contains(strings.ToLower(r.Release.Code+" "+r.Release.Title), strings.ToLower(q.Search)) {
 			continue
@@ -267,6 +282,16 @@ func (s *SQLiteStore) QueryUpcoming(ctx context.Context, q UpcomingQuery, ids []
 	if q.Before != "" {
 		where += ` AND u.release_date<=?`
 		values = append(values, q.Before)
+	}
+	if q.DateFrom != "" && q.DateTo != "" {
+		where += ` AND ((length(u.release_date)=10 AND u.release_date>=? AND u.release_date<=?) OR length(u.release_date)<>10)`
+		values = append(values, q.DateFrom, q.DateTo)
+	} else if q.DateFrom != "" {
+		where += ` AND ((length(u.release_date)=10 AND u.release_date>=?) OR length(u.release_date)<>10)`
+		values = append(values, q.DateFrom)
+	} else if q.DateTo != "" {
+		where += ` AND ((length(u.release_date)=10 AND u.release_date<=?) OR length(u.release_date)<>10)`
+		values = append(values, q.DateTo)
 	}
 	if q.Search != "" {
 		where += ` AND instr(lower(u.code||' '||u.title),lower(?))>0`
