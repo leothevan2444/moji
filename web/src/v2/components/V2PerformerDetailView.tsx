@@ -328,7 +328,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
                   <span>
                     {checkRun
                       ? t(`subscriptionChecks.itemStates.${checkRun.status}`)
-                      : lastCheckedRel ?? t("performerUi.checkUpdatesHelp")}
+                      : t("v2.performers.checkUpdates")}
                   </span>
                 </button>
                 {reviewCount > 0 ? (

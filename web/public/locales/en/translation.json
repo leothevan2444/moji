@@ -2878,7 +2878,8 @@
       "triageTitle": "Intervention inbox",
       "attentionTab": "Attention tasks ({{count}})",
       "reviewsTab": "Pending reviews ({{count}})",
-      "openQueue": "Open triage queue",
+      "openQueue": "Open queue",
+      "showMoreRows": "Show more ({{count}} remaining)",
       "triageClear": "Nothing requires manual intervention",
       "triageClearDetail": "Automation is running in the background. Active work and recent 24h ingests appear below.",
       "reviewsClear": "No releases pending review",
@@ -2986,6 +2987,7 @@
       "openInStash": "Open performer in Stash ({{count}} scenes)",
       "performerCountTip": "Performers: {{count}}",
       "tagCountTip": "Tags: {{count}}",
+      "checkUpdates": "Check updates",
       "checkNowTip": "Check releases · Last checked: {{last}}"
     },
     "discover": {

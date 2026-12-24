@@ -56,10 +56,10 @@ func TestAvatarPreservesOriginalAndCachesSmallDerivative(t *testing.T) {
 	}
 	avatar := get(proxy + "?variant=avatar")
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(avatar.Body.Bytes()))
-	if err != nil || cfg.Width != 192 || cfg.Height != 288 {
+	if err != nil || cfg.Width != 384 || cfg.Height != 576 {
 		t.Fatalf("wrong thumbnail dimensions: %+v %v", cfg, err)
 	}
-	if avatar.Body.Len() >= len(original)/10 {
+	if avatar.Body.Len() >= len(original)/4 {
 		t.Fatalf("thumbnail insufficiently reduced: %d / %d bytes", avatar.Body.Len(), len(original))
 	}
 	full := get(proxy)

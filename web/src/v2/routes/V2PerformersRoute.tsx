@@ -40,6 +40,7 @@ import { describePerformerSceneQueueResult } from "../../services/performerScene
 import { describeQueryError } from "../../services/queryError";
 import {
   formatRelative,
+  formatRelativeCompact,
   mergePerformerSelection,
   performerBatchEligibility,
   performerInitials,
@@ -686,6 +687,9 @@ export function Component() {
                   const lastCheckedRel = sub?.lastCheckedAt
                     ? formatRelative(sub.lastCheckedAt)
                     : null;
+                  const lastCheckedShort = sub?.lastCheckedAt
+                    ? formatRelativeCompact(sub.lastCheckedAt)
+                    : null;
                   const checkTooltip = t("v2.performers.checkNowTip", {
                     last: lastCheckedRel ?? t("performerUi.neverChecked"),
                   });
@@ -824,9 +828,9 @@ export function Component() {
                               <span className="v2-mono v2-performer-check-btn__time">
                                 {t(`subscriptionChecks.itemStates.${checkRun.status}`)}
                               </span>
-                            ) : lastCheckedRel ? (
+                            ) : lastCheckedShort ? (
                               <span className="v2-mono v2-performer-check-btn__time">
-                                {lastCheckedRel}
+                                {lastCheckedShort}
                               </span>
                             ) : null}
                           </button>

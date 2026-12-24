@@ -3,7 +3,6 @@ import {
   faCheck,
   faChevronLeft,
   faChevronRight,
-  faClipboardCheck,
   faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +99,6 @@ export function V2TaskTriageModal({
         visibleDrawer="task-queue"
         closing={false}
         title={t("taskProcessingQueue.title")}
-        titleIcon={<FontAwesomeIcon icon={faClipboardCheck} aria-hidden="true" />}
         onClose={onClose}
       >
         <div className="v2-settings-host">
@@ -255,7 +253,6 @@ function V2TaskTriageSession({
       visibleDrawer="task-queue"
       closing={false}
       title={t("taskProcessingQueue.title")}
-      titleIcon={<FontAwesomeIcon icon={faClipboardCheck} aria-hidden="true" />}
       onClose={close}
       closeDisabled={busy}
       footer={footer}

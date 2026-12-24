@@ -17,9 +17,9 @@ import (
 )
 
 // One fixed, versioned derivative avoids arbitrary resize sizes filling the cache.
-// This fits the list's portrait frame at 2x pixel density without cropping.
-const avatarSuffix = "-avatar-v1"
-const avatarWidth, avatarHeight = 192, 320
+// 384x640 covers v2 portrait cards (up to 192x320 CSS px) crisply at 2x pixel density.
+const avatarSuffix = "-avatar-v2"
+const avatarWidth, avatarHeight = 384, 640
 const maxThumbnailPixels = 32_000_000
 
 func (s *Service) loadAvatar(ctx context.Context, key string) (imageResponse, error) {
@@ -100,12 +100,12 @@ func makeAvatar(ctx context.Context, reader io.ReadSeeker) ([]byte, string, erro
 		h = avatarHeight
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.ApproxBiLinear.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
+	draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Src, nil)
 	var output bytes.Buffer
 	if !dst.Opaque() {
 		err = png.Encode(&output, dst)
 		return output.Bytes(), "image/png", err
 	}
-	err = jpeg.Encode(&output, dst, &jpeg.Options{Quality: 82})
+	err = jpeg.Encode(&output, dst, &jpeg.Options{Quality: 88})
 	return output.Bytes(), "image/jpeg", err
 }

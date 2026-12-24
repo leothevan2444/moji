@@ -160,14 +160,19 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Detailed top-left breadcrumb (G1) & Console tabbed inbox + global triage modal (C1, C2, T3)
     await expect(page.locator(".v2-breadcrumb")).toContainText(/控制台|Console/);
     await expect(page.locator(".v2-breadcrumb__current")).toContainText(/介入中心|Triage/);
+    // Subscription schedule cell no longer shows "检查全部" button
+    await expect(page.locator(".v2-health-strip button", { hasText: /检查全部|Check all/ })).toHaveCount(0);
     const inboxTabs = page.locator('.v2-console-inbox__left [role="tab"]');
     await expect(inboxTabs).toHaveCount(2);
     // Switch to pending reviews tab directly inside Console (reuses V2MediaListRow)
     await inboxTabs.nth(1).click();
     await expect(page.locator(".v2-table--media tbody tr").first()).toBeVisible();
     await inboxTabs.nth(0).click();
-    // Open global streaming triage modal directly from Console without leaving /
-    await page.locator(".v2-console-inbox__right button").first().click();
+    // Open global streaming triage modal directly from Console without leaving /; button has no icon and says "开启处理队列"
+    const openQueueBtn = page.locator(".v2-console-inbox__right button").first();
+    await expect(openQueueBtn).toContainText(/开启处理队列|Open queue/);
+    await expect(openQueueBtn.locator("svg")).toHaveCount(0);
+    await openQueueBtn.click();
     await expect(page).toHaveURL(/\/\?triage=1/);
     await expect(page.locator(".v2-triage-modal")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -224,6 +229,23 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
     // Task performers link to /performers/:id (T5)
     await expect(page.locator('.v2-table tbody a[href="/performers/perf-1"]').first()).toBeVisible();
+    // Task list action column buttons fit strictly inside their row bounds AND place multiple buttons side-by-side on line 1
+    const actionBounds = await page.locator(".v2-table tbody tr").evaluateAll((rows) =>
+      rows.map((row) => {
+        const rr = row.getBoundingClientRect();
+        const btns = Array.from(row.querySelectorAll("td:last-child button, td:last-child a"));
+        const rects = btns.map((b) => b.getBoundingClientRect());
+        const allInside = rects.every(
+          (b) => b.top >= rr.top - 1 && b.bottom <= rr.bottom + 1 && b.right <= rr.right + 2,
+        );
+        const firstLineCount = rects.length
+          ? rects.filter((b) => Math.abs(b.top - rects[0].top) < 4).length
+          : 0;
+        return { count: rects.length, allInside, firstLineCount, rowHeight: Math.round(rr.height) };
+      }),
+    );
+    expect(actionBounds.every((r) => r.allInside)).toBe(true);
+    expect(actionBounds.filter((r) => r.count >= 2).every((r) => r.firstLineCount >= 2)).toBe(true);
     // "24h 入库" is NOT in the first-row status tab group
     await expect(page.locator('[role="group"]').first()).not.toContainText("24h");
 

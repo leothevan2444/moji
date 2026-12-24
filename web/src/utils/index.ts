@@ -7,6 +7,7 @@ export {
   formatLogEntries,
   formatPublishDate,
   formatRelative,
+  formatRelativeCompact,
   formatRelativeDate
 } from "./formatters";
 export {

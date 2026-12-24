@@ -134,3 +134,19 @@ export function formatRelative(iso?: string | null): string | null {
   const day = Math.floor(hr / 24);
   return formatter.format(-day, "day");
 }
+
+/**
+ * Ultra-compact unit-abbreviated relative age (e.g. "20h", "13d", "5m") for dense
+ * controls where full localized phrases would clip. Tooltips retain `formatRelative`.
+ */
+export function formatRelativeCompact(iso?: string | null): string | null {
+  if (!iso) return null;
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return null;
+  const diffSec = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (diffSec < 60) return `${Math.max(1, diffSec)}s`;
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m`;
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h`;
+  if (diffSec < 86400 * 365) return `${Math.floor(diffSec / 86400)}d`;
+  return `${Math.floor(diffSec / (86400 * 365))}y`;
+}

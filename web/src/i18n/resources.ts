@@ -265,7 +265,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           triageTitle: "人工介入收件箱",
           attentionTab: "需处理任务（{{count}}）",
           reviewsTab: "待复核发行（{{count}}）",
-          openQueue: "进入顺序处理台",
+          openQueue: "开启处理队列",
+          showMoreRows: "展开更多（剩余 {{count}} 条）",
           triageClear: "当前没有需要人工处理的任务",
           triageClearDetail: "后台自动化运行中，最新进度与近期入库显示在下方。",
           reviewsClear: "当前没有待复核发行",
@@ -365,6 +366,7 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           openInStash: "在 Stash 中打开该演员（{{count}} 部）",
           performerCountTip: "演员数量：{{count}}",
           tagCountTip: "标签数量：{{count}}",
+          checkUpdates: "检查作品更新",
           checkNowTip: "检查此演员发行 · 上次检查：{{last}}"
         },
         discover: {
@@ -659,7 +661,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           triageTitle: "Intervention inbox",
           attentionTab: "Attention tasks ({{count}})",
           reviewsTab: "Pending reviews ({{count}})",
-          openQueue: "Open triage queue",
+          openQueue: "Open queue",
+          showMoreRows: "Show more ({{count}} remaining)",
           triageClear: "Nothing requires manual intervention",
           triageClearDetail: "Automation is running in the background. Active work and recent 24h ingests appear below.",
           reviewsClear: "No releases pending review",
@@ -759,6 +762,7 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           openInStash: "Open performer in Stash ({{count}} scenes)",
           performerCountTip: "Performers: {{count}}",
           tagCountTip: "Tags: {{count}}",
+          checkUpdates: "Check updates",
           checkNowTip: "Check releases · Last checked: {{last}}"
         },
         discover: {
