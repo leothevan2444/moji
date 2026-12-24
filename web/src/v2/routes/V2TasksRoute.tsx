@@ -38,7 +38,6 @@ import {
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import {
   V2MediaGridCard,
-  V2MediaListRow,
   V2SortDirectionButton,
 } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
@@ -49,6 +48,7 @@ import {
   type V2TaskDialogMode,
 } from "../components/V2TaskActions";
 import { V2TaskInspector } from "../components/V2TaskInspector";
+import { V2TaskListTable } from "../components/V2TaskListTable";
 import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks, type ActorDisplayItem } from "../utils/actorDisplay";
 import { v2TaskRowLabels, v2TaskStageAndSubstate } from "../utils/v2RouteMap";
@@ -612,101 +612,18 @@ export function Component() {
             <div>{t("tasks.empty.detail")}</div>
           </div>
         ) : tasks.length > 0 && layout === "list" ? (
-          <div className="v2-table-wrap">
-            <table className="v2-table v2-table--responsive v2-table--media">
-              <thead>
-                <tr>
-                  <th style={{ width: 34 }} />
-                  <th>{t("v2.tasks.colFilm")}</th>
-                  <th>{t("v2.tasks.colReleaseDate")}</th>
-                  <th>{t("v2.tasks.colProgress")}</th>
-                  <th>{t("v2.tasks.colHealth")}</th>
-                  <th style={{ width: 224 }}>{t("v2.tasks.colAction")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {tasks.map((task) => {
-                  const pres = taskCardPresentation(task);
-                  const rowLabels = v2TaskRowLabels(task);
-                  const stageBadges = v2TaskStageAndSubstate(task, t);
-                  const isSelected = task.id === activeTaskId;
-                  const isChecked = selectedIds.includes(task.id);
-                  const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
-                  return (
-                    <V2MediaListRow
-                      key={task.id}
-                      active={isSelected || isChecked}
-                      checked={isChecked}
-                      checkboxLabel={t("v2.tasks.selectRow", { code: task.code })}
-                      onToggleCheck={() => toggleSelection(task.id)}
-                      onOpen={() => openTask(task.id)}
-                      coverSrc={coverSrc}
-                      code={rowLabels.code}
-                      headerBadges={
-                        <>
-                          <V2StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
-                          {stageBadges.substateLabel ? (
-                            <V2StatusBadge label={stageBadges.substateLabel} tone="neutral" />
-                          ) : null}
-                        </>
-                      }
-                      title={rowLabels.subtitle}
-                      actors={taskActors(task)}
-                      extraCells={
-                        <>
-                          <td
-                            className="v2-mono v2-media-row__date-cell"
-                            style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}
-                          >
-                            {task.releaseDate || "—"}
-                          </td>
-                          <td style={{ minWidth: 112 }}>
-                            {pres.showDownloadProgress ? (
-                              <>
-                                <div className="v2-progress">
-                                  <div
-                                    className="v2-progress__fill"
-                                    style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
-                                  />
-                                </div>
-                                <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 4 }}>
-                                  {pres.progressPercent.toFixed(1)}%
-                                </div>
-                              </>
-                            ) : (
-                              <span className="v2-mono" style={{ fontSize: 12, color: "var(--v2-ash)" }}>
-                                —
-                              </span>
-                            )}
-                          </td>
-                          <td className="v2-mono" style={{ fontSize: 12, whiteSpace: "nowrap" }}>
-                            {task.deadScore ? (
-                              <span style={{ color: "var(--v2-danger)" }}>
-                                {formatStall(task.stallSeconds)} · {task.deadScore}/100
-                              </span>
-                            ) : (
-                              <span style={{ color: "var(--v2-ash)" }}>{formatStall(task.stallSeconds)}</span>
-                            )}
-                          </td>
-                        </>
-                      }
-                      actions={
-                        <V2TaskActionButtons
-                          task={task}
-                          compact
-                          wrap
-                          disabled={batchBusy}
-                          retrying={pendingRetry === task.id}
-                          onRetry={(id) => void handleRetrySingle(id)}
-                          onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <V2TaskListTable
+            tasks={tasks}
+            activeTaskId={activeTaskId}
+            selectable
+            selectedIds={selectedIds}
+            batchBusy={batchBusy}
+            pendingRetryId={pendingRetry}
+            onToggleSelect={toggleSelection}
+            onOpenTask={(id) => openTask(id)}
+            onRetryTask={(id) => void handleRetrySingle(id)}
+            onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+          />
         ) : tasks.length > 0 ? (
           <div style={{ padding: 16 }}>
             <div className={`v2-media-grid${activeTaskId ? " v2-media-grid--with-inspector" : ""}`}>

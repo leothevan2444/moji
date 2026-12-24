@@ -160,13 +160,33 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Detailed top-left breadcrumb (G1) & Console tabbed inbox + global triage modal (C1, C2, T3)
     await expect(page.locator(".v2-breadcrumb")).toContainText(/控制台|Console/);
     await expect(page.locator(".v2-breadcrumb__current")).toContainText(/介入中心|Triage/);
-    // Subscription schedule cell no longer shows "检查全部" button
+    // Subscription schedule cell no longer shows "检查全部" button and entire cell is clickable
     await expect(page.locator(".v2-health-strip button", { hasText: /检查全部|Check all/ })).toHaveCount(0);
+    const scheduleCell = page.locator(".v2-health-cell--interactive");
+    await expect(scheduleCell).toBeVisible();
+    await scheduleCell.click();
+    await expect(page.locator(".v2-inspector-overlay .v2-inspector")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".v2-inspector-overlay")).toHaveCount(0);
+
     const inboxTabs = page.locator('.v2-console-inbox__left [role="tab"]');
     await expect(inboxTabs).toHaveCount(2);
-    // Switch to pending reviews tab directly inside Console (reuses V2MediaListRow)
+    // Console attention tasks table shares exact Tasks columns minus checkbox (5 cols)
+    await expect(page.locator(".v2-table--media thead th")).toHaveCount(5);
+    // Switch to pending reviews tab directly inside Console (exact Reviews columns minus checkbox: 4 cols)
     await inboxTabs.nth(1).click();
+    await expect(page.locator(".v2-table--media thead th")).toHaveCount(4);
     await expect(page.locator(".v2-table--media tbody tr").first()).toBeVisible();
+    // Open Review Streaming Queue directly from Console reviews tab
+    const openReviewQueueBtn = page.locator(".v2-console-inbox__right button").first();
+    await expect(openReviewQueueBtn).toContainText(/开启处理队列|Open queue/);
+    await expect(openReviewQueueBtn.locator("svg")).toHaveCount(0);
+    await openReviewQueueBtn.click();
+    await expect(page).toHaveURL(/\/\?reviewQueue=1/);
+    await expect(page.locator(".v2-review-queue__grid")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".v2-review-queue__grid")).toHaveCount(0);
+
     await inboxTabs.nth(0).click();
     // Open global streaming triage modal directly from Console without leaving /; button has no icon and says "开启处理队列"
     const openQueueBtn = page.locator(".v2-console-inbox__right button").first();
@@ -175,6 +195,7 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await openQueueBtn.click();
     await expect(page).toHaveURL(/\/\?triage=1/);
     await expect(page.locator(".v2-triage-modal")).toBeVisible();
+    await expect(page.locator(".v2-triage-focus-card")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".v2-triage-modal")).toHaveCount(0);
 
@@ -229,7 +250,7 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-table tbody tr")).toHaveCount(4);
     // Task performers link to /performers/:id (T5)
     await expect(page.locator('.v2-table tbody a[href="/performers/perf-1"]').first()).toBeVisible();
-    // Task list action column buttons fit strictly inside their row bounds AND place multiple buttons side-by-side on line 1
+    // Task list action column buttons fit strictly inside their row bounds, wrap to at most 2 rows, and never stretch row heights
     const actionBounds = await page.locator(".v2-table tbody tr").evaluateAll((rows) =>
       rows.map((row) => {
         const rr = row.getBoundingClientRect();
@@ -238,14 +259,27 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
         const allInside = rects.every(
           (b) => b.top >= rr.top - 1 && b.bottom <= rr.bottom + 1 && b.right <= rr.right + 2,
         );
+        const lineTops: number[] = [];
+        for (const r of rects) {
+          if (!lineTops.some((t) => Math.abs(t - r.top) < 4)) lineTops.push(r.top);
+        }
         const firstLineCount = rects.length
           ? rects.filter((b) => Math.abs(b.top - rects[0].top) < 4).length
           : 0;
-        return { count: rects.length, allInside, firstLineCount, rowHeight: Math.round(rr.height) };
+        return {
+          count: rects.length,
+          allInside,
+          lineCount: lineTops.length,
+          firstLineCount,
+          rowHeight: Math.round(rr.height),
+        };
       }),
     );
     expect(actionBounds.every((r) => r.allInside)).toBe(true);
+    expect(actionBounds.every((r) => r.lineCount <= 2)).toBe(true);
     expect(actionBounds.filter((r) => r.count >= 2).every((r) => r.firstLineCount >= 2)).toBe(true);
+    const taskRowHeights = actionBounds.map((r) => r.rowHeight);
+    expect(Math.max(...taskRowHeights) - Math.min(...taskRowHeights)).toBeLessThanOrEqual(2);
     // "24h 入库" is NOT in the first-row status tab group
     await expect(page.locator('[role="group"]').first()).not.toContainText("24h");
 
@@ -286,15 +320,19 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
     await expect(page.locator(".v2-inspector__summary .v2-inspector__actors")).toContainText("Aoi Takahashi");
     await expect(page.locator(".v2-inspector__summary .v2-inspector__cover-img")).toBeVisible();
+    // Overview renders the 3 major stages (Sourcing, Download, Ingest)
+    await expect(page.locator(".v2-pipeline-rail__node")).toHaveCount(3);
+    await expect(page.locator(".v2-stage-card")).toHaveCount(3);
     // Clicking "删除" inside inspector opens standalone Portal Drawer WITHOUT replacing inspector content
     await page.locator(".v2-inspector__actions button.v2-btn--danger").click();
     await expect(page.locator(".drawer--task-delete")).toBeVisible();
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".drawer--task-delete")).toHaveCount(0);
-    // Switch to Files tab and verify summary stays mounted outside tabpanel
+    // Switch to Files tab and verify summary stays mounted outside tabpanel & 3-layer stack renders
     await page.locator('.v2-inspector__tabs [role="tab"]').nth(1).click();
     await expect(page.locator(".v2-inspector__summary")).toBeVisible();
+    await expect(page.locator(".v2-files-tab")).toBeVisible();
     await page.locator(".v2-inspector__header button").last().click();
 
     // Verify no raw BLOCKED/RUNNING/DONE internal tokens in table body (UI-03)
@@ -636,8 +674,15 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page.locator(".v2-settings-nav__group")).toHaveCount(6);
     await expect(page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]')).toHaveCount(4);
     await expect(page.locator(".v2-settings-host .v2-segmented")).toHaveCount(0);
+    // Top non-configurable settings header strip removed
+    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
     await page.locator('.v2-settings-subnav [role="tab"]').nth(1).click();
     await expect(page).toHaveURL(/panel=/);
+
+    // Tasks -> Schedule preserves sourcingRetryIntervalHours ("寻源重试间隔")
+    await page.goto("/settings/tasks?panel=schedule");
+    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
+    await expect(page.locator('#v2-settings-panel input[type="number"]')).toBeVisible();
 
     // Real settings autosave persists developer_mode
     await page.goto("/settings/system");

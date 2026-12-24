@@ -171,15 +171,6 @@ export function Component() {
       </nav>
 
       <div className="v2-settings-host">
-        <div className="v2-settings-head">
-          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>
-            {t(`settings.tabs.${active}`)}
-          </h2>
-          {panel ? (
-            <span className="v2-settings-head__sub">{panelLabel(active, panel)}</span>
-          ) : null}
-        </div>
-
         <div
           id="v2-settings-panel"
           role={panels.length ? "tabpanel" : undefined}

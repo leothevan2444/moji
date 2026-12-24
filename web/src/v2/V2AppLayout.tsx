@@ -62,6 +62,7 @@ import { switchUiVersion } from "../uiVersion";
 import { V2CheckHistoryInspector } from "./components/V2CheckHistoryInspector";
 import { V2CommandSearch } from "./components/V2CommandSearch";
 import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2MasterDetail";
+import { V2ReviewQueueModal } from "./components/V2ReviewQueueModal";
 import { V2TaskInspector } from "./components/V2TaskInspector";
 import { V2TaskTriageModal } from "./components/V2TaskTriageModal";
 import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
@@ -246,6 +247,7 @@ export function V2AppLayout() {
   }, []);
 
   const triageOpen = params.get("triage") === "1";
+  const reviewQueueOpen = params.get("reviewQueue") === "1";
 
   const closeTriageModal = useCallback(() => {
     setParams(
@@ -262,7 +264,31 @@ export function V2AppLayout() {
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        next.delete("reviewQueue");
         next.set("triage", "1");
+        return next;
+      },
+      { preventScrollReset: true },
+    );
+  }, [setParams]);
+
+  const closeReviewQueue = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("reviewQueue");
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  }, [setParams]);
+
+  const openReviewQueue = useCallback(() => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("triage");
+        next.set("reviewQueue", "1");
         return next;
       },
       { preventScrollReset: true },
@@ -318,6 +344,7 @@ export function V2AppLayout() {
       refreshChecks,
       openCheckHistory,
       openTriageModal,
+      openReviewQueue,
     }),
     [
       homeData,
@@ -330,6 +357,7 @@ export function V2AppLayout() {
       refreshChecks,
       openCheckHistory,
       openTriageModal,
+      openReviewQueue,
     ],
   );
 
@@ -941,6 +969,16 @@ export function V2AppLayout() {
         onCopy={copyText}
         onNotify={pushToast}
         onAnyResolved={() => refreshHome({ requestPolicy: "network-only", silent: true })}
+      />
+
+      <V2ReviewQueueModal
+        open={reviewQueueOpen}
+        onClose={closeReviewQueue}
+        onNotify={pushToast}
+        onAnyProcessed={() => {
+          refreshRelease({ requestPolicy: "network-only", silent: true });
+          refreshHome({ requestPolicy: "network-only", silent: true });
+        }}
       />
 
       {helpOpen ? (

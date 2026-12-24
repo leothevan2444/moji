@@ -1,23 +1,60 @@
-import { useEffect, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faArrowDown,
+  faArrowUp,
+  faCheck,
+  faChevronDown,
+  faChevronUp,
+  faCircleCheck,
+  faCircleMinus,
+  faCircleQuestion,
+  faClock,
+  faPause,
+  faPlay,
+  faRotate,
+  faSpinner,
+  faTriangleExclamation,
+} from "@fortawesome/free-solid-svg-icons";
+import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useMutation } from "urql";
+import { Provider, useMutation } from "urql";
 import { SceneArtwork } from "../../components/common/SceneArtwork";
+import {
+  TorrentIdentity,
+  TorrentInformation,
+} from "../../components/downloader/TorrentInformation";
+import { TorrentPieces } from "../../components/downloader/TorrentPieces";
 import { Drawer } from "../../components/layout/Drawer";
 import { TaskFiles } from "../../components/tasks/TaskFiles";
 import type { TaskWindowMode } from "../../components/tasks/taskLocation";
-import { SelectTaskReportCandidateDocument } from "../../graphql/generated/graphql";
+import { settingsClient } from "../../graphql/client";
+import {
+  ControlTorrentDocumentDocument,
+  DownloaderDocumentDocument,
+  SelectTaskReportCandidateDocument,
+  TorrentAction,
+} from "../../graphql/generated/graphql";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
 import { describeQueryError } from "../../services/queryError";
-import { formatBytes, formatDateTime } from "../../utils/formatters";
-import { taskPresentation, type DashboardTask } from "../../utils/taskUtils";
+import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/formatters";
+import { transferActionLabel } from "../../utils/ingestUtils";
+import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
+import {
+  isWaitingForResource,
+  taskFailureSummary,
+  taskPresentation,
+  taskSourceLabel,
+  type DashboardTask,
+} from "../../utils/taskUtils";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
 import { V2ActorList } from "./V2ActorList";
 import { V2InspectorHeader } from "./V2MediaPrimitives";
-import { V2StatusBadge } from "./V2StatusBadge";
+import { V2StatusBadge, type V2BadgeTone } from "./V2StatusBadge";
 import {
   V2TaskActionButtons,
   V2TaskActionDialog,
@@ -37,13 +74,386 @@ export interface V2TaskInspectorProps {
 }
 
 type InspectorTab = "overview" | "files" | "report";
+type ReportFilter = "all" | "acceptable" | "excluded";
 type ReportEvaluation = NonNullable<DashboardTask["selectionReport"]>["evaluations"][number];
+type MajorStageState = "done" | "current" | "waiting" | "blocked" | "upcoming";
 
 interface ReportChoiceState {
   readonly target: ReportEvaluation;
   readonly revision: number;
   readonly reportId: string;
   readonly replacing: boolean;
+}
+
+interface IngestSubstep {
+  readonly key: "pending" | "transfer" | "scan" | "generate" | "verify";
+  readonly label: string;
+  readonly state: MajorStageState;
+  readonly detail?: string | null;
+  readonly error?: string | null;
+}
+
+interface MajorStageItem {
+  readonly key: "sourcing" | "download" | "ingest";
+  readonly label: string;
+  readonly state: MajorStageState;
+  readonly time?: string | null;
+  readonly summary: string;
+  readonly errorText?: string | null;
+}
+
+function formatEtaSeconds(seconds?: number | null): string {
+  if (seconds == null || seconds < 0 || seconds >= 8_640_000) return "∞";
+  if (seconds === 0) return "0s";
+  const d = Math.floor(seconds / 86400);
+  const h = Math.floor((seconds % 86400) / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+function formatDurationShort(seconds?: number | null): string {
+  if (!seconds || seconds <= 0) return "—";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+}
+
+function majorStateBadge(
+  state: MajorStageState,
+  t: (key: string) => string,
+): { label: string; tone: V2BadgeTone } {
+  switch (state) {
+    case "done":
+      return { label: t("v2.taskDetail.completedStage"), tone: "success" };
+    case "current":
+      return { label: t("v2.taskDetail.currentStage"), tone: "accent" };
+    case "waiting":
+      return { label: t("v2.taskDetail.waitingStage"), tone: "warning" };
+    case "blocked":
+      return { label: t("v2.taskDetail.blockedStage"), tone: "danger" };
+    default:
+      return { label: t("v2.taskDetail.pendingStage"), tone: "neutral" };
+  }
+}
+
+function buildThreeStageModel(
+  task: DashboardTask,
+  t: (key: string, opts?: Record<string, unknown>) => string,
+): {
+  stages: MajorStageItem[];
+  ingestSubsteps: IngestSubstep[];
+  inIngest: boolean;
+  isCompleted: boolean;
+} {
+  const stage = (task.stage || "").toUpperCase();
+  const blocked = (task.stageStatus || "").toUpperCase() === "BLOCKED";
+  const waiting = isWaitingForResource(task);
+  const failure = blocked ? taskFailureSummary(task) : null;
+
+  const isSourcing = stage === "SOURCING";
+  const isDownloading = stage === "DOWNLOADING";
+  const inIngest = stage === "PENDING_INGEST" || stage === "TRANSFERRING" || stage === "SCANNING";
+  const isCompleted = stage === "COMPLETED";
+
+  const sourcingState: MajorStageState = isSourcing
+    ? blocked
+      ? "blocked"
+      : waiting
+        ? "waiting"
+        : "current"
+    : "done";
+
+  const downloadState: MajorStageState = isSourcing
+    ? "upcoming"
+    : isDownloading
+      ? blocked
+        ? "blocked"
+        : "current"
+      : "done";
+
+  const ingestState: MajorStageState = isCompleted
+    ? "done"
+    : inIngest
+      ? blocked
+        ? "blocked"
+        : "current"
+      : "upcoming";
+
+  const sourcingSummary = (() => {
+    if (sourcingState === "blocked" && failure) return failure.title;
+    if (sourcingState === "waiting") {
+      return task.sourcingNextCheckAt
+        ? `${t("v2.taskDetail.waitingStage")} · ${formatDateTime(task.sourcingNextCheckAt, "compact")}`
+        : t("v2.taskDetail.waitingStage");
+    }
+    if (sourcingState === "done") {
+      return task.torrentName?.trim() || t("v2.taskDetail.completedStage");
+    }
+    return t("v2.taskDetail.currentStage");
+  })();
+
+  const downloadSummary = (() => {
+    if (downloadState === "upcoming") return t("v2.taskDetail.pendingStage");
+    if (downloadState === "blocked" && failure) return failure.title;
+    if (downloadState === "done") {
+      return task.downloadCompletedAt
+        ? formatDateTime(task.downloadCompletedAt, "compact")
+        : t("v2.taskDetail.completedStage");
+    }
+    const pct = `${(Math.min(1, Math.max(0, task.progress ?? 0)) * 100).toFixed(1)}%`;
+    const qbLabel = task.qbittorrentState ? qbittorrentStateLabel(task.qbittorrentState, t) : "";
+    return [qbLabel, pct].filter(Boolean).join(" · ");
+  })();
+
+  const ingestPhase = (task.stashIngestPhase || "").toUpperCase();
+  const activeIngestIdx = isCompleted
+    ? 5
+    : stage === "PENDING_INGEST"
+      ? 0
+      : stage === "TRANSFERRING"
+        ? 1
+        : stage === "SCANNING"
+          ? ingestPhase === "GENERATE"
+            ? 3
+            : ingestPhase === "IDENTIFY" || ingestPhase === "VERIFY"
+              ? 4
+              : 2
+          : -1;
+
+  const substepState = (idx: number): MajorStageState => {
+    if (activeIngestIdx < 0) return "upcoming";
+    if (idx < activeIngestIdx) return "done";
+    if (idx === activeIngestIdx) return blocked ? "blocked" : "current";
+    return "upcoming";
+  };
+
+  const ingestSubsteps: IngestSubstep[] = [
+    {
+      key: "pending",
+      label: t("v2.taskDetail.ingestPending"),
+      state: substepState(0),
+      detail: task.stashScanHint || null,
+    },
+    {
+      key: "transfer",
+      label: t("v2.taskDetail.ingestTransfer"),
+      state: substepState(1),
+      detail: [
+        task.transferAction ? transferActionLabel(task.transferAction) : null,
+        task.mojiTransferPath || null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
+      error: task.transferError || null,
+    },
+    {
+      key: "scan",
+      label: t("v2.taskDetail.ingestScan"),
+      state: substepState(2),
+      detail: [
+        task.stashScanJobId ? `#${task.stashScanJobId}` : null,
+        task.stashScanPath || null,
+      ]
+        .filter(Boolean)
+        .join(" · ") || null,
+      error: task.stashScanError || null,
+    },
+    {
+      key: "generate",
+      label: t("v2.taskDetail.ingestGenerate"),
+      state: substepState(3),
+      detail: task.stashGenerateJobId ? `#${task.stashGenerateJobId}` : null,
+    },
+    {
+      key: "verify",
+      label: t("v2.taskDetail.ingestVerify"),
+      state: substepState(4),
+      detail: task.stashSceneIds?.length
+        ? task.stashSceneIds.map((id) => `#${id}`).join(", ")
+        : task.stashIdentifyJobId
+          ? `#${task.stashIdentifyJobId}`
+          : null,
+    },
+  ];
+
+  const ingestSummary = (() => {
+    if (ingestState === "upcoming") return t("v2.taskDetail.pendingStage");
+    if (ingestState === "blocked" && failure) return failure.title;
+    if (ingestState === "done") {
+      return task.stashSceneIds?.length
+        ? `${t("v2.taskDetail.completedStage")} · Stash #${task.stashSceneIds.join(", #")}`
+        : t("v2.taskDetail.completedStage");
+    }
+    const currentSub = ingestSubsteps[activeIngestIdx];
+    return currentSub ? `${t("v2.taskDetail.currentStage")}: ${currentSub.label}` : t("v2.taskDetail.currentStage");
+  })();
+
+  const stages: MajorStageItem[] = [
+    {
+      key: "sourcing",
+      label: t("v2.taskDetail.stageSourcing"),
+      state: sourcingState,
+      time: task.sourcingCompletedAt || task.sourcingLastCheckedAt || null,
+      summary: sourcingSummary,
+      errorText: sourcingState === "blocked" ? task.stageErrorMessage || failure?.detail : null,
+    },
+    {
+      key: "download",
+      label: t("v2.taskDetail.stageDownload"),
+      state: downloadState,
+      time: task.downloadCompletedAt || null,
+      summary: downloadSummary,
+      errorText: downloadState === "blocked" ? task.stageErrorMessage || failure?.detail : null,
+    },
+    {
+      key: "ingest",
+      label: t("v2.taskDetail.stageIngest"),
+      state: ingestState,
+      time: task.ingestCompletedAt || task.stashScanStartedAt || null,
+      summary: ingestSummary,
+      errorText:
+        ingestState === "blocked"
+          ? task.transferError || task.stashScanError || task.stageErrorMessage || failure?.detail
+          : null,
+    },
+  ];
+
+  return { stages, ingestSubsteps, inIngest, isCompleted };
+}
+
+function StageStateIcon({ state }: { readonly state: MajorStageState }) {
+  if (state === "done") return <FontAwesomeIcon icon={faCheck} aria-hidden="true" />;
+  if (state === "blocked") return <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />;
+  if (state === "waiting") return <FontAwesomeIcon icon={faClock} aria-hidden="true" />;
+  if (state === "current") return <FontAwesomeIcon icon={faSpinner} spin aria-hidden="true" />;
+  return <span className="v2-stage-dot" aria-hidden="true" />;
+}
+
+function V2TaskLiveDownloadCard({
+  task,
+  pushToast,
+}: {
+  readonly task: DashboardTask;
+  readonly pushToast: V2OutletContext["pushToast"];
+}) {
+  const { t } = useTranslation();
+  const isActiveDownload = task.stage === "DOWNLOADING" && task.stageStatus !== "DONE";
+  const [{ data, fetching }, requery] = useQuery({
+    query: DownloaderDocumentDocument,
+    variables: { offset: 0, limit: 1, taskId: task.id },
+    requestPolicy: "cache-and-network",
+  });
+  const [{ fetching: controlling }, controlTorrent] = useMutation(ControlTorrentDocumentDocument);
+
+  useEffect(() => {
+    if (!isActiveDownload) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        requery({ requestPolicy: "network-only", silent: true });
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [isActiveDownload, requery]);
+
+  const torrent = data?.downloader.torrents[0] ?? null;
+
+  if (!torrent) {
+    if (fetching || !task.torrentHash) return null;
+    return (
+      <div className="v2-live-dl-empty">
+        <span>{t("v2.taskDetail.noActiveTorrent")}</span>
+      </div>
+    );
+  }
+
+  const isPaused = /paused|stopped/i.test(torrent.state || "");
+  const progressPct = Math.min(100, Math.max(0, (torrent.progress ?? 0) * 100));
+
+  const runControl = async (action: TorrentAction) => {
+    const res = await controlTorrent({ hash: torrent.hash, action });
+    if (res.error) {
+      pushToast("tone-danger", describeQueryError(res.error));
+    } else {
+      pushToast("tone-success", t("v2.taskDetail.completedStage"));
+      requery({ requestPolicy: "network-only", silent: true });
+    }
+  };
+
+  return (
+    <section className="v2-live-dl-card" aria-label={t("v2.taskDetail.liveDownload")}>
+      <div className="v2-live-dl-card__head">
+        <div className="v2-live-dl-card__title-row">
+          <span className="v2-live-dl-card__title">{t("v2.taskDetail.liveDownload")}</span>
+          <V2StatusBadge
+            label={qbittorrentStateLabel(torrent.state, t)}
+            tone={torrent.needsAttention ? "warning" : isPaused ? "neutral" : "accent"}
+          />
+        </div>
+        {torrent.present ? (
+          <div className="v2-live-dl-card__controls">
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              disabled={controlling}
+              title={t(isPaused ? "downloader.resume" : "downloader.pause")}
+              onClick={() => void runControl(isPaused ? TorrentAction.Resume : TorrentAction.Pause)}
+            >
+              <FontAwesomeIcon icon={isPaused ? faPlay : faPause} aria-hidden="true" />
+              <span>{t(isPaused ? "downloader.resume" : "downloader.pause")}</span>
+            </button>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              disabled={controlling}
+              title={t("downloader.recheck")}
+              onClick={() => void runControl(TorrentAction.Recheck)}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+              <span>{t("downloader.recheck")}</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="v2-live-dl-card__progress-row">
+        <div className="v2-progress v2-progress--thin" style={{ flex: 1 }}>
+          <div className="v2-progress__fill" style={{ width: `${progressPct}%` }} />
+        </div>
+        <span className="v2-mono" style={{ fontSize: 12, fontWeight: 600 }}>
+          {progressPct.toFixed(1)}%
+        </span>
+      </div>
+
+      <div className="v2-live-dl-card__stats v2-mono">
+        <span>
+          <FontAwesomeIcon icon={faArrowDown} aria-hidden="true" style={{ fontSize: 10, marginRight: 3 }} />
+          {formatBytesRate(torrent.downloadSpeed)}
+        </span>
+        <span>
+          <FontAwesomeIcon icon={faArrowUp} aria-hidden="true" style={{ fontSize: 10, marginRight: 3 }} />
+          {formatBytesRate(torrent.uploadSpeed)}
+        </span>
+        <span>ETA {formatEtaSeconds(torrent.eta)}</span>
+        <span>
+          S {torrent.seeds}/{torrent.seedsTotal} · P {torrent.peers}/{torrent.peersTotal}
+        </span>
+      </div>
+
+      {torrent.present ? (
+        <div className="v2-live-dl-card__pieces v2-settings-host">
+          <TorrentPieces
+            hash={torrent.hash}
+            observedAt={torrent.lastSeenAt || ""}
+            enabled={torrent.present}
+          />
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 export function V2TaskInspector({
@@ -70,6 +480,8 @@ export function V2TaskInspector({
     initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : null,
   );
   const [editingFiles, setEditingFiles] = useState(false);
+  const [showCompletedIngest, setShowCompletedIngest] = useState(false);
+  const [reportFilter, setReportFilter] = useState<ReportFilter>("all");
   const [reportChoice, setReportChoice] = useState<ReportChoiceState | null>(null);
   const [reportChoiceError, setReportChoiceError] = useState("");
   const [{ fetching: selectingCandidate }, selectReportCandidate] = useMutation(
@@ -82,6 +494,8 @@ export function V2TaskInspector({
       initialMode === "resolve" ? "resolve" : initialMode === "upload" ? "upload" : null,
     );
     setEditingFiles(false);
+    setShowCompletedIngest(false);
+    setReportFilter("all");
     setReportChoice(null);
     setReportChoiceError("");
   }, [taskId, initialMode]);
@@ -93,6 +507,37 @@ export function V2TaskInspector({
     onUpdated?.();
   };
 
+  const task = read.data?.task as DashboardTask | null | undefined;
+  const presentation = task ? taskPresentation(task) : null;
+  const stageBadges = task ? v2TaskStageAndSubstate(task, t) : null;
+  const hasReport = Boolean(task?.selectionReport);
+  const activeTab: InspectorTab = tab === "report" && !hasReport ? "overview" : tab;
+  const busy = retrying || editingFiles || selectingCandidate;
+
+  const report = task?.selectionReport ?? null;
+  const reportStats = useMemo(() => {
+    if (!report) return { total: 0, acceptable: 0, excluded: 0, unknown: 0 };
+    let acceptable = 0;
+    let excluded = 0;
+    let unknown = 0;
+    for (const ev of report.evaluations) {
+      if (ev.status === "ACCEPTABLE") acceptable++;
+      else if (ev.status === "EXCLUDED") excluded++;
+      else unknown++;
+    }
+    return { total: report.evaluations.length, acceptable, excluded, unknown };
+  }, [report]);
+
+  const sortedFilteredEvaluations = useMemo(() => {
+    if (!report) return [];
+    const filtered = report.evaluations.filter((ev) => {
+      if (reportFilter === "acceptable") return ev.status === "ACCEPTABLE";
+      if (reportFilter === "excluded") return ev.status !== "ACCEPTABLE";
+      return true;
+    });
+    return [...filtered].sort((a, b) => Number(Boolean(b.selected)) - Number(Boolean(a.selected)));
+  }, [report, reportFilter]);
+
   if (!taskId) {
     return (
       <aside className="v2-inspector" aria-label={t("taskRoute.details")}>
@@ -103,14 +548,6 @@ export function V2TaskInspector({
     );
   }
 
-  const task = read.data?.task as DashboardTask | null | undefined;
-  const presentation = task ? taskPresentation(task) : null;
-  const stageBadges = task ? v2TaskStageAndSubstate(task, t) : null;
-  const hasReport = Boolean(task?.selectionReport);
-  const activeTab: InspectorTab = tab === "report" && !hasReport ? "overview" : tab;
-  const busy = retrying || editingFiles || selectingCandidate;
-
-  const report = task?.selectionReport ?? null;
   const reportChoiceStale = Boolean(
     reportChoice &&
       (!task ||
@@ -167,6 +604,8 @@ export function V2TaskInspector({
     }
     return safeTranslate(`resourceSelection.reasons.${reason}`, reason);
   };
+
+  const threeStage = task ? buildThreeStageModel(task, t) : null;
 
   return (
     <>
@@ -229,7 +668,7 @@ export function V2TaskInspector({
             </div>
           ) : null}
 
-          {task && presentation ? (
+          {task && presentation && threeStage ? (
             <>
               <div className="v2-inspector__summary">
                 {task.film?.imageUrl ? (
@@ -317,222 +756,385 @@ export function V2TaskInspector({
 
               <div className="v2-inspector__body">
                 {activeTab === "overview" ? (
-                  <>
-                    <div
-                      style={{
-                        padding: 12,
-                        borderRadius: 6,
-                        background: "var(--v2-recessed)",
-                        border: "1px solid var(--v2-rule)",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 4,
-                      }}
-                    >
-                      <div style={{ fontWeight: 600, fontSize: 12 }}>{presentation.summary}</div>
-                      {presentation.detail ? (
-                        <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                          {presentation.detail}
-                        </div>
-                      ) : null}
+                  <div className="v2-pipeline-wrap">
+                    {/* Horizontal 3-stage pipeline rail */}
+                    <ol className="v2-pipeline-rail" aria-label={t("v2.tasks.inspectorOverview")}>
+                      {threeStage.stages.map((st, idx) => (
+                        <li
+                          key={st.key}
+                          className={`v2-pipeline-rail__node is-${st.state}`}
+                        >
+                          <span className="v2-pipeline-rail__icon">
+                            <StageStateIcon state={st.state} />
+                          </span>
+                          <span className="v2-pipeline-rail__label">{st.label}</span>
+                          {idx < threeStage.stages.length - 1 ? (
+                            <span
+                              className={`v2-pipeline-rail__connector${st.state === "done" ? " is-done" : ""}`}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+
+                    {/* 3 major stage cards (emphasizing current stage; expanding 5 ingest sub-stages during ingest) */}
+                    <div className="v2-stage-list">
+                      {threeStage.stages.map((st) => {
+                        const badge = majorStateBadge(st.state, t);
+                        const isEmphasized =
+                          st.state === "current" || st.state === "blocked" || st.state === "waiting";
+                        const showIngestPipeline =
+                          st.key === "ingest" &&
+                          (threeStage.inIngest || (threeStage.isCompleted && showCompletedIngest));
+
+                        return (
+                          <section
+                            key={st.key}
+                            className={`v2-stage-card is-${st.state}${isEmphasized ? " is-emphasized" : ""}`}
+                            data-stage={st.key}
+                          >
+                            <div className="v2-stage-card__head">
+                              <div className="v2-stage-card__title-group">
+                                <span className={`v2-stage-card__icon is-${st.state}`}>
+                                  <StageStateIcon state={st.state} />
+                                </span>
+                                <span className="v2-stage-card__title">{st.label}</span>
+                                <V2StatusBadge label={badge.label} tone={badge.tone} />
+                              </div>
+                              <div className="v2-stage-card__right">
+                                {st.time ? (
+                                  <span className="v2-mono v2-stage-card__time">
+                                    {formatDateTime(st.time, "compact")}
+                                  </span>
+                                ) : null}
+                                {st.key === "ingest" && threeStage.isCompleted ? (
+                                  <button
+                                    type="button"
+                                    className="v2-btn v2-btn--ghost v2-btn--sm"
+                                    onClick={() => setShowCompletedIngest((v) => !v)}
+                                  >
+                                    <span>
+                                      {t(
+                                        showCompletedIngest
+                                          ? "v2.taskDetail.hideIngestSteps"
+                                          : "v2.taskDetail.showIngestSteps",
+                                      )}
+                                    </span>
+                                    <FontAwesomeIcon
+                                      icon={showCompletedIngest ? faChevronUp : faChevronDown}
+                                      aria-hidden="true"
+                                    />
+                                  </button>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            <div className="v2-stage-card__summary">{st.summary}</div>
+
+                            {st.key === "download" && isEmphasized && presentation.showDownloadProgress ? (
+                              <div className="v2-stage-card__progress">
+                                <div className="v2-progress v2-progress--thin">
+                                  <div
+                                    className="v2-progress__fill"
+                                    style={{
+                                      width: `${Math.min(100, Math.max(0, presentation.progressPercent))}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            ) : null}
+
+                            {st.errorText ? (
+                              <div className="v2-stage-card__error" role="alert">
+                                {st.errorText}
+                              </div>
+                            ) : null}
+
+                            {showIngestPipeline ? (
+                              <ol
+                                className="v2-ingest-substeps"
+                                aria-label={t("v2.taskDetail.ingestSubsteps")}
+                              >
+                                {threeStage.ingestSubsteps.map((sub) => (
+                                  <li
+                                    key={sub.key}
+                                    className={`v2-ingest-substep is-${sub.state}`}
+                                    data-ingest-substep={sub.key}
+                                  >
+                                    <span className={`v2-ingest-substep__dot is-${sub.state}`}>
+                                      <StageStateIcon state={sub.state} />
+                                    </span>
+                                    <div className="v2-ingest-substep__body">
+                                      <div className="v2-ingest-substep__head">
+                                        <span className="v2-ingest-substep__label">{sub.label}</span>
+                                        {sub.state === "current" || sub.state === "blocked" ? (
+                                          <V2StatusBadge
+                                            label={majorStateBadge(sub.state, t).label}
+                                            tone={majorStateBadge(sub.state, t).tone}
+                                          />
+                                        ) : null}
+                                      </div>
+                                      {sub.detail ? (
+                                        <div className="v2-mono v2-ingest-substep__detail">
+                                          {sub.detail}
+                                        </div>
+                                      ) : null}
+                                      {sub.error ? (
+                                        <div className="v2-ingest-substep__error">{sub.error}</div>
+                                      ) : null}
+                                    </div>
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : null}
+                          </section>
+                        );
+                      })}
                     </div>
 
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      {presentation.lifecycle.map((step) => (
-                        <div
-                          key={step.key}
-                          style={{
-                            padding: "8px 10px",
-                            borderRadius: 6,
-                            border: "1px solid var(--v2-rule)",
-                            display: "flex",
-                            flexDirection: "column",
-                            gap: 3,
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                            <span style={{ fontWeight: 600, fontSize: 12 }}>{step.label}</span>
-                            <span className="v2-mono" style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                              {step.time
-                                ? formatDateTime(step.time, "compact")
-                                : safeTranslate(`taskFlow.states.${step.state}`, step.state)}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: 12, color: "var(--v2-secondary)" }}>{step.detail}</div>
+                    {/* Compact task metadata footer */}
+                    <dl className="v2-pipeline-meta v2-mono">
+                      <div>
+                        <dt>{t("taskDetail.source")}</dt>
+                        <dd>{taskSourceLabel(task.source)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t("tasks.sorts.createdAt")}</dt>
+                        <dd>{formatDateTime(task.createdAt, "compact")}</dd>
+                      </div>
+                      {task.stallSeconds && task.stallSeconds > 0 ? (
+                        <div>
+                          <dt>{t("v2.tasks.colHealth")}</dt>
+                          <dd style={{ color: task.deadScore ? "var(--v2-danger)" : undefined }}>
+                            {formatDurationShort(task.stallSeconds)}
+                            {task.deadScore ? ` · ${task.deadScore}/100` : ""}
+                          </dd>
                         </div>
-                      ))}
-                    </div>
-                  </>
+                      ) : null}
+                    </dl>
+                  </div>
                 ) : null}
 
                 {activeTab === "files" ? (
-                  <div className="v2-settings-host">
-                    <TaskFiles
-                      key={task.id}
-                      task={task}
-                      onCopy={copyText}
-                      onBusyChange={setEditingFiles}
-                      onResolved={() => {
-                        setEditingFiles(false);
-                        reload();
-                      }}
-                    />
+                  <div className="v2-files-tab">
+                    {/* Layer 1: Live qB transfer metrics & pieces bar */}
+                    <Provider value={settingsClient}>
+                      <V2TaskLiveDownloadCard task={task} pushToast={pushToast} />
+                    </Provider>
+
+                    {/* Layer 2: Structured media file selection & delivery list */}
+                    {task.files?.length ? (
+                      <div className="v2-settings-host">
+                        <TaskFiles
+                          key={task.id}
+                          task={task}
+                          torrentControls={<span className="v2-sr-only" />}
+                          onCopy={copyText}
+                          onBusyChange={setEditingFiles}
+                          onResolved={() => {
+                            setEditingFiles(false);
+                            reload();
+                          }}
+                        />
+                      </div>
+                    ) : !task.torrentHash && !task.torrentName && !task.savePath && !task.contentPath && !task.torrentUrl ? (
+                      <div className="v2-live-dl-empty">
+                        <span>{t("v2.taskDetail.noActiveTorrent")}</span>
+                      </div>
+                    ) : null}
+
+                    {/* Layer 3: Collapsed torrent & path technical details */}
+                    {task.torrentName || task.torrentHash || task.torrentUrl || task.savePath || task.contentPath ? (
+                      <details className="v2-tech-collapse v2-settings-host">
+                        <summary>{t("v2.taskDetail.technicalDetails")}</summary>
+                        <div className="v2-tech-collapse__body">
+                          <TorrentIdentity task={task} onCopy={copyText} />
+                          <TorrentInformation task={task} onCopy={copyText} />
+                        </div>
+                      </details>
+                    ) : null}
                   </div>
                 ) : null}
 
                 {activeTab === "report" && report ? (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                      {report.groupName == null
-                        ? t("resourceSelection.unrecordedGroup")
-                        : report.groupName || t("resourceSelection.noGroupUsed")}{" "}
-                      ·{" "}
-                      {safeTranslate(
-                        `resourceSelection.ends.${
-                          report.end === "PREFERRED" && report.groupName === ""
-                            ? "BEST_AVAILABLE"
-                            : report.end
-                        }`,
-                        report.end,
-                      )}
-                    </div>
-                    {report.partial ? (
-                      <div style={{ fontSize: 12, color: "var(--v2-warning)" }}>
-                        {t("resourceSelection.partial")}
+                  <div className="v2-report-tab">
+                    {/* Top decision summary card */}
+                    <section className="v2-report-summary">
+                      <div className="v2-report-summary__head">
+                        <span className="v2-report-summary__group">
+                          {report.groupName == null
+                            ? t("resourceSelection.unrecordedGroup")
+                            : report.groupName || t("resourceSelection.noGroupUsed")}
+                        </span>
+                        <V2StatusBadge
+                          label={safeTranslate(
+                            `resourceSelection.ends.${
+                              report.end === "PREFERRED" && report.groupName === ""
+                                ? "BEST_AVAILABLE"
+                                : report.end
+                            }`,
+                            report.end,
+                          )}
+                          tone={report.end === "NONE" ? "warning" : "accent"}
+                        />
                       </div>
-                    ) : null}
-                    <div style={{ fontSize: 12, fontWeight: 600 }}>
-                      {t("resourceSelection.evaluatedResources", { count: report.evaluations.length })}
+
+                      <div className="v2-report-summary__counts v2-mono">
+                        <span>{t("resourceSelection.evaluatedResources", { count: reportStats.total })}</span>
+                        <span className="v2-report-summary__dot">·</span>
+                        <span style={{ color: "var(--v2-success)" }}>
+                          {t("v2.taskDetail.filterAccepted", { count: reportStats.acceptable })}
+                        </span>
+                        <span className="v2-report-summary__dot">·</span>
+                        <span>
+                          {t("v2.taskDetail.filterRejected", {
+                            count: reportStats.excluded + reportStats.unknown,
+                          })}
+                        </span>
+                      </div>
+
+                      {report.partial ? (
+                        <div className="v2-report-summary__partial">
+                          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+                          <span>{t("resourceSelection.partial")}</span>
+                        </div>
+                      ) : null}
+                    </section>
+
+                    {/* Filter pill strip */}
+                    <div className="v2-report-filters" role="group" aria-label={t("v2.tasks.inspectorReport")}>
+                      {(
+                        [
+                          { id: "all", label: t("v2.taskDetail.filterAll", { count: reportStats.total }) },
+                          {
+                            id: "acceptable",
+                            label: t("v2.taskDetail.filterAccepted", { count: reportStats.acceptable }),
+                          },
+                          {
+                            id: "excluded",
+                            label: t("v2.taskDetail.filterRejected", {
+                              count: reportStats.excluded + reportStats.unknown,
+                            }),
+                          },
+                        ] as const
+                      ).map((pill) => (
+                        <button
+                          key={pill.id}
+                          type="button"
+                          className={`v2-btn v2-btn--sm${reportFilter === pill.id ? " v2-btn--active" : ""}`}
+                          aria-pressed={reportFilter === pill.id}
+                          onClick={() => setReportFilter(pill.id)}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
                     </div>
-                    <ol
-                      style={{
-                        margin: 0,
-                        padding: 0,
-                        listStyle: "none",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 8,
-                      }}
-                    >
-                      {report.evaluations.map((evaluation, index) => {
-                        const canChoose = Boolean(
-                          report.canSelect && report.reportId && task.revision && !evaluation.selected,
-                        );
-                        const unavailableText = evaluation.unavailableReason
-                          ? t(
-                              evaluation.unavailableReason === "IDENTITY"
-                                ? "reportChoice.identity"
-                                : "reportChoice.missing",
-                            )
-                          : null;
-                        return (
-                          <li
-                            key={evaluation.candidateId || `${evaluation.title}-${index}`}
-                            style={{
-                              padding: 10,
-                              borderRadius: 6,
-                              border: `1px solid ${evaluation.selected ? "var(--v2-success-border)" : "var(--v2-rule)"}`,
-                              background: evaluation.selected
-                                ? "var(--v2-success-wash)"
-                                : "var(--v2-surface)",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 6,
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                alignItems: "flex-start",
-                                justifyContent: "space-between",
-                                gap: 8,
-                              }}
-                            >
-                              <div
-                                className="v2-mono"
-                                style={{ fontSize: 12, fontWeight: 600, wordBreak: "break-all" }}
-                              >
-                                {evaluation.title || t("resourceSelection.unnamedResource")}
-                              </div>
-                              {evaluation.selected ? (
-                                <V2StatusBadge
-                                  label={t("resourceSelection.selectedWatermark")}
-                                  tone="success"
-                                />
-                              ) : canChoose ? (
-                                <button
-                                  type="button"
-                                  className="v2-btn v2-btn--sm"
-                                  disabled={Boolean(unavailableText || !evaluation.candidateId)}
-                                  title={unavailableText ?? evaluation.title}
-                                  onClick={() => openReportChoice(evaluation)}
-                                >
-                                  {t("reportChoice.choose")}
-                                </button>
-                              ) : null}
-                            </div>
 
-                            <div
-                              className="v2-mono"
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: 8,
-                                fontSize: 11,
-                                color: "var(--v2-secondary)",
-                              }}
+                    {/* Pinned selected + evaluated candidates list */}
+                    {sortedFilteredEvaluations.length === 0 ? (
+                      <div className="v2-report-empty">{t("v2.taskDetail.noMatchingCandidates")}</div>
+                    ) : (
+                      <ol className="v2-report-list">
+                        {sortedFilteredEvaluations.map((evaluation, index) => {
+                          const canChoose = Boolean(
+                            report.canSelect && report.reportId && task.revision && !evaluation.selected,
+                          );
+                          const unavailableText = evaluation.unavailableReason
+                            ? t(
+                                evaluation.unavailableReason === "IDENTITY"
+                                  ? "reportChoice.identity"
+                                  : "reportChoice.missing",
+                              )
+                            : null;
+                          const statusIcon =
+                            evaluation.status === "ACCEPTABLE"
+                              ? faCircleCheck
+                              : evaluation.status === "EXCLUDED"
+                                ? faCircleMinus
+                                : faCircleQuestion;
+                          const statusColor =
+                            evaluation.status === "ACCEPTABLE"
+                              ? "var(--v2-success)"
+                              : evaluation.status === "EXCLUDED"
+                                ? "var(--v2-ash)"
+                                : "var(--v2-warning)";
+
+                          return (
+                            <li
+                              key={evaluation.candidateId || `${evaluation.title}-${index}`}
+                              className={`v2-report-card${evaluation.selected ? " is-selected" : ""}`}
                             >
-                              <span>
-                                {evaluation.size != null
-                                  ? formatBytes(evaluation.size)
-                                  : t("resourceSelection.truth.UNKNOWN")}{" "}
-                                · S{" "}
-                                {evaluation.seeders != null
-                                  ? evaluation.seeders
-                                  : t("resourceSelection.truth.UNKNOWN")}
-                              </span>
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                                {evaluation.recommended && !evaluation.selected ? (
-                                  <V2StatusBadge
-                                    label={t("reportChoice.recommended")}
-                                    tone="accent"
-                                  />
-                                ) : null}
-                                <span>
-                                  {evaluation.tierName ||
-                                    safeTranslate(
-                                      `resourceSelection.statuses.${evaluation.status}`,
-                                      evaluation.status,
-                                    )}
+                              <div className="v2-report-card__head">
+                                <span className="v2-report-card__icon" style={{ color: statusColor }}>
+                                  <FontAwesomeIcon icon={statusIcon} aria-hidden="true" />
                                 </span>
-                              </span>
-                            </div>
+                                <div className="v2-mono v2-report-card__title">
+                                  {evaluation.title || t("resourceSelection.unnamedResource")}
+                                </div>
+                                <div className="v2-report-card__action">
+                                  {evaluation.selected ? (
+                                    <V2StatusBadge
+                                      label={t("v2.taskDetail.selectedCandidate")}
+                                      tone="success"
+                                    />
+                                  ) : canChoose ? (
+                                    <button
+                                      type="button"
+                                      className="v2-btn v2-btn--sm"
+                                      disabled={Boolean(unavailableText || !evaluation.candidateId)}
+                                      title={unavailableText ?? evaluation.title}
+                                      onClick={() => openReportChoice(evaluation)}
+                                    >
+                                      {t("reportChoice.choose")}
+                                    </button>
+                                  ) : null}
+                                </div>
+                              </div>
 
-                            {evaluation.reasons.length > 0 ? (
-                              <ul
-                                style={{
-                                  margin: 0,
-                                  paddingLeft: 16,
-                                  fontSize: 11,
-                                  color: "var(--v2-secondary)",
-                                }}
-                              >
-                                {evaluation.reasons.map((reason, rIdx) => (
-                                  <li key={rIdx}>{formatReportReason(evaluation, reason)}</li>
-                                ))}
-                              </ul>
-                            ) : null}
+                              <div className="v2-report-card__meta v2-mono">
+                                <span>
+                                  {evaluation.size != null
+                                    ? formatBytes(evaluation.size)
+                                    : t("resourceSelection.truth.UNKNOWN")}{" "}
+                                  · S{" "}
+                                  {evaluation.seeders != null
+                                    ? evaluation.seeders
+                                    : t("resourceSelection.truth.UNKNOWN")}
+                                </span>
+                                <span className="v2-report-card__badges">
+                                  {evaluation.recommended && !evaluation.selected ? (
+                                    <V2StatusBadge label={t("reportChoice.recommended")} tone="accent" />
+                                  ) : null}
+                                  <V2StatusBadge
+                                    label={
+                                      evaluation.tierName ||
+                                      safeTranslate(
+                                        `resourceSelection.statuses.${evaluation.status}`,
+                                        evaluation.status,
+                                      )
+                                    }
+                                    tone={evaluation.status === "ACCEPTABLE" ? "info" : "neutral"}
+                                  />
+                                </span>
+                              </div>
 
-                            {canChoose && unavailableText ? (
-                              <small style={{ fontSize: 11, color: "var(--v2-ash)" }}>
-                                {unavailableText}
-                              </small>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ol>
+                              {evaluation.reasons.length > 0 ? (
+                                <ul className="v2-report-card__reasons">
+                                  {evaluation.reasons.map((reason, rIdx) => (
+                                    <li key={rIdx}>{formatReportReason(evaluation, reason)}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
+
+                              {canChoose && unavailableText ? (
+                                <small className="v2-report-card__unavailable">{unavailableText}</small>
+                              ) : null}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
                   </div>
                 ) : null}
               </div>

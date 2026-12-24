@@ -42,7 +42,8 @@ export function Drawer({
   const isTaskDrawer =
     visibleDrawer === "task" ||
     visibleDrawer === "task-resolution" ||
-    visibleDrawer === "task-queue";
+    visibleDrawer === "task-queue" ||
+    visibleDrawer === "review-queue";
   const variant =
     variantOverride ??
     (isTaskDrawer ? "task" : visibleDrawer === "confirm" ? "confirm" : "modal");

@@ -4,13 +4,12 @@ import {
   faArrowRight,
   faBinoculars,
   faChevronDown,
-  faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider, useMutation } from "urql";
-import { canReviewAction, type ReviewFilm } from "../../components/reviews/reviewActions";
+import type { ReviewFilm } from "../../components/reviews/reviewActions";
 import { taskHref } from "../../components/tasks/taskLocation";
 import { settingsClient } from "../../graphql/client";
 import { useFragment as readFragment } from "../../graphql/generated/fragment-masking";
@@ -38,28 +37,18 @@ import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/format
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
 import { taskCardPresentation, type DashboardTask } from "../../utils/taskUtils";
-import { V2MediaListRow } from "../components/V2MediaPrimitives";
+import { V2ReviewListTable } from "../components/V2ReviewListTable";
 import { V2SceneThumb } from "../components/V2SceneThumb";
-import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
 import {
-  V2TaskActionButtons,
   V2TaskActionDialog,
   type V2TaskDialogMode,
 } from "../components/V2TaskActions";
-import { normalizeActorLinks } from "../utils/actorDisplay";
-import { v2RunningTasksHref, v2TaskRowLabels, v2TaskStageAndSubstate } from "../utils/v2RouteMap";
+import { V2TaskListTable } from "../components/V2TaskListTable";
+import { v2RunningTasksHref } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
 import { useV2ShellSummary } from "../V2ShellSummaryContext";
 
 type InboxTab = "tasks" | "reviews";
-
-function reviewStatusTone(item: ReviewFilm): V2BadgeTone {
-  if (item.error) return "danger";
-  if (item.status === ReleaseReviewStatus.Approved) return "success";
-  if (item.status === ReleaseReviewStatus.Rejected) return "neutral";
-  if (item.status === ReleaseReviewStatus.Resolved) return "info";
-  return "warning";
-}
 
 const INBOX_INITIAL_ROWS = 3;
 const INBOX_EXPAND_STEP = 5;
@@ -174,6 +163,7 @@ export function Component() {
     checksData,
     openCheckHistory,
     openTriageModal,
+    openReviewQueue,
   } = useV2ShellSummary();
 
   const [{ data: statusData, error: statusError }, refreshStatus] = useQuery({
@@ -434,7 +424,19 @@ export function Component() {
         </Provider>
 
         {/* 4. Subscription schedule */}
-        <div className="v2-health-cell">
+        <div
+          role="button"
+          tabIndex={0}
+          className="v2-health-cell v2-health-cell--link v2-health-cell--interactive"
+          title={scheduleTooltip}
+          onClick={() => openCheckHistory(null)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              openCheckHistory(null);
+            }
+          }}
+        >
           <div className="v2-health-cell__primary">
             <FontAwesomeIcon
               icon={faBinoculars}
@@ -442,14 +444,7 @@ export function Component() {
               aria-hidden="true"
             />
             <span className="v2-health-cell__name">{t("v2.console.subscriptionSchedule")}</span>
-            <button
-              type="button"
-              className="v2-health-cell__time-btn v2-mono"
-              title={scheduleTooltip}
-              onClick={() => openCheckHistory(null)}
-            >
-              {scheduleDisplay}
-            </button>
+            <span className="v2-mono v2-health-cell__metric">{scheduleDisplay}</span>
           </div>
           {subAttentionCount > 0 ? (
             <div className="v2-health-cell__meta">
@@ -457,6 +452,7 @@ export function Component() {
                 to="/performers?filter=error"
                 className="v2-health-cell__alert"
                 title={t("performerWorkspace.filters.error")}
+                onClick={(event) => event.stopPropagation()}
               >
                 {t("v2.console.performersAttention", { count: subAttentionCount })}
               </Link>
@@ -522,10 +518,22 @@ export function Component() {
               </button>
             ) : null}
             {inboxTab === "reviews" ? (
-              <Link to="/reviews" className="v2-inline-link">
-                <span>{t("v2.console.openReviews")}</span>
-                <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
-              </Link>
+              <>
+                {pendingReviewCount > 0 ? (
+                  <button
+                    type="button"
+                    className="v2-btn v2-btn--primary v2-btn--sm"
+                    title={t("v2.console.openQueue")}
+                    onClick={openReviewQueue}
+                  >
+                    <span>{t("v2.console.openQueue")}</span>
+                  </button>
+                ) : null}
+                <Link to="/reviews" className="v2-inline-link">
+                  <span>{t("v2.console.openReviews")}</span>
+                  <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
+                </Link>
+              </>
             ) : null}
           </div>
         </div>
@@ -542,60 +550,14 @@ export function Component() {
             </div>
           ) : attentionTasks.length > 0 ? (
             <>
-              <div className="v2-table-wrap">
-                <table className="v2-table v2-table--media">
-                  <thead>
-                    <tr>
-                      <th>{t("v2.tasks.colFilm")}</th>
-                      <th style={{ width: 112 }}>{t("v2.tasks.colReleaseDate")}</th>
-                      <th style={{ width: 224 }}>{t("v2.tasks.colAction")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {attentionTasks.slice(0, visibleTaskCount).map((task) => {
-                      const { stageLabel, stageTone, substateLabel } = v2TaskStageAndSubstate(task, t);
-                      const rowLabels = v2TaskRowLabels(task);
-                      const actors = normalizeActorLinks(
-                        task.performerLinks,
-                        task.film?.performers,
-                        undefined,
-                      );
-                      const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
-                      return (
-                        <V2MediaListRow
-                          key={task.id}
-                          onOpen={() => openTaskInPlace(task.id)}
-                          coverSrc={coverSrc}
-                          code={rowLabels.code}
-                          headerBadges={
-                            <>
-                              <V2StatusBadge label={stageLabel} tone={stageTone} />
-                              {substateLabel ? <V2StatusBadge label={substateLabel} /> : null}
-                            </>
-                          }
-                          title={rowLabels.subtitle}
-                          actors={actors}
-                          extraCells={
-                            <td className="v2-media-row__date-cell v2-mono">
-                              {task.releaseDate || task.film?.date || "—"}
-                            </td>
-                          }
-                          actions={
-                            <V2TaskActionButtons
-                              task={task}
-                              compact
-                              wrap
-                              retrying={pendingRetry === task.id}
-                              onRetry={(id) => void handleRetry(id)}
-                              onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
-                            />
-                          }
-                        />
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <V2TaskListTable
+                tasks={attentionTasks.slice(0, visibleTaskCount)}
+                selectable={false}
+                pendingRetryId={pendingRetry}
+                onOpenTask={openTaskInPlace}
+                onRetryTask={(id) => void handleRetry(id)}
+                onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+              />
               {attentionTasks.length > visibleTaskCount ? (
                 <button
                   type="button"
@@ -637,94 +599,14 @@ export function Component() {
           </div>
         ) : (
           <>
-            <div className="v2-table-wrap">
-              <table className="v2-table v2-table--media">
-                <thead>
-                  <tr>
-                    <th>{t("v2.tasks.colFilm")}</th>
-                    <th>{t("releaseReview.reasonFilter")}</th>
-                    <th style={{ width: 112 }}>{t("v2.tasks.colReleaseDate")}</th>
-                    <th style={{ width: 148 }}>{t("v2.tasks.colAction")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pendingReviewItems.slice(0, visibleReviewCount).map((item) => {
-                    const busy = pendingReviewKeys.has(item.key);
-                    const canApprove = canReviewAction(item, ReleaseReviewAction.Download);
-                    const canReject = canReviewAction(item, ReleaseReviewAction.Reject);
-                    const statusTone = reviewStatusTone(item);
-                    const statusLabel = item.error
-                      ? t("releaseReview.views.RETRY")
-                      : t(`releaseReview.states.${item.status}`);
-                    const reasonKey = item.reasonCode
-                      ? `releaseReview.reasons.${item.reasonCode}`
-                      : "";
-                    const reasonText = item.reasonCode
-                      ? i18n.exists(reasonKey)
-                        ? t(reasonKey)
-                        : t("releaseReview.reasons.unknown")
-                      : "—";
-                    const actors = normalizeActorLinks(
-                      item.performerLinks,
-                      item.performerNames,
-                      item.performers,
-                    );
-                    return (
-                      <V2MediaListRow
-                        key={item.key}
-                        onOpen={() => navigate(`/reviews?film=${encodeURIComponent(item.key)}`)}
-                        coverSrc={item.imageUrl}
-                        code={item.code || "—"}
-                        headerBadges={<V2StatusBadge label={statusLabel} tone={statusTone} />}
-                        title={item.title}
-                        actors={actors}
-                        extraCells={
-                          <>
-                            <td className="v2-media-row__reason-cell" title={reasonText}>
-                              {item.error ? (
-                                <span style={{ color: "var(--v2-danger)", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                  <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
-                                  <span>{reasonText}</span>
-                                </span>
-                              ) : (
-                                reasonText
-                              )}
-                            </td>
-                            <td className="v2-media-row__date-cell v2-mono">{item.date || "—"}</td>
-                          </>
-                        }
-                        actions={
-                          <div className="v2-action-group">
-                            {canApprove ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--primary v2-btn--sm"
-                                disabled={busy}
-                                title={t("releaseReview.download")}
-                                onClick={() => void handleReviewAction(item, ReleaseReviewAction.Download)}
-                              >
-                                {t("releaseReview.download")}
-                              </button>
-                            ) : null}
-                            {canReject ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--sm"
-                                disabled={busy}
-                                title={t("releaseReview.reject")}
-                                onClick={() => void handleReviewAction(item, ReleaseReviewAction.Reject)}
-                              >
-                                {t("releaseReview.reject")}
-                              </button>
-                            ) : null}
-                          </div>
-                        }
-                      />
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <V2ReviewListTable
+              items={pendingReviewItems.slice(0, visibleReviewCount)}
+              selectable={false}
+              pendingKeys={pendingReviewKeys}
+              onOpenFilm={(item) => navigate(`/reviews?film=${encodeURIComponent(item.key)}`)}
+              onRunAction={(item, action) => void handleReviewAction(item, action)}
+              onOpenTask={openTaskInPlace}
+            />
             {pendingReviewItems.length > visibleReviewCount ? (
               <button
                 type="button"

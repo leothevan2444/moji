@@ -40,16 +40,17 @@ import { V2MasterDetail } from "../components/V2MasterDetail";
 import {
   V2InspectorHeader,
   V2MediaGridCard,
-  V2MediaListRow,
   V2SortDirectionButton,
 } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
-import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
+import { V2ReviewListTable, reviewStatusTone } from "../components/V2ReviewListTable";
+import { V2StatusBadge } from "../components/V2StatusBadge";
 import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
 import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
 import type { V2OutletContext } from "../V2AppLayout";
+import { useV2ShellSummary } from "../V2ShellSummaryContext";
 
 const REVIEWS_VIEW_KEY = "moji:v2:view:reviews";
 const REVIEWS_VIEWS = ["list", "grid"] as const;
@@ -65,14 +66,6 @@ const REVIEW_REASONS = [
 ] as const;
 
 type ReviewLayout = "list" | "grid";
-
-function reviewStatusTone(item: ReviewFilm): V2BadgeTone {
-  if (item.error) return "danger";
-  if (item.status === ReleaseReviewStatus.Approved) return "success";
-  if (item.status === ReleaseReviewStatus.Rejected) return "neutral";
-  if (item.status === ReleaseReviewStatus.Resolved) return "info";
-  return "warning";
-}
 
 function PerformerMultiFilter({
   performers,
@@ -198,6 +191,7 @@ export function Component() {
   const location = useLocation();
   const navigate = useNavigate();
   const { pushToast } = useOutletContext<V2OutletContext>();
+  const { openReviewQueue } = useV2ShellSummary();
   const [params, setParams] = useSearchParams();
   const openTaskInPlace = (taskId: string) =>
     navigate(taskHref(location, taskId), { preventScrollReset: true });
@@ -842,6 +836,17 @@ export function Component() {
         }
         headerRight={
           <div className="v2-toolbar-inline">
+            {(counts.pendingCount ?? 0) > 0 ? (
+              <button
+                type="button"
+                className="v2-btn v2-btn--primary"
+                title={t("v2.console.openQueue")}
+                onClick={openReviewQueue}
+              >
+                <span>{t("v2.console.openQueue")}</span>
+                <span className="v2-mono">{counts.pendingCount}</span>
+              </button>
+            ) : null}
             <div className="v2-segmented" role="group" aria-label={t("v2.reviews.layoutToggle")}>
               <button
                 type="button"
@@ -1011,118 +1016,18 @@ export function Component() {
               ) : null}
             </div>
           ) : layout === "list" ? (
-            <div className="v2-table-wrap">
-              <table className="v2-table v2-table--responsive v2-table--media">
-                <thead>
-                  <tr>
-                    <th style={{ width: 34 }} />
-                    <th>{t("v2.tasks.colFilm")}</th>
-                    <th>{t("releaseReview.reasonFilter")}</th>
-                    <th>{t("releaseReview.metadata.releaseDate")}</th>
-                    <th>{t("v2.tasks.colAction")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.map((item) => {
-                    const rowBusy = batchBusy || pendingKeys.has(item.key);
-                    const selectable = canSelectReview(item);
-                    const isChecked = selected.has(item.key);
-                    const isActive = activeKey === item.key;
-                    const reasonLabel = translateReason(item.reasonCode);
-                    const actors = normalizeActorLinks(
-                      item.performerLinks,
-                      item.performerNames,
-                      item.performers,
-                    );
-                    const statusBadge = (
-                      <V2StatusBadge
-                        label={
-                          item.error
-                            ? t("releaseReview.views.RETRY")
-                            : t(`releaseReview.states.${item.status}`)
-                        }
-                        tone={reviewStatusTone(item)}
-                      />
-                    );
-                    return (
-                      <V2MediaListRow
-                        key={item.key}
-                        active={isActive || isChecked}
-                        checked={isChecked}
-                        checkboxDisabled={rowBusy || !selectable}
-                        checkboxLabel={t("releaseReview.select", { code: item.code || item.title })}
-                        onToggleCheck={() => toggleSelect(item)}
-                        onOpen={() => updateParams({ film: item.key })}
-                        coverSrc={item.imageUrl}
-                        code={item.code || "—"}
-                        headerBadges={statusBadge}
-                        title={item.title && item.title !== item.code ? item.title : null}
-                        actors={actors}
-                        emptyActorsText={t("releaseReview.metadata.unknownPerformers")}
-                        extraCells={
-                          <>
-                            <td className="v2-media-row__meta-cell" style={{ whiteSpace: "nowrap" }}>
-                              <span style={{ fontSize: 12, color: "var(--v2-secondary)" }}>
-                                {reasonLabel}
-                              </span>
-                            </td>
-                            <td
-                              className="v2-mono v2-media-row__date-cell"
-                              style={{ fontSize: 12, color: "var(--v2-secondary)", whiteSpace: "nowrap" }}
-                            >
-                              {item.date || t("releaseReview.unknownDate")}
-                            </td>
-                          </>
-                        }
-                        actions={
-                          <>
-                            {canReviewAction(item, ReleaseReviewAction.Download) ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--primary v2-btn--sm"
-                                disabled={rowBusy}
-                                onClick={() => void runAction([item.key], ReleaseReviewAction.Download)}
-                              >
-                                {t(item.error ? "releaseReview.retry" : "releaseReview.download")}
-                              </button>
-                            ) : null}
-                            {canReviewAction(item, ReleaseReviewAction.Reject) ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--sm"
-                                disabled={rowBusy}
-                                onClick={() => void runAction([item.key], ReleaseReviewAction.Reject)}
-                              >
-                                {t("releaseReview.reject")}
-                              </button>
-                            ) : null}
-                            {canReviewAction(item, ReleaseReviewAction.Reconsider) ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--sm"
-                                disabled={rowBusy}
-                                onClick={() => void runAction([item.key], ReleaseReviewAction.Reconsider)}
-                              >
-                                {t("releaseReview.reconsider")}
-                              </button>
-                            ) : null}
-                            {item.taskId ? (
-                              <button
-                                type="button"
-                                className="v2-btn v2-btn--sm"
-                                onClick={() => openTaskInPlace(item.taskId!)}
-                              >
-                                {t("releaseReview.openTask")}
-                              </button>
-                            ) : null}
-                          </>
-                        }
-                      />
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <V2ReviewListTable
+              items={items}
+              activeKey={activeKey}
+              selectable
+              selectedKeys={selected}
+              batchBusy={batchBusy}
+              pendingKeys={pendingKeys}
+              onToggleSelect={toggleSelect}
+              onOpenFilm={(item) => updateParams({ film: item.key })}
+              onRunAction={(item, action) => void runAction([item.key], action)}
+              onOpenTask={openTaskInPlace}
+            />
           ) : (
             <div style={{ padding: 16 }}>
               <div className={`v2-media-grid${activeKey ? " v2-media-grid--compact" : ""}`}>
