@@ -28,7 +28,7 @@ jobs:
       docker_matrix: ${{ steps.classify.outputs.docker_matrix }}
       run_indexer_compat: ${{ steps.classify.outputs.run_indexer_compat }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Classify changed paths
@@ -48,10 +48,10 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -71,17 +71,17 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.61.1-noble
       options: --ipc=host
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Trust workspace for container run steps
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -97,7 +97,7 @@ jobs:
         run: npm --prefix web run test:e2e
       - name: Upload E2E diagnostics
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-e2e-results
           path: |
@@ -111,7 +111,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Check whitespace and conflict markers
@@ -121,7 +121,7 @@ jobs:
       - run: python3 scripts/version_test.py
       - run: python3 scripts/docker_publish_test.py
       - run: python3 scripts/ci_changes_test.py
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: needs.changes.outputs.docs_only != 'true'
         with:
           go-version-file: go.mod
@@ -167,7 +167,7 @@ jobs:
         include: ${{ fromJson(needs.changes.outputs.docker_matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Resolve version from Git
@@ -210,7 +210,7 @@ jobs:
         if: >-
           github.event_name != 'pull_request' &&
           (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: moji-image-${{ matrix.arch }}
           path: ${{ runner.temp }}/moji-image-${{ matrix.arch }}/
