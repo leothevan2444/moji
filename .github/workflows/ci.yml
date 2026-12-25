@@ -44,10 +44,6 @@ jobs:
     if: needs.changes.outputs.run_web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Keep browser binaries, fonts and system libraries identical to the baselines.
-    container:
-      image: mcr.microsoft.com/playwright:v1.61.1-noble
-      options: --ipc=host
     defaults:
       run:
         working-directory: web
@@ -55,11 +51,6 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - name: Trust workspace for container run steps
-        working-directory: ${{ github.workspace }}
-        # checkout configures Git in its action environment; run steps can use
-        # another HOME inside the container and need their own exact-path entry.
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

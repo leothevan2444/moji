@@ -100,7 +100,7 @@ docker run --rm --ipc=host \
 [ci.yml](../../.github/workflows/ci.yml) 当前配置（`push` 仅触发 `main` 分支与 `v*` 标签，`pull_request` 覆盖特性分支并通过 `concurrency` 取消同一 PR 的过期运行，顶层声明 `permissions: contents: read`）：
 
 - Changes：调用 `scripts/ci_changes.py` 分类变更路径；`main`、`v*` 与 `workflow_dispatch` 始终执行全量门禁，PR 按变更范围跳过纯文档改动的重型任务，并仅在索引器或 CI/依赖文件变动时触发兼容差分。
-- Web：固定 Playwright 容器，setup-node 22，npm ci、i18n 严格审计与导出校验、Vitest、build。
+- Web：`ubuntu-latest` + setup-node 22，npm ci、i18n 严格审计与导出校验、Vitest、build。
 - Web E2E：固定 Playwright 容器，同时装配 Node 22 与 Go，编译后端二进制并运行 Vite 代理认证测试（`TestDevelopmentProxyAccountAndWebSocketAuthentication`）与真实前后端端到端测试 `npm run test:e2e`（失败上传诊断与 HTML 报告）。
 - Go：空格/冲突标记检查（`git diff --check`）、文档结构/链接及检查器回归、版本/发布/路径分类脚本的 Python 测试；非纯文档改动时确保 `ffmpeg`/`ffprobe` 可用并执行 `go vet ./...`、`go test ./...`、`make test-media` 与核心并发包（`downloader`、`storage`、`access`、`subscription`、`stats`、`eventbus`、`torrentsearch`）的 `-race` 竞态检测。真实服务测试仍显式 opt-in。
 - Docker：PR 阶段运行原生 `amd64` 构建与 smoke，`main`、`v*` 与 `workflow_dispatch` 运行原生 `amd64`/`arm64` 双架构构建与 smoke，适用事件导出已测镜像。
