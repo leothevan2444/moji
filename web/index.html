@@ -35,10 +35,6 @@
           } else {
             document.documentElement.removeAttribute("data-theme");
           }
-          var uiParam = new URLSearchParams(window.location.search).get("ui");
-          var uiStored = localStorage.getItem("moji:ui-version");
-          var ui = (uiParam === "v1" || uiParam === "v2") ? uiParam : (uiStored === "v2" ? "v2" : "v1");
-          document.documentElement.setAttribute("data-ui", ui);
         } catch (e) {
           /* localStorage 不可用时静默忽略，回到 auto */
         }

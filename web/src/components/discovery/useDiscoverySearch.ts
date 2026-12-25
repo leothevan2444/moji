@@ -13,7 +13,16 @@ import {
   type TaskFilmFieldsFragment,
 } from "../../graphql/generated/graphql";
 import type { DiscoverSearchState } from "../../app/searchParams";
-import type { ResourceChoice } from "./FilmTaskConfirmation";
+export type ResourceChoice = {
+  resourceOnly?: boolean;
+  searchId?: string;
+  candidateId?: string;
+  title?: string;
+  sourceName?: string;
+  resourceUrl?: string;
+  endpoint?: string;
+  sceneId?: string;
+};
 
 export type DiscoverySearchUpdate = (
   patch: Partial<DiscoverSearchState>,

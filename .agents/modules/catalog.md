@@ -34,7 +34,7 @@ Companion 卡片使用 `performerSubscriptionStates(ids)`：最多 100 个输入
 
 Web 跨页保存稳定 key 的集合，变更演员时清空；提交全部选中 key，不能只提交当前页。仅 `QUEUED` 成功项从选择中移除，失败、跳过及缺失响应项保留供查看或重试。
 
-相关回归：[选中项定向查询](../../internal/performer/performer_batch_queue_test.go)、[跨页选择](../../web/src/app/routes/performerSceneSelection.ts)、[路由测试](../../web/src/app/routes/PerformersRoute.test.tsx)。
+相关回归：[选中项定向查询](../../internal/performer/performer_batch_queue_test.go)、[跨页选择](../../web/src/app/routes/performerSceneSelection.ts)、[演员工作区](../../web/src/app/routes/PerformersRoute.tsx)。
 
 ## StashBox 可重建缓存
 
@@ -66,7 +66,7 @@ Web 跨页保存稳定 key 的集合，变更演员时清空；提交全部选�
 
 “从资源链接创建任务”入口位于发现搜索标题右侧，只接受磁力或种子下载链接，无关键词影片搜索，按所选来源匹配并确认影片；确认窗口保留统一字段与底部操作。搜索与热门卡共用实时状态优先级：已入库 > 查看已有任务 > 待发行 > 下载复核 > 下载创建。热门卡仅下载按钮带入 `endpoint`/`sceneId`；搜索影片卡带入 `endpoint`/`sceneId`，资源卡带入已保存 `searchId`/`candidateId`，仍需选定影片并点击“创建任务”最终确认，无额外确认勾选框。
 
-扩展与索引器搜索窗口（[DiscoverySearchWindow](../../web/src/components/discovery/DiscoverySearchWindow.tsx) / [RemoteSearchWindow](../../web/src/components/search/RemoteSearchWindow.tsx)）支持站点多选与按压式规则预览开关：切换站点只读同一 run 的已有候选，先筛选/规则评估再排序分页；规则预览影片选择使用独立 Portal 窗口回填番号，取消保留原选，不直接创建任务。
+扩展与索引器搜索结果弹窗（[DiscoverRoute](../../web/src/app/routes/DiscoverRoute.tsx) / [CommandSearch](../../web/src/components/search/CommandSearch.tsx)）支持站点多选与按压式规则预览开关：切换站点只读同一 run 的已有候选，先筛选/规则评估再排序分页；规则预览影片选择使用独立窗口回填番号，取消保留原选，不直接创建任务。
 
 ## 修改时验证
 

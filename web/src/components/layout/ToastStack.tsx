@@ -1,35 +1,90 @@
-import type { ToastItem } from "../../types";
-import { TOAST_LIFETIME_MS } from "../../constants";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faCircleCheck,
+  faCircleExclamation,
+  faCircleInfo,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+import { useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { TOAST_LIFETIME_MS } from "../../constants";
+import type { ToastItem } from "../../types";
 
-interface ToastStackProps {
-  toasts: ToastItem[];
-  onDismiss: (id: number) => void;
+export interface ToastStackProps {
+  readonly toasts: readonly ToastItem[];
+  readonly onDismiss: (id: number) => void;
+  readonly onPause?: (id: number) => void;
+  readonly onResume?: (id: number) => void;
 }
 
-export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
+function toastIcon(tone: ToastItem["tone"]) {
+  if (tone === "tone-success") return faCircleCheck;
+  if (tone === "tone-danger") return faCircleExclamation;
+  return faCircleInfo;
+}
+
+export function ToastStack({
+  toasts,
+  onDismiss,
+  onPause,
+  onResume,
+}: Readonly<ToastStackProps>) {
   const { t } = useTranslation();
+  const [pausedIds, setPausedIds] = useState<Set<number>>(() => new Set());
+
+  if (toasts.length === 0) return null;
+
+  const handlePause = (id: number) => {
+    setPausedIds((current) => {
+      if (current.has(id)) return current;
+      const next = new Set(current);
+      next.add(id);
+      return next;
+    });
+    onPause?.(id);
+  };
+
+  const handleResume = (id: number) => {
+    setPausedIds((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+    onResume?.(id);
+  };
+
   return (
-    <div className="toast-stack" aria-live="polite" aria-atomic="false">
+    <div className="v2-toast-stack" aria-live="polite" aria-atomic="false">
       {toasts.map((toast) => {
         const lifetime = toast.lifetimeMs ?? TOAST_LIFETIME_MS;
+        const paused = pausedIds.has(toast.id);
+        const role = toast.tone === "tone-danger" ? "alert" : "status";
         return (
           <div
             key={toast.id}
-            className={`toast-card ${toast.tone} toast-card--${toast.phase}`}
-            role="status"
-            style={{ "--toast-progress-duration": `${lifetime}ms` } as React.CSSProperties}
+            className={`v2-toast ${toast.tone} is-${toast.phase}${paused ? " is-paused" : ""}`}
+            role={role}
+            style={{ "--v2-toast-duration": `${lifetime}ms` } as CSSProperties}
+            onMouseEnter={() => handlePause(toast.id)}
+            onMouseLeave={() => handleResume(toast.id)}
+            onFocus={() => handlePause(toast.id)}
+            onBlur={() => handleResume(toast.id)}
           >
-            <div className="toast-card__body">
-              <span className="toast-card__label">
-                {t(toast.tone === "tone-success" ? "toast.success" : toast.tone === "tone-danger" ? "toast.error" : "toast.info")}
-              </span>
-              <p>{toast.message}</p>
-            </div>
-            <button type="button" className="toast-card__close" onClick={() => onDismiss(toast.id)} aria-label={t("toast.close")}>
-              ×
+            <span className="v2-toast__icon" aria-hidden="true">
+              <FontAwesomeIcon icon={toastIcon(toast.tone)} />
+            </span>
+            <p className="v2-toast__message">{toast.message}</p>
+            <button
+              type="button"
+              className="v2-toast__close"
+              aria-label={t("toast.close")}
+              title={t("toast.close")}
+              onClick={() => onDismiss(toast.id)}
+            >
+              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
             </button>
-            <div className="toast-card__progress" aria-hidden="true" />
+            <div className="v2-toast__bar" aria-hidden="true" />
           </div>
         );
       })}

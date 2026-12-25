@@ -7,7 +7,6 @@ export const SETTINGS_PANELS = {
   stash: ["connection", "delivery", "metadata"],
   tasks: ["schedule", "releases", "resources", "deletion"],
   system: ["general", "access", "imageCache"],
-  logs: [],
   about: []
 } as const satisfies Record<SettingsTab, readonly string[]>;
 

@@ -70,17 +70,6 @@ jobs:
       - run: node scripts/export-locales.mjs --check
       - run: npm test
       - run: npm run build
-      - run: npm run test:visual
-      - name: Upload visual test diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: visual-test-results
-          path: |
-            web/test-results/
-            web/playwright-report/
-          if-no-files-found: ignore
-          retention-days: 7
 
   web-e2e:
     needs: [changes]
@@ -108,18 +97,18 @@ jobs:
       - run: npm --prefix web ci
       - run: npm --prefix web run build
       - name: Build Moji binary for E2E
-        run: CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -o /tmp/moji-v2-e2e ./cmd/moji
+        run: CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -o /tmp/moji-e2e ./cmd/moji
       - name: Verify Vite dev proxy auth integration
         run: go test ./internal/graphqlapi -run TestDevelopmentProxyAccountAndWebSocketAuthentication -count=1
-      - name: Run Web v2 full-stack E2E tests
+      - name: Run Web full-stack E2E tests
         env:
-          MOJI_E2E_BIN: /tmp/moji-v2-e2e
-        run: npm --prefix web run test:e2e:v2
+          MOJI_E2E_BIN: /tmp/moji-e2e
+        run: npm --prefix web run test:e2e
       - name: Upload E2E diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: v2-e2e-results
+          name: web-e2e-results
           path: |
             web/test-results/
             web/playwright-report/

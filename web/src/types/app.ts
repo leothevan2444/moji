@@ -15,7 +15,7 @@ export type ToastItem = {
   lifetimeMs?: number;
 };
 
-export type SettingsTab = "indexers" | "stash" | "tasks" | "downloader" | "system" | "logs" | "about";
+export type SettingsTab = "indexers" | "stash" | "tasks" | "downloader" | "system" | "about";
 
 export type TaskStatusFilter = "all" | "running" | "completed" | "failed" | "waiting";
 export type SortDirection = "asc" | "desc";

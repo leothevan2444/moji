@@ -35,9 +35,9 @@
 <a id="a-001"></a>
 ### A-001 · 缩小跨业务设置编辑器与样式的修改影响面
 
-状态：待处理；建议优先级：P2；来源：2026-11-01 静态架构复核。
+状态：已随新版设置工作区拆分完成；来源：2026-11-01 静态架构复核。
 
-证据：[PolicySettingsEditor](../web/src/components/settings/PolicySettingsEditor.tsx) 当前被 metadata/tasks/resources 三个业务区域使用，集中编码、共享表单与条件渲染；旧 indexers 分支已移除，FieldLabel 已复用公共组件，不再作为未解决问题。settings 样式跨 shell、领域与组件导入。风险来自修改联动，不是文件行数本身。
+证据：旧 `PolicySettingsEditor` 已随 v1 下线移除，各业务设置区已拆分至 [TasksSettingsTab](../web/src/components/settings/TasksSettingsTab.tsx)、[StashSettingsTab](../web/src/components/settings/StashSettingsTab.tsx)、[IndexersSettingsTab](../web/src/components/settings/IndexersSettingsTab.tsx)、[DownloaderSettingsTab](../web/src/components/settings/DownloaderSettingsTab.tsx) 与 [SystemSettingsTab](../web/src/components/settings/SystemSettingsTab.tsx) 并由 [SettingsPrimitives](../web/src/components/settings/SettingsPrimitives.tsx) 共享基础控件。
 
 验收：沿实际需求按业务职责分离编辑/编码与样式所有权，复用现有公共字段控件；分区 patch、自动保存、失败重试、路由/草稿、当前规则语义与视觉保持既有契约；不引入第二套表单引擎或仅把原文件机械分段。
 
@@ -72,7 +72,7 @@
 
 状态：待设计；建议优先级：P2。
 
-证据：核心库已有 audit_events 和历史归档，[TaskTimeline](../web/src/components/tasks/TaskTimeline.tsx) 展示的是阶段路径；当前 GraphQL 未提供通用的持久审计分页读取。不能再把“缺一切任务历史”作为事实，也不能把实时事件当作历史回放。
+证据：核心库已有 audit_events 和历史归档，[TaskInspector](../web/src/components/tasks/TaskInspector.tsx) 展示的是阶段路径；当前 GraphQL 未提供通用的持久审计分页读取。不能再把“缺一切任务历史”作为事实，也不能把实时事件当作历史回放。
 
 验收：先定义用户要回答的故障问题、可展示字段和脱敏范围，再决定是否增加有界审计查询；复用现有持久事实，不另建重复事件库。
 

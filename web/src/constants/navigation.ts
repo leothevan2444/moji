@@ -8,4 +8,4 @@ export const NAV_ITEMS = [
   { labelKey: "navigation.discover", icon: faCompass, to: "/discover", end: false }
 ] as const;
 
-export const SETTINGS_TABS: SettingsTab[] = ["indexers", "downloader", "stash", "tasks", "system", "logs", "about"];
+export const SETTINGS_TABS: SettingsTab[] = ["indexers", "downloader", "stash", "tasks", "system", "about"];

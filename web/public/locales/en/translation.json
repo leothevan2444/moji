@@ -2812,14 +2812,6 @@
     "stats": "Automation review · Moji",
     "home": "Moji"
   },
-  "uiVersion": {
-    "label": "Interface version",
-    "v1": "Classic (stable)",
-    "v2": "Operator Console (v2 preview)",
-    "help": "Saved in this browser only. Switching reloads the page and does not affect background tasks or server settings.",
-    "switchToV1": "Back to classic UI",
-    "openInV1": "Open this page in classic UI"
-  },
   "v2": {
     "nav": {
       "console": "Console",

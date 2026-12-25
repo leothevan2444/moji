@@ -1,36 +1,114 @@
-import { taskHref } from "../../components/tasks/taskLocation";
-import { LoadingIndicator } from "../../components/common/LoadingIndicator";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import {
+  faBarsProgress,
+  faCheckDouble,
+  faClipboardCheck,
+  faGrip,
+  faHourglassHalf,
+  faLayerGroup,
+  faList,
+  faRotate,
+  faTriangleExclamation,
+} from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
-
-import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
-import { Drawer } from "../../components/layout/Drawer";
-import { TasksPage } from "../../pages/TasksPage";
-import { useEventCallback } from "../../hooks/useEventCallback";
-import { useTaskMutations } from "../../hooks/useTaskMutations";
-import { useTaskSnapshotRecoveryGeneration } from "../../graphql/taskRecovery";
-import { describeQueryError } from "../../services/queryError";
-import { parseTaskSearchParams, serializeTaskSearchParams } from "../searchParams";
-import { mergeTaskSelection, taskSummary, type TaskGroupKey } from "../../utils/taskUtils";
-import {
-  TaskDeletePolicy,
-  TasksWorkspaceDocument, TaskListStatus, TaskListSort, SortDirection, TaskSelectionSummariesDocument, TaskAttentionQueueDocument
-} from "../../graphql/generated/graphql";
-import type { TaskSortKey, TaskStatusFilter } from "../../types";
-import type { AppOutletContext } from "../AppLayout";
-import { useDebounce } from "../../hooks/useDebounce";
-import { latestTaskEvent, subscribeTaskBatches, taskStreamCursor } from "../../graphql/taskRealtime";
-import { taskSummaryToDashboard } from "../../utils/taskSummary";
 import { useTranslation } from "react-i18next";
+import { parseTaskSearchParams, serializeTaskSearchParams } from "../searchParams";
+import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import type { TaskBatchResultView } from "../../components/drawers/TaskBatchResultDrawer";
+import { Drawer } from "../../components/layout/Drawer";
+import { closeTaskHref, readTaskWindow, taskHref } from "../../components/tasks/taskLocation";
+import {
+  SortDirection,
+  TaskDeletePolicy,
+  TaskListSort,
+  TaskListStatus,
+  TaskSelectionSummariesDocument,
+  TasksWorkspaceDocument,
+} from "../../graphql/generated/graphql";
+import {
+  latestTaskEvent,
+  subscribeTaskBatches,
+  taskStreamCursor,
+} from "../../graphql/taskRealtime";
+import { useTaskSnapshotRecoveryGeneration } from "../../graphql/taskRecovery";
+import { useDebounce } from "../../hooks/useDebounce";
+import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
+import { useTaskMutations } from "../../hooks/useTaskMutations";
+import { describeQueryError } from "../../services/queryError";
+import type { TaskSortKey, TaskStatusFilter } from "../../types";
+import { taskSummaryToDashboard } from "../../utils/taskSummary";
+import {
+  mergeTaskSelection,
+  taskBatchEligibility,
+  taskCardPresentation,
+  taskSummary,
+  type DashboardTask,
+} from "../../utils/taskUtils";
+import { LoadingBar, LoadingState } from "../../components/common/LoadingState";
+import { MasterDetail } from "../../components/layout/MasterDetail";
+import {
+  MediaGridCard,
+  SortDirectionButton,
+} from "../../components/common/MediaPrimitives";
+import { WorkspacePagination } from "../../components/common/WorkspacePagination";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { StatusFilterGroup } from "../../components/common/StatusFilterGroup";
+import {
+  TaskActionButtons,
+  TaskActionDialog,
+  type TaskDialogMode,
+} from "../../components/tasks/TaskActions";
+import { TaskInspector } from "../../components/tasks/TaskInspector";
+import { TaskListTable } from "../../components/tasks/TaskListTable";
+import { WorkspaceShell } from "../../components/layout/WorkspaceShell";
+import { normalizeActorLinks, type ActorDisplayItem } from "../../utils/actorDisplay";
+import { taskRowLabels, taskStageAndSubstate } from "../../utils/taskPresentation";
+import { resolveViewMode, writeStoredViewMode } from "../../utils/viewPreference";
+import type { AppOutletContext } from "../AppLayout";
+import { useShellSummary } from "../ShellSummaryContext";
 
-const ConfirmDeleteDrawer = lazy(() => import("../../components/drawers/ConfirmDeleteDrawer").then((m) => ({ default: m.ConfirmDeleteDrawer })));
-const TaskBatchResultDrawer = lazy(() => import("../../components/drawers/TaskBatchResultDrawer").then((m) => ({ default: m.TaskBatchResultDrawer })));
-const TaskProcessingQueueDrawer = lazy(() => import("../../components/drawers/TaskProcessingQueueDrawer").then(m => ({ default: m.TaskProcessingQueueDrawer })));
+const ConfirmDeleteDrawer = lazy(() =>
+  import("../../components/drawers/ConfirmDeleteDrawer").then((m) => ({
+    default: m.ConfirmDeleteDrawer,
+  })),
+);
+const TaskBatchResultDrawer = lazy(() =>
+  import("../../components/drawers/TaskBatchResultDrawer").then((m) => ({
+    default: m.TaskBatchResultDrawer,
+  })),
+);
 
-export function queueCloseTarget(state: unknown, searchParams: URLSearchParams) {
-  const background = (state as { backgroundLocation?: { pathname: string; search?: string } } | null)?.backgroundLocation;
-  return background ? `${background.pathname}${background.search ?? ""}` : `/tasks${searchParams.size ? `?${searchParams}` : ""}`;
+const TASKS_VIEW_KEY = "moji:v2:view:tasks";
+const TASKS_VIEWS = ["list", "grid"] as const;
+type TasksLayout = (typeof TASKS_VIEWS)[number];
+
+const STATUS_TABS: readonly { readonly id: TaskStatusFilter; readonly key: string }[] = [
+  { id: "all", key: "tasks.filters.all" },
+  { id: "running", key: "tasks.filters.running" },
+  { id: "waiting", key: "tasks.filters.waiting" },
+  { id: "completed", key: "tasks.filters.completed" },
+  { id: "failed", key: "tasks.filters.failed" },
+];
+
+const SORT_OPTIONS: readonly TaskSortKey[] = [
+  "createdAt",
+  "deadScore",
+  "stalledDuration",
+  "progress",
+  "releaseDate",
+  "title",
+];
+
+function formatStall(seconds?: number | null): string {
+  if (!seconds || seconds <= 0) return "—";
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
+}
+
+function taskActors(task: DashboardTask): ActorDisplayItem[] {
+  return normalizeActorLinks(task.performerLinks, task.film?.performers, undefined);
 }
 
 export function Component() {
@@ -38,173 +116,691 @@ export function Component() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { pushToast, copyText } = useOutletContext<AppOutletContext>();
+  const { pushToast } = useOutletContext<AppOutletContext>();
+  const { openTriageModal } = useShellSummary();
   const recoveryGeneration = useTaskSnapshotRecoveryGeneration();
   const observedRecoveryGeneration = useRef(recoveryGeneration);
+
   const filter = parseTaskSearchParams(searchParams);
-  const [groups, setGroups] = useState<Record<TaskGroupKey, boolean>>({ attention: true, waiting: true, active: true, completed: true });
-  const [pendingRetry, setPendingRetry] = useState<string | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  // completedWithin=24h only applies to completed tasks; never combine with active/waiting/failed.
+  const rawCompleted24h = searchParams.get("completedWithin") === "24h";
+  const completedWithin24h =
+    rawCompleted24h && (filter.status === "completed" || filter.status === "all");
+  const effectiveStatus: TaskStatusFilter = completedWithin24h ? "completed" : filter.status;
+  const layout: TasksLayout = resolveViewMode(
+    searchParams.get("layout"),
+    TASKS_VIEW_KEY,
+    TASKS_VIEWS,
+    "list",
+  );
+  const taskWindow = readTaskWindow(location);
+  const activeTaskId = taskWindow?.id ?? null;
+  const activeTaskMode = taskWindow?.mode ?? "details";
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmDeleteIds, setConfirmDeleteIds] = useState<string[]>([]);
-  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [batchResult, setBatchResult] = useState<TaskBatchResultView | null>(null);
-  const [queueOpen, setQueueOpen] = useState(searchParams.get("workbench") === "1");
+  const [pendingRetry, setPendingRetry] = useState<string | null>(null);
+  const [deleteGeneration, setDeleteGeneration] = useState(0);
+  const [rowDialog, setRowDialog] = useState<{
+    task: DashboardTask;
+    mode: TaskDialogMode;
+  } | null>(null);
+
+  // Clear cross-page selection when changing scope filters so hidden tasks from another
+  // filter bucket are never accidentally acted upon.
+  const filterScopeKey = `${effectiveStatus}|${filter.q}|${completedWithin24h ? "24h" : ""}`;
+  const prevFilterScope = useRef(filterScopeKey);
+  useEffect(() => {
+    if (prevFilterScope.current !== filterScopeKey) {
+      prevFilterScope.current = filterScopeKey;
+      setSelectedIds([]);
+    }
+  }, [filterScopeKey]);
 
   const search = useDebounce(filter.q, 250);
-  const [deleteGeneration, setDeleteGeneration] = useState(0);
-  const input = useMemo(() => ({ search, page: filter.page ?? 1, pageSize: filter.pageSize ?? 24,
-    status: ({ all: TaskListStatus.All, running: TaskListStatus.Active, failed: TaskListStatus.Attention, waiting: TaskListStatus.Waiting, completed: TaskListStatus.Completed })[filter.status],
-    sort: ({ title:TaskListSort.Title, createdAt: TaskListSort.Created, releaseDate:TaskListSort.ReleaseDate, progress: TaskListSort.Progress, stalledDuration: TaskListSort.StalledDuration, deadScore: TaskListSort.DeadScore })[filter.sort],
-    direction:filter.direction==="asc"?SortDirection.Asc:SortDirection.Desc,
-    completedWithin24Hours: searchParams.get("completedWithin") === "24h"
-  }), [search, filter.page, filter.pageSize, filter.status, filter.sort, filter.direction, searchParams]);
-  const [{ data, fetching, pending, error }, refresh] = useQuery({ query: TasksWorkspaceDocument, variables: { input }, requestPolicy: "cache-and-network" });
-  const selectionKey = selectedTaskIds.slice().sort().join("\u0000");
-  const selectionIDs = useMemo(() => selectionKey ? selectionKey.split("\u0000") : [], [selectionKey]);
-  const [{ data: selectionData, fetching: selectionFetching, pending: selectionPending }, refreshSelection] = useQuery({ query: TaskSelectionSummariesDocument, variables: { ids: selectionIDs }, pause: !selectionIDs.length, requestPolicy: "cache-and-network" });
-  useEffect(() => {
-    const snapshot = selectionData?.taskSelection; const cursor = taskStreamCursor();
-    if (!selectionPending && snapshot && cursor.readyGeneration && (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor)) refreshSelection({requestPolicy:"network-only",silent:true});
-  }, [selectionData, selectionPending, refreshSelection]);
-  const selectedTasks = useMemo(() => (selectionData?.taskSelection.items ?? []).map(taskSummaryToDashboard).filter(task => selectedTaskIds.includes(task.id)), [selectionData, selectedTaskIds]);
-  const { deleteTask, retryTask, retryTasks, retryingTasks, deleteTasks, deletingTasks } = useTaskMutations();
-  const tasks = useMemo(() => (data?.taskPage.items ?? []).map(taskSummaryToDashboard).filter(task => latestTaskEvent(task.id)?.type !== "DELETED"), [data?.taskPage.items, deleteGeneration]);
-  const deleteTarget = confirmDeleteIds.length === 1 ? tasks.find((task) => task.id === confirmDeleteIds[0]) ?? null : null;
-  const deleteTasksByID = new Map([...tasks, ...selectedTasks].map(task => [task.id, task]));
-  const deleteHasStashScenes = confirmDeleteIds.some(id => Boolean(deleteTasksByID.get(id)?.stashSceneIds.length));
-  const deletePolicy = data?.settings.system.taskDeletePolicy ?? TaskDeletePolicy.KeepOnly;
 
-  const requery = () => refresh({ requestPolicy: "network-only" });
-  const recoveryRef = useRef({ pending, refresh, input });
-  recoveryRef.current = { pending, refresh, input };
-  const deferredRefresh = useRef(false);
-  const recoveryBoundary = useRef<{streamId:string;sequence:number} | null>(null);
-  const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => subscribeTaskBatches(events => {
-    const state = recoveryRef.current;
-    const deleted = new Set(events.filter(e => e.type === "DELETED").map(e => e.taskId));
-    if (deleted.size) { setSelectedTaskIds(ids => ids.filter(id => !deleted.has(id))); setDeleteGeneration(value => value+1); }
-    const affectsMembership = events.some(event => event.listChanged);
-    const dynamicSort = state.input.sort === TaskListSort.Progress || state.input.sort === TaskListSort.StalledDuration || state.input.sort === TaskListSort.DeadScore;
-    if (!affectsMembership && !dynamicSort) return;
-    deferredRefresh.current = true;
-    if (!state.pending && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
-      refreshTimer.current = null;
-      if (!recoveryRef.current.pending) { deferredRefresh.current = false; recoveryBoundary.current = null; recoveryRef.current.refresh({ requestPolicy: "network-only", silent: true }); }
-    }, dynamicSort ? 1000 : 300);
-  }), []);
-  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current); }, []);
+  const input = useMemo(
+    () => ({
+      search,
+      page: filter.page ?? 1,
+      pageSize: filter.pageSize ?? 24,
+      status: {
+        all: TaskListStatus.All,
+        running: TaskListStatus.Active,
+        failed: TaskListStatus.Attention,
+        waiting: TaskListStatus.Waiting,
+        completed: TaskListStatus.Completed,
+      }[effectiveStatus],
+      sort: {
+        title: TaskListSort.Title,
+        createdAt: TaskListSort.Created,
+        releaseDate: TaskListSort.ReleaseDate,
+        progress: TaskListSort.Progress,
+        stalledDuration: TaskListSort.StalledDuration,
+        deadScore: TaskListSort.DeadScore,
+      }[filter.sort],
+      direction: filter.direction === "asc" ? SortDirection.Asc : SortDirection.Desc,
+      completedWithin24Hours: completedWithin24h,
+    }),
+    [search, filter.page, filter.pageSize, effectiveStatus, filter.sort, filter.direction, completedWithin24h],
+  );
+
+  const [{ data, fetching, error }, refresh] = useQuery({
+    query: TasksWorkspaceDocument,
+    variables: { input },
+    requestPolicy: "cache-and-network",
+  });
+
+  const selectionKey = selectedIds.slice().sort().join("\u0000");
+  const selectionIDs = useMemo(() => (selectionKey ? selectionKey.split("\u0000") : []), [selectionKey]);
+  const [{ data: selectionData, fetching: selectionFetching, pending: selectionPending }, refreshSelection] =
+    useQuery({
+      query: TaskSelectionSummariesDocument,
+      variables: { ids: selectionIDs },
+      pause: !selectionIDs.length,
+      requestPolicy: "cache-and-network",
+    });
+
   useEffect(() => {
-    const page = data?.taskPage;
+    const snapshot = selectionData?.taskSelection;
     const cursor = taskStreamCursor();
+    if (
+      !selectionPending &&
+      snapshot &&
+      cursor.readyGeneration &&
+      (snapshot.streamId !== cursor.streamId || snapshot.sequence < cursor.journalFloor)
+    ) {
+      refreshSelection({ requestPolicy: "network-only", silent: true });
+    }
+  }, [selectionData, selectionPending, refreshSelection]);
+
+  useEffect(() => {
     if (observedRecoveryGeneration.current !== recoveryGeneration) {
       observedRecoveryGeneration.current = recoveryGeneration;
-      recoveryBoundary.current = {streamId:cursor.streamId,sequence:cursor.sequence};
+      refresh({ requestPolicy: "network-only", silent: true });
       if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
     }
-    const boundary = recoveryBoundary.current;
-    if (boundary && page && page.streamId === boundary.streamId && page.sequence >= boundary.sequence) recoveryBoundary.current = null;
-    const needsRecovery = Boolean(recoveryBoundary.current) || Boolean(page && cursor.readyGeneration && (page.streamId !== cursor.streamId || page.sequence < cursor.journalFloor || page.sequence < cursor.membershipSequence));
-    if (!pending && !error && (deferredRefresh.current || needsRecovery) && !refreshTimer.current) refreshTimer.current = setTimeout(() => {
-      refreshTimer.current = null;
-      if (!recoveryRef.current.pending) { deferredRefresh.current = false; recoveryBoundary.current = null; recoveryRef.current.refresh({ requestPolicy: "network-only", silent: true }); }
-    }, input.sort === TaskListSort.Progress || input.sort === TaskListSort.StalledDuration || input.sort === TaskListSort.DeadScore ? 1000 : 300);
-  }, [data, pending, error, recoveryGeneration, refresh, refreshSelection, selectionIDs]);
-  useEffect(() => {
-    if (!data?.taskPage || fetching || data.taskPage.page === (filter.page ?? 1)) return;
-    const next = new URLSearchParams(searchParams); if (data.taskPage.page === 1) next.delete("page"); else next.set("page", String(data.taskPage.page)); setSearchParams(next, { replace: true });
-  }, [data?.taskPage.page, fetching, filter.page]);
-  const openTask = (id: string, resolve = false) => navigate(taskHref(location, id, resolve ? "resolve" : "details"), { preventScrollReset: true });
-  const updateFilter = (patch: Partial<{ q: string; status: TaskStatusFilter; sort: TaskSortKey; direction:"asc"|"desc" }>) => {
-    const next = serializeTaskSearchParams({ ...filter, ...patch, page: 1 });
-    if (searchParams.get("completedWithin") === "24h") next.set("completedWithin", "24h");
-    setSearchParams(next);
+  }, [recoveryGeneration, refresh, refreshSelection, selectionIDs.length]);
+
+  const { retryTask, retryTasks, retryingTasks, deleteTasks, deletingTasks } = useTaskMutations();
+  const refreshTimer = useRef<number | null>(null);
+
+  useEffect(
+    () =>
+      subscribeTaskBatches((events) => {
+        const deleted = new Set(events.filter((e) => e.type === "DELETED").map((e) => e.taskId));
+        if (deleted.size) {
+          setSelectedIds((prev) => prev.filter((id) => !deleted.has(id)));
+          setDeleteGeneration((g) => g + 1);
+        }
+        if (events.some((e) => e.listChanged) && refreshTimer.current === null) {
+          refreshTimer.current = window.setTimeout(() => {
+            refreshTimer.current = null;
+            refresh({ requestPolicy: "network-only", silent: true });
+          }, 400);
+        }
+      }),
+    [refresh],
+  );
+
+  useEffect(
+    () => () => {
+      if (refreshTimer.current !== null) window.clearTimeout(refreshTimer.current);
+    },
+    [],
+  );
+
+  const tasks = useMemo(
+    () =>
+      (data?.taskPage.items ?? [])
+        .map(taskSummaryToDashboard)
+        .filter((task) => latestTaskEvent(task.id)?.type !== "DELETED"),
+    [data?.taskPage.items, deleteGeneration],
+  );
+
+  const selectedTasks = useMemo(() => {
+    const fromSelection = (selectionData?.taskSelection.items ?? []).map(taskSummaryToDashboard);
+    const byId = new Map([...tasks, ...fromSelection].map((item) => [item.id, item]));
+    return selectedIds
+      .map((id) => byId.get(id))
+      .filter((item): item is (typeof tasks)[number] => Boolean(item));
+  }, [selectionData, tasks, selectedIds]);
+
+  const { retryIds: eligibleRetryIds } = useMemo(
+    () => taskBatchEligibility(selectedTasks),
+    [selectedTasks],
+  );
+  const deletePolicy = data?.settings.system.taskDeletePolicy ?? TaskDeletePolicy.KeepOnly;
+  const deleteHasStashScenes = useMemo(() => {
+    const byId = new Map([...tasks, ...selectedTasks].map((item) => [item.id, item]));
+    return confirmDeleteIds.some((id) => Boolean(byId.get(id)?.stashSceneIds.length));
+  }, [confirmDeleteIds, tasks, selectedTasks]);
+
+  const counts = data?.taskPage.filterCounts;
+  const pageInfo = data?.taskPage;
+  const batchBusy = retryingTasks || deletingTasks;
+
+  const updateFilter = (
+    patch: Partial<{
+      q: string;
+      status: TaskStatusFilter;
+      sort: TaskSortKey;
+      direction: "asc" | "desc";
+      page: number;
+      pageSize: number;
+      completedWithin24h: boolean;
+    }>,
+    replace = false,
+  ) => {
+    const nextStatus = patch.status ?? effectiveStatus;
+    const nextCompleted24h =
+      patch.completedWithin24h !== undefined
+        ? patch.completedWithin24h && nextStatus === "completed"
+        : nextStatus === "completed" && completedWithin24h;
+
+    const next = serializeTaskSearchParams({
+      ...filter,
+      ...patch,
+      status: nextStatus,
+      page: patch.page ?? 1,
+    });
+    if (nextCompleted24h) next.set("completedWithin", "24h");
+    if (searchParams.has("layout")) next.set("layout", layout);
+    setSearchParams(next, { replace, preventScrollReset: true });
   };
 
-  const runRetry = async (id: string) => {
+  const setLayout = (nextLayout: TasksLayout) => {
+    writeStoredViewMode(TASKS_VIEW_KEY, nextLayout);
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set("layout", nextLayout);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
+  };
+
+  const toggleSelection = (id: string) => {
+    setSelectedIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= 100) {
+        pushToast("tone-info", t("taskBatch.limit", { count: 100 }));
+        return prev;
+      }
+      return [...prev, id];
+    });
+  };
+
+  const selectVisiblePage = () => {
+    const visibleIds = tasks.map((item) => item.id);
+    if (new Set([...selectedIds, ...visibleIds]).size > 100) {
+      pushToast("tone-info", t("taskBatch.limit", { count: 100 }));
+    }
+    setSelectedIds((current) => mergeTaskSelection(current, visibleIds));
+  };
+
+  const openTask = (id: string, mode: "details" | "resolve" | "files" | "upload" = "details") => {
+    navigate(taskHref(location, id, mode), { preventScrollReset: true });
+  };
+
+  const closeInspector = () => {
+    navigate(closeTaskHref(location), { replace: true, preventScrollReset: true });
+  };
+
+  const handleRetrySingle = async (id: string) => {
     setPendingRetry(id);
     try {
       const result = await retryTask({ id });
-      if (result.error) pushToast("tone-danger", describeQueryError(result.error));
-      else if (!result.data?.retryTask?.id) pushToast("tone-danger", t("taskRoute.retryNoResult"));
-      else { pushToast("tone-success", t("taskRoute.retried", { task: tasks.find((task) => task.id === id) ? taskSummary(tasks.find((task) => task.id === id)!) : id })); requery(); if (selectionIDs.length) refreshSelection({requestPolicy:"network-only"}); }
-    } finally { setPendingRetry(null); }
+      if (result.error) {
+        pushToast("tone-danger", describeQueryError(result.error));
+      } else if (!result.data?.retryTask?.id) {
+        pushToast("tone-danger", t("taskRoute.retryNoResult"));
+      } else {
+        const target = tasks.find((item) => item.id === id);
+        pushToast("tone-success", t("taskRoute.retried", { task: target ? taskSummary(target) : id }));
+        refresh({ requestPolicy: "network-only", silent: true });
+        if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+      }
+    } finally {
+      setPendingRetry(null);
+    }
   };
-  const runDelete = async (id: string, deleteStashScene: boolean) => {
-    setPendingDelete(id);
-    try {
-      const result = await deleteTask({ id, deleteStashScene });
-      if (result.error) { pushToast("tone-danger", describeQueryError(result.error)); return; }
-      if (!result.data?.deleteTask?.id) { pushToast("tone-danger", t("taskRoute.deleteNoResult")); return; }
-      pushToast("tone-success", t("taskRoute.deleted", { task: deleteTarget ? taskSummary(deleteTarget) : id }));
-      setSelectedTaskIds(ids => ids.filter(item => item !== id)); requery();
-      setConfirmDeleteIds([]);
-    } finally { setPendingDelete(null); }
-  };
-  const showBatchResult = (payload: TaskBatchResultView | undefined) => {
+
+  const presentBatchResult = (payload: TaskBatchResultView | undefined) => {
     if (!payload) return;
-    if (payload.summary.failedCount || payload.summary.skippedCount) setBatchResult(payload);
-    else pushToast("tone-success", t("taskBatch.batchComplete", { count: payload.summary.succeededCount }));
+    if (payload.summary.failedCount || payload.summary.skippedCount) {
+      setBatchResult(payload);
+    } else {
+      pushToast("tone-success", t("taskBatch.batchComplete", { count: payload.summary.succeededCount }));
+    }
   };
-  const runBatchRetry = async (ids: string[]) => { const result = await retryTasks({ ids }); if (result.error) pushToast("tone-danger", describeQueryError(result.error)); else { showBatchResult(result.data?.retryTasks); requery(); refreshSelection({requestPolicy:"network-only"}); } };
-  const runBatchDelete = async (ids: string[], deleteStashScene: boolean) => {
-    const result = await deleteTasks({ ids, deleteStashScene });
-    if (result.error) { pushToast("tone-danger", describeQueryError(result.error)); return; }
+
+  const handleBatchRetry = async () => {
+    if (!eligibleRetryIds.length || batchBusy) return;
+    const result = await retryTasks({ ids: eligibleRetryIds });
+    if (result.error) {
+      pushToast("tone-danger", describeQueryError(result.error));
+      return;
+    }
+    const payload = result.data?.retryTasks;
+    if (payload) {
+      const succeeded = new Set(
+        payload.results.filter((item) => item.status === "SUCCEEDED").map((item) => item.taskId),
+      );
+      setSelectedIds((current) => current.filter((id) => !succeeded.has(id)));
+      presentBatchResult(payload);
+    }
+    refresh({ requestPolicy: "network-only", silent: true });
+    if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+  };
+
+  const handleBatchDelete = async (deleteStashScene: boolean) => {
+    if (!confirmDeleteIds.length || batchBusy) return;
+    const result = await deleteTasks({ ids: confirmDeleteIds, deleteStashScene });
+    if (result.error) {
+      pushToast("tone-danger", describeQueryError(result.error));
+      return;
+    }
     const payload = result.data?.deleteTasks;
     if (payload) {
-      const deleted = new Set(payload.results.filter((item) => item.status === "SUCCEEDED").map((item) => item.taskId));
-      setSelectedTaskIds((current) => current.filter((id) => !deleted.has(id)));
-      showBatchResult(payload);
+      const deleted = new Set(
+        payload.results.filter((item) => item.status === "SUCCEEDED").map((item) => item.taskId),
+      );
+      setSelectedIds((current) => current.filter((id) => !deleted.has(id)));
+      presentBatchResult(payload);
     }
     setConfirmDeleteIds([]);
-    requery();
-  };
-  const toggleSelection = (id: string) => setSelectedTaskIds((current) => current.includes(id) ? current.filter((item) => item !== id) : current.length >= 100 ? (pushToast("tone-info", t("taskBatch.limit", { count: 100 })), current) : [...current, id]);
-  const selectVisible = (ids: string[]) => {
-    const requestedCount = new Set([...selectedTaskIds, ...ids]).size;
-    if (requestedCount > 100) pushToast("tone-info", t("taskBatch.limit", { count: 100 }));
-    setSelectedTaskIds((current) => mergeTaskSelection(current, ids));
+    refresh({ requestPolicy: "network-only", silent: true });
   };
 
-  const handleOpenTask = useEventCallback((id: string) => openTask(id));
-  const handleResolveTask = useEventCallback((id: string) => openTask(id, true));
-  const handleRetryTask = useEventCallback((id: string) => { void runRetry(id); });
-  const handleDeleteTask = useEventCallback((id: string) => setConfirmDeleteIds([id]));
-  const handleToggleSelection = useEventCallback(toggleSelection);
+  const countNumberFor = (id: TaskStatusFilter): number | null => {
+    if (!counts) return null;
+    const map: Record<TaskStatusFilter, number> = {
+      all: counts.total,
+      running: counts.active,
+      waiting: counts.waiting,
+      completed: counts.completed,
+      failed: counts.attention,
+    };
+    return map[id];
+  };
 
-  if (error && !data) return <div className="empty-card"><h3>{t("taskRoute.loadFailed")}</h3><p>{describeQueryError(error)}</p><button type="button" onClick={requery}>{t("common.retry")}</button></div>;
-  return <>
-    {error ? <p className="inline-error" role="alert">{describeQueryError(error)} <button type="button" onClick={requery}>{t("common.retry")}</button></p> : null}
-    <TasksPage tasks={tasks} serverPage={data?.taskPage ? { ...data.taskPage, stats: data.taskPage.stats } : null}
-      selectedTasks={selectedTasks} selectionLoading={selectionFetching}
-      onPageChange={page => { const next = serializeTaskSearchParams({ ...filter, page }); if (input.completedWithin24Hours) next.set("completedWithin", "24h"); setSearchParams(next); }}
-      onPageSizeChange={pageSize => { const next = serializeTaskSearchParams({ ...filter, pageSize, page: 1 }); if (input.completedWithin24Hours) next.set("completedWithin", "24h"); setSearchParams(next); }} completedWithin24Hours={searchParams.get("completedWithin") === "24h"}
-      onClearCompletedWindow={() => { const next = new URLSearchParams(searchParams); next.delete("completedWithin"); setSearchParams(next); }}
-      taskSearch={filter.q} taskStatus={filter.status} taskSort={filter.sort} taskDirection={filter.direction} onDirectionChange={direction=>updateFilter({direction})} taskGroupOpen={groups}
-      pendingTaskRetryId={pendingRetry} pendingTaskDeleteId={pendingDelete} selectedTaskIds={selectedTaskIds}
-      batchPending={retryingTasks || deletingTasks} refreshing={fetching || search !== filter.q}
-      onSearchChange={(q) => updateFilter({ q })} onStatusChange={(status) => updateFilter({ status })} onSortChange={(sort) => updateFilter({ sort })}
-      onToggleGroup={(group) => setGroups((current) => ({ ...current, [group]: !current[group] }))}
-      onRefresh={requery}
-      onOpenQueue={() => setQueueOpen(true)}
-      onOpenTask={handleOpenTask}
-      onRetryTask={handleRetryTask} onResolveTask={handleResolveTask}
-      onDeleteTask={handleDeleteTask} onToggleTaskSelection={handleToggleSelection} onSelectVisibleTasks={selectVisible} onClearTaskSelection={() => setSelectedTaskIds([])}
-      onBatchRetry={(ids) => void runBatchRetry(ids)} onBatchDelete={setConfirmDeleteIds} />
-    {queueOpen && data ? <Suspense fallback={<Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={() => { setQueueOpen(false); if (searchParams.get("workbench") === "1") navigate(queueCloseTarget(location.state, new URLSearchParams("status=failed")), { replace: true }); }}><LoadingIndicator label={t("common.loading")} /></Drawer>}>
-      <TaskQueueLoader autoAdvance={searchParams.get("workbench") !== "1"} onCopy={copyText} onNotify={pushToast} onClose={() => { requery(); setQueueOpen(false); if (searchParams.get("workbench") === "1") navigate(queueCloseTarget(location.state, new URLSearchParams("status=failed")), { replace: true }); }} />
-    </Suspense> : null}
-    {confirmDeleteIds.length ? <Drawer className="drawer--task-delete" visibleDrawer="confirm" closing={false} title={t("taskRoute.deleteTitle")} onClose={() => { if (!pendingDelete && !deletingTasks) setConfirmDeleteIds([]); }}><Suspense fallback={null}><ConfirmDeleteDrawer hasStashScenes={deleteHasStashScenes} onConfigure={() => navigate("/settings/tasks?panel=deletion")} key={confirmDeleteIds.join(",")} taskLabel={deleteTarget ? taskSummary(deleteTarget) : undefined} count={confirmDeleteIds.length > 1 ? confirmDeleteIds.length : undefined} deletePolicy={deletePolicy} pending={Boolean(pendingDelete) || deletingTasks} onConfirm={deleteStashScene => confirmDeleteIds.length === 1 ? void runDelete(confirmDeleteIds[0], deleteStashScene) : void runBatchDelete(confirmDeleteIds, deleteStashScene)} onCancel={() => { if (!pendingDelete && !deletingTasks) setConfirmDeleteIds([]); }} /></Suspense></Drawer> : null}
-    {batchResult ? <Drawer visibleDrawer="task-batch-result" closing={false} title={t("taskBatch.resultTitle")} onClose={() => setBatchResult(null)}><Suspense fallback={null}><TaskBatchResultDrawer payload={batchResult} onOpenTask={(id) => { setBatchResult(null); openTask(id); }} /></Suspense></Drawer> : null}
-  </>;
-}
+  const iconForStatus: Record<TaskStatusFilter, typeof faLayerGroup> = {
+    all: faLayerGroup,
+    running: faBarsProgress,
+    waiting: faHourglassHalf,
+    completed: faCheckDouble,
+    failed: faTriangleExclamation,
+  };
 
-function TaskQueueLoader(props: Omit<React.ComponentProps<typeof TaskProcessingQueueDrawer>, "tasks">) {
- const { t } = useTranslation();
- const [{data, fetching, error}, refresh] = useQuery({query:TaskAttentionQueueDocument,requestPolicy:"network-only"});
- const recovery = useTaskSnapshotRecoveryGeneration();
- const previous = useRef(recovery);
- useEffect(() => { if (previous.current !== recovery) { previous.current = recovery; refresh({requestPolicy:"network-only",silent:true}); } },[recovery,refresh]);
- if (!data) return <Drawer visibleDrawer="task-queue" closing={false} title={t("taskProcessingQueue.title")} onClose={props.onClose}>{error ? <><p role="alert">{describeQueryError(error)}</p><button type="button" disabled={fetching} onClick={() => refresh({requestPolicy:"network-only"})}>{t("common.retry")}</button></> : <LoadingIndicator label={t("common.loading")} />}</Drawer>;
- return <TaskProcessingQueueDrawer {...props} tasks={data.taskAttentionQueue.items.map(entry => taskSummaryToDashboard({ ...entry, stageLabel:"", stageStatusLabel:"", performerNames: [], performerLinks: [], stallSeconds: 0, stallCounting: false, deadScore: 0, deadReasons: [] }))} />;
+  return (
+    <MasterDetail
+      inspectorOpen={Boolean(activeTaskId)}
+      onCloseInspector={closeInspector}
+      inspector={
+        activeTaskId ? (
+          <TaskInspector
+            taskId={activeTaskId}
+            initialTask={tasks.find((item) => item.id === activeTaskId) ?? null}
+            initialMode={activeTaskMode}
+            onClose={closeInspector}
+            onRetry={(id) => void handleRetrySingle(id)}
+            retrying={pendingRetry === activeTaskId}
+            onDeleted={() => refresh({ requestPolicy: "network-only", silent: true })}
+            onUpdated={() => refresh({ requestPolicy: "network-only", silent: true })}
+          />
+        ) : null
+      }
+    >
+      <WorkspaceShell
+        headerLeft={
+          <StatusFilterGroup
+            kind="tasks"
+            value={effectiveStatus}
+            loading={fetching}
+            silentAfterLoad
+            onChange={(nextStatus) =>
+              updateFilter({ status: nextStatus as TaskStatusFilter, completedWithin24h: false })
+            }
+            items={STATUS_TABS.map((tab) => ({
+              id: tab.id,
+              label: t(tab.key),
+              icon: iconForStatus[tab.id],
+              count: countNumberFor(tab.id),
+            }))}
+          />
+        }
+        headerRight={
+          <div className="v2-toolbar-inline">
+            {(counts?.attention ?? 0) > 0 ? (
+              <button
+                type="button"
+                className="v2-btn v2-btn--primary"
+                title={t("v2.console.openQueue")}
+                onClick={openTriageModal}
+              >
+                <FontAwesomeIcon icon={faClipboardCheck} aria-hidden="true" />
+                <span>{t("v2.tasks.triageQueue")}</span>
+                <span className="v2-mono">{counts?.attention}</span>
+              </button>
+            ) : null}
+            <div className="v2-segmented" role="group" aria-label={t("v2.tasks.layoutToggle")}>
+              <button
+                type="button"
+                className={`v2-segmented__btn${layout === "list" ? " is-active" : ""}`}
+                aria-pressed={layout === "list"}
+                title={t("v2.reviews.layoutList")}
+                onClick={() => setLayout("list")}
+              >
+                <FontAwesomeIcon icon={faList} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutList")}</span>
+              </button>
+              <button
+                type="button"
+                className={`v2-segmented__btn${layout === "grid" ? " is-active" : ""}`}
+                aria-pressed={layout === "grid"}
+                title={t("v2.reviews.layoutGrid")}
+                onClick={() => setLayout("grid")}
+              >
+                <FontAwesomeIcon icon={faGrip} aria-hidden="true" />
+                <span>{t("v2.reviews.layoutGrid")}</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={fetching}
+              title={t("common.refresh")}
+              onClick={() => refresh({ requestPolicy: "network-only" })}
+            >
+              <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+              <span>{t("common.refresh")}</span>
+            </button>
+          </div>
+        }
+        toolbar={
+          <div className="v2-toolbar-row v2-toolbar-controls">
+            <ToolbarSearch
+              label={t("tasks.searchPlaceholder")}
+              value={filter.q}
+              onChange={(q) => updateFilter({ q }, true)}
+            />
+            {effectiveStatus === "completed" ? (
+              <select
+                className="v2-select"
+                aria-label={t("v2.tasks.timeScopeLabel")}
+                value={completedWithin24h ? "24h" : "all"}
+                onChange={(event) =>
+                  updateFilter({
+                    status: "completed",
+                    completedWithin24h: event.target.value === "24h",
+                  })
+                }
+              >
+                <option value="all">{t("v2.tasks.timeScopeAll")}</option>
+                <option value="24h">{t("v2.tasks.timeScope24h")}</option>
+              </select>
+            ) : null}
+            <select
+              className="v2-select"
+              aria-label={t("tasks.sortLabel")}
+              value={filter.sort}
+              onChange={(event) => updateFilter({ sort: event.target.value as TaskSortKey })}
+            >
+              {SORT_OPTIONS.map((key) => (
+                <option key={key} value={key}>
+                  {t(`tasks.sorts.${key}`)}
+                </option>
+              ))}
+            </select>
+            <SortDirectionButton
+              direction={filter.direction}
+              onToggle={() =>
+                updateFilter({ direction: filter.direction === "asc" ? "desc" : "asc" })
+              }
+            />
+            <button
+              type="button"
+              className="v2-btn"
+              disabled={batchBusy || tasks.length === 0}
+              onClick={selectVisiblePage}
+            >
+              {t("v2.common.selectPageCount", { count: tasks.length })}
+            </button>
+          </div>
+        }
+        error={error ? describeQueryError(error) : null}
+        onRetry={() => refresh({ requestPolicy: "network-only" })}
+        pagination={
+          pageInfo ? (
+            <WorkspacePagination
+              label={t("v2.nav.tasks")}
+              page={pageInfo.page}
+              pageSize={filter.pageSize ?? 24}
+              totalPages={Math.max(1, pageInfo.totalPages)}
+              totalCount={pageInfo.totalCount}
+              loading={fetching}
+              onPageChange={(nextPage) => updateFilter({ page: nextPage })}
+              onPageSizeChange={(nextPageSize) => updateFilter({ pageSize: nextPageSize, page: 1 })}
+            />
+          ) : null
+        }
+        batchBar={
+          selectedIds.length > 0 ? (
+            <div className="v2-batch-bar">
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <span className="v2-mono" style={{ fontWeight: 600 }}>
+                  {t("taskBatch.selected", { count: selectedIds.length })}
+                </span>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--ghost v2-btn--sm"
+                  disabled={batchBusy}
+                  onClick={() => setSelectedIds([])}
+                >
+                  {t("taskBatch.clear")}
+                </button>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--primary v2-btn--sm"
+                  disabled={batchBusy || selectionFetching || eligibleRetryIds.length === 0}
+                  onClick={() => void handleBatchRetry()}
+                >
+                  {t("taskBatch.retry", { count: eligibleRetryIds.length })}
+                </button>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--danger v2-btn--sm"
+                  disabled={batchBusy || selectionFetching}
+                  onClick={() => setConfirmDeleteIds([...selectedIds])}
+                >
+                  {t("taskBatch.delete", { count: selectedIds.length })}
+                </button>
+              </div>
+            </div>
+          ) : null
+        }
+      >
+      <section className="v2-panel" aria-busy={fetching}>
+        <LoadingBar active={fetching && tasks.length > 0} />
+        {fetching && tasks.length === 0 ? (
+          <LoadingState />
+        ) : !error && tasks.length === 0 ? (
+          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
+            <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>
+            <div>{t("tasks.empty.detail")}</div>
+          </div>
+        ) : tasks.length > 0 && layout === "list" ? (
+          <TaskListTable
+            tasks={tasks}
+            activeTaskId={activeTaskId}
+            selectable
+            selectedIds={selectedIds}
+            batchBusy={batchBusy}
+            pendingRetryId={pendingRetry}
+            onToggleSelect={toggleSelection}
+            onOpenTask={(id) => openTask(id)}
+            onRetryTask={(id) => void handleRetrySingle(id)}
+            onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+          />
+        ) : tasks.length > 0 ? (
+          <div style={{ padding: 16 }}>
+            <div className={`v2-media-grid${activeTaskId ? " v2-media-grid--with-inspector" : ""}`}>
+              {tasks.map((task) => {
+                const pres = taskCardPresentation(task);
+                const rowLabels = taskRowLabels(task);
+                const stageBadges = taskStageAndSubstate(task, t);
+                const isSelected = task.id === activeTaskId;
+                const isChecked = selectedIds.includes(task.id);
+                const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
+                return (
+                  <MediaGridCard
+                    key={task.id}
+                    active={isSelected}
+                    selected={isChecked}
+                    onOpen={() => openTask(task.id)}
+                    coverSrc={coverSrc}
+                    coverAlt={rowLabels.subtitle || rowLabels.code}
+                    code={rowLabels.code}
+                    releaseDate={task.releaseDate}
+                    title={rowLabels.subtitle || rowLabels.code}
+                    actors={taskActors(task)}
+                    topLeft={
+                      <label className="v2-media-card__check">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          aria-label={t("v2.tasks.selectRow", { code: task.code })}
+                          onChange={() => toggleSelection(task.id)}
+                        />
+                      </label>
+                    }
+                    topRightBadges={
+                      <>
+                        <StatusBadge label={stageBadges.stageLabel} tone={stageBadges.stageTone} />
+                        {stageBadges.substateLabel ? (
+                          <StatusBadge label={stageBadges.substateLabel} tone="neutral" />
+                        ) : null}
+                      </>
+                    }
+                    extraBody={
+                      pres.showDownloadProgress ? (
+                        <div style={{ marginTop: 2 }}>
+                          <div className="v2-progress">
+                            <div
+                              className="v2-progress__fill"
+                              style={{ width: `${Math.min(100, Math.max(0, pres.progressPercent))}%` }}
+                            />
+                          </div>
+                          <div className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", marginTop: 3 }}>
+                            {pres.progressPercent.toFixed(1)}%
+                          </div>
+                        </div>
+                      ) : null
+                    }
+                    footerMeta={
+                      <span
+                        className="v2-mono"
+                        style={{
+                          fontSize: 11,
+                          color: task.deadScore ? "var(--v2-danger)" : "var(--v2-ash)",
+                        }}
+                      >
+                        {task.deadScore
+                          ? `${formatStall(task.stallSeconds)} · ${task.deadScore}/100`
+                          : formatStall(task.stallSeconds)}
+                      </span>
+                    }
+                    footerActions={
+                      <TaskActionButtons
+                        task={task}
+                        iconOnly
+                        compact
+                        disabled={batchBusy}
+                        retrying={pendingRetry === task.id}
+                        onRetry={(id) => void handleRetrySingle(id)}
+                        onOpenDialog={(target, mode) => setRowDialog({ task: target, mode })}
+                      />
+                    }
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
+      </section>
+      </WorkspaceShell>
+
+      <TaskActionDialog
+        taskId={rowDialog?.task.id ?? null}
+        initialTask={rowDialog?.task ?? null}
+        mode={rowDialog?.mode ?? null}
+        onClose={() => setRowDialog(null)}
+        onUpdated={() => {
+          refresh({ requestPolicy: "network-only", silent: true });
+          if (selectionIDs.length) refreshSelection({ requestPolicy: "network-only", silent: true });
+        }}
+        onDeleted={(id) => {
+          setSelectedIds((prev) => prev.filter((entry) => entry !== id));
+          if (activeTaskId === id) closeInspector();
+        }}
+        pushToast={pushToast}
+      />
+
+      {confirmDeleteIds.length > 0 ? (
+        <Drawer
+          className="drawer--task-delete"
+          visibleDrawer="confirm"
+          closing={false}
+          title={t("taskRoute.deleteTitle")}
+          closeDisabled={deletingTasks}
+          onClose={() => {
+            if (!deletingTasks) setConfirmDeleteIds([]);
+          }}
+        >
+          <Suspense fallback={null}>
+            <div className="v2-settings-host">
+              <ConfirmDeleteDrawer
+                key={confirmDeleteIds.join(",")}
+                hasStashScenes={deleteHasStashScenes}
+                count={confirmDeleteIds.length}
+                deletePolicy={deletePolicy}
+                pending={deletingTasks}
+                onConfigure={() => navigate("/settings/tasks?panel=deletion")}
+                onConfirm={(deleteStashScene) => void handleBatchDelete(deleteStashScene)}
+                onCancel={() => {
+                  if (!deletingTasks) setConfirmDeleteIds([]);
+                }}
+              />
+            </div>
+          </Suspense>
+        </Drawer>
+      ) : null}
+
+      {batchResult ? (
+        <Drawer
+          visibleDrawer="task-batch-result"
+          closing={false}
+          title={t("taskBatch.resultTitle")}
+          onClose={() => setBatchResult(null)}
+        >
+          <Suspense fallback={null}>
+            <div className="v2-settings-host">
+              <TaskBatchResultDrawer
+                payload={batchResult}
+                onOpenTask={(id) => {
+                  setBatchResult(null);
+                  openTask(id);
+                }}
+              />
+            </div>
+          </Suspense>
+        </Drawer>
+      ) : null}
+    </MasterDetail>
+  );
 }

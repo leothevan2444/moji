@@ -10,7 +10,7 @@
 
 | 旧判断 | 当前事实 | 源码或回归证据 |
 | --- | --- | --- |
-| 资源选择仍需 `plans/resource-selection.md` 与 14 份迭代复核 | 引擎与简化版扁平 `TaskSelectionReport` 已落地并吸收进模块契约 | [resourceselection](../../internal/resourceselection/policy.go)、[TaskSelectionReport](../../web/src/components/tasks/TaskSelectionReport.tsx) |
+| 资源选择仍需 `plans/resource-selection.md` 与 14 份迭代复核 | 引擎与简化版扁平选种报告已落地并吸收进模块契约 | [resourceselection](../../internal/resourceselection/policy.go)、[TaskInspector](../../web/src/components/tasks/TaskInspector.tsx) |
 | `modules/web.md` 仍写按“最近检查时间”排序与折叠选种证据 | 演员排序已改为 `ACTIVITY`，选种报告改为扁平 `<ol>` 摘要 | [subscription.graphql](../../graphql/moji/types/subscription.graphql)、[catalog](../../.agents/modules/catalog.md) |
 | `architecture.md` 漏列 `access`、`resourceselection`、`WORK`、`ordering` 等 | 已按 `32bec7d` 补齐所有权、Mermaid 图与运行库状态真值 | [architecture.md](../architecture.md) |
 | `S-001` 仍写 `performer.List` 调用 `AllPerformers` | `performer.List` 已改用精简 `PerformerList`，但仍读取全量基础列表 | [performer/service.go](../../internal/performer/service.go) |

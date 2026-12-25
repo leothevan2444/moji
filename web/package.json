@@ -12,10 +12,7 @@
     "preview": "vite preview",
     "codegen": "graphql-codegen --config codegen.ts",
     "i18n:export": "node scripts/export-locales.mjs",
-    "test:visual": "playwright test",
-    "test:visual:update": "playwright test --update-snapshots=all",
-    "test:visual:docker": "sh scripts/test-visual-docker.sh",
-    "test:e2e:v2": "node scripts/run-v2-e2e.mjs"
+    "test:e2e": "node scripts/run-e2e.mjs"
   },
   "dependencies": {
     "@fortawesome/free-solid-svg-icons": "^7.2.0",

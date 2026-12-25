@@ -72,14 +72,13 @@ make generate-moji-graphql
 
 生成代码放在 `internal/graphqlapi/generated`、`internal/graphqlapi/model`、`pkg/*/graphql`、`web/src/graphql/generated`；修改生成源并运行工具，检查 resolver 实现是否被保留。schema 改完先生成再运行依赖生成类型的全量测试。
 
-## 前端环境限制与视觉验证
+## 前端环境限制与端到端验证
 
-视觉基线要求 `@playwright/test`、CI 和 wrapper 中的 `mcr.microsoft.com/playwright:v1.61.1-noble` 一致。
+端到端集成测试环境要求 `@playwright/test` 与 CI 中的 `mcr.microsoft.com/playwright:v1.61.1-noble` 一致：
 
 ```sh
-npm --prefix web run test:visual:docker -- task-workspace.spec.ts
-# 只有确认是有意 UI 改动，才更新并逐张复核：
-npm --prefix web run test:visual:docker -- --update-snapshots=all
+CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -o /tmp/moji-e2e ./cmd/moji
+MOJI_E2E_BIN=/tmp/moji-e2e npm --prefix web run test:e2e
 ```
 
 本机 Vite 若报 `spawnSync sh EPERM`，先核对错误发生在 `scripts/version.sh` 调用及执行权限/沙箱，不修改业务代码掩盖环境错误。可在固定 Playwright 容器运行检查；同时核对 Node 版本，容器内置 Node 不一定等于 CI 的 setup-node 22。2026-10-27 复核中的容器实际为 Node 24.17，不能据那次成功声称当前或 Node 22 的完整 CI 复现。
@@ -101,8 +100,8 @@ docker run --rm --ipc=host \
 [ci.yml](../../.github/workflows/ci.yml) 当前配置（`push` 仅触发 `main` 分支与 `v*` 标签，`pull_request` 覆盖特性分支并通过 `concurrency` 取消同一 PR 的过期运行，顶层声明 `permissions: contents: read`）：
 
 - Changes：调用 `scripts/ci_changes.py` 分类变更路径；`main`、`v*` 与 `workflow_dispatch` 始终执行全量门禁，PR 按变更范围跳过纯文档改动的重型任务，并仅在索引器或 CI/依赖文件变动时触发兼容差分。
-- Web：固定 Playwright 容器，setup-node 22，npm ci、i18n 严格审计与导出校验、Vitest、build、Chromium 视觉（失败上传 `web/test-results/` 与 `web/playwright-report/`）。
-- Web E2E：固定 Playwright 容器，同时装配 Node 22 与 Go，编译后端二进制并运行 Vite 代理认证测试（`TestDevelopmentProxyAccountAndWebSocketAuthentication`）与真实前后端 v2 端到端测试 `npm run test:e2e:v2`（失败上传诊断与 HTML 报告）。
+- Web：固定 Playwright 容器，setup-node 22，npm ci、i18n 严格审计与导出校验、Vitest、build。
+- Web E2E：固定 Playwright 容器，同时装配 Node 22 与 Go，编译后端二进制并运行 Vite 代理认证测试（`TestDevelopmentProxyAccountAndWebSocketAuthentication`）与真实前后端端到端测试 `npm run test:e2e`（失败上传诊断与 HTML 报告）。
 - Go：空格/冲突标记检查（`git diff --check`）、文档结构/链接及检查器回归、版本/发布/路径分类脚本的 Python 测试；非纯文档改动时确保 `ffmpeg`/`ffprobe` 可用并执行 `go vet ./...`、`go test ./...`、`make test-media` 与核心并发包（`downloader`、`storage`、`access`、`subscription`、`stats`、`eventbus`、`torrentsearch`）的 `-race` 竞态检测。真实服务测试仍显式 opt-in。
 - Docker：PR 阶段运行原生 `amd64` 构建与 smoke，`main`、`v*` 与 `workflow_dispatch` 运行原生 `amd64`/`arm64` 双架构构建与 smoke，适用事件导出已测镜像。
 - Indexer compatibility：调用[兼容工作流](../../.github/workflows/indexer-compatibility.yml)（亦配置每周一定时巡检），按 `upstream.lock.json` 动态拉取 SDK 镜像、按锁文件缓存并校验 Jackett 参考构建与固定 v11 语料归档，执行合成 HTTP 场景差分、v11 语料编译与完整语料 Go 单测（`MOJI_INDEXER_CORPUS_ARCHIVE`），上传报告制品；仅开发 CI 需要 .NET。

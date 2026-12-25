@@ -22,7 +22,7 @@
 
 新任务不能改变已有任务的影片身份。番号、影片关联和种子身份最终校验归 runtime 与核心库；调用方预检不能代替提交校验。GraphQL 可以直接读取和操作已有任务，但不能绕过 taskflow 创建。
 
-常规任务详情统一使用全局 TaskDetailWindow，在任意入口原地查看和执行相同操作；窗口、URL 及交互契约见 [Web 模块](web.md#home任务与复核工作台)。任务处理台仍保留专用顺序处理流程，不替换为普通详情。
+常规任务详情统一使用全局 `TaskInspector`（非任务页通过 `InspectorOverlay` 原位弹出），在任意入口原地查看和执行相同操作；窗口、URL 及交互契约见 [Web 模块](web.md#路由与共享入口)。任务处理队列（`TaskTriageModal`）仍保留专用顺序处理流程，不替换为普通详情。
 
 ## 执行与恢复
 
@@ -88,4 +88,4 @@ Home 使用聚合及有限样本；[HomeStats](../../internal/taskruntime/home_s
 
 ## 修改时验证
 
-创建与去重覆盖 taskflow/runtime/GraphQL 和持久化；选源覆盖 run 归属、来源准入、提交不确定及重启。媒体与外部删除覆盖持久意图、部分成功和响应丢失。工作台覆盖[后端](../../internal/taskruntime/task_workspace_test.go)、[序列恢复](../../web/src/graphql/taskEventTransport.test.ts)和[浏览器](../../web/tests/visual/task-workspace.spec.ts)。选种报告需验证冻结来源匹配、v3 扁平摘要渲染与聚焦恢复；历史过程复核留存于 Git 历史，不作为再次迁移的授权。
+创建与去重覆盖 taskflow/runtime/GraphQL 和持久化；选源覆盖 run 归属、来源准入、提交不确定及重启。媒体与外部删除覆盖持久意图、部分成功和响应丢失。工作台覆盖[后端](../../internal/taskruntime/task_workspace_test.go)、[序列恢复](../../web/src/graphql/taskEventTransport.test.ts)和[端到端集成](../../web/tests/e2e/integration.spec.ts)。选种报告需验证冻结来源匹配、v3 扁平摘要渲染与聚焦恢复；历史过程复核留存于 Git 历史，不作为再次迁移的授权。

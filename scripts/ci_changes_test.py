@@ -49,7 +49,7 @@ class CIChangesTests(unittest.TestCase):
                 self.assertTrue(result["run_docker"])
 
     def test_pr_with_regular_code_runs_amd64_without_indexer_compat(self):
-        result = classifier.classify("pull_request", ["web/src/v2/V2App.tsx", "internal/taskruntime/service.go"])
+        result = classifier.classify("pull_request", ["web/src/App.tsx", "internal/taskruntime/service.go"])
         self.assertEqual(
             result,
             {
