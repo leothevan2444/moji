@@ -12,7 +12,7 @@ Moji 是自托管的 Stash 自动化伴侣：跟踪演员与发行，通过索�
 
 | 任务 | 按需阅读 |
 | --- | --- |
-| 文案、视觉、交互、用户路径与产品取舍 | [产品体验规范](standards/product.md) |
+| 文案、视觉、交互、用户路径与产品取舍 | [产品体验规范](standards/product.md)、[视觉设计系统](standards/DESIGN.md) |
 | 代码组织、接口、数据、异步、测试与交付 | [工程规范](standards/engineering.md) |
 | 新建任务、寻源、资源选择规则、实时工作台 | [任务与实时工作台](modules/tasks.md)、[资源选择说明](../docs/resource-selection.md) |
 | 订阅、检查作业、VR 策略、发行复核 | [订阅与发行决策](modules/subscriptions.md) |

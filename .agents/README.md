@@ -13,6 +13,7 @@ AGENTS.md                       仓库根：发现转发
   TODO.md                       唯一的未完成工作清单
   standards/                    后续变更必须遵守的项目规范
     product.md                  用户文案、视觉、交互、产品复核
+    DESIGN.md                   视觉设计系统规范（色彩、字体、间距、反 AI 味禁令）
     engineering.md              架构、契约、数据、测试和交付
   modules/                      当前实现及必须保持的模块约束
     tasks.md                    任务、工作台、事件恢复
