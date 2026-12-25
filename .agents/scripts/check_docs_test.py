@@ -24,9 +24,9 @@ class DocumentationCheckTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name).resolve()
         self.guides = self.root / ".agents"
-        for name in ["AGENTS.md", "README.md", "architecture.md", "TODO.md",
+        for name in ["AGENTS.md", "architecture.md", "TODO.md",
                      "standards/product.md", "standards/engineering.md",
-                     "workflows/development.md", "workflows/review.md", "modules/tasks.md"]:
+                     "workflows/development.md", "modules/tasks.md"]:
             self.write(".agents/" + name, "# Guide\n")
         links = "\n".join(f"[guide]({p.relative_to(self.guides)})"
                           for p in sorted(self.guides.rglob("*.md")) if p.name != "AGENTS.md")

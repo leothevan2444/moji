@@ -49,7 +49,7 @@ Home 剩余空间旁 CleanupIndicator 只在执行/有限确认时动画，异�
 
 ## Homepage Widget
 
-GET /api/v1/widget/homepage 返回 attention、active、waiting、completedLast24Hours 四个非负任务计数；[用户配置](../../docs/homepage-widget.md)。使用 Homepage customapi，推荐三十秒刷新；启用 Moji 账户时需在 headers 提供 Moji API Key，不使用上游凭据。
+GET /api/v1/widget/homepage 返回 attention、active、waiting、completedLast24Hours 四个非负任务计数；[用户配置](../../README.md#homepage-dashboard-widget)。使用 Homepage customapi，推荐三十秒刷新；启用 Moji 账户时需在 headers 提供 Moji API Key，不使用上游凭据。
 
 [Handler](../../internal/controller/api/homepage.go)经窄接口读[HomeStats](../../internal/taskruntime/home_stats.go)，复用首页聚合，不读详情/联网；无下载器时 main 注入本地任务存储。成功/应用错误均 no-store，空库才四个零；查询失败 500、依赖缺失 503、五秒截止 504，错误只有稳定码/通用文案/关联 ID。GET 路由支持标准 HEAD，拒绝写方法。24h 使用持久入库时间闭区间，删除/重选随当前投影变化。
 

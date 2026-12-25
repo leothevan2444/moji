@@ -1,83 +1,214 @@
-# Moji
+<div align="center">
 
-Moji is a self-hosted companion for [Stash](https://github.com/stashapp/stash)
-that tracks JAV performers and releases, searches for torrents with built-in
-indexers or optional [Jackett](https://github.com/Jackett/Jackett), and downloads them with
-[qBittorrent](https://www.qbittorrent.org/).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/icons/moji-lockup-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="web/public/icons/moji-lockup-light.svg" />
+  <img alt="Moji" src="web/public/icons/moji-lockup-light.svg" width="252" />
+</picture>
 
-Moji prepares and delivers the movie files. Stash handles library scanning,
-metadata identification, and generated playback resources. Moji orchestrates
-those Stash operations and uses Stash APIs for exact-film identification fallback;
-it never writes directly to the Stash database.
+<p>
+  <strong>Self-hosted automation companion for Stash</strong><br />
+  Track JAV performers and releases, source and select torrents with deterministic rules, manage qBittorrent downloads, deliver clean media files, and orchestrate Stash ingest end to end.
+</p>
 
-## Current features
+<p>
+  <a href="https://github.com/leothevan2444/moji/actions/workflows/ci.yml">
+    <img alt="CI" src="https://github.com/leothevan2444/moji/actions/workflows/ci.yml/badge.svg" />
+  </a>
+  <a href="https://hub.docker.com/r/leonnya/moji">
+    <img alt="Docker Hub: leonnya/moji" src="https://img.shields.io/badge/Docker%20Hub-leonnya%2Fmoji-2496ED?logo=docker&logoColor=white" />
+  </a>
+  <img alt="Go 1.25" src="https://img.shields.io/badge/Go-1.25-00ADD8?logo=go&logoColor=white" />
+  <img alt="React 19 + TypeScript" src="https://img.shields.io/badge/React-19%20%7C%20TypeScript-61DAFB?logo=react&logoColor=16181D" />
+  <img alt="Docker Multi-Arch" src="https://img.shields.io/badge/Platforms-amd64%20%7C%20arm64-2496ED" />
+  <img alt="i18n" src="https://img.shields.io/badge/UI-English%20%7C%20%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-4B5563" />
+</p>
 
-- Optional account login and named external API keys, with configurable browser
-  origins for HTTP and WebSocket integrations. See [access settings](docs/settings.md#access-and-authentication).
-- Performer subscriptions, with automatic checks scheduled from recent release
-  activity, manual checks, and check history.
-- Release policies for solo, group, compilation and VR movies. Movies requiring
-  a decision go to Download review; future releases are tracked separately and
-  rechecked when due.
-- Built-in torrent search using a runtime-downloaded Cardigann v11 definition
-  library, with optional [Jackett](https://github.com/Jackett/Jackett), shared
-  site ordering, proxy/FlareSolverr settings, and reusable resource-selection rules.
-- Movie tasks confirmed against a configured StashBox source, with duplicate
-  checks, persisted progress, retries, manual source selection and file confirmation.
-- Torrent file selection that excludes recognized advertisements, samples,
-  screenshots, and other extras. Ambiguous videos wait for manual selection.
-- Complete release-code matching, ordered movie-part assembly, and removal of
-  byte-identical duplicate video files. Single movies retain their original
-  bytes and extension; compatible parts are joined without re-encoding.
-- Optional retention and merging of existing subtitles, including time shifting
-  for movie parts. Moji does not generate or translate subtitles.
-- Stash scanning, resource generation, identification and verification after file
-  delivery. Metadata completeness depends on the sources configured in Stash.
-- qBittorrent monitoring and controls, torrent details, transfer settings and
-  optional cleanup after library ingest or when disk space is low.
-- A responsive web UI in Simplified Chinese and English, with aggregate search,
-  StashBox discovery and trending movies, light/dark themes, a browser-local NSFW
-  image-blur switch, service status, logs and runtime settings.
+<p>
+  <a href="#features">Features</a> ·
+  <a href="#how-it-works">How It Works</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#stash-companion-plugin">Stash Plugin</a> ·
+  <a href="#web-workspace">Web Workspace</a> ·
+  <a href="#configuration--storage">Configuration & Storage</a> ·
+  <a href="#versions--upgrades">Versions & Upgrades</a> ·
+  <a href="#documentation">Documentation</a> ·
+  <a href="#development">Development</a>
+</p>
 
-Display task counts in Homepage with the built-in Custom API widget; see
-[Homepage widget setup](docs/homepage-widget.md).
+</div>
 
-## Services and setup
+---
 
-Moji connects existing services rather than replacing them:
+## Overview
 
-| Service | Used for |
+**Moji** turns performer subscriptions and movie intent into recoverable download and library-ingest workflows. It is built to run unattended for long stretches while surfacing clear, actionable controls whenever human judgment or recovery is needed.
+
+Moji connects existing self-hosted services without replacing their responsibilities:
+
+| Service | Role in the workflow |
 | --- | --- |
-| Stash | Performer records, subscription markers, library state, scanning and identification |
-| StashBox sources configured in Stash | Confirmed movie identities, performer releases, discovery and trending lists |
-| qBittorrent | Torrent metadata, file downloading and seeding |
-| Built-in indexers and/or Jackett | Finding download resources |
+| **[Stash](https://github.com/stashapp/stash)** | Authoritative library state, performer records, subscription markers (`custom_fields`), scanning, generated playback assets, and metadata identification. Moji orchestrates via Stash APIs and **never writes directly to the Stash database**. |
+| **StashBox** *(configured in Stash)* | Confirmed movie identities, performer release catalogs, discovery search, and trending feeds. Every task is anchored to a confirmed StashBox source, scene ID, and complete release code. |
+| **Built-in Indexers & [Jackett](https://github.com/Jackett/Jackett)** | Runtime-managed Cardigann v11 definitions plus optional external Jackett integration, sharing one search order, caching layer, and rule-based selection engine. |
+| **[qBittorrent](https://www.qbittorrent.org/)** | Torrent metadata retrieval, selective file downloading, seeding telemetry, piece visualization, and protected cleanup. |
 
-StashBox sources and their credentials are configured in Stash; their priority
-can be adjusted in Moji. Movie tasks require a confirmed StashBox movie and a
-complete release code, including when the user supplies a resource link.
+Moji can start even when not every integration is configured; unconfigured capabilities remain unavailable without blocking startup, and qBittorrent reconnects automatically in the background if initially unreachable.
 
-Moji can start without all integrations configured, but the corresponding
-features remain unavailable. An initial qBittorrent login failure does not stop
-Moji from starting; it reconnects in the background.
+---
 
-## Docker quick start
+## How It Works
 
-Docker Compose is the recommended deployment method. The image includes the
-built web UI, Moji, FFmpeg, and ffprobe; host installation of FFmpeg is not needed.
-The following steps build a local image from source, without assuming a public
-registry image.
+Every movie moves through an explicit, persisted state machine where download completion is kept distinct from verified library ingest:
 
-You need Docker with Compose. Configure qBittorrent and Stash services reachable
-from the Moji container to enable downloading and delivery. Configure Stash's
-library and identification sources for the movies Moji will deliver.
+```mermaid
+flowchart LR
+  subgraph Entry["1. Entry Points"]
+    Sub["Performer Subscriptions<br/>(Activity-Scheduled Checks)"]
+    Disc["Discover & Trending<br/>(StashBox / Indexers)"]
+    Link["Magnet / Torrent Link<br/>(Confirmed against StashBox)"]
+  end
 
-For a new installation, run Docker Compose from the repository root.
-Existing installations using `./docker/compose.sh` should keep using that
-command and `docker/.env` until [switching Compose projects](docs/docker.md#start-with-compose).
-Both projects use the same default data directory. Run only one at a time.
+  subgraph Policy["2. Release Decisions"]
+    Upc["Upcoming Releases<br/>(Rechecked on Due Date)"]
+    Rev["Download Review<br/>(Approve / Decline / Retry)"]
+  end
 
-Clone the repository, then prepare the directories and configuration:
+  subgraph Pipeline["3. Persisted Task Pipeline"]
+    Src["SOURCING<br/>Cardigann v11 + Jackett<br/>Resource Selection v7"]
+    Dl["DOWNLOADING<br/>qBittorrent + File Plan<br/>(or Direct Media Upload)"]
+    Prep["TRANSFERRING<br/>Dedupe, Lossless Merge,<br/>Subtitles, Atomic Publish"]
+    Sync["SCANNING -> COMPLETED<br/>Stash Scan, Generate,<br/>Identify & Verify"]
+  end
+
+  Sub --> Upc
+  Sub --> Rev
+  Sub --> Src
+  Upc --> Rev
+  Upc --> Src
+  Rev --> Src
+  Disc --> Src
+  Link --> Dl
+  Src --> Dl --> Prep --> Sync
+```
+
+---
+
+## Features
+
+### Performer Subscriptions & Release Policies
+- **Activity-adaptive scheduling** — Tracks subscribed performers (stored in Stash `custom_fields`) and automatically schedules incremental catalog checks across 5 activity tiers (`30 / 14 / 7 / 3 / 1` days; `48h` before initial evaluation), alongside on-demand manual checks and full run history.
+- **Granular release policies** — Configure independent behaviors (`AUTO`, `REVIEW`, `SKIP`) for **solo**, **group** (with configurable performer count cap), **compilation**, and **VR** releases, plus automatic release-date ranges. VR classification is strictly code-based (case-insensitive `VR` match in `scene.Code`).
+- **Download Review & Upcoming Releases** — Releases needing manual judgment land in a dedicated review workbench (approve, decline, reconsider, retry failed task creation). Future-dated movies are tracked on an **Upcoming** calendar and re-evaluated against current subscriptions and policy when due.
+
+### Unified Indexers & Deterministic Resource Selection
+- **Built-in Cardigann v11 engine + optional Jackett** — Download and update the Prowlarr Cardigann v11 definition library at runtime without bundling tracker YAML in the image. Mix built-in sites and external Jackett instances in one shared query order.
+- **Controlled networking & solver support** — Shared proxy and [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr) settings, per-origin rate-limit cooldowns respecting `Retry-After`, interactive login challenge handling, and isolated connection/search diagnostics.
+- **Rule-based Resource Selection (v7)** — Build reusable rules and prioritized rule groups matching title patterns, file size, and seeder counts with include/exclude predicates and an optional fallback toggle. Preview how rules rank live search snapshots before applying them, and inspect per-task selection reports afterward.
+
+### Resilient Task Execution & Manual Intervention
+- **Confirmed identity & strict deduplication** — Every production task resolves against a configured StashBox source and checks for complete release-code and info-hash duplicates before queueing.
+- **Recoverable execution** — Choices, attachments, file plans, and external intents are persisted before side effects run. Transient sourcing failures retry on a configurable schedule (`1–168h`, default `6h`), while blocked tasks surface exact causes and in-place recovery actions.
+- **Flexible overrides** — Replace a torrent source with a magnet link or `.torrent` file at any point during sourcing or incomplete downloading, pick from recorded selection-report candidates, or bypass downloading altogether by uploading single-part, multi-part, and subtitle files directly over chunked HTTP.
+- **Stall & health telemetry** — Tracks effective download stall duration and computes an objective `0–100` dead-torrent score alongside seeder/peer counts and live qBittorrent piece maps.
+
+### Clean Media Delivery & Stash Orchestration
+- **Smart file planning** — Adds torrents stopped on metadata, filters out ads, samples, screenshots, and small unmatched extras using complete release-code matching, deduplicates byte-identical videos, and pauses ambiguous file sets for manual confirmation.
+- **Lossless assembly** — Single videos are delivered with their original bytes and file extension untouched. Compatible multi-part movies are joined without re-encoding into MKV using bundled `ffmpeg` and `ffprobe`; incompatible parts pause for manual action rather than silently transcoding.
+- **Subtitle handling** — Optional retention of external and embedded text subtitles, including automatic timestamp shifting across joined movie parts. *(Moji preserves existing subtitles and does not generate or translate them.)*
+- **Atomic publishing & receipts** — Stages work inside a `.stashignore`-protected temporary directory, publishes via same-filesystem atomic rename, and records file hashes and task ownership under `.moji-receipts`.
+- **Full Stash ingest verification** — Orchestrates Stash scan, asset generation (covers, previews, sprites, pHash, and optional video transcodes), identification, and exact-code scraping fallback via Stash native APIs when all fingerprint queries return zero matches, followed by field-level verification.
+
+### Downloader Governance & Protected Cleanup
+- **Strict management boundaries** — Moji controls only torrents carrying the `moji` tag and a unique verified task association. Tagged but unlinked torrents remain read-only; duplicate associations are flagged and protected from deletion.
+- **Protected automatic cleanup** — Optional `AFTER_INGEST` or `CAPACITY` (free-space threshold with `DISK_USAGE`, `RATIO`, or `SEED_TIME` ordering) cleanup policies. Before removing source files, Moji verifies completed ingest, an independent library copy, and zero overlapping content paths across the full qBittorrent list (protecting cross-seeded torrents).
+- **Direct qBittorrent transfer settings** — Inspect and adjust global speed limits, seeding limits, and queueing preferences directly against qBittorrent without duplicating state in Moji's config.
+
+### Web Console, Security & Integrations
+- **Unified responsive UI** — Light and dark themes, **English** and **Simplified Chinese** (`zh-CN`) localization, browser-local **NSFW cover blur** toggle synchronized across tabs, global `⌘K` / `Ctrl+K` aggregate search, and streaming triage queues.
+- **Optional authentication & API keys** — Protect the Web UI, GraphQL endpoint, and REST APIs with an account (HttpOnly session cookie, PBKDF2-SHA256 password hashing), up to 100 named external API keys with usage tracking, and a shared HTTP/WebSocket Origin allowlist. See [access settings](docs/settings.md#access-and-authentication).
+- **Stash Companion plugin** — Manage performer subscriptions, view pending review counts, trigger checks, and jump straight to Moji from inside Stash using the official [Moji Companion](#stash-companion-plugin) plugin.
+- **Homepage dashboard widget** — Built-in `GET /api/v1/widget/homepage` endpoint compatible with [Homepage](https://gethomepage.dev/)'s `customapi` widget.
+
+---
+
+## Web Workspace
+
+| Area | Route | What you can do |
+| --- | --- | --- |
+| **Console** | `/` | Four-domain live health overview (Stash, Indexers, Downloader, Subscriptions), actionable inbox for blocked tasks & pending reviews, active work, and 24-hour ingest summary. |
+| **Tasks & Triage** | `/tasks`, `/tasks/triage` | List/grid task workspace with multi-field sorting (including stall duration and dead score), cross-page bulk actions, 3-stage inspector, selection reports, source replacement, direct media upload, and sequential triage queue. |
+| **Download Review** | `/reviews` | Dedicated master-detail workbench for pending, retryable, and historical release decisions with bulk approve/decline actions. |
+| **Performers** | `/performers` | Compact portrait library with one-click subscription toggles, favorites, 5-tier activity indicators, check history, and cross-page scene selection for manual queueing. |
+| **Upcoming** | `/upcoming` | Month-grid release calendar (and filterable grid view) for future releases from subscribed performers. |
+| **Discover** | `/discover` | Search configured StashBox sources and indexers, test Resource Selection rules live, browse StashBox trending feeds, and create tasks from magnet/torrent links. |
+| **Operations** | `/ops/stats`, `/ops/torrents`, `/ops/logs`, `/ops/performance` | Library & activity charts (ECharts), sortable qBittorrent manager with on-demand piece maps, auto-following live log viewer, and developer-mode SQLite performance telemetry. |
+| **Settings** | `/settings/*` | 18-panel configuration workspace with incremental autosave, unsaved-draft protection, and non-destructive connection testing. |
+| **Aggregate Search** | `⌘K` / `Ctrl+K` | Instant search across saved Moji tasks/movies, Moji-tagged torrents, and Stash movies/performers, with on-demand expansion to StashBox and indexers. |
+
+---
+
+## Quick Start
+
+Docker Compose is the recommended way to run Moji. Official multi-architecture images (`linux/amd64` and `linux/arm64`) are published on Docker Hub at **[`leonnya/moji`](https://hub.docker.com/r/leonnya/moji)**.
+
+The runtime image (`alpine:3.23`) ships the static Go binary, built Web UI, `ffmpeg`, `ffprobe`, `tzdata`, and `tini` as a non-root user—no host FFmpeg installation is required.
+
+| Image tag | Tracks |
+| --- | --- |
+| `leonnya/moji:latest` | Latest stable release tag |
+| `leonnya/moji:<version>` | Pinned SemVer release (for example `0.2.0` or `0.3.0-rc.1`) |
+| `leonnya/moji:edge` | Latest `main` build that passed the full CI suite |
+| `leonnya/moji:sha-<commit>` | Immutable build for a specific commit |
+
+### Prerequisites
+- Docker Engine with the Compose v2 plugin
+- Reachable **Stash** (with at least one StashBox source configured) and **qBittorrent** instances
+
+### Option A: Run the official Docker Hub image (`leonnya/moji`)
+
+1. Create persistent directories and download [`docker/config.example.yaml`](docker/config.example.yaml) as `data/config.yaml`:
+
+```sh
+mkdir -p moji/data moji/downloads moji/library
+cd moji
+curl -fsSL https://raw.githubusercontent.com/leothevan2444/moji/main/docker/config.example.yaml -o data/config.yaml
+```
+
+2. Edit `data/config.yaml` to configure **`downloader.qbittorrent`**, **`stash.connection`**, and **`stash.ingest`** paths (see [Configuration & Storage](#configuration--storage)).
+
+3. Create `compose.yml` pointing at `leonnya/moji:latest` (replace `/path/to/...` with your existing qBittorrent download and Stash library directories, and set `user` to your host `UID:GID`):
+
+```yaml
+services:
+  moji:
+    image: leonnya/moji:latest
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:10000:10000"   # Change to 0.0.0.0:10000:10000 for LAN access
+    environment:
+      TZ: UTC
+    volumes:
+      - ./data:/data
+      - ./downloads:/downloads    # Mount the same host directory as qBittorrent
+      - ./library:/library        # Mount the same host directory as Stash
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    stop_grace_period: 30s
+```
+
+4. Pull and start Moji:
+
+```sh
+docker compose pull
+docker compose up -d
+docker compose exec moji moji --version
+```
+
+Open **http://localhost:10000** in your browser.
+
+### Option B: Build from source
 
 ```sh
 git clone https://github.com/leothevan2444/moji.git
@@ -87,342 +218,257 @@ cp docker/config.example.yaml docker/data/config.yaml
 printf 'MOJI_UID=%s\nMOJI_GID=%s\n' "$(id -u)" "$(id -g)" > .env
 ```
 
-Edit `docker/data/config.yaml` before starting:
-
-- Set the qBittorrent URL, username, and password to enable downloading.
-- Set the Stash URL and API key, if authentication is enabled.
-- Set the download and library roots described below. For an existing media
-  setup, point the Compose mounts at those existing host directories.
-
-Then build and start Moji. A plain local build reports version `dev`.
-See [Docker packaging](docs/docker.md#start-with-compose) for Git versioning.
+Edit `docker/data/config.yaml` and optional `.env` / `compose.override.yml` overrides (`MOJI_BIND_ADDRESS`, `MOJI_PORT`, `TZ`, `MOJI_DOWNLOADS_DIR`, `MOJI_LIBRARY_DIR`), then build and start:
 
 ```sh
 docker compose up -d --build
 docker compose exec moji moji --version
 ```
 
-Compose automatically merges a local `compose.override.yml` with `compose.yml`.
-Keep host-specific settings in that ignored file. Use `docker compose config`
-to check the effective paths and port before starting.
+> **Note:** A plain local Compose build reports version `dev`; see [Docker packaging](docs/docker.md#start-with-compose) to inject Git-derived versions or migrate from the legacy `./docker/compose.sh` wrapper.
 
-Open <http://localhost:10000>. The default port binding accepts connections from
-the Docker host only. To allow access from your local network, add
-`MOJI_BIND_ADDRESS=0.0.0.0` to `.env` and recreate the container.
+### First-run setup in the Web UI
 
-In **Settings → Indexers → Definition library**, download the definitions, then
-add and configure sites under **Sites**. No sites are enabled automatically.
-For an existing Jackett installation, configure its URL and API key under
-**External Jackett** and enable it. Built-in and external sites can share the
-search order. See [indexer setup and recovery](docs/indexers.md).
+1. **Indexers** — Open **Settings → Indexers → Definition library** and download the Cardigann v11 definitions, then add sites under **Sites** (no sites are enabled by default). To use an existing Jackett instance, configure it under **External Jackett**.
+2. **Release Policy & Selection** — Review **Settings → Tasks & subscriptions → Release policy** (the example config defaults all release categories to `REVIEW`) and optionally create a **Resource selection** rule group.
+3. **Timezone & Access** — Confirm **Settings → System** timezone (`system.timezone` governs release-date eligibility as well as display timestamps) and optionally enable account login and API keys under **Access & authentication**.
 
-In Stash, configure the StashBox sources needed for movie lookup and identification.
-In Moji, review **Settings → Tasks & subscriptions → Release policy** and
-**Resource selection** before enabling subscriptions. The example configuration
-routes solo, group, compilation and VR movies to manual review. Without an active
-resource rule group, Moji applies no additional user filtering; movie identity
-and duplicate checks still apply.
-
-Manage the service from the repository root.
+<details>
+<summary><strong>Common Compose management commands</strong></summary>
 
 ```sh
-docker compose ps
-docker compose logs -f moji
-docker compose down
+docker compose config         # Inspect merged compose.yml + compose.override.yml
+docker compose ps             # Check container and /healthz status
+docker compose logs -f moji   # Follow container logs
+docker compose down           # Graceful shutdown (30s stop grace period)
 ```
 
-## Using Moji
+</details>
 
-| Page or window | Main actions |
-| --- | --- |
-| Home | Search across services, inspect task and subscription progress, open Download review, Upcoming releases, and the downloader list |
-| Tasks | Filter and sort tasks, inspect progress and failures, retry, choose resources or files, and perform batch actions |
-| Performers | Browse Stash performers, manage subscriptions, inspect release activity and check history, and select movies for download |
-| Discover | Search configured StashBox sources or indexers, browse trending movies, and create a task from a magnet or torrent link |
-| Settings | Configure service connections, indexers, resource rules, release and cleanup policies, paths, language and timezone |
+---
 
-Home search combines saved Moji movie/task records, Moji-tagged qB torrents,
-and Stash movies and performers. Typing shows live results; Enter or Search opens
-three result columns with shared pagination. Linked tasks and torrents appear
-together. StashBox and indexers are searched only when explicitly requested from
-the result window.
+## Stash Companion Plugin
 
-To create a task, select a StashBox movie from Discover or a performer's movies,
-or supply a magnet/torrent link and confirm its corresponding movie. Searching
-alone does not create tasks. See [task creation](docs/task-creation.md).
+The official **[Moji Companion](https://github.com/leothevan2444/stash-plugins/blob/main/plugins/moji-companion/README.md)** UI plugin lives in **[github.com/leothevan2444/stash-plugins](https://github.com/leothevan2444/stash-plugins)** and integrates Moji directly into Stash without modifying Stash's backend:
 
-Tasks show persisted progress through sourcing, downloading, file preparation and
-Stash ingest. Download completion alone is not library completion. Tasks that
-need a resource choice, file selection or error resolution remain available for
-manual action; retries continue through the same task workflow. All task entry
-points open the same detail window, with the same state-dependent operations;
-viewing or managing a task does not require switching to the task center.
+- **Global navigation** — Adds a quick menu in Stash's navigation bar linking to Moji Console, Tasks, Performers, Upcoming releases, Download reviews, and plugin settings.
+- **Performer cards** — Uses batched queries (`performerSubscriptionStates`, up to 100 IDs per batch) to show subscription status, one-click subscribe/unsubscribe toggles, pending review counts, and deep links to Moji.
+- **Performer detail panel** — Displays saved subscription and activity status immediately, loads source/task statistics on demand, and lets you trigger asynchronous release checks directly from Stash.
+- **Bilingual UI** — Follows Stash's interface locale (English and Simplified Chinese).
 
-Download review is a separate window accessible from Home and performer views.
-Users can approve, decline or reconsider movies and explicitly retry approved
-movies whose task creation failed. Browse Upcoming releases from Home; these
-movies are rechecked before proceeding under the current release policy.
+### Install in Stash
 
-The downloader list provides search, filters, controls and expandable details.
-Opening it from a search result prefills the target Hash and expands its details;
-clear the search to browse other torrents. Closing the window returns to the
-original search. Movies already in the Stash library open in Stash.
+1. In Stash, open **Settings → Plugins → Available Plugins**, add the plugin source, and install **Moji Companion**:
+   ```text
+   https://leothevan2444.github.io/stash-plugins/main/index.yml
+   ```
+2. Refresh your browser, then open **Settings → Plugins → Moji Companion** and set **Moji URL** to the address your browser uses to reach Moji.
+3. If Moji account login is enabled, create an API key in Moji (**Settings → System → Access & authentication**) and paste it into the plugin's **API key** field.
+4. When Stash and Moji run on different origins, add Stash's origin to Moji's **Allowed origins** list under **Access & authentication**. If Stash is served over HTTPS, serve Moji over HTTPS as well so the browser does not block mixed-content requests.
+5. Click **Test connection** to verify reachability, CORS, authentication, and API compatibility.
 
-Subscribed-performer checks run automatically on activity-based schedules;
-manual checks are also available. Background updates preserve the current view,
-while user-requested reads show loading feedback. Theme and NSFW image-blur
-preferences stay in the browser; language, timezone and other application
-settings are saved in the selected configuration file.
+---
 
-## Configuration and directory mapping
+## Configuration & Storage
 
-The image runs as a non-root user. The quick start sets its UID and GID to match
-your host user; existing media directories must grant that user the access
-needed for reading downloads and writing prepared movies.
+### Volume Mounts & Path Mapping
 
-The default mounts, relative to the repository root, are:
+Because Moji, qBittorrent, and Stash often run in separate containers, the same physical directories may appear under different paths. All four ingest roots must be configured for delivery:
 
-| Host directory | Moji container path | Purpose |
+| Config key | Meaning | Default mount |
 | --- | --- | --- |
-| `docker/data` | `/data` | Configuration, SQLite databases, logs, and caches |
-| `docker/downloads` | `/downloads` | Downloads shared with qBittorrent |
-| `docker/library` | `/library` | Prepared movies shared with Stash |
+| `stash.ingest.downloads.qb_root` | Download directory path as reported by qBittorrent | `/downloads` |
+| `stash.ingest.downloads.moji_root` | The **same** download directory as seen inside Moji | `/downloads` |
+| `stash.ingest.library.moji_root` | Target library destination as seen inside Moji | `/library` |
+| `stash.ingest.library.stash_root` | The **same** library directory configured inside Stash | `/library` |
 
-Mount the entire `/data` directory so UI configuration changes can be saved.
-Configuration is stored at `/data/config.yaml`. To use existing media folders,
-set `MOJI_DOWNLOADS_DIR` and `MOJI_LIBRARY_DIR` to their absolute host paths in
-`.env`.
+- **`stash.ingest.transfer.action`** — `COPY` (default, keeps torrent sources intact for seeding) or `MOVE` (stops the torrent and removes selected source files only after atomic delivery succeeds; requires write access to `/downloads`).
+- **`stash.ingest.keep_subtitles`** — Defaults to `false`. Preserves matching external/embedded text subtitles when enabled.
+- **`stash.ingest.generate_transcodes`** — Defaults to `false`. Covers, previews, timeline sprites, and pHash are still generated during Stash ingest.
+- **`/data` mount** — Always mount the full `/data` directory so atomic `config.yaml` updates, SQLite databases, logs, caches, and task covers persist cleanly across container replacements.
+- **Container networking** — Example service URLs use `host.docker.internal` for host-published ports. When connecting over a shared Docker network, use service names instead (`localhost` inside the container refers to Moji itself).
 
-The same host files may have different paths in each service:
+### Isolated SQLite Storage & Automated Backups
 
-- `stash.ingest.downloads.qb_root` is the download root reported by qBittorrent;
-  `stash.ingest.downloads.moji_root` is that directory as seen inside Moji.
-- `stash.ingest.library.moji_root` is the destination inside Moji;
-  `stash.ingest.library.stash_root` is that same directory inside Stash. Add the Stash
-  path to Stash's configured libraries.
+Moji uses `config_version: 4` YAML for settings and a generation-isolated SQLite layout under `/data/.storage/database` (or `.storage/database` locally, overridable via `-data-dir`):
 
-All four roots must be configured for delivery. The example uses `/downloads`
-for both download roots and `/library` for both library roots. Moji and Stash
-must share the actual library directory, not just use matching path names.
+- **`moji.db`** — Authoritative core database for task identities, file plans, checkpoints, subscriptions, release reviews, upcoming releases, and external commands.
+- **`runtime.db`** — Disposable operational state (progress snapshots, qBittorrent telemetry, interactive searches, indexer execution history, selection reports, API key usage dates).
+- **`cache/stashbox/cache.db`** — Rebuildable StashBox catalog cache with generation freshness.
+- **Task covers** — Stored separately in `<data-dir>/task-covers/` so clearing the image proxy cache preserves task artwork. Back up this directory separately if you want to preserve exact artwork independent of StashBox availability.
 
-`stash.ingest.transfer.action` accepts `COPY` or `MOVE`. COPY retains downloaded
-sources. MOVE stops the torrent and removes selected sources after the prepared
-movie and subtitles have been delivered; it also requires write permission to
-the download directory. `stash.ingest.keep_subtitles` controls subtitle retention.
-`stash.ingest.generate_transcodes` defaults to `false`. Enable **Generate video transcodes**
-under **Settings → Stash** to ask Stash to generate necessary video transcodes
-during ingest. Covers, previews, timeline sprites, and pHash are generated regardless.
+Moji takes an online SQLite backup at startup and hourly thereafter (`.tar.zst` archive paired with a `.sqlite.json` manifest, bundling `config.yaml` and delivery receipts, under `data-dir/backups` or `-backup-dir`). Offline verification, restore, compaction, and derived-database repair are handled by the `cmd/moji-storage` CLI; see [Database operations](docs/database-operations.md).
 
-The example service URLs use `host.docker.internal` to reach ports published on
-the Docker host. Use service names when connecting containers on a shared Docker
-network, and attach Moji to that network. `localhost` inside Moji refers to the
-Moji container.
+---
 
-See [Docker packaging](docs/docker.md) for all Compose options, image inspection,
-permissions, and detailed path mapping.
+## Homepage Dashboard Widget
 
-Set the application timezone under **Settings → System**, or set `TZ` in
-`.env` when using the default `system.timezone: auto`. The Compose default
-is UTC. This timezone governs release-date decisions as well as displayed times.
-Most settings save automatically; failed saves retain the pending edits for retry.
-qBittorrent transfer limits and queueing settings are saved in qBittorrent itself.
+Moji exposes `GET /api/v1/widget/homepage`, returning `attention`, `active`, `waiting`, and `completedLast24Hours` task counts using the same aggregation as the Console.
 
-Cleanup, subtitle retention and video transcoding are off by default in the
-example configuration; file delivery uses COPY. Moji manages a torrent only when
-it has the `moji` tag and a unique task association. Tagged torrents without a
-task can be inspected but not controlled; missing tags are not restored automatically.
-See [downloader management](docs/downloader.md) for controls and cleanup protection.
+<details>
+<summary><strong>Example <code>services.yaml</code> snippet for Homepage</strong></summary>
 
-## Database storage
+```yaml
+- Media:
+    - Moji:
+        href: http://192.168.1.10:10000
+        widget:
+          type: customapi
+          url: http://moji:10000/api/v1/widget/homepage
+          refreshInterval: 30000
+          # Required only when Moji account authentication is enabled:
+          headers:
+            ApiKey: "your-moji-api-key"
+          mappings:
+            - field: attention
+              label: Attention
+              format: number
+            - field: active
+              label: Active
+              format: number
+            - field: waiting
+              label: Waiting
+              format: number
+            - field: completedLast24Hours
+              label: 24h Ingested
+              format: number
+```
 
-Application configuration is stored in the selected `config.yaml`. Moji defaults
-to `.storage/database` under its working directory; use `-data-dir` to choose
-another root. In Docker this resolves to `/data/.storage/database`, inside the
-data volume.
+- **`attention`** — Blocked tasks awaiting resource choice, file confirmation, or error recovery.
+- **`active`** — Queued, sourcing, downloading, transferring, or scanning tasks.
+- **`waiting`** — Tasks waiting for the next scheduled resource check.
+- **`completedLast24Hours`** — Completed tasks whose recorded library ingest time falls within the last 24 hours.
 
-Moji saves original task covers in `.storage/task-covers/` by default, or
-`<data-dir>/task-covers/` when using a custom database root. Clearing the image
-cache leaves these files intact. Deleting a task removes its cover. If a cover
-is missing, opening the task retrieves it from its configured StashBox source
-when available. Database backups omit this directory. Back it up separately
-to preserve the exact artwork even if the source changes or disappears.
+Use a `widget.url` reachable from the Homepage container (not `localhost` if Homepage runs in its own container). When Moji account authentication is enabled, supply a Moji API key via `headers.ApiKey`—do not use Stash or Jackett credentials.
 
-The database root contains a plain-text `CURRENT` pointer and isolated generation
-directories. Each generation holds core task/release decisions, runtime observations
-and search state, and a separate StashBox cache. New instances initialize this
-layout. Incomplete existing layouts stop for explicit recovery; old flat database
-layouts and JSON pointers are not accepted at startup.
+</details>
 
-Moji takes an initial core backup and then hourly backups, including configuration
-and available delivery receipts. Keep each compressed `.tar.zst` file together
-with its matching `.sqlite.json` manifest. Protected backups remain uncompressed.
-The default location is `data-dir/backups`;
-`-backup-dir` selects another directory. These backups do not include movie files,
-Stash's database or its subscription markers. See [database operations](docs/database-operations.md)
-for backup verification, supported upgrades, restore and offline repair.
+---
 
-## Versions and upgrades
+## Versions & Upgrades
 
-Git tags are the only release version source; there is no `VERSION` file to
-update. A clean checkout tagged `v0.2.0` builds version `0.2.0`. Prereleases such
-as `v0.3.0-rc.1` build version `0.3.0-rc.1`. Untagged commits and modified working
-trees build `dev-<commit>` and `dev-<commit>-dirty`, respectively.
+Git tags are the sole release version source, resolved by [`scripts/version.sh`](scripts/version.sh) for Make, Vite, and Docker builds:
 
-[scripts/version.sh](scripts/version.sh) resolves this version for Make, Vite,
-Docker builds via Make, and the legacy Compose wrapper. For root Compose,
-[export the build variables](docs/docker.md#start-with-compose) to use this version.
-Make and Docker inject the version into Go at link time. Vite uses it
-for the frontend bundle and `web/dist/version.json`. The image's OCI version
-label uses the same value. Plain `go build` and `go run` without the Makefile
-produce version `dev`; use `make moji` or `make moji-run` for Git-derived versions.
-Restart development servers or rebuild artifacts after changing Git revisions.
+- Clean tag `v0.2.0` → `0.2.0`; prerelease `v0.3.0-rc.1` → `0.3.0-rc.1`.
+- Untagged commits → `dev-<commit>` (plus `-dirty` when modified).
+- Plain `go build` / `go run` outside Make produce `dev`; use `make moji` or `make moji-run` for Git-derived versions.
 
-To publish a release, commit the changes, create one release tag on that commit,
-and push it:
+### Upgrading & Downgrading
+
+1. Stop Moji and back up your `/data` mount (including `config.yaml` and SQLite files).
+2. Pull the updated official image (or rebuild from source) and recreate the container with the same mounts:
+
+```sh
+# Official Docker Hub image (leonnya/moji)
+docker compose pull && docker compose up -d
+
+# Or source-built Compose checkout
+docker compose up -d --build
+
+docker compose exec moji moji --version
+```
+
+Supported database schema upgrades are applied automatically by the storage manager (`config_version: 4` is required for current configurations). To downgrade, stop Moji and restore the matching pre-upgrade configuration and database backup before starting the older binary—older versions intentionally reject newer schemas. Consult [Settings](docs/settings.md) and [Database operations](docs/database-operations.md) before upgrading older installations.
+
+<details>
+<summary><strong>Publishing a release via GitHub Actions</strong></summary>
+
+Commit changes, create one annotated SemVer tag (`vMAJOR.MINOR.PATCH` with an optional prerelease suffix, without `+metadata`), and push:
 
 ```sh
 git tag -a v0.2.0 -m "Release 0.2.0"
 git push origin v0.2.0
 ```
 
-CI builds and smoke-tests `linux/amd64` and `linux/arm64` images on native runners.
-After the Go, frontend, visual and indexer-compatibility checks also pass, publication reuses those
-exact image artifacts and merges their platform manifests without rebuilding.
-Configure the repository variable `DOCKERHUB_USERNAME` and secret
-`DOCKERHUB_TOKEN` (with push access).
-Stable release tags publish `<username>/moji:0.2.0` and update `latest`;
-prereleases do not update `latest`. Successful `main` builds update `edge`.
-All published builds also receive a `sha-<commit>` tag. Release tags must use
-`vMAJOR.MINOR.PATCH` with an optional SemVer prerelease suffix, without `+metadata`.
+CI runs Go, frontend, Playwright E2E, indexer-compatibility, and native `linux/amd64` + `linux/arm64` Docker smoke tests, then reuses those exact tested image artifacts to merge and publish multi-arch manifests to Docker Hub (`leonnya/moji`, configured via `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`):
+- Stable release tags publish `leonnya/moji:<version>` and update `latest`.
+- Prerelease tags publish `leonnya/moji:<version>` without moving `latest`.
+- Successful `main` builds update `edge`. All published builds also receive `sha-<commit>`.
 
-Check the running version with:
+</details>
 
-```sh
-docker compose exec moji moji --version
-```
+---
 
-To upgrade an installation, stop Moji and back up `docker/data` (or your custom
-`/data` mount), including the config and SQLite files. Check out the desired
-source revision, then rebuild and recreate the container with the same mounts:
+## Architecture & Tech Stack
 
-```sh
-docker compose up -d --build
-```
+| Layer | Technologies |
+| --- | --- |
+| **Backend** | Go 1.25 (`CGO_ENABLED=0`), `gqlgen` GraphQL API + `graphql-ws` subscriptions, pure-Go SQLite (`modernc.org/sqlite`), embedded Cardigann v11 engine (`goquery`, `regexp2`, `ojg`) |
+| **Frontend** | React 19, TypeScript 5.8, Vite 7, React Router 7, `urql` + `@urql/exchange-graphcache`, `i18next`, ECharts 6, SCSS design tokens |
+| **Media & Runtime** | Alpine 3.23, `ffmpeg` / `ffprobe` (for multi-part assembly & subtitle shifting), `tini`, non-root runtime |
+| **CLI Utilities** | `cmd/moji` (server), `cmd/moji-storage` (offline backup/restore/repair), `cmd/moji-config` (config validation), `cmd/moji-indexer-{check,replay}` (definition compatibility & replay) |
+| **Versioning & CI** | Git-tag SemVer via [`scripts/version.sh`](scripts/version.sh); GitHub Actions runs Go unit/race/FFmpeg tests, Web unit/i18n/build, Playwright full-stack E2E, indexer compatibility checks, and native `amd64` + `arm64` Docker smoke tests |
 
-Container replacement preserves data in the host-mounted directories.
-Configuration currently uses `config_version: 4`. Supported schema upgrades are
-handled by the storage manager; unsupported layouts or removed configuration
-fields require explicit conversion or recovery. Consult [settings](docs/settings.md)
-and [database operations](docs/database-operations.md) before upgrading an older installation.
-To downgrade, stop Moji and
-restore the matching pre-upgrade configuration and database backup before
-starting the old version. Changing only the program or image does not reverse
-configuration or database migrations; older programs reject newer formats.
+---
 
-## Development and verification
+## Documentation
 
-Native execution is supported. Use Go as specified in [go.mod](go.mod), Node.js
-22 and npm. Joining multiple movie parts requires FFmpeg with ffprobe in `PATH`;
-single-file delivery does not require either tool. Python 3 is used by the
-repository documentation and release-verification scripts; Docker is required for
-the pinned browser checks and container smoke tests.
+| Category | Guides |
+| --- | --- |
+| **Deployment & Operations** | [Docker packaging](docs/docker.md) · [Settings & authentication](docs/settings.md) · [Database operations](docs/database-operations.md) · [Downloader management](docs/downloader.md) |
+| **Sourcing & Delivery** | [Indexer setup & recovery](docs/indexers.md) · [Resource selection rules](docs/resource-selection.md) · [Media delivery & Stash ingest](docs/media-delivery.md) |
 
-Create `config.yaml` from [the example](docker/config.example.yaml), replacing
-container service URLs and `/data`, `/downloads`, and `/library` paths with your
-local values. Then build and run from the
-repository root:
+Day-to-day feature guides (including performer activity scoring, subscriptions, tasks, and troubleshooting) are also built into the Web UI's **Help** drawer in English and Simplified Chinese.
+
+---
+
+## Development
+
+### Local Setup
+
+Requires **Go 1.25** (see [`go.mod`](go.mod)), **Node.js 22**, and **npm**. Install `ffmpeg` and `ffprobe` in `PATH` when testing multi-part video assembly. Python 3 is used by repository doc and release-verification tests.
 
 ```sh
+# 1. Prepare local config from docker/config.example.yaml (update URLs and local paths)
+cp docker/config.example.yaml ./config.yaml
+
+# 2. Build frontend & backend
 npm --prefix web ci
 make web-build
 make moji
+
+# 3. Start backend on :10000
 ./moji -config ./config.yaml
 ```
 
-For frontend development, run `make web-dev` in another terminal. Vite serves
-the UI on port 5173 and proxies API requests to the backend on port 10000 by
-default. Override the config path with `-config` or `MOJI_CONFIG`; the backend
-listen address can be changed with `-addr`. Set `MOJI_WEB_DIST` when serving a
-frontend build outside the default `web/dist` directory. `-data-dir` and
-`-backup-dir` select the database and backup roots independently of the config path.
+For hot-reloading frontend work, run `make web-dev` in a second terminal (Vite serves port `5173` and proxies `/api` and `/graphql` to `:10000`). Useful runtime flags and environment variables:
+- `-config` / `MOJI_CONFIG` — Path to `config.yaml`.
+- `-addr` — Backend listen address (default `:10000`).
+- `MOJI_WEB_DIST` — Frontend bundle directory (default `web/dist`).
+- `-data-dir` / `-backup-dir` — Database and backup roots independent of the config path.
 
-Run the relevant checks from the repository root:
+After modifying Moji's GraphQL schema, regenerate both Go and TypeScript bindings with `make generate-moji-graphql`.
+
+### Verification Suite
 
 ```sh
+# Backend tests, FFmpeg media assembly tests, and doc/script checks
 go test ./...
+make test-media
 python3 .agents/scripts/check_docs.py
 python3 .agents/scripts/check_docs_test.py
 python3 scripts/version_test.py
 python3 scripts/docker_publish_test.py
+
+# Frontend tests, strict i18n checks, production build, and full-stack E2E
 npm --prefix web test
 npm --prefix web run i18n:check
 npm --prefix web run build
-npm --prefix web run test:visual:docker
-make test-media
+npm --prefix web run test:e2e
+
+# Multi-stage container build and smoke tests
 make docker-build
 make docker-test
 ```
 
-`test-media` requires FFmpeg and ffprobe and exercises real movie-part assembly
-and subtitle processing. `docker-test` uses temporary containers and a volume to
-verify H.264/AAC assembly and subtitles, Docker health status, the web UI,
-frontend and backend versions, read-only startup without Jackett or installed
-definitions, local indexer state, graceful shutdown, and saved
-settings and data across container replacement; it cleans up its test resources.
-CI runs the Docker checks on both native amd64 and arm64 runners.
-
-After changing Moji's GraphQL schema, run `make generate-moji-graphql` to update
-the Go and frontend bindings. CI covers backend tests, frontend tests,
-internationalization, the web build, visual regression, and Docker smoke tests.
-
-Visual tests use the pinned Playwright Docker image from CI so browser binaries,
-fonts (including Chinese glyphs), timezone and rendering libraries match the
-reviewed baselines. Install frontend dependencies with `npm --prefix web ci`
-before running the Docker wrapper on Linux. After an intentional UI change,
-regenerate screenshots in that same environment and inspect the changed images:
-
-```sh
-npm --prefix web run test:visual:docker -- --update-snapshots=all
-npm --prefix web run test:visual:docker
-```
-
-Keep the exact `@playwright/test` version, CI image and Docker wrapper image in
-sync when upgrading Playwright. Visual fixtures execute queries against Moji's
-GraphQL schema, fail on browser or fixture errors, and wait for loaded content
-before taking screenshots. CI saves failing screenshots and traces in the
-`visual-test-results` artifact; do not raise screenshot tolerances to accept
-unexpected differences.
-
 ### Internationalization
 
-The UI supports Simplified Chinese (`zh-CN`) and English (`en`), with an `auto`
-preference that follows the browser. UI copy uses stable semantic `i18next` keys.
-After editing locale resources, run `npm --prefix web run i18n:export`, then
-`npm --prefix web run i18n:check`. The check enforces aligned locale keys,
-non-empty values, matching interpolation variables, and no hard-coded CJK UI
-strings.
+The UI supports Simplified Chinese (`zh-CN`) and English (`en`), with an `auto` preference following the browser. UI copy uses semantic `i18next` keys stored in `web/src/i18n/resources.ts`. After editing locale resources, run `npm --prefix web run i18n:export` followed by `npm --prefix web run i18n:check` (enforces aligned keys, non-empty values, matching interpolation variables, and no hard-coded CJK UI strings).
 
-`qps-ploc` and `ar-XB` are development resources for text expansion and RTL
-checks, rather than user-facing locales. New locales need complete resources,
-pseudo/RTL visual review, and review by a fluent speaker before being added to
-`SUPPORTED_LOCALES`.
+`qps-ploc` and `ar-XB` are development-only pseudo-locales for text-expansion and RTL checks. GraphQL UI errors expose stable `extensions.code`, `params`, and `correlationId` values so the frontend translates error codes instead of displaying raw server diagnostics.
 
-GraphQL UI errors use `extensions.code`, `params`, and `correlationId`. Translate
-the stable error code instead of displaying raw server diagnostics; unknown codes
-use a generic localized message, with the correlation ID available for log lookup.
+---
 
-## Further documentation
+## Third-Party Notices
 
-| Topic | Guide |
-| --- | --- |
-| Configuration and settings ownership | [Settings](docs/settings.md) |
-| Site definitions, connections and recovery | [Indexers](docs/indexers.md) |
-| Rule library, groups and search previews | [Resource selection](docs/resource-selection.md) |
-| Movie confirmation and supplied resources | [Task creation](docs/task-creation.md) |
-| Activity scoring and automatic check schedules | [Performer activity](docs/performer-activity.md) |
-| Manual release decisions and retries | [Download review](docs/release-review-design.md) |
-| File selection, merging, subtitles and ingest | [Media delivery](docs/media-delivery.md) |
-| Torrent controls and cleanup | [Downloader management](docs/downloader.md) |
-| Backups, restore and maintenance | [Database operations](docs/database-operations.md) |
-| Compose options and path mapping | [Docker packaging](docs/docker.md) |
-| Home status and external dashboard integration | [Home workspace](docs/home-workspace.md), [Homepage widget](docs/homepage-widget.md) |
+Moji's built-in Cardigann v11 engine and encoding compatibility tables include third-party attributions and license notices documented in [`internal/cardigann/NOTICE.md`](internal/cardigann/NOTICE.md) and bundled inside the Docker image under `/usr/share/licenses/moji/cardigann/`.

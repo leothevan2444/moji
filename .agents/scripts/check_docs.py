@@ -50,9 +50,9 @@ def main():
         ROOT / ".github/copilot-instructions.md",
     ]))
     required = [
-        "AGENTS.md", "README.md", "architecture.md", "TODO.md",
+        "AGENTS.md", "architecture.md", "TODO.md",
         "standards/product.md", "standards/engineering.md",
-        "workflows/development.md", "workflows/review.md",
+        "workflows/development.md",
     ]
     errors = [f"missing required guide: {name}" for name in required if not (GUIDES / name).is_file()]
     edges = {}

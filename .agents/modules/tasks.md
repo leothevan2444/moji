@@ -14,7 +14,7 @@
 | 发现页影片、演员所选影片 | `QueueDiscoveredScene` / `QueueResolvedScene`，服务器解析并确认归属 |
 | 订阅、发行复核、待发行移交 | `QueueSubscriptionRelease`，保留订阅领域的决定与授权边界 |
 
-自动任务以 `AUTO` 进入 `SOURCING/PENDING`，先持久化意图，由两个寻源 worker 执行。指定资源以 `USER_SELECTED` 保留来源或原始附件，进入下载待处理；失败不自动换源。原 `addTorrent`、`qbittorrentAdd`、`downloadMedia`、`queueTorrentCandidate` API 不存在。磁力和种子链接仍可作为确认影片后的指定资源；已有任务也可人工补充资源。用户流程见[创建下载任务](../../docs/task-creation.md)。
+自动任务以 `AUTO` 进入 `SOURCING/PENDING`，先持久化意图，由两个寻源 worker 执行。指定资源以 `USER_SELECTED` 保留来源或原始附件，进入下载待处理；失败不自动换源。原 `addTorrent`、`qbittorrentAdd`、`downloadMedia`、`queueTorrentCandidate` API 不存在。磁力和种子链接仍可作为确认影片后的指定资源；已有任务也可人工补充资源。
 
 新增种子附加 moji 标签；已有种子缺标签时保留关联并暂停管理，用户在 qB 中手动补回后恢复，不自动补标签。种子相关操作须同时核对标签、精确 hash 与数据库唯一关联。
 
@@ -56,11 +56,11 @@ TaskSummary 默认每页 24、可选 12/24/48/96，API 上限 100；完整文件
 
 排序字段与 ASC/DESC 方向独立，默认 CREATED/DESC；对外支持 TITLE/CREATED/RELEASE_DATE/PROGRESS/STALLED_DURATION/DEAD_SCORE。标题依据卡片显示的 code、torrent name 和 ID 回退并按数字自然顺序比较；发行日期从持久 film_json 提取到轻量摘要，不读取完整检查点。缺失或空白发行日期、无停滞时长及死种指数为 0 的任务始终后置；标题/搜索/进度/停滞时长/死种指数可能扫描轻量 headers，发行日期和创建时间沿用 SQL 分页。前端分组默认关闭，仅重排当前页展示，不参与后端查询。下载阶段种子停滞时长由 `taskruntime` 在观测周期内以分段锚点累加有效停滞时间（`stalledDL`/`metaDL`/`forcedMetaDL` 及无 256 KiB 实质进展的 `downloading`/`forcedDL` 计入；暂停、排队、校验、阻塞与断连豁免；低频落盘 `runtime.db` 并在退出时结算），并结合做种数、可用度与历史完整可见时间计算 0–100 死种指数及客观原因码（暂停/排队冻结进入豁免态前的指数与环境快照），仅记录与展示，不自动切换任务阶段或换源。
 
-Home 使用聚合及有限样本；[HomeStats](../../internal/taskruntime/home_stats.go)由首页与 Widget 共用，Widget 只执行聚合，不加载详情或联网，不支持统计的 store 不回退全量 List。四项口径与界面见[主页](../../docs/home-workspace.md)。
+Home 使用聚合及有限样本；[HomeStats](../../internal/taskruntime/home_stats.go)由首页与 Widget 共用，Widget 只执行聚合，不加载详情或联网，不支持统计的 store 不回退全量 List。
 
 跨页选择独立保存最多 100 个 ID，不按当前页裁剪。处理台开始时取得注意任务会话，按最早等待顺序逐项处理；新增任务留给下轮，会话 ID 集合随待处理数增长。
 
-快照携带 streamId/sequence，READY 与注册边界绑定，进程重启更换 stream；总线不提供持久 replay。前端按任务合并 100ms 更新，以有界 512 任务传输日志保护迟到 HTTP 响应；revision 变化刷新当前详情，纯进度不重载冷数据。缺口/溢出由挂载消费者各自恢复有界快照，全局 bridge 不拉整个历史。普通进度不让卡片跳位，成员变化或实时排序在用户操作期间提供刷新入口。完整协议见[工作台](../../docs/task-workspace.md)。
+快照携带 streamId/sequence，READY 与注册边界绑定，进程重启更换 stream；总线不提供持久 replay。前端按任务合并 100ms 更新，以有界 512 任务传输日志保护迟到 HTTP 响应；revision 变化刷新当前详情，纯进度不重载冷数据。缺口/溢出由挂载消费者各自恢复有界快照，全局 bridge 不拉整个历史。普通进度不让卡片跳位，成员变化或实时排序在用户操作期间提供刷新入口。
 
 ## 删除与重新选种
 

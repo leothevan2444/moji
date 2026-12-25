@@ -8,7 +8,6 @@ completion checks.
 
 Every task first confirms a StashBox film and retains its endpoint, scene ID and
 metadata. Providing a torrent does not bypass film or release-date validation.
-See [task creation](task-creation.md).
 
 Movies with no verified resource remain in sourcing as normal pending work.
 The sourcing worker searches again every six hours by default, without an

@@ -25,6 +25,11 @@ The Cardigann source attribution and .NET encoding-table MIT permission text
 are included under `/usr/share/licenses/moji/cardigann/`. Production indexer
 YAML files are downloaded separately at runtime.
 
+Official multi-architecture images (`linux/amd64` and `linux/arm64`) are published
+on Docker Hub at [`leonnya/moji`](https://hub.docker.com/r/leonnya/moji) (`latest`,
+`<version>`, `edge`, and `sha-<commit>`). See the root [README](../README.md#quick-start)
+for pulling `leonnya/moji` directly without cloning the repository.
+
 ## Build and inspect
 
 From the repository root:
@@ -60,51 +65,6 @@ tag; no registry upload is performed. For a direct Docker build, supply
 FFmpeg's exact package version is determined at image build time
 and can be inspected with the commands above. Base-image tags and Alpine package
 updates mean rebuilding an application version is not byte-for-byte reproducible.
-
-### Alpine migration validation (2026-10-23)
-
-Before changing the repository Dockerfile, isolated candidate images were built
-from clean source revision `c0cee9c9b506` with version `dev-c0cee9c9b506`.
-The Node and Go build stages stayed Debian-based; only the runtime changed.
-The arm64 candidate used native build stages to cross-compile the same static
-Go binary, then executed the arm64 runtime and FFmpeg through QEMU on amd64.
-Native ARM hardware was not used for this local validation; CI now covers it.
-
-| Check | amd64 | arm64 (QEMU) |
-| --- | --- | --- |
-| `internal/mediafiles`, including real assembly, subtitles, COPY/MOVE, cancellation and restart recovery | 17 passed | 17 passed |
-| `internal/config` | 13 passed | 13 passed |
-| `internal/stashboxcache` | 8 passed | 8 passed |
-| `internal/taskruntime`, including SQLite upgrades | 124 passed | 124 passed |
-| `internal/graphqlapi` | 60 passed | 60 passed |
-| `cmd/moji` | 18 passed | 18 passed |
-| H.264/H.265, AAC/AC3, MP4/MKV, mov_text/SRT/WebVTT, Unicode filenames | Passed | Passed |
-| Enhanced `docker-test` | Passed | Passed |
-| UID/GID 1000 and 2000; read-only root; config save and recreation | Passed | Passed |
-| Docker DNS, HTTP, verified local TLS, system CA roots, Asia/Shanghai timezone | Passed | Passed |
-| SIGTERM via tini, exit code 0 within 10 seconds | Passed | Passed |
-
-Test counts are top-level tests: 240 per architecture, with no skips. Test
-binaries were compiled with `CGO_ENABLED=0` and run inside the candidate images.
-The main package's tests used a writable temporary working directory because
-one test writes a log file there. The app itself was separately tested with a
-read-only root and writable data volume. The media suite also passed against
-the same-source Debian baseline. A Debian-to-Alpine container replacement
-preserved saved settings and the SQLite cache using the same data volume.
-
-Local uncompressed image sizes for that clean source revision:
-
-| Runtime | Architecture | Bytes | Decimal MB |
-| --- | --- | ---: | ---: |
-| Debian bookworm-slim | amd64 | 565441753 | 565.4 |
-| Alpine 3.23 | amd64 | 169206214 | 169.2 |
-| Alpine 3.23 | arm64 | 143548408 | 143.5 |
-
-The amd64 reduction is 70.1%. These are local image sizes, not registry download
-sizes. The tested Alpine package was FFmpeg 8.0.1; the Debian baseline used
-FFmpeg 5.1.9. Validation covers Moji's exercised media operations and fixtures;
-it does not establish compatibility with every possible media file or hardware
-acceleration setup.
 
 ## Start with Compose
 
@@ -251,6 +211,7 @@ The health check probes `/healthz` on port 10000; changing the internal listenin
 port also requires updating the health check.
 
 Before upgrading, stop Moji and back up `/data`, including config and SQLite
-files. Update to a new source release, rebuild, and recreate the container with
-the same mounts. For this source-built Compose setup the image is built locally;
-there is no assumed public registry or `latest` tag.
+files. For official `leonnya/moji` deployments, pull the target tag and recreate
+the container with the same mounts (`docker compose pull && docker compose up -d`).
+For source-built Compose checkouts, update to the desired revision, rebuild, and
+recreate the container with the same mounts (`docker compose up -d --build`).

@@ -6,9 +6,9 @@ Moji 是自托管的 Stash 自动化伴侣：跟踪演员与发行，通过索�
 
 1. 查看 `git status --short` 和近期提交，保留已有改动；核对任务涉及的实现与测试。
 2. 所有改动遵守 [工程规范](standards/engineering.md)；涉及界面、文案或用户流程，先读 [产品体验规范](standards/product.md)。规范约束新增与重构，不能以旧实现中的不良模式作为新增依据。
-3. 阅读 [架构地图](architecture.md)，再按下表读取相关模块。普通局部修改无需通读全部历史复核。
-4. 需要选择后续工作时读 [TODO](TODO.md)；最近基线校准见 [2026-12-11 基线复核](reviews/2026-12-11-baseline-alignment.md)，可复用的原生对照方法保留在 [Stash 识别一致性](reviews/2026-11-07-stash-identify-parity.md)，历史过程文档不再默认通读。用户当前任务优先于 TODO 的建议顺序。
-5. 按 [开发与验证](workflows/development.md) 完成改动和适当检查；跨会话任务按 [阶段复核与交接](workflows/review.md) 留下证据和下一步。
+3. 阅读 [架构地图](architecture.md)，再按下表读取相关模块。
+4. 需要选择后续工作时读 [TODO](TODO.md)；用户当前任务优先于 TODO 的建议顺序。
+5. 按 [开发与验证](workflows/development.md) 完成改动和适当检查。
 
 | 任务 | 按需阅读 |
 | --- | --- |
@@ -22,9 +22,6 @@ Moji 是自托管的 Stash 自动化伴侣：跟踪演员与发行，通过索�
 | qB 管理、清理、配置、认证与 API Key、运行发布 | [集成与运维](modules/operations.md) |
 | 路由、聚合搜索、复核弹窗、设置保存、本地化、无障碍 | [Web UI](modules/web.md)、[设置说明](../docs/settings.md) |
 | 内置索引、Cardigann v11、可选 Jackett、缓存与诊断 | [索引器](modules/indexers.md) |
-| 演员历史全量检查（未实现） | [未实现的设计提案](plans/performer-full-scan.md)；不要将其当作已有能力 |
-| 暂缓的第三批技术债与中/高风险去重 | [第三批技术债清单](plans/tech-debt-and-dedup.md)；待分批确认后处理 |
-| 整理或新增指引 | [文档组织与维护](README.md) |
 
 ## 沟通与写作规范
 
