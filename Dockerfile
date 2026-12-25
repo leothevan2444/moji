@@ -2,7 +2,7 @@
 FROM --platform=$BUILDPLATFORM node:22-bookworm-slim AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 COPY web/ ./
 ARG VERSION
 RUN test -n "$VERSION" && MOJI_BUILD_VERSION="$VERSION" npm run build
@@ -11,7 +11,7 @@ FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS backend
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 COPY go.mod go.sum ./
-RUN go mod download
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 COPY pkg/ ./pkg/
@@ -20,7 +20,9 @@ ARG VERSION
 ARG TARGETOS
 ARG TARGETARCH
 # Make, Compose and CI resolve VERSION from Git before sending the build context.
-RUN test -n "$VERSION" \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    test -n "$VERSION" \
     && GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags "-s -w -X github.com/leothevan2444/moji.releaseVersion=$VERSION" -o /out/moji ./cmd/moji
 
 FROM alpine:3.23 AS runtime

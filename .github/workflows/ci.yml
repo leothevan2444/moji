@@ -2,12 +2,48 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
+
 jobs:
-  web:
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+      run_web: ${{ steps.classify.outputs.run_web }}
+      run_web_e2e: ${{ steps.classify.outputs.run_web_e2e }}
+      run_docker: ${{ steps.classify.outputs.run_docker }}
+      docker_matrix: ${{ steps.classify.outputs.docker_matrix }}
+      run_indexer_compat: ${{ steps.classify.outputs.run_indexer_compat }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: classify
+        run: >-
+          python3 scripts/ci_changes.py
+          --event "${{ github.event_name }}"
+          --base-sha "${{ github.event.pull_request.base.sha }}"
+          --head-sha "${{ github.event.pull_request.head.sha }}"
+
+  web:
+    needs: [changes]
+    if: needs.changes.outputs.run_web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     # Keep browser binaries, fonts and system libraries identical to the baselines.
     container:
       image: mcr.microsoft.com/playwright:v1.61.1-noble
@@ -16,7 +52,7 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Trust workspace for container run steps
@@ -30,7 +66,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run i18n:check
+      - run: npm run i18n:audit:strict
+      - run: node scripts/export-locales.mjs --check
       - run: npm test
       - run: npm run build
       - run: npm run test:visual
@@ -39,40 +76,118 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: visual-test-results
-          path: web/test-results/
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
           retention-days: 7
 
-  go:
+  web-e2e:
+    needs: [changes]
+    if: needs.changes.outputs.run_web_e2e == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+      options: --ipc=host
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
+      - name: Trust workspace for container run steps
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
+      - name: Build Moji binary for E2E
+        run: CGO_ENABLED=0 go build -mod=readonly -buildvcs=false -o /tmp/moji-v2-e2e ./cmd/moji
+      - name: Verify Vite dev proxy auth integration
+        run: go test ./internal/graphqlapi -run TestDevelopmentProxyAccountAndWebSocketAuthentication -count=1
+      - name: Run Web v2 full-stack E2E tests
+        env:
+          MOJI_E2E_BIN: /tmp/moji-v2-e2e
+        run: npm --prefix web run test:e2e:v2
+      - name: Upload E2E diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v2-e2e-results
+          path: |
+            web/test-results/
+            web/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  go:
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Check whitespace and conflict markers
+        run: git diff --check
       - run: python3 .agents/scripts/check_docs_test.py
       - run: python3 .agents/scripts/check_docs.py
       - run: python3 scripts/version_test.py
       - run: python3 scripts/docker_publish_test.py
-      - run: python3 scripts/indexer-diff/build_reference_test.py
-      - run: python3 scripts/indexer-diff/compare_test.py
-      - run: go test ./...
+      - run: python3 scripts/ci_changes_test.py
+      - uses: actions/setup-go@v5
+        if: needs.changes.outputs.docs_only != 'true'
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Ensure FFmpeg and ffprobe are installed
+        if: needs.changes.outputs.docs_only != 'true'
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffmpeg >/dev/null
+          command -v ffprobe >/dev/null
+      - name: Run go vet
+        if: needs.changes.outputs.docs_only != 'true'
+        run: go vet ./...
+      - name: Run Go test suite
+        if: needs.changes.outputs.docs_only != 'true'
+        run: go test ./...
+      - name: Verify FFmpeg media integration tests
+        if: needs.changes.outputs.docs_only != 'true'
+        run: make test-media
+      - name: Run race detector on core concurrent packages
+        if: needs.changes.outputs.docs_only != 'true'
+        run: >-
+          go test -race
+          ./internal/downloader/...
+          ./internal/storage/...
+          ./internal/access/...
+          ./internal/subscription/...
+          ./internal/stats/...
+          ./internal/eventbus/...
+          ./internal/torrentsearch/...
 
   docker:
     name: Docker (${{ matrix.arch }})
+    needs: [changes]
+    if: needs.changes.outputs.run_docker == 'true'
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-24.04-arm
+        include: ${{ fromJson(needs.changes.outputs.docker_matrix) }}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
       - name: Resolve version from Git
@@ -125,13 +240,15 @@ jobs:
           overwrite: true
 
   indexer-compatibility:
+    needs: [changes]
+    if: needs.changes.outputs.run_indexer_compat == 'true'
     uses: ./.github/workflows/indexer-compatibility.yml
 
   publish:
     if: >-
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-    needs: [web, go, docker, indexer-compatibility]
+    needs: [web, web-e2e, go, docker, indexer-compatibility]
     permissions:
       contents: read
     uses: ./.github/workflows/docker-publish.yml

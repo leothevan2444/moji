@@ -3,6 +3,8 @@ name: Indexer compatibility
 on:
   workflow_call:
   workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
 
 permissions:
   contents: read
@@ -12,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -22,9 +24,25 @@ jobs:
           python3 scripts/indexer-diff/build_reference_test.py
           python3 scripts/indexer-diff/compare_test.py
       - name: Install pinned reference SDK image
-        run: docker pull mcr.microsoft.com/dotnet/sdk@sha256:6125486580cdf529a2a337d51c5557af08eaa04ef08b04f5b1d5a94f6bec7f1a
-      - name: Build pinned Jackett reference
-        run: python3 scripts/indexer-diff/build_reference.py --download --work-dir "$RUNNER_TEMP/indexer-reference"
+        run: |
+          sdk_image=$(python3 scripts/indexer-diff/build_reference.py --print-sdk-image)
+          docker pull "$sdk_image"
+      - name: Restore cached Jackett reference
+        id: reference-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/indexer-reference
+          key: indexer-reference-${{ runner.os }}-${{ hashFiles('scripts/indexer-diff/upstream.lock.json', 'scripts/indexer-diff/reference/**', 'scripts/indexer-diff/nuget-locks/**') }}
+      - name: Build or verify pinned Jackett reference
+        run: |
+          ref_dir="$RUNNER_TEMP/indexer-reference"
+          if [ -f "$ref_dir/moji-reference-provenance.json" ] && \
+             python3 scripts/indexer-diff/build_reference.py --verify-only --work-dir "$ref_dir"; then
+            echo "Reusing verified cached Jackett reference"
+          else
+            rm -rf "$ref_dir"
+            python3 scripts/indexer-diff/build_reference.py --download --work-dir "$ref_dir"
+          fi
       - name: Compare actual interpreters on synthetic sites
         run: python3 scripts/indexer-diff/compare.py --reference-root "$RUNNER_TEMP/indexer-reference" --report "$RUNNER_TEMP/indexer-diff.json"
       - name: Compare date helpers with fixed clocks
@@ -36,9 +54,26 @@ jobs:
           --case scripts/indexer-diff/helper-cases/fuzzy-calendar-boundaries/scenario.json
           --case scripts/indexer-diff/helper-cases/fuzzy-time-only/scenario.json
           --report "$RUNNER_TEMP/indexer-relative-dates.json"
+      - name: Restore cached pinned v11 corpus archive
+        if: success() || failure()
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/indexer-corpus
+          key: indexer-corpus-${{ runner.os }}-${{ hashFiles('scripts/indexer-definitions/corpus.lock.json') }}
       - name: Compile pinned v11 corpus
         if: success() || failure()
-        run: python3 scripts/indexer-definitions/check_corpus.py --download --report "$RUNNER_TEMP/indexer-corpus.json"
+        run: |
+          archive="$RUNNER_TEMP/indexer-corpus/archive.tar.gz"
+          if [ -f "$archive" ]; then
+            python3 scripts/indexer-definitions/check_corpus.py --archive "$archive" --report "$RUNNER_TEMP/indexer-corpus.json"
+          else
+            python3 scripts/indexer-definitions/check_corpus.py --download --save-archive "$archive" --report "$RUNNER_TEMP/indexer-corpus.json"
+          fi
+      - name: Run full corpus Go package tests
+        if: success() || failure()
+        env:
+          MOJI_INDEXER_CORPUS_ARCHIVE: ${{ runner.temp }}/indexer-corpus/archive.tar.gz
+        run: go test ./internal/indexerdefs ./internal/indexeradmin -count=1
       - name: Upload compatibility reports
         if: always()
         uses: actions/upload-artifact@v4

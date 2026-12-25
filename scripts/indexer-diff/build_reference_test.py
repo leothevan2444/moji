@@ -64,6 +64,29 @@ class PackageLockTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "incomplete"):
             builder.install_package_locks(self.work)
 
+    def test_print_sdk_image_matches_lock(self):
+        with patch.object(sys, "argv", ["build_reference.py", "--print-sdk-image"]):
+            from io import StringIO
+            captured = StringIO()
+            with patch.object(sys, "stdout", captured):
+                builder.main()
+        self.assertEqual(captured.getvalue().strip(), self.pins["sdkImage"])
+
+    def test_verify_only_accepts_valid_provenance_and_rejects_missing_dir(self):
+        shutil.copytree(Path(__file__).resolve().parent / "reference", self.source / "reference")
+        builder.install_package_locks(self.work)
+        binaries = self.work / "moji-reference/bin/Release/net9.0"
+        binaries.mkdir(parents=True, exist_ok=True)
+        (binaries / "Jackett.Common.dll").write_bytes(b"jackett")
+        (binaries / "IndexerReference.dll").write_bytes(b"runner")
+        builder.write_provenance(self.work)
+        with patch.object(sys, "argv", ["build_reference.py", "--verify-only", "--work-dir", str(self.work)]):
+            builder.main()
+        missing = self.root / "missing-work"
+        with patch.object(sys, "argv", ["build_reference.py", "--verify-only", "--work-dir", str(missing)]):
+            with self.assertRaises(FileNotFoundError):
+                builder.main()
+
 
 if __name__ == "__main__":
     unittest.main()

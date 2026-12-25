@@ -121,12 +121,23 @@ def verify_provenance(root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--work-dir", required=True, type=Path)
+    parser.add_argument("--work-dir", type=Path)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--archive", type=Path)
     source.add_argument("--download", action="store_true")
+    source.add_argument("--verify-only", action="store_true")
+    source.add_argument("--print-sdk-image", action="store_true")
     args = parser.parse_args()
+    if args.print_sdk_image:
+        print(LOCK["sdkImage"])
+        return
+    if args.work_dir is None:
+        parser.error("--work-dir is required unless --print-sdk-image is set")
     root = args.work_dir.resolve()
+    if args.verify_only:
+        provenance = verify_provenance(root)
+        print(f"Reference verified: {provenance['commit']}, {len(provenance['binaries'])} pinned binary digests")
+        return
     root.mkdir(parents=True, exist_ok=True)
     if any(root.iterdir()):
         raise ValueError("use an empty work directory")

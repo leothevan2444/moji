@@ -193,12 +193,13 @@ caches are separated into `moji-amd64` and `moji-arm64` scopes. Version argument
 are declared after dependency installation so a new Git version does not
 invalidate the npm or Alpine package-install layers.
 
-For publishable main/tag runs, each successful Docker job uploads
+For publishable main/tag runs, the Docker matrix runs both native `linux/amd64`
+and `linux/arm64` runners, and each successful Docker job uploads
 `moji-image-amd64` or `moji-image-arm64`, containing a Docker image archive and
 its post-test inspection record. These artifacts stay within the current
-workflow run and expire after one day. Pull requests and other branches run
-the image checks without uploading publication artifacts or using registry
-credentials.
+workflow run and expire after one day. Pull requests run the native `linux/amd64`
+image build and smoke checks (skipped for docs-only PRs) without uploading
+publication artifacts or using registry credentials.
 
 After every required CI job passes, the reusable publication workflow downloads
 both artifacts. `scripts/docker_publish.py` checks the Linux architecture,

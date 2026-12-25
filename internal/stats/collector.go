@@ -69,9 +69,8 @@ type QBittorrentStats struct {
 	OKAt                 time.Time
 }
 
-// Snapshot is the immutable, race-safe view returned by Collector.Snapshot.
+// Snapshot is the immutable, race-safe view returned by Collector.SnapshotView.
 type Snapshot struct {
-	mu         sync.RWMutex
 	Stash      StashStats
 	Jackett    JackettStats
 	QBitt      QBittorrentStats
@@ -80,13 +79,20 @@ type Snapshot struct {
 }
 
 // Clone returns a deep-enough copy safe to hand to GraphQL serialisation.
+// Callers reading from Collector.Snapshot must hold Collector.mu.
 func (s *Snapshot) Clone() Snapshot {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	out := Snapshot{
 		Stash:   s.Stash,
 		Jackett: s.Jackett,
 		QBitt:   s.QBitt,
+	}
+	if s.Stash.SceneCount != nil {
+		count := *s.Stash.SceneCount
+		out.Stash.SceneCount = &count
+	}
+	if s.Jackett.LastIndexerSearchAt != nil {
+		at := *s.Jackett.LastIndexerSearchAt
+		out.Jackett.LastIndexerSearchAt = &at
 	}
 	if s.searchAt != nil {
 		t := *s.searchAt
@@ -101,6 +107,7 @@ func (s *Snapshot) Clone() Snapshot {
 // Collector periodically refreshes a Snapshot. A nil client means "skip that
 // service" — useful in tests or partial configurations.
 type Collector struct {
+	mu       sync.RWMutex
 	Snapshot *Snapshot
 
 	stashClient    *stash.Client
@@ -207,9 +214,9 @@ func (c *Collector) installHookOnce() {
 			return
 		}
 		jackett.SetIndexerStatusHook(func(statuses []jackett.IndexerStatus, _ string) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
 			snap := c.Snapshot
-			snap.mu.Lock()
-			defer snap.mu.Unlock()
 			snap.lastSearch = statuses
 			now := time.Now()
 			snap.searchAt = &now
@@ -217,9 +224,11 @@ func (c *Collector) installHookOnce() {
 	})
 }
 
-// Snapshot returns a clone of the current snapshot. Callers may read it freely;
-// it never mutates.
+// SnapshotView returns a clone of the current snapshot. Callers may read it
+// freely; it never mutates.
 func (c *Collector) SnapshotView() Snapshot {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
 	return c.Snapshot.Clone()
 }
 
@@ -350,9 +359,9 @@ func jackettStatsEqual(left, right JackettStats) bool {
 }
 
 func (c *Collector) refreshStash(ctx context.Context) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	snap := c.Snapshot
-	snap.mu.Lock()
-	defer snap.mu.Unlock()
 
 	now := time.Now()
 	if v, err := c.stashClient.GetVersion(ctx); err != nil {
@@ -374,9 +383,9 @@ func (c *Collector) refreshStash(ctx context.Context) {
 }
 
 func (c *Collector) refreshQBittorrent(ctx context.Context) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	snap := c.Snapshot
-	snap.mu.Lock()
-	defer snap.mu.Unlock()
 
 	now := time.Now()
 	if info, err := c.qbittClient.GetGlobalTransferInfo(ctx); err != nil {
@@ -401,9 +410,9 @@ func (c *Collector) refreshMojiScanCount(ctx context.Context) {
 	if c.taskLister == nil {
 		return
 	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	snap := c.Snapshot
-	snap.mu.Lock()
-	defer snap.mu.Unlock()
 
 	tasks, err := c.taskLister.ListTasks(ctx)
 	if err != nil {
@@ -425,9 +434,9 @@ func (c *Collector) refreshMojiScanCount(ctx context.Context) {
 }
 
 func (c *Collector) refreshJackettIndexers(ctx context.Context) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	snap := c.Snapshot
-	snap.mu.Lock()
-	defer snap.mu.Unlock()
 
 	now := time.Now()
 	indexers, err := c.jackettClient.GetIndexers()
@@ -451,9 +460,9 @@ func (c *Collector) refreshJackettIndexers(ctx context.Context) {
 // refreshJackettSearchLatency rolls the latest search-result telemetry into
 // the JackettStats fields. Called from the fast ticker because it's cheap.
 func (c *Collector) refreshJackettSearchLatency() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	snap := c.Snapshot
-	snap.mu.Lock()
-	defer snap.mu.Unlock()
 
 	if snap.searchAt == nil {
 		return

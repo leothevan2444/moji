@@ -9,11 +9,21 @@ on:
 jobs:
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     permissions:
       contents: read
 
     steps:
+      - name: Verify publish configuration
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ]; then
+            echo "Repository variable DOCKERHUB_USERNAME is required for Docker publishing." >&2
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v6
         with:

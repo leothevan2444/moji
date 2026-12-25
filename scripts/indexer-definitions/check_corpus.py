@@ -65,6 +65,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--download", action="store_true")
+    parser.add_argument("--save-archive", type=Path)
     parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     if args.archive is None and not args.download:
@@ -91,6 +92,11 @@ def main():
             raise ValueError("compressed archive budget exceeded")
         if hashlib.sha256(archive.read_bytes()).hexdigest() != lock["archiveSha256"]:
             raise ValueError("pinned archive checksum mismatch")
+        if args.save_archive is not None:
+            destination = args.save_archive.resolve()
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination != archive.resolve():
+                destination.write_bytes(archive.read_bytes())
         definitions = work / "definitions"
         definitions.mkdir(mode=0o700)
         extract(archive, definitions)

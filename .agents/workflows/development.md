@@ -98,13 +98,15 @@ docker run --rm --ipc=host \
 
 ## 实际 CI 范围
 
-[ci.yml](../../.github/workflows/ci.yml) 当前配置：
+[ci.yml](../../.github/workflows/ci.yml) 当前配置（`push` 仅触发 `main` 分支与 `v*` 标签，`pull_request` 覆盖特性分支并通过 `concurrency` 取消同一 PR 的过期运行，顶层声明 `permissions: contents: read`）：
 
-- Web：固定 Playwright 容器，setup-node 22，npm ci、i18n、Vitest、build、Chromium 视觉。
-- Go：文档结构/链接及检查器回归、版本/发布脚本与索引差分比较器的 Python 测试，以及 `go test ./...`，实际运行所有包的默认离线测试，包含 storage、downloader 和内置索引模块。真实服务测试仍显式 opt-in。
-- Docker：原生 amd64/arm64 各构建与 smoke，适用事件导出已测镜像。
-- Indexer compatibility：调用[兼容工作流](../../.github/workflows/indexer-compatibility.yml)，固定 SDK/Jackett 构建与合成 HTTP 场景真实差分、固定 v11 语料下载/编译及报告制品；仅开发 CI 需要 .NET。
-- Publish：依赖 Web、Go、Docker 和 indexer-compatibility 四个 jobs，通过 [发布工作流](../../.github/workflows/docker-publish.yml) 合并制品发布。
+- Changes：调用 `scripts/ci_changes.py` 分类变更路径；`main`、`v*` 与 `workflow_dispatch` 始终执行全量门禁，PR 按变更范围跳过纯文档改动的重型任务，并仅在索引器或 CI/依赖文件变动时触发兼容差分。
+- Web：固定 Playwright 容器，setup-node 22，npm ci、i18n 严格审计与导出校验、Vitest、build、Chromium 视觉（失败上传 `web/test-results/` 与 `web/playwright-report/`）。
+- Web E2E：固定 Playwright 容器，同时装配 Node 22 与 Go，编译后端二进制并运行 Vite 代理认证测试（`TestDevelopmentProxyAccountAndWebSocketAuthentication`）与真实前后端 v2 端到端测试 `npm run test:e2e:v2`（失败上传诊断与 HTML 报告）。
+- Go：空格/冲突标记检查（`git diff --check`）、文档结构/链接及检查器回归、版本/发布/路径分类脚本的 Python 测试；非纯文档改动时确保 `ffmpeg`/`ffprobe` 可用并执行 `go vet ./...`、`go test ./...`、`make test-media` 与核心并发包（`downloader`、`storage`、`access`、`subscription`、`stats`、`eventbus`、`torrentsearch`）的 `-race` 竞态检测。真实服务测试仍显式 opt-in。
+- Docker：PR 阶段运行原生 `amd64` 构建与 smoke，`main`、`v*` 与 `workflow_dispatch` 运行原生 `amd64`/`arm64` 双架构构建与 smoke，适用事件导出已测镜像。
+- Indexer compatibility：调用[兼容工作流](../../.github/workflows/indexer-compatibility.yml)（亦配置每周一定时巡检），按 `upstream.lock.json` 动态拉取 SDK 镜像、按锁文件缓存并校验 Jackett 参考构建与固定 v11 语料归档，执行合成 HTTP 场景差分、v11 语料编译与完整语料 Go 单测（`MOJI_INDEXER_CORPUS_ARCHIVE`），上传报告制品；仅开发 CI 需要 .NET。
+- Publish：依赖 `web`、`web-e2e`、`go`、`docker` 与 `indexer-compatibility` 五个 jobs，通过 [发布工作流](../../.github/workflows/docker-publish.yml) 校验变量并合并已测制品发布。
 
 全包离线 Go 测试与固定上游 Cardigann 语料/差分检查均直接在 [ci.yml](../../.github/workflows/ci.yml) 与 [indexer-compatibility.yml](../../.github/workflows/indexer-compatibility.yml) 中配置和演进；本地通过并不自动表示远端 Actions 已运行。
 
