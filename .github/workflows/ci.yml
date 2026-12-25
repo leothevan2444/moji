@@ -206,6 +206,7 @@ jobs:
           mkdir -p "$artifact_dir"
           docker image inspect "moji-ci-$ARCH:$VERSION" > "$artifact_dir/image.json"
           docker image save --output "$artifact_dir/image.tar" "moji-ci-$ARCH:$VERSION"
+          sha256sum "$artifact_dir/image.tar" | awk '{print $1}' > "$artifact_dir/image.tar.sha256"
       - name: Upload tested image
         if: >-
           github.event_name != 'pull_request' &&

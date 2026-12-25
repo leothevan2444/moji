@@ -1,6 +1,7 @@
 """Verify that only the two tested images can reach release tags."""
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -27,16 +28,35 @@ class PublishTests(unittest.TestCase):
         for arch, digit in (("amd64", "1"), ("arm64", "2")):
             self.images[arch] = {
                 "Id": "sha256:" + digit * 64,
-                "Os": "linux", "Architecture": arch,
-                "Config": {"Labels": {
-                    publisher.VERSION_LABEL: self.version,
-                    publisher.REVISION_LABEL: self.revision,
-                }},
+                "Os": "linux",
+                "Architecture": arch,
+                "RootFS": {
+                    "Type": "layers",
+                    "Layers": [
+                        "sha256:" + digit * 63 + "a",
+                        "sha256:" + digit * 63 + "b",
+                    ],
+                },
+                "Config": {
+                    "Entrypoint": ["/sbin/tini", "--", "/usr/local/bin/moji"],
+                    "Cmd": ["-addr", ":10000"],
+                    "Env": ["MOJI_CONFIG=/data/config.yaml"],
+                    "User": "1000:1000",
+                    "WorkingDir": "/data",
+                    "ExposedPorts": {"10000/tcp": {}},
+                    "Labels": {
+                        publisher.VERSION_LABEL: self.version,
+                        publisher.REVISION_LABEL: self.revision,
+                    },
+                },
             }
-            self.digests[arch] = self.image + "@sha256:" + digit * 64
+            self.digests[arch] = [self.image + "@sha256:" + digit * 64]
             directory = self.root / f"moji-image-{arch}"
             directory.mkdir()
-            (directory / "image.tar").write_bytes(b"archive fixture")
+            archive = directory / "image.tar"
+            payload = f"archive fixture {arch}".encode()
+            archive.write_bytes(payload)
+            (directory / "image.tar.sha256").write_text(hashlib.sha256(payload).hexdigest() + "\n")
             self.write_record(arch)
         self.loaded = copy.deepcopy(self.images)
         self.metadata = {"tags": [self.image + ":1.2.3", self.image + ":latest", self.image + ":sha-aaaaaaa"]}
@@ -56,7 +76,7 @@ class PublishTests(unittest.TestCase):
                 arch = ref.removeprefix("moji-ci-").split(":", 1)[0]
                 return json.dumps([self.loaded[arch]])
             arch = ref.rsplit("-", 1)[1]
-            return json.dumps([{"RepoDigests": [self.digests[arch]]}])
+            return json.dumps([{"RepoDigests": self.digests[arch]}])
 
     def publish(self):
         publisher.publish(self.root, self.image, self.version, self.revision, "123-2", self.metadata)
@@ -69,16 +89,29 @@ class PublishTests(unittest.TestCase):
         self.publish()
         self.assertEqual(sum(call[:2] == ("image", "load") for call in self.calls), 2)
         for arch in publisher.ARCHITECTURES:
-            self.assertIn(("image", "tag", self.images[arch]["Id"], self.image + f":ci-123-2-{arch}"), self.calls)
+            self.assertIn(("image", "tag", self.loaded[arch]["Id"], self.image + f":ci-123-2-{arch}"), self.calls)
         merge = self.calls[-1]
         self.assertEqual(merge[:3], ("buildx", "imagetools", "create"))
-        self.assertEqual(merge[-2:], (self.digests["amd64"], self.digests["arm64"]))
+        self.assertEqual(merge[-2:], (self.digests["amd64"][0], self.digests["arm64"][0]))
         push_index = next(i for i, call in enumerate(self.calls) if call[:2] == ("image", "push"))
         self.assertEqual(sum(call[:2] == ("image", "inspect") for call in self.calls[:push_index]), 2)
+
+    def test_allows_different_image_id_across_storage_drivers_when_content_matches(self):
+        # Emulate overlay2 (config digest Id) -> containerd store (manifest digest Id).
+        containerd_id = "sha256:" + "9" * 64
+        self.loaded["arm64"]["Id"] = containerd_id
+        self.publish()
+        self.assertIn(("image", "tag", containerd_id, self.image + ":ci-123-2-arm64"), self.calls)
 
     def test_missing_second_architecture_stops_before_loading_or_pushing(self):
         (self.root / "moji-image-arm64" / "image.tar").unlink()
         with self.assertRaisesRegex(ValueError, "Missing tested linux/arm64"):
+            self.publish()
+        self.assertEqual(self.calls, [])
+
+    def test_corrupted_archive_checksum_stops_before_loading(self):
+        (self.root / "moji-image-arm64" / "image.tar.sha256").write_text("0" * 64 + "\n")
+        with self.assertRaisesRegex(ValueError, "Archive checksum mismatch"):
             self.publish()
         self.assertEqual(self.calls, [])
 
@@ -105,8 +138,14 @@ class PublishTests(unittest.TestCase):
                 self.assertEqual(self.calls, [])
                 labels[key] = saved
 
-    def test_loaded_image_must_match_post_test_image_id(self):
-        self.loaded["arm64"]["Id"] = "sha256:" + "3" * 64
+    def test_loaded_image_layer_mismatch_stops_before_pushing(self):
+        self.loaded["arm64"]["RootFS"]["Layers"][1] = "sha256:" + "3" * 64
+        with self.assertRaisesRegex(ValueError, "differs from the tested image"):
+            self.publish()
+        self.assert_no_push()
+
+    def test_loaded_image_config_mismatch_stops_before_pushing(self):
+        self.loaded["arm64"]["Config"]["User"] = "0:0"
         with self.assertRaisesRegex(ValueError, "differs from the tested image"):
             self.publish()
         self.assert_no_push()
@@ -137,10 +176,20 @@ class PublishTests(unittest.TestCase):
         self.assertFalse(any(call[0] == "buildx" for call in self.calls))
 
     def test_missing_or_foreign_push_digest_never_updates_release_tags(self):
-        self.digests["arm64"] = "other/moji@sha256:" + "2" * 64
-        with self.assertRaisesRegex(ValueError, "Expected one pushed linux/arm64 digest"):
+        self.digests["arm64"] = ["other/moji@sha256:" + "2" * 64]
+        with self.assertRaisesRegex(ValueError, "Expected one pushed digest"):
             self.publish()
         self.assertFalse(any(call[0] == "buildx" for call in self.calls))
+
+    def test_accepts_docker_io_prefixed_and_duplicate_repo_digests(self):
+        digest = "sha256:" + "2" * 64
+        self.digests["arm64"] = [
+            f"docker.io/{self.image}@{digest}",
+            f"{self.image}@{digest}",
+        ]
+        self.publish()
+        merge = self.calls[-1]
+        self.assertEqual(merge[-1], f"{self.image}@{digest}")
 
     def test_metadata_cannot_redirect_release_to_another_repository(self):
         for tags in ([], ["other/moji:latest"]):
