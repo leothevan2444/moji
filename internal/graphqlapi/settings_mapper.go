@@ -32,9 +32,10 @@ func subscriptionStashBoxesToModel(items []StashBoxEndpointSnapshot) []*model.St
 	out := make([]*model.StashBoxEndpoint, 0, len(items))
 	for _, item := range items {
 		out = append(out, &model.StashBoxEndpoint{
-			Name:             item.Name,
-			Endpoint:         item.Endpoint,
-			APIKeyConfigured: item.APIKeyConfigured,
+			Name:                 item.Name,
+			Endpoint:             item.Endpoint,
+			APIKeyConfigured:     item.APIKeyConfigured,
+			MaxRequestsPerMinute: item.MaxRequestsPerMinute,
 		})
 	}
 	return out
@@ -71,7 +72,7 @@ func settingsSnapshotToModel(snapshot *SettingsSnapshot, appVersion string) *mod
 			Jackett:     &model.JackettSettings{},
 			Qbittorrent: &model.QBittorrentSettings{},
 			Automation:  &model.AutomationSettings{TaskProcessingFrequency: model.TaskProcessingFrequencyMedium},
-			System:      &model.SystemSettings{Timezone: "auto", EffectiveTimezone: apptime.EffectiveTimezone(""), SystemTimezone: apptime.EffectiveTimezone(""), ImageCache: &model.ImageCacheSettings{}, StashBoxDataCache: &model.StashBoxDataCacheSettings{TTLHours: 24}},
+			System:      &model.SystemSettings{Timezone: "auto", EffectiveTimezone: apptime.EffectiveTimezone(""), SystemTimezone: apptime.EffectiveTimezone(""), ImageCache: &model.ImageCacheSettings{}, StashBoxDataCache: &model.StashBoxDataCacheSettings{TTLHours: 72}},
 		}
 	}
 

@@ -43,9 +43,10 @@ func EffectiveMaxRequestsPerMinute(configured int) int {
 // key is intentionally hidden from the GraphQL surface; callers that need to
 // build a real client can read it via the registry's internal accessors.
 type StashBoxEndpoint struct {
-	Name             string
-	Endpoint         string
-	APIKeyConfigured bool
+	Name                 string
+	Endpoint             string
+	APIKeyConfigured     bool
+	MaxRequestsPerMinute int
 }
 
 // StashboxClientFactory constructs a Stash-Box client bound to a specific
@@ -149,9 +150,10 @@ func (r *Registry) Replace(boxes []stash.StashBoxEndpoint) {
 		}
 		nextSpecs[key] = box
 		nextKeys[key] = StashBoxEndpoint{
-			Name:             box.Name,
-			Endpoint:         box.Endpoint,
-			APIKeyConfigured: strings.TrimSpace(box.APIKey) != "",
+			Name:                 box.Name,
+			Endpoint:             box.Endpoint,
+			APIKeyConfigured:     strings.TrimSpace(box.APIKey) != "",
+			MaxRequestsPerMinute: EffectiveMaxRequestsPerMinute(box.MaxRequestsPerMinute),
 		}
 		order = append(order, key)
 	}

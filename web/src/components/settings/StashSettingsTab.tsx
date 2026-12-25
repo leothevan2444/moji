@@ -521,6 +521,15 @@ function StashMetadataPriorityCard() {
                         )}
                         tone={item.box?.apiKeyConfigured ? "success" : "warning"}
                       />
+                      {item.box ? (
+                        <StatusBadge
+                          label={t("metadataSources.rateLimit", {
+                            count: item.box.maxRequestsPerMinute,
+                          })}
+                          tone="neutral"
+                          mono
+                        />
+                      ) : null}
                     </div>
                     <span className="v2-mono v2-spriority-item__url">{item.endpoint}</span>
                   </div>
@@ -563,7 +572,7 @@ function StashBoxCacheCard() {
   const [{ data, fetching, error }, refresh] = useQuery({ query: SystemSettingsTabDocument });
   const [{ fetching: clearing }, clear] = useMutation(ClearStashBoxDataCacheDocumentDocument);
   const initial = useMemo(
-    () => String(data?.settings.system.stashBoxDataCache.ttlHours ?? 24),
+    () => String(data?.settings.system.stashBoxDataCache.ttlHours ?? 72),
     [data],
   );
   const autosave = useSettingsAutosave("stash:cache", initial, (value) => ({

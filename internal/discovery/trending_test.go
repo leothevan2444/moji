@@ -56,7 +56,7 @@ func trendingTestService(t *testing.T, fetch func(context.Context, box.SceneQuer
 	return NewService(metadata.NewService(nil, registry), nil, nil)
 }
 
-func TestTrendingCachesThirtyMinutesAndSeparatesSourcesAndPages(t *testing.T) {
+func TestTrendingCachesSixHoursAndSeparatesSourcesAndPages(t *testing.T) {
 	calls := 0
 	service := trendingTestService(t, func(context.Context, box.SceneQueryInput) (stashboxpkg.TrendingPage, error) {
 		calls++
@@ -73,7 +73,7 @@ func TestTrendingCachesThirtyMinutesAndSeparatesSourcesAndPages(t *testing.T) {
 		return p
 	}
 	first := read("", 1, 12, false)
-	now = now.Add(30*time.Minute - time.Nanosecond)
+	now = now.Add(6*time.Hour - time.Nanosecond)
 	if got := read("https://ONE.example/graphql", 1, 12, false); got.Items[0].SceneID != first.Items[0].SceneID || calls != 1 {
 		t.Fatal("fresh cache missed")
 	}
@@ -235,7 +235,7 @@ func TestTrendingPagesShareSourceBatchAndExpireTogether(t *testing.T) {
 	if first.BatchID == "" || second.BatchID != first.BatchID || resized.BatchID != first.BatchID || other.BatchID == first.BatchID {
 		t.Fatal("incorrect source batch IDs", first.BatchID, second.BatchID, resized.BatchID, other.BatchID)
 	}
-	now = now.Add(20 * time.Minute)
+	now = now.Add(6*time.Hour - 10*time.Minute)
 	expired := read("", 2, 12, false)
 	if expired.BatchID == first.BatchID || calls != 5 {
 		t.Fatal("later page extended source lifetime", expired.BatchID, calls)

@@ -79,6 +79,9 @@ func TestLocalSearchTasksReuseWorkspaceAndStateProjection(t *testing.T) {
 	if result.Total != 25 || item.Href != "/tasks/task%2F1" || item.Task == nil || item.Task.Stage != model.TaskStageDownloading || item.Detail != "" {
 		t.Fatalf("wrong task projection: %+v", item)
 	}
+	if item.Image == nil || *item.Image != "/api/tasks/task%2F1/cover" {
+		t.Fatalf("expected task cover URL in local task search, got %+v", item.Image)
+	}
 }
 
 type librarySearchFake struct {
@@ -167,6 +170,9 @@ func TestFilmSearchDoesNotInferLibraryMembershipAndSurvivesLibraryFailure(t *tes
 	item := page.Items[0]
 	if item.StashHref != nil || item.Task == nil || item.Task.Stage != model.TaskStageCompleted || item.TaskHref == nil {
 		t.Fatalf("library inferred from completion or task link lost: %+v", item)
+	}
+	if item.Image == nil || *item.Image != "/api/tasks/task%2F1/cover" {
+		t.Fatalf("expected task cover URL for task film, got %+v", item.Image)
 	}
 	resolver.Resolver.SceneLibrary = filmSearchLibrary{fail: true}
 	page, err = resolver.LocalSearch(ctx, "Actor", model.LocalSearchSourceFilms, nil, nil)

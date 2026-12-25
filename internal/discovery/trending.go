@@ -121,7 +121,7 @@ func (s *Service) Trending(ctx context.Context, endpoint string, page, pageSize 
 	return out, ErrTrendingUnavailable
 }
 
-const trendingTTL = 30 * time.Minute
+const trendingTTL = 6 * time.Hour
 const maxTrendingPages = 64
 
 type trendingSourceState struct {

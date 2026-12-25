@@ -62,7 +62,7 @@ func (r *queryResolver) searchLocal(ctx context.Context, query string, source mo
 		}
 		out.Total = result.TotalCount
 		for _, t := range taskSummaryModels(result.Items) {
-			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.ID, Title: t.Code, Href: "/tasks/" + url.PathEscape(t.ID), Task: t, TaskHref: nilIfEmpty("/tasks/" + url.PathEscape(t.ID))})
+			out.Items = append(out.Items, &model.LocalSearchItem{ID: t.ID, Title: t.Code, Image: nilIfEmpty(taskCoverURL(t.ID)), Href: "/tasks/" + url.PathEscape(t.ID), Task: t, TaskHref: nilIfEmpty("/tasks/" + url.PathEscape(t.ID))})
 		}
 	case model.LocalSearchSourceDownloads:
 		if r.Resolver.Downloader == nil {

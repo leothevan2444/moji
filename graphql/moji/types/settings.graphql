@@ -331,6 +331,7 @@ type StashBoxEndpoint {
   name: String!
   endpoint: String!
   apiKeyConfigured: Boolean!
+  maxRequestsPerMinute: Int!
 }
 
 input UpdateStashSettingsInput {

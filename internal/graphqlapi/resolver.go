@@ -252,9 +252,10 @@ type StashLibrarySnapshot struct {
 }
 
 type StashBoxEndpointSnapshot struct {
-	Name             string
-	Endpoint         string
-	APIKeyConfigured bool
+	Name                 string
+	Endpoint             string
+	APIKeyConfigured     bool
+	MaxRequestsPerMinute int
 }
 
 type SettingsStatusSnapshot struct {

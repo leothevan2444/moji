@@ -84,8 +84,8 @@ func TestRegistryEndpointsOrder(t *testing.T) {
 
 	got := registry.Endpoints()
 	want := []StashBoxEndpoint{
-		{Name: "a", Endpoint: "https://a.example.org/graphql", APIKeyConfigured: true},
-		{Name: "b", Endpoint: "https://b.example.org/graphql", APIKeyConfigured: false},
+		{Name: "a", Endpoint: "https://a.example.org/graphql", APIKeyConfigured: true, MaxRequestsPerMinute: stashboxpkg.DefaultMaxRequestsPerMinute},
+		{Name: "b", Endpoint: "https://b.example.org/graphql", APIKeyConfigured: false, MaxRequestsPerMinute: stashboxpkg.DefaultMaxRequestsPerMinute},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("unexpected endpoints:\n got=%+v\nwant=%+v", got, want)

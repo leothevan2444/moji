@@ -299,6 +299,15 @@ Moji uses `config_version: 4` YAML for settings and a generation-isolated SQLite
 
 Moji takes an online SQLite backup at startup and hourly thereafter (`.tar.zst` archive paired with a `.sqlite.json` manifest, bundling `config.yaml` and delivery receipts, under `data-dir/backups` or `-backup-dir`). Offline verification, restore, compaction, and derived-database repair are handled by the `cmd/moji-storage` CLI; see [Database operations](docs/database-operations.md).
 
+### StashBox API & Rate-Limit Policy
+
+Moji enforces conservative per-endpoint rate limits, compliant headers, and layered caching so automated subscriptions and discovery stay within upstream StashBox rules (such as JAVStash's `60 requests/minute` limit):
+
+- **Effective request budget** — Moji reads each StashBox endpoint and its `max_requests_per_minute` value from Stash. If unset (`0`), Moji defaults to **30 req/min**; if set, Moji caps its own client at **`min(configured, 50)` req/min** using a smooth token bucket (burst `1`). Because Stash and Moji share the same StashBox API key, setting `30` in Stash keeps combined peak traffic within `60 req/min`. Each endpoint's effective limit is visible under **Settings → Stash → Metadata & cache**.
+- **Shared gate & HTTP 429 backoff** — All GraphQL queries and same-origin image proxy fetches for an endpoint share one rate limiter and backoff gate. An upstream `429 Too Many Requests` response pauses subsequent requests to that endpoint for the `Retry-After` interval (capped at 10 minutes) or exponential backoff (`15s`, `30s`, `60s`, `120s`). Cross-origin image CDNs still send the Moji `User-Agent` without consuming the API endpoint's token bucket.
+- **Client identification & lightweight queries** — Every StashBox GraphQL and image request sends `User-Agent: Moji/<version>`, upgraded to `Moji/<version> (user: <username>)` after resolving and caching the authenticated account once via `me`. Discovery queries `queryScenes` (using `code` filtering for release codes/prefixes with automatic `text` fallback on endpoints without `code`) and omits `searchScene` / `searchPerformer`.
+- **Caching** — StashBox catalog and performer metadata is cached in `cache/stashbox/cache.db` (default TTL **72 hours**, configurable **12–360 hours** with 30-day stale fallback), trending feeds are cached for **6 hours**, and proxied artwork and task covers are persisted locally.
+
 ---
 
 ## Homepage Dashboard Widget

@@ -193,7 +193,7 @@ func (r *mutationResolver) UpdateSystemSettings(ctx context.Context, input model
 
 	developerMode := false
 	cacheSettings := ImageCacheSettingsSnapshot{Enabled: true, MaxSizeMB: 1024, RetentionDays: 30}
-	stashBoxCacheSettings := StashBoxDataCacheSettingsSnapshot{TTLHours: 24}
+	stashBoxCacheSettings := StashBoxDataCacheSettingsSnapshot{TTLHours: 72}
 	if current := r.SettingsEditor.Snapshot(); current != nil {
 		developerMode = current.System.DeveloperMode
 		cacheSettings = current.System.ImageCache

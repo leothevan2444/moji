@@ -37,9 +37,20 @@ func (r *queryResolver) searchActors(ctx context.Context, q string) ([]localsear
 	}
 	return out, nil
 }
+func taskCoverURL(taskID string) string {
+	if taskID == "" {
+		return ""
+	}
+	return "/api/tasks/" + url.PathEscape(taskID) + "/cover"
+}
+
 func searchFilmItem(f localsearch.Film) *model.LocalSearchItem {
 	target := f.Identity()
-	item := &model.LocalSearchItem{ID: "film:" + target.Key(), Identities: []string{target.Key()}, Code: nilIfEmpty(f.Code), Title: f.Title, Date: nilIfEmpty(f.Date), Performers: f.Performers(), Image: nilIfEmpty(f.Image), ReviewKey: nilIfEmpty(f.ReviewKey), ReviewStatus: nilIfEmpty(f.ReviewStatus), UpcomingKey: nilIfEmpty(f.UpcomingKey), UpcomingState: nilIfEmpty(f.UpcomingState)}
+	image := nilIfEmpty(f.Image)
+	if f.TaskID != "" {
+		image = nilIfEmpty(taskCoverURL(f.TaskID))
+	}
+	item := &model.LocalSearchItem{ID: "film:" + target.Key(), Identities: []string{target.Key()}, Code: nilIfEmpty(f.Code), Title: f.Title, Date: nilIfEmpty(f.Date), Performers: f.Performers(), Image: image, ReviewKey: nilIfEmpty(f.ReviewKey), ReviewStatus: nilIfEmpty(f.ReviewStatus), UpcomingKey: nilIfEmpty(f.UpcomingKey), UpcomingState: nilIfEmpty(f.UpcomingState)}
 	if f.TaskID != "" {
 		item.TaskHref = nilIfEmpty("/tasks/" + url.PathEscape(f.TaskID))
 		item.Href = *item.TaskHref
@@ -63,7 +74,7 @@ func (r *queryResolver) localFilms(ctx context.Context, q string, page, size int
 	targets := []film.Snapshot{}
 	for _, f := range found.Items {
 		item := searchFilmItem(f)
-		if item.Image != nil && r.SearchFilmImage != nil {
+		if f.TaskID == "" && item.Image != nil && !strings.HasPrefix(*item.Image, "/api/") && r.SearchFilmImage != nil {
 			item.Image = nilIfEmpty(r.SearchFilmImage(ctx, f.Endpoint, *item.Image))
 		}
 		out.Items = append(out.Items, item)
@@ -94,6 +105,9 @@ func (r *queryResolver) enrichSearchFilms(ctx context.Context, items []*model.Lo
 					if f, ok := byKey[key]; ok {
 						links := searchFilmItem(f)
 						item.TaskHref = links.TaskHref
+						if item.Image == nil && links.Image != nil {
+							item.Image = links.Image
+						}
 						item.ReviewKey = links.ReviewKey
 						item.ReviewStatus = links.ReviewStatus
 						item.UpcomingKey = links.UpcomingKey
@@ -221,7 +235,7 @@ func (r *queryResolver) searchedTasks(ctx context.Context, q string, page, size 
 	}
 	for _, id := range ids {
 		if t := byID[id]; t != nil {
-			out.Items = append(out.Items, &model.LocalSearchItem{ID: id, Title: t.Code, Href: "/tasks/" + url.PathEscape(id), Task: t, Identities: []string{}, Performers: []string{}})
+			out.Items = append(out.Items, &model.LocalSearchItem{ID: id, Title: t.Code, Image: nilIfEmpty(taskCoverURL(id)), Href: "/tasks/" + url.PathEscape(id), Task: t, Identities: []string{}, Performers: []string{}})
 		}
 	}
 	return out, nil

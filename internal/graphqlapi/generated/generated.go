@@ -1240,9 +1240,10 @@ type ComplexityRoot struct {
 	}
 
 	StashBoxEndpoint struct {
-		APIKeyConfigured func(childComplexity int) int
-		Endpoint         func(childComplexity int) int
-		Name             func(childComplexity int) int
+		APIKeyConfigured     func(childComplexity int) int
+		Endpoint             func(childComplexity int) int
+		MaxRequestsPerMinute func(childComplexity int) int
+		Name                 func(childComplexity int) int
 	}
 
 	StashBoxStatus struct {
@@ -8514,6 +8515,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.StashBoxEndpoint.Endpoint(childComplexity), true
 
+	case "StashBoxEndpoint.maxRequestsPerMinute":
+		if e.complexity.StashBoxEndpoint.MaxRequestsPerMinute == nil {
+			break
+		}
+
+		return e.complexity.StashBoxEndpoint.MaxRequestsPerMinute(childComplexity), true
+
 	case "StashBoxEndpoint.name":
 		if e.complexity.StashBoxEndpoint.Name == nil {
 			break
@@ -13589,6 +13597,7 @@ type StashBoxEndpoint {
   name: String!
   endpoint: String!
   apiKeyConfigured: Boolean!
+  maxRequestsPerMinute: Int!
 }
 
 input UpdateStashSettingsInput {
@@ -62718,6 +62727,50 @@ func (ec *executionContext) fieldContext_StashBoxEndpoint_apiKeyConfigured(_ con
 	return fc, nil
 }
 
+func (ec *executionContext) _StashBoxEndpoint_maxRequestsPerMinute(ctx context.Context, field graphql.CollectedField, obj *model.StashBoxEndpoint) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_StashBoxEndpoint_maxRequestsPerMinute(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.MaxRequestsPerMinute, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_StashBoxEndpoint_maxRequestsPerMinute(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "StashBoxEndpoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _StashBoxStatus_stashBoxes(ctx context.Context, field graphql.CollectedField, obj *model.StashBoxStatus) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_StashBoxStatus_stashBoxes(ctx, field)
 	if err != nil {
@@ -62763,6 +62816,8 @@ func (ec *executionContext) fieldContext_StashBoxStatus_stashBoxes(_ context.Con
 				return ec.fieldContext_StashBoxEndpoint_endpoint(ctx, field)
 			case "apiKeyConfigured":
 				return ec.fieldContext_StashBoxEndpoint_apiKeyConfigured(ctx, field)
+			case "maxRequestsPerMinute":
+				return ec.fieldContext_StashBoxEndpoint_maxRequestsPerMinute(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type StashBoxEndpoint", field.Name)
 		},
@@ -100461,6 +100516,11 @@ func (ec *executionContext) _StashBoxEndpoint(ctx context.Context, sel ast.Selec
 			}
 		case "apiKeyConfigured":
 			out.Values[i] = ec._StashBoxEndpoint_apiKeyConfigured(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maxRequestsPerMinute":
+			out.Values[i] = ec._StashBoxEndpoint_maxRequestsPerMinute(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

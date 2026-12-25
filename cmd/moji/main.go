@@ -886,9 +886,10 @@ func buildSettingsStatusSnapshot(cfg *config.Config, version string, stashEnable
 		stashBoxStatus.StashBoxesLoadError = state.ErrorMsg
 		for _, box := range endpoints {
 			stashBoxStatus.StashBoxes = append(stashBoxStatus.StashBoxes, graphqlapi.StashBoxEndpointSnapshot{
-				Name:             box.Name,
-				Endpoint:         box.Endpoint,
-				APIKeyConfigured: box.APIKeyConfigured,
+				Name:                 box.Name,
+				Endpoint:             box.Endpoint,
+				APIKeyConfigured:     box.APIKeyConfigured,
+				MaxRequestsPerMinute: box.MaxRequestsPerMinute,
 			})
 		}
 	}

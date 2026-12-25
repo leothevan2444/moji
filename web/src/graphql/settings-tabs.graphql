@@ -47,7 +47,7 @@ query SettingsPolicySection {
     }
   }
   settingsStatus {
-    metadataSources: stashBox { stashBoxes { name endpoint apiKeyConfigured } stashBoxesLoaded stashBoxesLoadError }
+    metadataSources: stashBox { stashBoxes { name endpoint apiKeyConfigured maxRequestsPerMinute } stashBoxesLoaded stashBoxesLoadError }
   }
 }
 

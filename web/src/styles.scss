@@ -2321,6 +2321,17 @@ select:focus-visible {
   border: 1px solid var(--v2-strong-rule);
 }
 
+.v2-media-card__pill--muted {
+  background: var(--v2-recessed);
+  color: var(--v2-secondary);
+  border-color: var(--v2-strong-rule);
+  display: inline-block;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .v2-media-card__pill--urgent {
   background: var(--v2-warning-wash);
   color: var(--v2-warning);

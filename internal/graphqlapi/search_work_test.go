@@ -85,6 +85,9 @@ func TestWorkSearchProjectsBothSidesAndPaginatesMergedRows(t *testing.T) {
 	if item.Title != "OTHER-123" || item.Detail != "Match resource" || item.TaskHref == nil || item.TorrentHref == nil || item.Href != *item.TaskHref || item.Task == nil || item.Task.Stage != model.TaskStagePendingIngest || item.Progress == nil || *item.Progress != 1 || runtime.calls != 1 {
 		t.Fatalf("merged projection lost a side or loaded full tasks: %+v", item)
 	}
+	if item.Image == nil || *item.Image != "/api/tasks/associated/cover" {
+		t.Fatalf("expected task cover URL on merged work item, got %+v", item.Image)
+	}
 	page = 2
 	found, err = r.LocalSearch(ctx, "match", model.LocalSearchSourceWork, &page, &size)
 	if err != nil || found.Total != 2 || len(found.Items) != 1 || found.Items[0].TaskHref != nil || found.Items[0].TorrentHref == nil || found.Items[0].Title != "Match orphan" {

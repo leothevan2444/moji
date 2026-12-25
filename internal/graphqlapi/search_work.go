@@ -72,6 +72,7 @@ func (r *queryResolver) searchedWork(ctx context.Context, query string, page, si
 		if row.TaskID != "" {
 			item.TaskHref = nilIfEmpty("/tasks/" + url.PathEscape(row.TaskID))
 			item.Href = *item.TaskHref
+			item.Image = nilIfEmpty(taskCoverURL(row.TaskID))
 			item.Task = tasks[row.TaskID]
 			if row.TorrentMatched {
 				item.Detail = row.Name

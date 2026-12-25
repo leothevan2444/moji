@@ -10,7 +10,7 @@ import (
 
 const (
 	PageSize              = 40
-	DefaultTTL            = 24 * time.Hour
+	DefaultTTL            = 72 * time.Hour
 	DefaultStaleRetention = 30 * 24 * time.Hour
 	accessTouchInterval   = time.Hour
 )

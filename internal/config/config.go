@@ -81,7 +81,7 @@ func (c StashBoxDataCacheConfig) Normalize() StashBoxDataCacheConfig {
 		c.MaxSizeMB = 65536
 	}
 	if c.TTLHours == 0 {
-		c.TTLHours = 24
+		c.TTLHours = 72
 	}
 	if c.TTLHours < 12 {
 		c.TTLHours = 12

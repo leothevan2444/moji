@@ -789,7 +789,8 @@ export const resources = {
         "loadFailed": "拉取失败：{{error}}",
         "drag": "拖动以重新排序",
         "keyReady": "密钥已配置",
-        "keyMissing": "缺少密钥"
+        "keyMissing": "缺少密钥",
+        "rateLimit": "{{count}} 次/分钟"
       },
       "systemSettings": {
         "developerMode": "开发者模式",
@@ -1359,7 +1360,7 @@ export const resources = {
       "stashBoxCacheUi": {
         "title": "StashBox 数据缓存",
         "ttl": "数据有效期（小时）",
-        "ttlInfo": "12–360 小时；过期后重新获取，失败时保留旧数据供浏览。",
+        "ttlInfo": "12–360 小时（默认 72 小时，建议 72–168 小时）；过期后重新获取，失败时保留旧数据供浏览。",
         "clear": "清空数据缓存",
         "clearTitle": "清空 StashBox 数据缓存？",
         "clearDescription": "删除本地元数据缓存；之后访问时重新获取。",
@@ -3241,7 +3242,8 @@ export const resources = {
         "loadFailed": "Load failed: {{error}}",
         "drag": "Drag to reorder",
         "keyReady": "Key configured",
-        "keyMissing": "Missing key"
+        "keyMissing": "Missing key",
+        "rateLimit": "{{count}} req/min"
       },
       "systemSettings": {
         "developerMode": "Developer mode",
@@ -3812,7 +3814,7 @@ export const resources = {
       "stashBoxCacheUi": {
         "title": "StashBox data cache",
         "ttl": "Data TTL (hours)",
-        "ttlInfo": "12–360 hours. Expired metadata is refreshed; browsing can use old data if refresh fails.",
+        "ttlInfo": "12–360 hours (default 72h; 72–168h recommended). Expired metadata is refreshed; browsing can use old data if refresh fails.",
         "clear": "Clear data cache",
         "clearTitle": "Clear StashBox data cache?",
         "clearDescription": "Deletes locally cached metadata, which will be fetched again when needed.",

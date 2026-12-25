@@ -42,7 +42,7 @@ Web 跨页保存稳定 key 的集合，变更演员时清空；提交全部选�
 
 [stashboxcache](../../internal/stashboxcache/service.go) 保存演员实体与分页场景快照。缓存有 generation、完整性和新鲜度含义，旧的完整 generation 可以为刷新失败提供回退，但不完整集合不能冒充完整历史。
 
-生产使用 storage Manager 的 cache owner。默认 TTL 24 小时、stale window 30 天、容量预算 512 MiB；保留 active 与最近 inactive generation，清理有界且包含索引/关联页。容量是 live-page 预算，删记录后文件长度不必马上缩小。
+生产使用 storage Manager 的 cache owner。默认 TTL 72 小时、stale window 30 天、容量预算 512 MiB；保留 active 与最近 inactive generation，清理有界且包含索引/关联页。容量是 live-page 预算，删记录后文件长度不必马上缩小。
 
 读取 generation 和关联数据要在同一 SQLite 快照完成，避免刷新/淘汰时拼接出不存在的组合；保存采用差量写而非整库刷新。使用现有 freshness policy，不为绕过上游压力另建缓存。
 
@@ -64,7 +64,7 @@ Web 跨页保存稳定 key 的集合，变更演员时清空；提交全部选�
 
 发现页在搜索区下方展示 Trending：后端 `trendingScenes` 只接受已配置来源，按该站 `queryScenes(sort:TRENDING,direction:DESC)` 原始顺序分页，不跨站混合、不因失败切换来源。默认选中首个真实来源，保留 URL 指定的有效来源，待来源列表就绪后请求；单页上限 100 条。前端初始读前 12 条并按内容区列数展示两行，不显示排名角标，封面保持原图比例；仅卡片右上角操作入口触发创建/查看任务（已入库在悬停/聚焦/触屏时滑出 Stash 播放入口）。底部向下箭头每次追加两行，优先展示已预读项再按 12 条分页；失败保留已加载卡片并原位重试，切换来源或批次变更立即丢弃旧展开。
 
-热门专用轻量查询只读卡片必要字段；内存缓存按来源/页码/页容量隔离，同来源各页共享批次 ID 与首次成功获取后 30 分钟有效期（上限 64 页，同来源请求串行校准，旧在途页不回填已刷新批次，失败不缓存）。前端不提供手动刷新按钮；`refreshTrendingScenes` 仍可显式绕过缓存并建立新批次。当前页入库状态通过 `SceneLibraryIdentities` 按 StashBox `endpoint + sceneId` 向 Stash 批量核对（每次最多 100 条并处理分页），不从任务完成推断、不写入榜单缓存，读取失败返回错误、未注入时为 null；任务关联通过 `FilmTaskIDs` 一次读取。
+热门专用轻量查询只读卡片必要字段；内存缓存按来源/页码/页容量隔离，同来源各页共享批次 ID 与首次成功获取后 6 小时有效期（上限 64 页，同来源请求串行校准，旧在途页不回填已刷新批次，失败不缓存）。前端不提供手动刷新按钮；`refreshTrendingScenes` 仍可显式绕过缓存并建立新批次。当前页入库状态通过 `SceneLibraryIdentities` 按 StashBox `endpoint + sceneId` 向 Stash 批量核对（每次最多 100 条并处理分页），不从任务完成推断、不写入榜单缓存，读取失败返回错误、未注入时为 null；任务关联通过 `FilmTaskIDs` 一次读取。
 
 “从资源链接创建任务”入口位于发现搜索标题右侧，只接受磁力或种子下载链接，无关键词影片搜索，按所选来源匹配并确认影片；确认窗口保留统一字段与底部操作。搜索与热门卡共用实时状态优先级：已入库 > 查看已有任务 > 待发行 > 下载复核 > 下载创建。热门卡仅下载按钮带入 `endpoint`/`sceneId`；搜索影片卡带入 `endpoint`/`sceneId`，资源卡带入已保存 `searchId`/`candidateId`，仍需选定影片并点击“创建任务”最终确认，无额外确认勾选框。
 

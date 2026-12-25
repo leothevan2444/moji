@@ -49,6 +49,18 @@ import { StatusBadge, type BadgeTone } from "../../components/common/StatusBadge
 import { isCodeVr } from "../../utils/upcomingGrouping";
 import type { AppOutletContext } from "../AppLayout";
 
+function stashBoxSourceLabel(name?: string | null, endpoint?: string | null): string {
+  const trimmedName = name?.trim();
+  if (trimmedName) return trimmedName;
+  const trimmedEndpoint = endpoint?.trim();
+  if (!trimmedEndpoint) return "";
+  try {
+    return new URL(trimmedEndpoint).host || trimmedEndpoint;
+  } catch {
+    return trimmedEndpoint;
+  }
+}
+
 function siteStateTone(state: string): BadgeTone {
   if (state === "COMPLETED") return "success";
   if (state === "RUNNING" || state === "QUEUED") return "accent";
@@ -841,7 +853,12 @@ export function Component() {
                 ) : (
                   <div style={{ padding: 16 }}>
                     <div className="v2-media-grid v2-media-grid--modal">
-                      {stashItems.map((scene) => (
+                      {stashItems.map((scene) => {
+                        const sourceLabel = stashBoxSourceLabel(
+                          scene.stashBoxName,
+                          scene.stashBoxEndpoint,
+                        );
+                        return (
                         <article key={scene.key} className="v2-media-card">
                           <div className="v2-media-card__cover">
                             {scene.imageUrl ? (
@@ -855,6 +872,16 @@ export function Component() {
                             ) : (
                               <span className="v2-mono" style={{ color: "var(--v2-ash)" }}>—</span>
                             )}
+                            {sourceLabel ? (
+                              <div className="v2-media-card__overlay-tr">
+                                <span
+                                  className="v2-media-card__pill v2-media-card__pill--muted"
+                                  title={scene.stashBoxEndpoint || sourceLabel}
+                                >
+                                  {sourceLabel}
+                                </span>
+                              </div>
+                            ) : null}
                             {isCodeVr(scene.code) ? (
                               <div className="v2-media-card__overlay-br">
                                 <span className="v2-media-card__pill v2-media-card__pill--vr">VR</span>
@@ -896,7 +923,8 @@ export function Component() {
                             />
                           </div>
                         </article>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )

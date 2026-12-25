@@ -1410,9 +1410,10 @@ type StashBoxDataCacheStatus struct {
 }
 
 type StashBoxEndpoint struct {
-	Name             string `json:"name"`
-	Endpoint         string `json:"endpoint"`
-	APIKeyConfigured bool   `json:"apiKeyConfigured"`
+	Name                 string `json:"name"`
+	Endpoint             string `json:"endpoint"`
+	APIKeyConfigured     bool   `json:"apiKeyConfigured"`
+	MaxRequestsPerMinute int    `json:"maxRequestsPerMinute"`
 }
 
 type StashBoxStatus struct {
