@@ -11,6 +11,7 @@ import {
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { formatBytes } from "../../utils";
 import { APP_VERSION } from "../../version";
+import { MojiMark } from "../common/MojiLogo";
 import { StatusBadge } from "../common/StatusBadge";
 import type { AppOutletContext } from "../../app/AppLayout";
 import { SettingsCard } from "./SettingsPrimitives";
@@ -60,7 +61,10 @@ export default function AboutSettingsTab() {
               <div className="v2-srow__title">
                 <span>{t("v2.settings.aboutVersionLabel")}</span>
               </div>
-              <p className="v2-srow__desc v2-mono">Moji</p>
+              <p className="v2-srow__desc v2-about-brand">
+                <MojiMark size={16} className="v2-about-brand__mark" />
+                <span className="v2-mono">Moji</span>
+              </p>
             </div>
             <div className="v2-srow__control">
               <StatusBadge label={version} tone="accent" />

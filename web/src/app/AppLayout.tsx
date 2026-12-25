@@ -42,6 +42,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { LocalePreference } from "../i18n/locales";
 import { LoadingIndicator } from "../components/common/LoadingIndicator";
+import { MojiMark } from "../components/common/MojiLogo";
 import { TaskEventBridge } from "../components/events/TaskEventBridge";
 import { Drawer } from "../components/layout/Drawer";
 import { ThemeMenu } from "../components/layout/ThemeMenu";
@@ -627,8 +628,8 @@ export function AppLayout() {
         <div className="v2-rail__top">
           <div className="v2-rail__brand">
             <Link to="/" className="v2-brand-link" aria-label={`Moji · ${t("v2.nav.console")}`}>
-              <span className="v2-brand-mark">M</span>
-              {!railCollapsed ? <span>Moji</span> : null}
+              <MojiMark size={railCollapsed ? 28 : 24} className="v2-brand-mark" />
+              {!railCollapsed ? <span className="v2-brand-wordmark">Moji</span> : null}
             </Link>
             {!railCollapsed ? (
               <button

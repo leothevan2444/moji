@@ -46,6 +46,11 @@
   --accent-3: #78746C;
   --success: #1E6F43;
   --warning: #9A5B0C;
+  /* Moji E3 framed app icon tokens (Light) */
+  --moji-icon-bg: #FFFFFF;
+  --moji-icon-border: #E2E5EC;
+  --moji-icon-sphere: #16181D;
+  --moji-icon-m: #FFFFFF;
 }
 
 @mixin v2-dark-tokens {
@@ -93,6 +98,11 @@
   --accent-3: #87837B;
   --success: #52C48A;
   --warning: #E5B24A;
+  /* Moji E3 framed app icon tokens (Dark) */
+  --moji-icon-bg: #16181D;
+  --moji-icon-border: #2A2E37;
+  --moji-icon-sphere: #F5F7FA;
+  --moji-icon-m: #16181D;
 }
 
 :root {
@@ -394,23 +404,46 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  color: var(--v2-ink);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  border-radius: 6px;
+}
+
+.v2-rail--collapsed .v2-brand-link {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+}
+
+.v2-rail--collapsed .v2-brand-link:hover {
+  background: var(--v2-recessed);
+}
+
+.v2-brand-mark {
+  display: block;
+  flex-shrink: 0;
+  color: var(--v2-ink);
+}
+
+.v2-brand-wordmark {
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
 
-.v2-brand-mark {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  background: var(--v2-primary-btn);
-  color: var(--v2-primary-btn-text);
+.v2-about-brand {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  font-family: var(--v2-font-mono);
-  font-size: 11px;
-  font-weight: 600;
+  gap: 6px;
+}
+
+.v2-about-brand__mark {
+  display: block;
+  flex-shrink: 0;
+  color: var(--v2-ink);
 }
 
 .v2-rail__nav {

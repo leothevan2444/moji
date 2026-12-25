@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120" fill="none">
+  <g transform="translate(12 12) scale(0.1875)">
+    <path fill="#F5F7FA" fill-rule="evenodd" clip-rule="evenodd" d="M 256 16 A 240 240 0 1 0 256 496 A 240 240 0 1 0 256 16 Z M 112.4 102.8 Q 143.6 99.0 174.8 96.5 L 256.0 263.8 L 337.2 96.5 Q 368.4 99.0 399.6 102.8 Q 448.1 256.0 399.6 409.2 Q 371.9 413.0 344.2 415.5 Q 376.7 296.9 360.8 178.4 L 275.8 351.3 L 236.2 351.3 L 151.2 178.4 Q 135.3 296.9 167.8 415.5 Q 140.1 413.0 112.4 409.2 Q 63.9 256.0 112.4 102.8 Z" />
+  </g>
+  <text x="132" y="82" fill="#F5F7FA" font-family="Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="68" font-weight="600" letter-spacing="-0.02em">Moji</text>
+</svg>

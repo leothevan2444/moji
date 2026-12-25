@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { AUTH_REQUIRED_EVENT, AuthError, login, sessionStatus, type AuthErrorCode, type SessionStatus } from "../../services/auth";
 import { useTheme } from "../../hooks/useTheme";
 import { LoadingIndicator } from "../common/LoadingIndicator";
+import { MojiAppIcon } from "../common/MojiLogo";
 import { SecretInput } from "../settings/SettingsTabCommon";
 import "../../styles/auth.scss";
 
@@ -15,7 +16,7 @@ function LoginSurface({ children }: PropsWithChildren) {
     return () => { document.title = original; };
   }, [t]);
   return <main className="auth-page"><section className="auth-card" aria-labelledby="auth-heading">
-    <div className="auth-brand"><img src="/favicon.svg" alt="" width={36} height={36} /><span>Moji</span></div>
+    <div className="auth-brand"><MojiAppIcon size={40} className="auth-brand__icon" /><span>Moji</span></div>
     <h1 id="auth-heading">{t("access.login")}</h1>
     {children}
   </section></main>;
