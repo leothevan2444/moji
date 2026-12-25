@@ -3,6 +3,7 @@ import {
   faArrowDown,
   faArrowRight,
   faArrowUp,
+  faBullhorn,
   faCopy,
   faDownload,
   faPause,
@@ -16,7 +17,15 @@ import {
   faTriangleExclamation,
   faXmark,
 } from "@fortawesome/free-solid-svg-icons";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Link, useLocation, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider, useMutation, useSubscription } from "urql";
@@ -50,7 +59,7 @@ import {
 } from "../../graphql/generated/graphql";
 import { useAppTimezone } from "../../hooks/useAppTimezone";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
-import { mergeLogEntries, type StreamedLogEntry } from "../../hooks/useLogEvents";
+import { mergeLogEntries, type LogEntry, type StreamedLogEntry } from "../../hooks/useLogEvents";
 import type { StatsRangeDays } from "../../pages/StatsPage";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatBytesRate, formatDateTime, formatLogEntries } from "../../utils";
@@ -367,6 +376,53 @@ function V2StatsSection() {
                   items={decisionItems}
                   summaryLabel={t("stats.subscriptions.title")}
                 />
+                <div className="v2-stats-checks">
+                  <div className="v2-stats-checks__head">
+                    <span>{t("stats.subscriptions.checks")}</span>
+                    {sr.checkCoverageStartedAt ? (
+                      <span className="v2-mono">
+                        {t("stats.subscriptions.checkCoverage", {
+                          time: formatDateTime(sr.checkCoverageStartedAt, "compact"),
+                        })}
+                      </span>
+                    ) : null}
+                  </div>
+                  {sr.checkRuns === 0 ? (
+                    <div className="v2-stats-checks__empty">
+                      {t("stats.subscriptions.checkEmpty")}
+                    </div>
+                  ) : (
+                    <dl className="v2-stats-checks__grid">
+                      <div className="v2-stats-checks__cell">
+                        <dt>{t("stats.subscriptions.checkRuns")}</dt>
+                        <dd className="v2-mono">{formatInt(sr.checkRuns)}</dd>
+                      </div>
+                      <div className="v2-stats-checks__cell">
+                        <dt>{t("stats.subscriptions.checkSucceeded")}</dt>
+                        <dd className="v2-mono" style={{ color: "var(--v2-success)" }}>
+                          {formatInt(sr.checkSucceeded)}
+                        </dd>
+                      </div>
+                      <div className="v2-stats-checks__cell">
+                        <dt>{t("stats.subscriptions.checkFailed")}</dt>
+                        <dd
+                          className="v2-mono"
+                          style={{
+                            color: sr.checkFailed > 0 ? "var(--v2-danger)" : undefined,
+                          }}
+                        >
+                          {formatInt(sr.checkFailed)}
+                        </dd>
+                      </div>
+                      <div className="v2-stats-checks__cell">
+                        <dt>{t("stats.subscriptions.checkSkipped")}</dt>
+                        <dd className="v2-mono" style={{ color: "var(--v2-secondary)" }}>
+                          {formatInt(sr.checkSkipped)}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
               </>
             )}
           </div>
@@ -563,6 +619,7 @@ function SortableTorrentHeader({
 function V2TorrentsInner() {
   const { t } = useTranslation();
   const location = useLocation();
+  const { pushToast } = useOutletContext<V2OutletContext>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
@@ -570,7 +627,6 @@ function V2TorrentsInner() {
   const [sortField, setSortField] = useState<TorrentSort | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>(SortDirection.Desc);
   const [pending, setPending] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
   const [activeHash, setActiveHash] = useState<string | null>(() => searchParams.get("torrent"));
   const [confirmRemove, setConfirmRemove] = useState<{ hash: string; action: TorrentAction } | null>(null);
 
@@ -649,10 +705,9 @@ function V2TorrentsInner() {
 
   const handleRefresh = async () => {
     setPending("refresh");
-    setFeedback(null);
     try {
       const result = await refreshServer({});
-      if (result.error) setFeedback(describeQueryError(result.error));
+      if (result.error) pushToast("tone-danger", describeQueryError(result.error));
       requery({ requestPolicy: "network-only" });
     } finally {
       setPending(null);
@@ -661,10 +716,25 @@ function V2TorrentsInner() {
 
   const handleAction = async (hash: string, action: TorrentAction) => {
     setPending(hash);
-    setFeedback(null);
     try {
       const result = await controlTorrent({ hash, action });
-      if (result.error) setFeedback(describeQueryError(result.error));
+      if (result.error) {
+        pushToast("tone-danger", describeQueryError(result.error));
+      } else {
+        const actionKey =
+          action === TorrentAction.Resume
+            ? "downloader.resume"
+            : action === TorrentAction.Pause
+              ? "downloader.pause"
+              : action === TorrentAction.Reannounce
+                ? "downloader.reannounce"
+                : action === TorrentAction.Recheck
+                  ? "downloader.recheck"
+                  : action === TorrentAction.RemoveFiles
+                    ? "downloader.removeFiles"
+                    : "downloader.remove";
+        pushToast("tone-success", t(actionKey));
+      }
       requery({ requestPolicy: "network-only" });
     } finally {
       setPending(null);
@@ -725,22 +795,6 @@ function V2TorrentsInner() {
           }}
         >
           {t("downloader.stale")}
-        </div>
-      ) : null}
-
-      {feedback ? (
-        <div
-          className="v2-panel"
-          role="alert"
-          style={{
-            padding: "10px 14px",
-            background: "var(--v2-danger-wash)",
-            borderColor: "var(--v2-danger-border)",
-            color: "var(--v2-danger)",
-            fontSize: 12,
-          }}
-        >
-          {feedback}
         </div>
       ) : null}
 
@@ -1057,13 +1111,17 @@ function V2TorrentsInner() {
             {t(
               confirmRemove.action === TorrentAction.RemoveFiles
                 ? "downloader.confirmRemoveFiles"
-                : "downloader.confirmRemove",
+                : confirmRemove.action === TorrentAction.Recheck
+                  ? "downloader.confirmRecheck"
+                  : "downloader.confirmRemove",
             )}
           </span>
           <div style={{ display: "flex", gap: 8 }}>
             <button
               type="button"
-              className="v2-btn v2-btn--danger v2-btn--sm"
+              className={`v2-btn v2-btn--sm ${
+                confirmRemove.action === TorrentAction.Recheck ? "v2-btn--primary" : "v2-btn--danger"
+              }`}
               disabled={Boolean(pending)}
               onClick={() => void handleAction(confirmRemove.hash, confirmRemove.action)}
             >
@@ -1120,8 +1178,20 @@ function V2TorrentsInner() {
                 type="button"
                 className="v2-btn v2-btn--sm"
                 disabled={!activeCanControl}
+                title={t("downloader.reannounce")}
+                onClick={() => void handleAction(activeTorrent.hash, TorrentAction.Reannounce)}
+              >
+                <FontAwesomeIcon icon={faBullhorn} aria-hidden="true" />
+                <span>{t("downloader.reannounce")}</span>
+              </button>
+              <button
+                type="button"
+                className="v2-btn v2-btn--sm"
+                disabled={!activeCanControl}
                 title={t("downloader.recheck")}
-                onClick={() => void handleAction(activeTorrent.hash, TorrentAction.Recheck)}
+                onClick={() =>
+                  setConfirmRemove({ hash: activeTorrent.hash, action: TorrentAction.Recheck })
+                }
               >
                 <FontAwesomeIcon icon={faRotateRight} aria-hidden="true" />
                 <span>{t("downloader.recheck")}</span>
@@ -1331,7 +1401,9 @@ function V2LogsSection() {
   const [level, setLevel] = useState(LogLevel.Info);
   const [keyword, setKeyword] = useState("");
   const [streamed, setStreamed] = useState<StreamedLogEntry[]>([]);
+  const [frozenEntries, setFrozenEntries] = useState<LogEntry[] | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const viewportRef = useRef<HTMLDivElement>(null);
 
   const [{ data, fetching, error }, refresh] = useQuery({
     query: LogsDocumentDocument,
@@ -1339,20 +1411,34 @@ function V2LogsSection() {
     requestPolicy: "network-only",
   });
 
+  const liveMerged = useMemo(
+    () =>
+      mergeLogEntries(
+        data?.logs ?? [],
+        streamed.filter((entry) => LOG_RANK[entry.level] >= LOG_RANK[level]),
+      ),
+    [data, level, streamed],
+  );
+
+  const following = frozenEntries === null;
+
   const logs = useMemo(() => {
-    const merged = mergeLogEntries(
-      data?.logs ?? [],
-      streamed.filter((entry) => LOG_RANK[entry.level] >= LOG_RANK[level]),
-    );
+    const chronological = [...(frozenEntries ?? liveMerged)].reverse();
     const term = keyword.trim().toLowerCase();
-    if (!term) return merged;
-    return merged.filter(
+    if (!term) return chronological;
+    return chronological.filter(
       (entry) =>
         entry.message.toLowerCase().includes(term) ||
         entry.level.toLowerCase().includes(term) ||
         entry.time.toLowerCase().includes(term),
     );
-  }, [data, level, streamed, keyword]);
+  }, [frozenEntries, liveMerged, keyword]);
+
+  useLayoutEffect(() => {
+    if (following && viewportRef.current) {
+      viewportRef.current.scrollTop = viewportRef.current.scrollHeight;
+    }
+  }, [logs, following]);
 
   const downloadLog = async () => {
     setDownloading(true);
@@ -1373,9 +1459,9 @@ function V2LogsSection() {
   };
 
   return (
-      <section className="v2-panel" aria-busy={fetching}>
-        <V2LoadingBar active={fetching && logs.length > 0} />
-        <LogEventStream
+    <section className="v2-panel" aria-busy={fetching}>
+      <V2LoadingBar active={fetching && logs.length > 0} />
+      <LogEventStream
         pause={false}
         onEntries={(entries) => setStreamed((current) => mergeLogEntries([], [...entries, ...current]))}
         onResync={() => void refresh({ requestPolicy: "network-only", silent: true })}
@@ -1389,6 +1475,7 @@ function V2LogsSection() {
             onChange={(event) => {
               setLevel(event.target.value as LogLevel);
               setStreamed([]);
+              setFrozenEntries(null);
             }}
           >
             <option value={LogLevel.Debug}>DEBUG</option>
@@ -1409,8 +1496,20 @@ function V2LogsSection() {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
           <button
             type="button"
+            className={`v2-btn v2-btn--sm${!following ? " v2-btn--active" : ""}`}
+            aria-pressed={!following}
+            onClick={() => setFrozenEntries(following ? liveMerged : null)}
+          >
+            <FontAwesomeIcon icon={following ? faPause : faPlay} aria-hidden="true" />
+            <span>{t(following ? "logsUi.pauseFollow" : "logsUi.resumeFollow")}</span>
+          </button>
+          <button
+            type="button"
             className="v2-btn v2-btn--sm"
-            onClick={() => void refresh({ requestPolicy: "network-only" })}
+            onClick={() => {
+              setFrozenEntries(null);
+              void refresh({ requestPolicy: "network-only" });
+            }}
           >
             <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
             <span>{t("logsUi.refresh")}</span>
@@ -1436,6 +1535,11 @@ function V2LogsSection() {
         </div>
       </div>
 
+      <div className="v2-logs-status">
+        <span>{t("logsUi.loaded", { count: logs.length })}</span>
+        <span>{`${t(following ? "logsUi.following" : "logsUi.readingHistory")}…`}</span>
+      </div>
+
       {error ? (
         <div role="alert" style={{ padding: 16, color: "var(--v2-danger)" }}>
           {describeQueryError(error)}
@@ -1443,7 +1547,22 @@ function V2LogsSection() {
       ) : null}
 
       <div
+        ref={viewportRef}
         className="v2-mono"
+        role="log"
+        aria-label={t("settings.tabs.logs")}
+        aria-live={following ? "polite" : "off"}
+        tabIndex={0}
+        onScroll={() => {
+          const node = viewportRef.current;
+          if (!node || node.scrollHeight <= node.clientHeight) return;
+          const distanceFromBottom = node.scrollHeight - node.clientHeight - node.scrollTop;
+          if (following && distanceFromBottom > 24) {
+            setFrozenEntries(liveMerged);
+          } else if (!following && distanceFromBottom <= 8) {
+            setFrozenEntries(null);
+          }
+        }}
         style={{
           maxHeight: "68dvh",
           overflowY: "auto",
@@ -1458,11 +1577,11 @@ function V2LogsSection() {
         {fetching && logs.length === 0 ? (
           <V2LoadingState />
         ) : logs.length === 0 ? (
-          <div style={{ color: "var(--v2-ash)" }}>—</div>
+          <div style={{ color: "var(--v2-ash)" }}>{t("logsUi.empty")}</div>
         ) : (
           logs.map((entry, idx) => (
             <div
-              key={`${entry.time}-${idx}`}
+              key={`${entry.sequence}-${idx}`}
               style={{
                 display: "grid",
                 gridTemplateColumns: "152px 68px minmax(0, 1fr)",
@@ -1492,6 +1611,8 @@ function V2LogsSection() {
           ))
         )}
       </div>
+
+      <div className="v2-logs-footer">{t("logsUi.scope")}</div>
     </section>
   );
 }
@@ -1528,7 +1649,9 @@ function V2PerformanceSection() {
     return () => window.clearTimeout(deadline);
   }, [metrics?.sampledAt]);
 
-  const stale = expired || connection.status !== "connected";
+  const disconnected =
+    connection.status === "disconnected" || connection.status === "error";
+  const stale = expired && !disconnected;
   const fmt = (value: number) =>
     new Intl.NumberFormat(i18n.resolvedLanguage, { maximumFractionDigits: 2 }).format(value);
 

@@ -104,15 +104,21 @@ export function useIndexerLibraryState() {
   const active = Boolean(job && ["QUEUED", "DOWNLOADING", "VALIDATING", "CHECKING_INSTANCES", "ACTIVATING"].includes(job.state));
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(null); const lock = useRef(false);
   useEffect(() => { if (events.error) refresh({ requestPolicy: "network-only", silent: true }); }, [events.error, refresh]);
-  const run = async (kind: "CHECK" | "INSTALL" | "UPDATE" | "ROLLBACK" | "REPAIR" | "CANCEL", reviewed?: { activeRevision: string; previousRevision: string }) => {
-    if (lock.current || !status) return;
+  const run = async (
+    kind: "CHECK" | "INSTALL" | "UPDATE" | "ROLLBACK" | "REPAIR" | "CANCEL",
+    reviewed?: { activeRevision: string; previousRevision: string },
+  ): Promise<{ ok: boolean; status?: LibraryStatus; error?: unknown }> => {
+    if (lock.current || !status) return { ok: false };
     lock.current = true; setBusy(true); setError(null);
     try {
       if (kind === "CHECK") {
         const result = await client.mutation(CheckIndexerDefinitionUpdateDocument, {}).toPromise(); if (result.error) throw result.error;
+        const nextStatus = result.data ? useFragment(IndexerDefinitionStatusFieldsFragmentDoc, result.data.checkIndexerDefinitionUpdate) : undefined;
+        return { ok: true, status: nextStatus };
       } else if (kind === "CANCEL") {
-        if (!job) return;
+        if (!job) return { ok: false };
         const result = await client.mutation(CancelIndexerDefinitionUpdateDocument, { id: job.id }).toPromise(); if (result.error) throw result.error;
+        return { ok: true };
       } else {
         let availableRevision = status.availableRevision;
         if (kind === "INSTALL" || kind === "UPDATE") {
@@ -120,7 +126,7 @@ export function useIndexerLibraryState() {
           if (!checked.data) throw new Error(i18n.t("settings.autosave.noAcknowledgement"));
           availableRevision = useFragment(IndexerDefinitionStatusFieldsFragmentDoc, checked.data.checkIndexerDefinitionUpdate).availableRevision;
           if (!availableRevision) throw new Error(i18n.t("indexerErrors.DEFINITION_SOURCE_UNAVAILABLE"));
-          if (kind === "UPDATE" && availableRevision === status.activeRevision) return;
+          if (kind === "UPDATE" && availableRevision === status.activeRevision) return { ok: true, status };
         }
         const variables = { input: { expectedActiveRevision: reviewed?.activeRevision ?? status.activeRevision, targetRevision: kind === "ROLLBACK" ? reviewed?.previousRevision ?? status.previousRevision : kind === "REPAIR" ? status.activeRevision : availableRevision } };
         const result = kind === "INSTALL" ? await client.mutation(InstallIndexerDefinitionsDocument, variables).toPromise()
@@ -128,8 +134,9 @@ export function useIndexerLibraryState() {
           : kind === "ROLLBACK" ? await client.mutation(RollbackIndexerDefinitionsDocument, variables).toPromise()
           : await client.mutation(RepairIndexerDefinitionsDocument, variables).toPromise();
         if (result.error) throw result.error;
+        return { ok: true };
       }
-    } catch (failure) { setError(failure); }
+    } catch (failure) { setError(failure); return { ok: false, error: failure }; }
     finally { lock.current = false; setBusy(false); refresh({ requestPolicy: "network-only" }); }
   };
   return { status, job, active, busy, error: error ?? query.error ?? events.error, loading: !status && (query.fetching || Boolean(query.data || events.data)), refresh: () => refresh({ requestPolicy: "network-only" }), run };

@@ -19,9 +19,10 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router";
+import { Link, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useClient, useMutation } from "urql";
+import type { AppOutletContext } from "../../app/AppLayout";
 import { ConfirmationDialog } from "../../components/common/ConfirmationDialog";
 import { LoadingContent } from "../../components/common/LoadingContent";
 import { LoadingIndicator } from "../../components/common/LoadingIndicator";
@@ -688,7 +689,8 @@ function V2IndexerDefinitionPolicyCard({
 
 function V2IndexerLibraryPanel() {
   useAppTimezone();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { pushToast } = useOutletContext<AppOutletContext>();
   const library = useIndexerLibrary();
   const policy = useIndexerDefinitionPolicy();
   const [confirm, setConfirm] = useState<{
@@ -714,6 +716,33 @@ function V2IndexerLibraryPanel() {
     status.availableRevision && status.availableRevision !== status.activeRevision,
   );
 
+  const handleLibraryAction = async (
+    kind: "CHECK" | "INSTALL" | "UPDATE" | "ROLLBACK" | "REPAIR" | "CANCEL",
+    reviewed?: { activeRevision: string; previousRevision: string },
+  ) => {
+    const result = await run(kind, reviewed);
+    if (!result.ok) {
+      if (result.error) {
+        pushToast("tone-danger", describeQueryError(result.error));
+      }
+      return;
+    }
+    if (kind === "CHECK") {
+      const next = result.status;
+      if (next?.checkErrorCode) {
+        const key = `indexerErrors.${next.checkErrorCode}`;
+        pushToast("tone-danger", i18n.exists(key) ? t(key) : t("indexers.checkFailed"));
+      } else if (next?.availableRevision && next.availableRevision !== next.activeRevision) {
+        pushToast(
+          "tone-info",
+          t("v2.settings.availableUpdate", { rev: next.availableRevision.slice(0, 12) }),
+        );
+      } else {
+        pushToast("tone-success", t("v2.settings.libraryUpToDate"));
+      }
+    }
+  };
+
   return (
     <div className="v2-sstack">
       <V2SettingsCard
@@ -732,7 +761,7 @@ function V2IndexerLibraryPanel() {
                 type="button"
                 className="v2-btn v2-btn--primary v2-btn--sm"
                 disabled={busy || active}
-                onClick={() => void run("INSTALL")}
+                onClick={() => void handleLibraryAction("INSTALL")}
               >
                 <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
                 <span>{t("indexers.install")}</span>
@@ -743,7 +772,7 @@ function V2IndexerLibraryPanel() {
                   type="button"
                   className="v2-btn v2-btn--sm"
                   disabled={busy || active}
-                  onClick={() => void run("CHECK")}
+                  onClick={() => void handleLibraryAction("CHECK")}
                 >
                   <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                   <span>{t("indexers.check")}</span>
@@ -753,7 +782,7 @@ function V2IndexerLibraryPanel() {
                     type="button"
                     className="v2-btn v2-btn--primary v2-btn--sm"
                     disabled={busy || active}
-                    onClick={() => void run("UPDATE")}
+                    onClick={() => void handleLibraryAction("UPDATE")}
                   >
                     <FontAwesomeIcon icon={faDownload} aria-hidden="true" />
                     <span>{t("indexers.update")}</span>
@@ -780,7 +809,7 @@ function V2IndexerLibraryPanel() {
                     type="button"
                     className="v2-btn v2-btn--sm"
                     disabled={busy || active}
-                    onClick={() => void run("REPAIR")}
+                    onClick={() => void handleLibraryAction("REPAIR")}
                   >
                     <FontAwesomeIcon icon={faWrench} aria-hidden="true" />
                     <span>{t("indexers.repair")}</span>
@@ -791,15 +820,6 @@ function V2IndexerLibraryPanel() {
           </div>
         }
       >
-        {library.error ? (
-          <div role="alert" className="v2-salert v2-salert--danger v2-salert--inset">
-            <span>{describeQueryError(library.error)}</span>
-            <button type="button" className="v2-btn v2-btn--sm" onClick={library.refresh}>
-              {t("common.retry")}
-            </button>
-          </div>
-        ) : null}
-
         <V2SettingsMetricStrip
           columns={3}
           items={[
@@ -839,14 +859,6 @@ function V2IndexerLibraryPanel() {
           ]}
         />
 
-        {status.checkErrorCode ? (
-          <div role="alert" className="v2-salert v2-salert--danger v2-salert--inset">
-            {t(`indexerErrors.${status.checkErrorCode}`, {
-              defaultValue: t("indexers.checkFailed"),
-            })}
-          </div>
-        ) : null}
-
         {job ? (
           <div className="v2-sjob" role={active ? "status" : undefined} aria-live="polite">
             <div className="v2-sjob__head">
@@ -866,7 +878,7 @@ function V2IndexerLibraryPanel() {
                   type="button"
                   className="v2-btn v2-btn--sm"
                   disabled={busy || job.state === "ACTIVATING"}
-                  onClick={() => void run("CANCEL")}
+                  onClick={() => void handleLibraryAction("CANCEL")}
                 >
                   <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
                   <span>{t("indexers.cancelJob")}</span>
@@ -943,7 +955,7 @@ function V2IndexerLibraryPanel() {
               onClick={() => {
                 const reviewed = confirm;
                 setConfirm(null);
-                void run("ROLLBACK", reviewed);
+                void handleLibraryAction("ROLLBACK", reviewed);
               }}
             >
               {t("indexers.rollback")}
@@ -962,12 +974,12 @@ function V2IndexerLibraryPanel() {
 function V2IndexerExternalPanel() {
   useAppTimezone();
   const { t } = useTranslation();
+  const { pushToast } = useOutletContext<AppOutletContext>();
   const management = useIndexerManagement();
   const [{ data, fetching, error }, refreshSettings] = useQuery({
     query: ServiceConnectionSettingsDocument,
   });
   const [{ fetching: testing }, testConnection] = useMutation(TestServiceConnectionDocument);
-  const [testResult, setTestResult] = useState<{ revision: number; code: string } | null>(null);
 
   const initial = useMemo(
     () => ({
@@ -999,15 +1011,8 @@ function V2IndexerExternalPanel() {
     currentDraft.current = { draft, revision: currentDraft.current.revision + 1 };
   }
 
-  useEffect(() => {
-    if (!testResult) return;
-    const timeout = window.setTimeout(() => setTestResult(null), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [testResult]);
-
   const runTest = async () => {
     const sent = currentDraft.current.revision;
-    setTestResult(null);
     const result = await testConnection({
       input: {
         service: SettingsConnectionService.Jackett,
@@ -1016,10 +1021,11 @@ function V2IndexerExternalPanel() {
       },
     });
     if (currentDraft.current.revision === sent) {
-      setTestResult({
-        revision: sent,
-        code: result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED"),
-      });
+      const code = result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED");
+      pushToast(
+        code === ServiceConnectionTestCode.Ok ? "tone-success" : "tone-danger",
+        t(`serviceConnection.results.${code}`),
+      );
     }
   };
 
@@ -1038,7 +1044,6 @@ function V2IndexerExternalPanel() {
   const jackettCount = management.sites.filter(
     (s) => s.kind === IndexerSourceKind.Jackett,
   ).length;
-  const showTestResult = !testing && testResult?.revision === currentDraft.current.revision;
 
   return (
     <LoadingContent variant="section" loading={fetching} preserve>
@@ -1159,20 +1164,6 @@ function V2IndexerExternalPanel() {
             >
               {t(testing ? "serviceConnection.testing" : "serviceConnection.test")}
             </button>
-            {showTestResult ? (
-              <div
-                className={`v2-stest-pill ${
-                  testResult.code === ServiceConnectionTestCode.Ok ? "is-ok" : "is-fail"
-                }`}
-                role={testResult.code === ServiceConnectionTestCode.Ok ? "status" : "alert"}
-              >
-                <FontAwesomeIcon
-                  icon={testResult.code === ServiceConnectionTestCode.Ok ? faCheck : faXmark}
-                  aria-hidden="true"
-                />
-                <span>{t(`serviceConnection.results.${testResult.code}`)}</span>
-              </div>
-            ) : null}
           </div>
         </form>
       </V2SettingsCard>

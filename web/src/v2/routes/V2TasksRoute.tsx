@@ -1,5 +1,15 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faClipboardCheck, faGrip, faList, faRotate } from "@fortawesome/free-solid-svg-icons";
+import {
+  faBarsProgress,
+  faCheckDouble,
+  faClipboardCheck,
+  faGrip,
+  faHourglassHalf,
+  faLayerGroup,
+  faList,
+  faRotate,
+  faTriangleExclamation,
+} from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -43,6 +53,7 @@ import {
 } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge } from "../components/V2StatusBadge";
+import { V2StatusFilterGroup } from "../components/V2StatusFilterGroup";
 import {
   V2TaskActionButtons,
   V2TaskActionDialog,
@@ -404,8 +415,8 @@ export function Component() {
     refresh({ requestPolicy: "network-only", silent: true });
   };
 
-  const countFor = (id: TaskStatusFilter) => {
-    if (!counts) return "—";
+  const countNumberFor = (id: TaskStatusFilter): number | null => {
+    if (!counts) return null;
     const map: Record<TaskStatusFilter, number> = {
       all: counts.total,
       running: counts.active,
@@ -413,7 +424,15 @@ export function Component() {
       completed: counts.completed,
       failed: counts.attention,
     };
-    return String(map[id]);
+    return map[id];
+  };
+
+  const iconForStatus: Record<TaskStatusFilter, typeof faLayerGroup> = {
+    all: faLayerGroup,
+    running: faBarsProgress,
+    waiting: faHourglassHalf,
+    completed: faCheckDouble,
+    failed: faTriangleExclamation,
   };
 
   return (
@@ -437,20 +456,21 @@ export function Component() {
     >
       <V2WorkspaceShell
         headerLeft={
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }} role="group" aria-label={t("filterCount.tasksLabel")}>
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`v2-btn v2-btn--sm${effectiveStatus === tab.id ? " v2-btn--active" : ""}`}
-                aria-pressed={effectiveStatus === tab.id}
-                onClick={() => updateFilter({ status: tab.id, completedWithin24h: false })}
-              >
-                <span>{t(tab.key)}</span>
-                <span className="v2-mono" style={{ opacity: 0.78 }}>{countFor(tab.id)}</span>
-              </button>
-            ))}
-          </div>
+          <V2StatusFilterGroup
+            kind="tasks"
+            value={effectiveStatus}
+            loading={fetching}
+            silentAfterLoad
+            onChange={(nextStatus) =>
+              updateFilter({ status: nextStatus as TaskStatusFilter, completedWithin24h: false })
+            }
+            items={STATUS_TABS.map((tab) => ({
+              id: tab.id,
+              label: t(tab.key),
+              icon: iconForStatus[tab.id],
+              count: countNumberFor(tab.id),
+            }))}
+          />
         }
         headerRight={
           <div className="v2-toolbar-inline">

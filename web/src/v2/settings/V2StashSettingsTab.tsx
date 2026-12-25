@@ -53,11 +53,11 @@ import {
 /* ── Subpage 5: Stash 连接 (connection) ───────────────────────────────── */
 function V2StashConnectionPanel() {
   const { t } = useTranslation();
+  const { pushToast } = useOutletContext<AppOutletContext>();
   const [{ data, fetching, error }, refreshSettings] = useQuery({
     query: ServiceConnectionSettingsDocument,
   });
   const [{ fetching: testing }, testConnection] = useMutation(TestServiceConnectionDocument);
-  const [testResult, setTestResult] = useState<{ revision: number; code: string } | null>(null);
 
   const initial = useMemo(
     () => ({
@@ -82,15 +82,8 @@ function V2StashConnectionPanel() {
     currentDraft.current = { draft, revision: currentDraft.current.revision + 1 };
   }
 
-  useEffect(() => {
-    if (!testResult) return;
-    const timeout = window.setTimeout(() => setTestResult(null), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [testResult]);
-
   const runTest = async () => {
     const sent = currentDraft.current.revision;
-    setTestResult(null);
     const result = await testConnection({
       input: {
         service: SettingsConnectionService.Stash,
@@ -99,10 +92,11 @@ function V2StashConnectionPanel() {
       },
     });
     if (currentDraft.current.revision === sent) {
-      setTestResult({
-        revision: sent,
-        code: result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED"),
-      });
+      const code = result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED");
+      pushToast(
+        code === ServiceConnectionTestCode.Ok ? "tone-success" : "tone-danger",
+        t(`serviceConnection.results.${code}`),
+      );
     }
   };
 
@@ -116,8 +110,6 @@ function V2StashConnectionPanel() {
       />
     );
   }
-
-  const showTestResult = !testing && testResult?.revision === currentDraft.current.revision;
 
   return (
     <LoadingContent variant="section" loading={fetching} preserve>
@@ -153,20 +145,6 @@ function V2StashConnectionPanel() {
             >
               {t(testing ? "serviceConnection.testing" : "serviceConnection.test")}
             </button>
-            {showTestResult ? (
-              <div
-                className={`v2-stest-pill ${
-                  testResult.code === ServiceConnectionTestCode.Ok ? "is-ok" : "is-fail"
-                }`}
-                role={testResult.code === ServiceConnectionTestCode.Ok ? "status" : "alert"}
-              >
-                <FontAwesomeIcon
-                  icon={testResult.code === ServiceConnectionTestCode.Ok ? faCheck : faXmark}
-                  aria-hidden="true"
-                />
-                <span>{t(`serviceConnection.results.${testResult.code}`)}</span>
-              </div>
-            ) : null}
           </div>
         </form>
       </V2SettingsCard>

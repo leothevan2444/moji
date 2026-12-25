@@ -7,7 +7,7 @@ import {
   faRotateRight,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useOutletContext, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
@@ -48,6 +48,7 @@ import {
   type UpcomingCountdown,
 } from "../utils/upcomingGrouping";
 import { resolveViewMode, writeStoredViewMode } from "../utils/viewPreference";
+import type { V2OutletContext } from "../V2AppLayout";
 
 const UPCOMING_VIEW_KEY = "moji:v2:view:upcoming";
 const UPCOMING_VIEWS = ["calendar", "grid"] as const;
@@ -65,6 +66,7 @@ function formatCountdownPill(
 
 export function Component() {
   const { t } = useTranslation();
+  const { pushToast } = useOutletContext<V2OutletContext>();
   const [params, setParams] = useSearchParams();
 
   const rawSize = Number(params.get("pageSize"));
@@ -89,7 +91,6 @@ export function Component() {
   const [calendarMonth, setCalendarMonth] = useState<CalendarMonth>(() => defaultCalendarMonth());
   const [calendarUserNavigated, setCalendarUserNavigated] = useState(false);
   const [refreshedItem, setRefreshedItem] = useState<UpcomingRelease | null>(null);
-  const [feedback, setFeedback] = useState<{ key: string; text: string } | null>(null);
 
   const monthRange = useMemo(() => calendarGridRange(calendarMonth), [calendarMonth]);
 
@@ -158,7 +159,6 @@ export function Component() {
 
   const openFilm = useCallback(
     (item: UpcomingRelease) => {
-      setFeedback(null);
       setParams(
         (previous) => {
           const next = new URLSearchParams(previous);
@@ -172,7 +172,6 @@ export function Component() {
   );
 
   const closeFilm = useCallback(() => {
-    setFeedback(null);
     setParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -238,15 +237,14 @@ export function Component() {
 
   const handleManualRefresh = async () => {
     if (!selected) return;
-    setFeedback(null);
     const key = selected.key;
     const response = await refreshRelease({ key });
     if (response.error) {
-      setFeedback({ key, text: describeQueryError(response.error) });
+      pushToast("tone-danger", describeQueryError(response.error));
     } else if (response.data) {
       const updated = response.data.refreshUpcomingRelease;
       setRefreshedItem(updated);
-      setFeedback({ key, text: t("upcoming.updated") });
+      pushToast("tone-success", t("upcoming.updated"));
       refresh();
     }
   };
@@ -331,21 +329,6 @@ export function Component() {
                   </dd>
                 </div>
               </dl>
-
-              {feedback && feedback.key === selected.key ? (
-                <div
-                  role="status"
-                  style={{
-                    padding: "8px 10px",
-                    borderRadius: 6,
-                    background: "var(--v2-recessed)",
-                    border: "1px solid var(--v2-rule)",
-                    fontSize: 12,
-                  }}
-                >
-                  {feedback.text}
-                </div>
-              ) : null}
 
               <div
                 style={{

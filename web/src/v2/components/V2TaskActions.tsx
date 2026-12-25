@@ -6,14 +6,13 @@ import {
   faRotateRight,
   faTrash,
   faUpload,
+  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ConfirmDeleteDrawer } from "../../components/drawers/ConfirmDeleteDrawer";
 import { Drawer } from "../../components/layout/Drawer";
-import { BlockedSourcingResolution } from "../../components/tasks/BlockedSourcingResolution";
-import { TaskMediaUpload } from "../../components/tasks/TaskMediaUpload";
 import { TaskDeletionSettingsDocument } from "../../graphql/generated/graphql";
 import { useFreshQuery } from "../../hooks/useFreshQuery";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
@@ -21,6 +20,7 @@ import { useTaskMutations } from "../../hooks/useTaskMutations";
 import { describeQueryError } from "../../services/queryError";
 import {
   canReplaceTaskSource,
+  canRestartTaskSourcing,
   canUploadTaskMedia,
   taskSummary,
   type DashboardTask,
@@ -31,6 +31,10 @@ import {
   rowTotalWidth,
 } from "../utils/balancedActionRows";
 import type { V2OutletContext } from "../V2AppLayout";
+import { V2LoadingState } from "./V2LoadingState";
+import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./V2MasterDetail";
+import { V2TaskMediaUpload } from "./V2TaskMediaUpload";
+import { V2TaskReplaceSource } from "./V2TaskReplaceSource";
 
 export type V2TaskDialogMode = "resolve" | "upload" | "restart" | "delete";
 
@@ -63,12 +67,16 @@ export function estimateTaskSingleRowActionWidth(
     widths.push({ key: "retry", estWidth: estimateCompactButtonWidth(t("taskUi.card.retry")) });
   }
   if (canReplaceTaskSource(task)) {
-    widths.push({ key: "replace", estWidth: estimateCompactButtonWidth(t("v2.tasks.replaceSource")) });
+    const label =
+      task.stage === "DOWNLOADING"
+        ? t("v2.tasks.replaceSource")
+        : t("taskCardActions.resolve");
+    widths.push({ key: "replace", estWidth: estimateCompactButtonWidth(label) });
   }
   if (canUploadTaskMedia(task)) {
     widths.push({ key: "upload", estWidth: estimateCompactButtonWidth(t("v2.tasks.uploadMedia")) });
   }
-  if (task.stage === "DOWNLOADING") {
+  if (canRestartTaskSourcing(task)) {
     widths.push({ key: "restart", estWidth: estimateCompactButtonWidth(t("v2.tasks.restartSourcing")) });
   }
   widths.push({ key: "delete", estWidth: estimateCompactButtonWidth(t("v2.tasks.deleteAction")) });
@@ -94,7 +102,10 @@ export function V2TaskActionButtons({
   const sizeClass = compact ? " v2-btn--sm" : "";
   const iconClass = iconOnly ? " v2-btn--icon" : "";
   const retryLabel = retrying ? t("taskUi.card.retrying") : t("taskUi.card.retry");
-  const replaceLabel = t("v2.tasks.replaceSource");
+  const replaceLabel =
+    task.stage === "DOWNLOADING"
+      ? t("v2.tasks.replaceSource")
+      : t("taskCardActions.resolve");
   const uploadLabel = t("v2.tasks.uploadMedia");
   const restartLabel = t("v2.tasks.restartSourcing");
   const deleteLabel = t("v2.tasks.deleteAction");
@@ -197,7 +208,7 @@ export function V2TaskActionButtons({
     });
   }
 
-  if (task.stage === "DOWNLOADING") {
+  if (canRestartTaskSourcing(task)) {
     entries.push({
       key: "restart",
       estWidth: estimateCompactButtonWidth(restartLabel),
@@ -284,6 +295,7 @@ export function V2TaskActionDialog({
 }: Readonly<V2TaskActionDialogProps>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const bp = useV2InspectorBreakpoint();
   const [editing, setEditing] = useState(false);
 
   const needsFullDetail = Boolean(
@@ -306,7 +318,9 @@ export function V2TaskActionDialog({
 
   const title =
     mode === "resolve"
-      ? t("v2.tasks.replaceSource")
+      ? task?.stage === "DOWNLOADING"
+        ? t("v2.tasks.replaceSource")
+        : t("taskCardActions.resolve")
       : mode === "upload"
         ? t("v2.tasks.uploadMedia")
         : mode === "restart"
@@ -353,9 +367,82 @@ export function V2TaskActionDialog({
     onUpdated?.();
   };
 
+  if (mode === "resolve" || mode === "upload") {
+    return (
+      <V2InspectorOverlay
+        open
+        fullScreen={bp.fullScreen}
+        onClose={busy ? undefined : onClose}
+      >
+        <section
+          className={`v2-action-modal v2-action-modal--${mode}`}
+          aria-label={task?.code ? `${title} · ${task.code}` : title}
+        >
+          <header className="v2-action-modal__head">
+            <div className="v2-action-modal__title-row">
+              <h3 className="v2-action-modal__title">{title}</h3>
+              {task?.code ? (
+                <span className="v2-mono v2-action-modal__code">{task.code}</span>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
+              disabled={busy}
+              aria-label={t("v2.tasks.closeInspector")}
+              title={t("v2.tasks.closeInspector")}
+              onClick={() => {
+                if (!busy) onClose();
+              }}
+            >
+              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+            </button>
+          </header>
+
+          <div className="v2-action-modal__body">
+            {needsFullDetail && detailRead.fetching && !detailRead.data?.task ? (
+              <V2LoadingState label={t("common.loading")} />
+            ) : mode === "resolve" ? (
+              task && canReplaceTaskSource(task) ? (
+                <V2TaskReplaceSource
+                  key={task.id}
+                  task={task}
+                  onNotify={pushToast}
+                  onBusyChange={setEditing}
+                  onResolved={() => {
+                    setEditing(false);
+                    onClose();
+                    onUpdated?.();
+                  }}
+                />
+              ) : (
+                <div className="v2-source-empty">{t("taskUi.cannotResolveDetail")}</div>
+              )
+            ) : task && canUploadTaskMedia(task) ? (
+              <V2TaskMediaUpload
+                key={task.id}
+                task={task}
+                onNotify={pushToast}
+                onBusyChange={setEditing}
+                onCancel={onClose}
+                onUploaded={() => {
+                  setEditing(false);
+                  onClose();
+                  onUpdated?.();
+                }}
+              />
+            ) : (
+              <div className="v2-source-empty">{t("taskUpload.unavailableDetail")}</div>
+            )}
+          </div>
+        </section>
+      </V2InspectorOverlay>
+    );
+  }
+
   return (
     <Drawer
-      visibleDrawer={mode === "delete" || mode === "restart" ? "confirm" : "task-resolution"}
+      visibleDrawer="confirm"
       className={mode === "delete" ? "drawer--task-delete" : undefined}
       closing={false}
       title={task?.code ? `${title} · ${task.code}` : title}
@@ -365,44 +452,7 @@ export function V2TaskActionDialog({
       }}
     >
       <div className="v2-settings-host">
-        {mode === "resolve" ? (
-          needsFullDetail && detailRead.fetching && !detailRead.data?.task ? (
-            <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : task && canReplaceTaskSource(task) ? (
-            <BlockedSourcingResolution
-              key={task.id}
-              task={task}
-              onNotify={pushToast}
-              onBusyChange={setEditing}
-              onResolved={() => {
-                setEditing(false);
-                onClose();
-                onUpdated?.();
-              }}
-            />
-          ) : (
-            <div style={{ color: "var(--v2-secondary)" }}>{t("taskUi.cannotResolveDetail")}</div>
-          )
-        ) : mode === "upload" ? (
-          needsFullDetail && detailRead.fetching && !detailRead.data?.task ? (
-            <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
-          ) : task && canUploadTaskMedia(task) ? (
-            <TaskMediaUpload
-              key={task.id}
-              task={task}
-              onNotify={pushToast}
-              onBusyChange={setEditing}
-              onCancel={onClose}
-              onUploaded={() => {
-                setEditing(false);
-                onClose();
-                onUpdated?.();
-              }}
-            />
-          ) : (
-            <div style={{ color: "var(--v2-secondary)" }}>{t("taskUpload.unavailableDetail")}</div>
-          )
-        ) : mode === "restart" ? (
+        {mode === "restart" ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <p style={{ margin: 0, fontSize: 13, color: "var(--v2-secondary)" }}>
               {t("taskRestart.description")}

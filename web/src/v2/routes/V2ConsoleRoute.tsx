@@ -2,13 +2,19 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowDown,
   faArrowRight,
+  faArrowUpRightFromSquare,
   faBinoculars,
+  faBolt,
+  faBroom,
+  faCheck,
   faChevronDown,
+  faCircleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider, useMutation } from "urql";
+import { fileBlockMessage } from "../../components/downloader/fileBlock";
 import type { ReviewFilm } from "../../components/reviews/reviewActions";
 import { taskHref } from "../../components/tasks/taskLocation";
 import { settingsClient } from "../../graphql/client";
@@ -56,6 +62,7 @@ const INBOX_EXPAND_STEP = 5;
 
 function DownloaderHealthCell() {
   const { t, i18n } = useTranslation();
+  const navigate = useNavigate();
   const [{ data, error }, requery] = useQuery({
     query: DownloaderSummaryDocumentDocument,
     requestPolicy: "network-only",
@@ -73,17 +80,26 @@ function DownloaderHealthCell() {
   const snap = data?.downloader;
   const healthy = Boolean(snap?.connected && !snap.stale && !error);
   const attention = snap?.attentionCount ?? 0;
-  const cleanupPhaseKey = snap?.cleanup?.phase
-    ? `downloader.cleanupUi.phases.${snap.cleanup.phase}`
-    : "";
-  const cleanupLine = snap?.cleanup?.enabled
-    ? t("downloader.cleanupUi.label", {
-        state:
-          cleanupPhaseKey && i18n.exists(cleanupPhaseKey)
-            ? t(cleanupPhaseKey)
-            : snap.cleanup.phase,
-      })
+  const cleanupUnavailable = Boolean(!snap || snap.stale || !snap.connected || error);
+  const showCleanup = Boolean(snap && snap.cleanup.enabled);
+  const cleanupPhase = cleanupUnavailable ? "WARNING" : (snap?.cleanup.phase ?? "IDLE");
+  const cleanupReason = cleanupUnavailable ? "STATUS_UNKNOWN" : (snap?.cleanup.reason ?? "");
+  const cleanupPhaseKey = `downloader.cleanupUi.phases.${cleanupPhase}`;
+  const cleanupPhaseLabel = i18n.exists(cleanupPhaseKey) ? t(cleanupPhaseKey) : cleanupPhase;
+  const cleanupDetail =
+    (!cleanupUnavailable && snap && fileBlockMessage(t, snap.cleanup.fileBlock)) ||
+    (cleanupReason && i18n.exists(`downloader.cleanupUi.reasons.${cleanupReason}`)
+      ? t(`downloader.cleanupUi.reasons.${cleanupReason}`)
+      : t("downloader.cleanupUi.enabled"));
+  const cleanupLine = showCleanup
+    ? `${t("downloader.cleanupUi.label", { state: cleanupPhaseLabel })}: ${cleanupDetail}`
     : null;
+  const cleanupToneClass =
+    cleanupPhase === "RUNNING"
+      ? "is-running"
+      : cleanupPhase === "WARNING" || cleanupPhase === "ERROR"
+        ? "is-blocked"
+        : "is-idle";
 
   const tooltip = snap
     ? [
@@ -125,6 +141,21 @@ function DownloaderHealthCell() {
               ? "—"
               : t("v2.console.qbFreeSpace", { size: formatBytes(snap.freeSpace) })}
           </span>
+        ) : null}
+        {showCleanup ? (
+          <button
+            type="button"
+            className={`v2-health-cell__cleanup ${cleanupToneClass}`}
+            title={cleanupLine ?? undefined}
+            aria-label={t("downloader.cleanupUi.label", { state: cleanupPhaseLabel })}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              navigate("/settings/downloader?panel=cleanup");
+            }}
+          >
+            <FontAwesomeIcon icon={faBroom} aria-hidden="true" />
+          </button>
         ) : null}
         {attention > 0 ? (
           <span className="v2-health-cell__alert">
@@ -300,8 +331,48 @@ export function Component() {
   const formatInt = (value: number) => new Intl.NumberFormat(i18n.language).format(value);
 
   // Stash cell telemetry
-  const stashOk = Boolean(statusData?.settingsStatus.stash.ready && !statusError);
-  const stashStats = statusData?.settingsStatus.stashStats;
+  const runtimeStatus = statusData?.settingsStatus ?? null;
+  const stashOk = Boolean(runtimeStatus?.stash.ready && !statusError);
+  const stashStats = runtimeStatus?.stashStats;
+  const stashBaseUrl = data?.settings.stash.url ?? "";
+  const needsSetup = Boolean(
+    runtimeStatus &&
+      (!runtimeStatus.stash.configured ||
+        !runtimeStatus.qbittorrent.configured ||
+        !runtimeStatus.ingest?.configured),
+  );
+  const setupItems = runtimeStatus
+    ? ([
+        {
+          key: "stash",
+          label: "Stash",
+          configured: runtimeStatus.stash.configured,
+          to: "/settings/stash?panel=connection",
+        },
+        {
+          key: "qbittorrent",
+          label: "qBittorrent",
+          configured: runtimeStatus.qbittorrent.configured,
+          to: "/settings/downloader?panel=connection",
+        },
+        {
+          key: "ingest",
+          label: t("workbench.delivery"),
+          configured: Boolean(runtimeStatus.ingest?.configured),
+          to: "/settings/stash?panel=delivery",
+        },
+      ] as const)
+    : [];
+  const resolveStashSceneUrl = (task: DashboardTask): string | null => {
+    if (task.stashSceneUrl && /^https?:\/\//i.test(task.stashSceneUrl)) {
+      return task.stashSceneUrl;
+    }
+    const sceneId = task.stashSceneIds[0];
+    if (stashBaseUrl && /^https?:\/\//i.test(stashBaseUrl) && sceneId) {
+      return `${stashBaseUrl.replace(/\/graphql\/?$/i, "").replace(/\/$/, "")}/scenes/${encodeURIComponent(sceneId)}`;
+    }
+    return null;
+  };
   const stashTooltip = [
     `Stash · ${stashOk ? t("v2.console.stashConnected") : t("v2.console.stashUnavailable")}`,
     stashStats?.version ? `v${stashStats.version}` : null,
@@ -310,6 +381,9 @@ export function Component() {
       : null,
     stashStats?.pendingMojiScanCount
       ? `${t("homeStash.pendingScans")}: ${stashStats.pendingMojiScanCount}`
+      : null,
+    !stashOk && stashStats?.okAt
+      ? t("homeStash.lastSuccess", { time: formatDateTime(stashStats.okAt) })
       : null,
     stashStats?.lastError ? stashStats.lastError : null,
   ]
@@ -355,6 +429,9 @@ export function Component() {
             : "—";
   const scheduleTooltip = [
     t("v2.console.subscriptionSchedule"),
+    subTotal != null
+      ? `${t("performerWorkspace.filters.subscribed")}: ${formatInt(subTotal)}`
+      : null,
     nextRunAt ? t("v2.console.nextCheck", { time: formatDateTime(nextRunAt, "compact") }) : null,
     latestScheduled?.startedAt
       ? `${t("v2.performers.lastChecked")}: ${formatDateTime(latestScheduled.startedAt, "compact")}`
@@ -381,11 +458,13 @@ export function Component() {
           </div>
           <div className="v2-health-cell__meta">
             <span className="v2-mono">
-              {stashStats?.sceneCount != null
+              {stashOk && stashStats?.sceneCount != null
                 ? t("v2.console.scenesCount", { count: formatInt(stashStats.sceneCount) })
-                : stashOk
-                  ? "OK"
-                  : "—"}
+                : !stashOk && stashStats?.okAt
+                  ? formatDateTime(stashStats.okAt, "compact")
+                  : stashOk
+                    ? "OK"
+                    : "—"}
             </span>
           </div>
         </Link>
@@ -447,20 +526,59 @@ export function Component() {
             <span className="v2-health-cell__name">{t("v2.console.subscriptionSchedule")}</span>
             <span className="v2-mono v2-health-cell__metric">{scheduleDisplay}</span>
           </div>
-          {subAttentionCount > 0 ? (
+          {subTotal != null || subAttentionCount > 0 ? (
             <div className="v2-health-cell__meta">
-              <Link
-                to="/performers?filter=error"
-                className="v2-health-cell__alert"
-                title={t("performerWorkspace.filters.error")}
-                onClick={(event) => event.stopPropagation()}
-              >
-                {t("v2.console.performersAttention", { count: subAttentionCount })}
-              </Link>
+              {subTotal != null ? (
+                <span className="v2-mono">
+                  {t("performerWorkspace.filters.subscribed")} {formatInt(subTotal)}
+                </span>
+              ) : null}
+              {subAttentionCount > 0 ? (
+                <Link
+                  to="/performers?filter=error"
+                  className="v2-health-cell__alert"
+                  title={t("performerWorkspace.filters.error")}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  {t("v2.console.performersAttention", { count: subAttentionCount })}
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
       </section>
+
+      {needsSetup ? (
+        <section className="v2-panel v2-console-setup" aria-label={t("workbench.setupTitle")}>
+          <div className="v2-console-setup__head">
+            <span className="v2-console-setup__icon" aria-hidden="true">
+              <FontAwesomeIcon icon={faBolt} />
+            </span>
+            <div className="v2-console-setup__copy">
+              <strong className="v2-console-setup__title">{t("workbench.setupTitle")}</strong>
+              <span className="v2-console-setup__desc">{t("workbench.setupDetail")}</span>
+            </div>
+          </div>
+          <div className="v2-console-setup__steps">
+            {setupItems.map((item) => (
+              <Link
+                key={item.key}
+                to={item.to}
+                className={`v2-setup-step${item.configured ? " is-done" : ""}`}
+              >
+                <FontAwesomeIcon
+                  icon={item.configured ? faCheck : faCircleExclamation}
+                  aria-hidden="true"
+                />
+                <span>{item.label}</span>
+                <span className="v2-setup-step__state">
+                  {t(item.configured ? "workbench.configured" : "workbench.configure")}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {error ? (
         <div
@@ -650,7 +768,7 @@ export function Component() {
             <div style={{ padding: 16, color: "var(--v2-ash)", fontSize: 12 }}>—</div>
           ) : (
             <div className="v2-table-wrap">
-              <table className="v2-table">
+              <table className="v2-table v2-table--fixed">
                 <tbody>
                   {activeTasks.map((task) => {
                     const pres = taskCardPresentation(task);
@@ -729,14 +847,16 @@ export function Component() {
             <div style={{ padding: 16, color: "var(--v2-ash)", fontSize: 12 }}>—</div>
           ) : (
             <div className="v2-table-wrap">
-              <table className="v2-table">
+              <table className="v2-table v2-table--fixed">
                 <tbody>
                   {recentTasks.map((task) => {
                     const coverSrc = `/api/tasks/${encodeURIComponent(task.id)}/cover`;
+                    const ingestedTime = task.ingestCompletedAt || task.updatedAt;
+                    const stashUrl = resolveStashSceneUrl(task);
                     return (
                       <tr key={task.id} style={{ cursor: "pointer" }} onClick={() => openTaskInPlace(task.id)}>
                         <td>
-                          <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                          <div className="v2-recent-item">
                             <V2SceneThumb
                               src={coverSrc}
                               alt={task.code}
@@ -744,29 +864,50 @@ export function Component() {
                               width={66}
                               height={44}
                             />
-                            <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-                              <button
-                                type="button"
-                                className="v2-row-link v2-mono"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  openTaskInPlace(task.id);
-                                }}
-                              >
-                                {task.code}
-                              </button>
-                              <div className="v2-row-meta">
-                                {task.film?.title || t("tasks.filters.completed")}
+                            <div className="v2-recent-item__body">
+                              <div className="v2-recent-item__top">
+                                <button
+                                  type="button"
+                                  className="v2-row-link v2-mono"
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    openTaskInPlace(task.id);
+                                  }}
+                                >
+                                  {task.code}
+                                </button>
+                                <time
+                                  className="v2-mono v2-recent-item__time"
+                                  dateTime={ingestedTime ?? undefined}
+                                  title={ingestedTime ? formatDateTime(ingestedTime) : undefined}
+                                >
+                                  {ingestedTime ? formatDateTime(ingestedTime, "compact") : "—"}
+                                </time>
+                              </div>
+                              <div className="v2-recent-item__bottom">
+                                <div
+                                  className="v2-row-meta v2-recent-item__title"
+                                  title={task.film?.title || t("tasks.filters.completed")}
+                                >
+                                  {task.film?.title || t("tasks.filters.completed")}
+                                </div>
+                                {stashUrl ? (
+                                  <a
+                                    className="v2-recent-item__stash"
+                                    href={stashUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={t("v2.tasks.openInStash")}
+                                    aria-label={t("v2.tasks.openInStash")}
+                                    onClick={(event) => event.stopPropagation()}
+                                  >
+                                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                                    <span>{t("workbench.openStash")}</span>
+                                  </a>
+                                ) : null}
                               </div>
                             </div>
                           </div>
-                        </td>
-                        <td className="v2-mono" style={{ fontSize: 11, color: "var(--v2-secondary)", textAlign: "right", whiteSpace: "nowrap" }}>
-                          {task.ingestCompletedAt
-                            ? formatDateTime(task.ingestCompletedAt, "compact")
-                            : task.updatedAt
-                              ? formatDateTime(task.updatedAt, "compact")
-                              : "—"}
                         </td>
                       </tr>
                     );

@@ -2828,7 +2828,6 @@
       "performers": "Performers",
       "upcoming": "Upcoming",
       "discover": "Discover",
-      "stats": "Operations",
       "settings": "Settings",
       "collapse": "Collapse sidebar",
       "expand": "Expand sidebar",
@@ -2837,11 +2836,11 @@
     "topBar": {
       "commandTrigger": "Search films, performers, tasks, or torrents…",
       "activeCount": "{{count}} active",
-      "nsfwOn": "NSFW",
       "nsfwOff": "NSFW"
     },
     "common": {
-      "selectPageCount": "Select page ({{count}})"
+      "selectPageCount": "Select page ({{count}})",
+      "or": "or"
     },
     "breadcrumbs": {
       "consoleRoot": "Console",
@@ -2874,7 +2873,6 @@
       "settingsRoot": "Settings"
     },
     "console": {
-      "breadcrumb": "Console / Triage",
       "triageTitle": "Intervention inbox",
       "attentionTab": "Attention tasks ({{count}})",
       "reviewsTab": "Pending reviews ({{count}})",
@@ -2886,9 +2884,8 @@
       "reviewsClearDetail": "All discovered releases have been handled.",
       "activeTitle": "In progress ({{count}})",
       "recentTitle": "Ingested in last 24h ({{count}})",
-      "viewAllTasks": "All tasks",
+      "viewAllTasks": "View all",
       "viewStats": "Analytics",
-      "openReviews": "Open reviews",
       "checkAll": "Check all",
       "checkingAll": "Checking releases",
       "nextCheck": "Next check {{time}}",
@@ -2896,26 +2893,20 @@
       "stashUnavailable": "Unavailable",
       "scenesCount": "{{count}} scenes",
       "indexersEnabled": "{{count}} enabled",
-      "indexersSites": "{{enabled}}/{{total}} sites",
       "indexersIssues": "{{count}} issues",
       "subscriptionSchedule": "Schedule",
       "performersAttention": "{{count}} issues",
       "qbFreeSpace": "{{size}} free",
-      "openStashSettings": "Open Stash settings",
       "openIndexerSettings": "Open indexer settings",
       "openTorrents": "Open torrents",
       "openCheckHistory": "View recent check runs"
     },
     "tasks": {
       "colFilm": "Film & code",
-      "colStage": "Stage & state",
       "colReleaseDate": "Release date",
       "colProgress": "Progress / transfer",
       "colHealth": "Stall & dead score",
       "colAction": "Action",
-      "deadScore": "Dead {{score}}/100",
-      "stalled": "Stalled {{duration}}",
-      "completedWithin24h": "24h ingested",
       "timeScopeLabel": "Completed window",
       "timeScopeAll": "All time",
       "timeScope24h": "Ingested in last 24h",
@@ -2925,7 +2916,6 @@
       "inspectorReport": "Selection report",
       "inspectorEmpty": "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
       "closeInspector": "Close inspector",
-      "openFullDetail": "Open full task workflow",
       "replaceSource": "Replace source",
       "uploadMedia": "Upload local media",
       "restartSourcing": "Restart sourcing",
@@ -2939,7 +2929,6 @@
       "title": "Global quick search",
       "placeholder": "Search by code, title, performer, task, or torrent…",
       "emptyPrompt": "Type keywords to search local films, performers, tasks, and torrents, or open Discover for remote search.",
-      "expandDiscover": "Search in Discover",
       "close": "Close search"
     },
     "reviews": {
@@ -3023,7 +3012,6 @@
     },
     "settings": {
       "groupsLabel": "Settings groups",
-      "autosaveReady": "Autosave enabled",
       "autosaved": "Saved",
       "filterSitesPlaceholder": "Filter site name or domain…",
       "sourceAll": "All ({{count}})",
@@ -3045,6 +3033,7 @@
       "currentHashMetric": "Current revision",
       "rollbackSnapshot": "Rollback snapshot",
       "availableUpdate": "Update available: {{rev}}",
+      "libraryUpToDate": "Definition library is up to date",
       "libraryVerified": "Verified",
       "libraryUnavailable": "Unavailable",
       "unitHours": "hr",
@@ -3073,7 +3062,6 @@
       "irreversibleBadge": "Irreversible",
       "unlimitedSpeed": "Unlimited",
       "approxMiBs": "≈ {{value}} MiB/s",
-      "qbProxyNote": "Seeding limits and torrent queueing directly proxy qBittorrent preferences.",
       "originsCount": "{{count}} configured",
       "accountEnabledBadge": "Auth enabled",
       "accountDisabledBadge": "Auth disabled",
@@ -3123,10 +3111,6 @@
       "colStall": "Stalled",
       "detailPanelTitle": "Torrent details",
       "sortBy": "Sort by {{column}}"
-    },
-    "migrationBridge": {
-      "title": "This section is queued for the next v2 migration batch",
-      "detail": "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."
     }
   }
 }

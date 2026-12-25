@@ -5,6 +5,7 @@ import {
   faBinoculars,
   faCalendarDay,
   faChartColumn,
+  faCircleExclamation,
   faCircleQuestion,
   faCompass,
   faDatabase,
@@ -16,11 +17,21 @@ import {
   faInbox,
   faMagnifyingGlass,
   faRectangleList,
+  faRotate,
   faSliders,
   faTerminal,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Link,
   NavLink,
@@ -35,12 +46,15 @@ import { LoadingIndicator } from "../components/common/LoadingIndicator";
 import { TaskEventBridge } from "../components/events/TaskEventBridge";
 import { Drawer } from "../components/layout/Drawer";
 import { ThemeMenu } from "../components/layout/ThemeMenu";
-import { ToastStack } from "../components/layout/ToastStack";
 import {
   closeTaskHref,
   readTaskWindow,
   type TaskWindowMode,
 } from "../components/tasks/taskLocation";
+import {
+  getGraphQLConnectionSnapshot,
+  subscribeGraphQLConnection,
+} from "../graphql/client";
 import {
   HomePageDocumentDocument,
   HomeSubscriptionChecksDocument,
@@ -69,6 +83,7 @@ import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2Mas
 import { V2ReviewQueueModal } from "./components/V2ReviewQueueModal";
 import { V2TaskInspector } from "./components/V2TaskInspector";
 import { V2TaskTriageModal } from "./components/V2TaskTriageModal";
+import { V2ToastStack } from "./components/V2ToastStack";
 import { V2ShellSummaryContext, type V2ShellSummaryValue } from "./V2ShellSummaryContext";
 import { mapV2PathToV1 } from "./utils/v2RouteMap";
 import { readStoredViewMode } from "./utils/viewPreference";
@@ -226,7 +241,21 @@ export function V2AppLayout() {
   const [params, setParams] = useSearchParams();
   const theme = useTheme();
   const { masked, toggle: toggleNsfw } = useNsfwMask();
-  const { toasts, pushToast, dismissToast, copyText } = useToast();
+  const { toasts, pushToast, dismissToast, pauseToast, resumeToast, copyText } = useToast();
+  const connection = useSyncExternalStore(
+    subscribeGraphQLConnection,
+    getGraphQLConnectionSnapshot,
+    getGraphQLConnectionSnapshot,
+  );
+  const [connectionInterrupted, setConnectionInterrupted] = useState(
+    () => connection.status === "disconnected" || connection.status === "error",
+  );
+  useEffect(() => {
+    if (connection.status === "connected") setConnectionInterrupted(false);
+    else if (connection.status === "disconnected" || connection.status === "error") {
+      setConnectionInterrupted(true);
+    }
+  }, [connection.status]);
   const interfaceSettings = useInterfaceSettings();
   const { setPreference, loadError: localeLoadError, retry: retryLocale } = useLocale();
   const [railCollapsed, setRailCollapsed] = useState(() =>
@@ -571,10 +600,21 @@ export function V2AppLayout() {
     [pushToast, refreshHome, retryTask, t],
   );
 
+  const handleReconnectRetry = useCallback(() => {
+    refreshHome({ requestPolicy: "network-only" });
+    refreshRelease({ requestPolicy: "network-only" });
+    refreshChecks({ requestPolicy: "network-only" });
+  }, [refreshChecks, refreshHome, refreshRelease]);
+
   return (
     <div className="v2-shell">
       <TaskEventBridge />
-      <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      <V2ToastStack
+        toasts={toasts}
+        onDismiss={dismissToast}
+        onPause={pauseToast}
+        onResume={resumeToast}
+      />
 
       <aside className={`v2-rail${railCollapsed ? " v2-rail--collapsed" : ""}`} aria-label={t("navigation.label")}>
         <div className="v2-rail__top">
@@ -699,6 +739,37 @@ export function V2AppLayout() {
         </div>
 
         <div className="v2-rail__nav v2-rail__footer">
+          {connectionInterrupted ? (
+            railCollapsed ? (
+              <button
+                type="button"
+                className="v2-rail-offline is-collapsed"
+                role="status"
+                aria-label={`${t("workbench.offline")} · ${t("common.retry")}`}
+                title={`${t("workbench.offline")} · ${t("common.retry")}`}
+                disabled={homeFetching}
+                onClick={handleReconnectRetry}
+              >
+                <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" />
+              </button>
+            ) : (
+              <div className="v2-rail-offline" role="status">
+                <div className="v2-rail-offline__head">
+                  <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" />
+                  <span>{t("workbench.offline")}</span>
+                </div>
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--sm v2-rail-offline__retry"
+                  disabled={homeFetching}
+                  onClick={handleReconnectRetry}
+                >
+                  <FontAwesomeIcon icon={faRotate} aria-hidden="true" />
+                  <span>{t("common.retry")}</span>
+                </button>
+              </div>
+            )
+          ) : null}
           {railCollapsed ? (
             <button
               type="button"
@@ -802,6 +873,23 @@ export function V2AppLayout() {
             </button>
           </div>
         </header>
+
+        {connectionInterrupted ? (
+          <div className="v2-topbar-offline" role="status">
+            <div className="v2-topbar-offline__main">
+              <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" />
+              <span>{t("workbench.offline")}</span>
+            </div>
+            <button
+              type="button"
+              className="v2-btn v2-btn--sm"
+              disabled={homeFetching}
+              onClick={handleReconnectRetry}
+            >
+              {t("common.retry")}
+            </button>
+          </div>
+        ) : null}
 
         <div className="v2-workspace">
           <main className="v2-content">

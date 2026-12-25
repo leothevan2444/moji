@@ -215,7 +215,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           performers: "演员与订阅",
           upcoming: "待发行",
           discover: "发现",
-          stats: "运行观测",
           settings: "系统设置",
           collapse: "收起导航栏",
           expand: "展开导航栏",
@@ -224,11 +223,11 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         topBar: {
           commandTrigger: "搜索影片、演员、任务与种子…",
           activeCount: "{{count}} 个进行中",
-          nsfwOn: "NSFW",
           nsfwOff: "NSFW"
         },
         common: {
-          selectPageCount: "选择本页（{{count}}）"
+          selectPageCount: "选择本页（{{count}}）",
+          or: "或"
         },
         breadcrumbs: {
           consoleRoot: "控制台",
@@ -261,7 +260,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           settingsRoot: "系统设置"
         },
         console: {
-          breadcrumb: "控制台 / 介入中心",
           triageTitle: "人工介入收件箱",
           attentionTab: "需处理任务（{{count}}）",
           reviewsTab: "待复核发行（{{count}}）",
@@ -273,9 +271,8 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           reviewsClearDetail: "订阅检查发现的新发行均已处理完毕。",
           activeTitle: "正在进行（{{count}}）",
           recentTitle: "最近 24 小时入库（{{count}}）",
-          viewAllTasks: "全部任务",
+          viewAllTasks: "查看全部",
           viewStats: "统计回顾",
-          openReviews: "前往复核",
           checkAll: "检查全部",
           checkingAll: "正在检查发行",
           nextCheck: "下次检查 {{time}}",
@@ -283,26 +280,20 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           stashUnavailable: "连接异常",
           scenesCount: "{{count}} 影片",
           indexersEnabled: "{{count}} 站点启用",
-          indexersSites: "{{enabled}}/{{total}} 站点",
           indexersIssues: "{{count}} 异常",
           subscriptionSchedule: "订阅调度",
           performersAttention: "{{count}} 异常",
           qbFreeSpace: "剩余 {{size}}",
-          openStashSettings: "前往 Stash 设置",
           openIndexerSettings: "前往索引器设置",
           openTorrents: "前往种子列表",
           openCheckHistory: "查看最近运行记录"
         },
         tasks: {
           colFilm: "影片与番号",
-          colStage: "阶段与状态",
           colReleaseDate: "发行日期",
           colProgress: "进度 / 传输",
           colHealth: "卡滞与死种",
           colAction: "操作",
-          deadScore: "死种 {{score}}/100",
-          stalled: "卡滞 {{duration}}",
-          completedWithin24h: "24h 入库",
           timeScopeLabel: "完成时间范围",
           timeScopeAll: "全部时间",
           timeScope24h: "最近 24 小时入库",
@@ -312,7 +303,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           inspectorReport: "选种报告",
           inspectorEmpty: "从左侧选择任务以查看详情、下载分片与选种报告。",
           closeInspector: "关闭检查器",
-          openFullDetail: "在完整任务窗口中处理",
           replaceSource: "更换来源",
           uploadMedia: "上传本地文件",
           restartSourcing: "重新选种",
@@ -326,7 +316,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           title: "全站快速检索",
           placeholder: "输入番号、标题、演员、任务或种子…",
           emptyPrompt: "输入关键词检索本地影片、演员、任务与种子，或直接转入发现页远程搜索。",
-          expandDiscover: "前往发现页搜索",
           close: "关闭搜索"
         },
         reviews: {
@@ -402,7 +391,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
         },
         settings: {
           groupsLabel: "设置分组",
-          autosaveReady: "自动保存已开启",
           autosaved: "已自动保存",
           filterSitesPlaceholder: "筛选站点名称或域名…",
           sourceAll: "全部 ({{count}})",
@@ -424,6 +412,7 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           currentHashMetric: "当前版本 Hash",
           rollbackSnapshot: "可回滚快照",
           availableUpdate: "发现新版本：{{rev}}",
+          libraryUpToDate: "当前规则库已是最新版本",
           libraryVerified: "完整可用",
           libraryUnavailable: "不可用",
           unitHours: "小时",
@@ -452,7 +441,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           irreversibleBadge: "不可恢复",
           unlimitedSpeed: "不限速",
           approxMiBs: "约 {{value}} MiB/s",
-          qbProxyNote: "以下「做种限制」与「Torrent 排队」设置直接代理读写 qBittorrent 偏好配置。",
           originsCount: "已配置 {{count}} 条",
           accountEnabledBadge: "登录保护已启用",
           accountDisabledBadge: "未启用登录保护",
@@ -502,10 +490,6 @@ filmCreation: { resourceEntry: "从资源链接创建任务","startFilm": "搜�
           colStall: "停滞时长",
           detailPanelTitle: "种子详情",
           sortBy: "按{{column}}排序"
-        },
-        migrationBridge: {
-          title: "该模块正在按批次迁入新版操作台",
-          detail: "当前优先开放控制台、任务主从视图与全局命令搜索；此页完整功能仍可在经典版中使用，切换不会丢失当前地址或后台状态。"
         }
       }
     }
@@ -726,7 +710,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           performers: "Performers",
           upcoming: "Upcoming",
           discover: "Discover",
-          stats: "Operations",
           settings: "Settings",
           collapse: "Collapse sidebar",
           expand: "Expand sidebar",
@@ -735,11 +718,11 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         topBar: {
           commandTrigger: "Search films, performers, tasks, or torrents…",
           activeCount: "{{count}} active",
-          nsfwOn: "NSFW",
           nsfwOff: "NSFW"
         },
         common: {
-          selectPageCount: "Select page ({{count}})"
+          selectPageCount: "Select page ({{count}})",
+          or: "or"
         },
         breadcrumbs: {
           consoleRoot: "Console",
@@ -772,7 +755,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           settingsRoot: "Settings"
         },
         console: {
-          breadcrumb: "Console / Triage",
           triageTitle: "Intervention inbox",
           attentionTab: "Attention tasks ({{count}})",
           reviewsTab: "Pending reviews ({{count}})",
@@ -784,9 +766,8 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           reviewsClearDetail: "All discovered releases have been handled.",
           activeTitle: "In progress ({{count}})",
           recentTitle: "Ingested in last 24h ({{count}})",
-          viewAllTasks: "All tasks",
+          viewAllTasks: "View all",
           viewStats: "Analytics",
-          openReviews: "Open reviews",
           checkAll: "Check all",
           checkingAll: "Checking releases",
           nextCheck: "Next check {{time}}",
@@ -794,26 +775,20 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           stashUnavailable: "Unavailable",
           scenesCount: "{{count}} scenes",
           indexersEnabled: "{{count}} enabled",
-          indexersSites: "{{enabled}}/{{total}} sites",
           indexersIssues: "{{count}} issues",
           subscriptionSchedule: "Schedule",
           performersAttention: "{{count}} issues",
           qbFreeSpace: "{{size}} free",
-          openStashSettings: "Open Stash settings",
           openIndexerSettings: "Open indexer settings",
           openTorrents: "Open torrents",
           openCheckHistory: "View recent check runs"
         },
         tasks: {
           colFilm: "Film & code",
-          colStage: "Stage & state",
           colReleaseDate: "Release date",
           colProgress: "Progress / transfer",
           colHealth: "Stall & dead score",
           colAction: "Action",
-          deadScore: "Dead {{score}}/100",
-          stalled: "Stalled {{duration}}",
-          completedWithin24h: "24h ingested",
           timeScopeLabel: "Completed window",
           timeScopeAll: "All time",
           timeScope24h: "Ingested in last 24h",
@@ -823,7 +798,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           inspectorReport: "Selection report",
           inspectorEmpty: "Select a task on the left to inspect pipeline steps, download pieces, and selection reports.",
           closeInspector: "Close inspector",
-          openFullDetail: "Open full task workflow",
           replaceSource: "Replace source",
           uploadMedia: "Upload local media",
           restartSourcing: "Restart sourcing",
@@ -837,7 +811,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           title: "Global quick search",
           placeholder: "Search by code, title, performer, task, or torrent…",
           emptyPrompt: "Type keywords to search local films, performers, tasks, and torrents, or open Discover for remote search.",
-          expandDiscover: "Search in Discover",
           close: "Close search"
         },
         reviews: {
@@ -913,7 +886,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
         },
         settings: {
           groupsLabel: "Settings groups",
-          autosaveReady: "Autosave enabled",
           autosaved: "Saved",
           filterSitesPlaceholder: "Filter site name or domain…",
           sourceAll: "All ({{count}})",
@@ -935,6 +907,7 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           currentHashMetric: "Current revision",
           rollbackSnapshot: "Rollback snapshot",
           availableUpdate: "Update available: {{rev}}",
+          libraryUpToDate: "Definition library is up to date",
           libraryVerified: "Verified",
           libraryUnavailable: "Unavailable",
           unitHours: "hr",
@@ -963,7 +936,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           irreversibleBadge: "Irreversible",
           unlimitedSpeed: "Unlimited",
           approxMiBs: "≈ {{value}} MiB/s",
-          qbProxyNote: "Seeding limits and torrent queueing directly proxy qBittorrent preferences.",
           originsCount: "{{count}} configured",
           accountEnabledBadge: "Auth enabled",
           accountDisabledBadge: "Auth disabled",
@@ -1013,10 +985,6 @@ filmCreation: { resourceEntry: "Create from resource link","startFilm": "Search 
           colStall: "Stalled",
           detailPanelTitle: "Torrent details",
           sortBy: "Sort by {{column}}"
-        },
-        migrationBridge: {
-          title: "This section is queued for the next v2 migration batch",
-          detail: "Console, Tasks master-detail, and global command search are live in v2. You can open this exact page in the classic UI without losing your route or background state."
         }
       }
     }

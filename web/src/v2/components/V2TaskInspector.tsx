@@ -2,6 +2,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowDown,
   faArrowUp,
+  faArrowUpRightFromSquare,
   faCheck,
   faChevronDown,
   faChevronUp,
@@ -9,13 +10,14 @@ import {
   faCircleMinus,
   faCircleQuestion,
   faClock,
+  faCopy,
   faPause,
   faPlay,
   faRotate,
   faSpinner,
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider, useMutation } from "urql";
@@ -33,7 +35,9 @@ import {
   ControlTorrentDocumentDocument,
   DownloaderDocumentDocument,
   SelectTaskReportCandidateDocument,
+  TaskStashScenesDocumentDocument,
   TorrentAction,
+  type TaskStashScenesDocumentQuery,
 } from "../../graphql/generated/graphql";
 import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useTaskDetail } from "../../hooks/useTaskDetail";
@@ -41,6 +45,7 @@ import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/formatters";
 import { transferActionLabel } from "../../utils/ingestUtils";
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
+import { taskDiagnostics } from "../../utils/taskDiagnostics";
 import {
   isWaitingForResource,
   taskFailureSummary,
@@ -459,6 +464,153 @@ function V2TaskLiveDownloadCard({
   );
 }
 
+type StashSceneRecord = TaskStashScenesDocumentQuery["taskStashScenes"][number];
+
+function V2TaskStashVerification({ task }: { readonly task: DashboardTask }) {
+  const { t } = useTranslation();
+  const ids = useMemo(() => [...new Set(task.stashSceneIds ?? [])], [task.stashSceneIds]);
+  const knownIds = useMemo(() => new Set(ids), [ids]);
+  const linked = ids.length > 0;
+  const [result, reload] = useQuery({
+    query: TaskStashScenesDocumentDocument,
+    variables: { id: task.id },
+    pause: !linked,
+    requestPolicy: "network-only",
+  });
+  const [confirmed, setConfirmed] = useState<StashSceneRecord[]>([]);
+  const refreshKey = [task.id, task.stage, task.stageStatus, task.stashIngestPhase, ...ids].join(
+    ":",
+  );
+  const previous = useRef({ taskId: task.id, refreshKey, linked });
+
+  useEffect(() => {
+    if (previous.current.taskId !== task.id) {
+      setConfirmed([]);
+    } else if (previous.current.refreshKey !== refreshKey && previous.current.linked && linked) {
+      reload({ requestPolicy: "network-only", silent: true });
+    }
+    previous.current = { taskId: task.id, refreshKey, linked };
+  }, [task.id, refreshKey, linked, reload]);
+
+  useEffect(() => {
+    if (result.data && !result.error && !result.fetching) {
+      setConfirmed(result.data.taskStashScenes);
+    }
+  }, [result.data, result.error, result.fetching]);
+
+  if (!linked && task.stage !== "COMPLETED") return null;
+
+  const refreshing = linked && result.fetching;
+  const scenes = (result.error ? confirmed : result.data?.taskStashScenes ?? confirmed).filter(
+    (scene) => knownIds.has(scene.id),
+  );
+  const missing = Math.max(0, ids.length - scenes.length);
+
+  return (
+    <section className="v2-stash-verify" aria-label="Stash" aria-busy={refreshing}>
+      <div className="v2-stash-verify__head">
+        <span className="v2-stash-verify__title">Stash</span>
+        {linked ? (
+          <V2StatusBadge
+            label={`${scenes.length}/${ids.length}`}
+            tone={result.error || missing > 0 ? "warning" : "success"}
+            mono
+          />
+        ) : null}
+        {refreshing ? (
+          <FontAwesomeIcon
+            icon={faSpinner}
+            spin
+            style={{ fontSize: 11, color: "var(--v2-secondary)" }}
+            aria-label={t("taskStash.loading")}
+          />
+        ) : null}
+      </div>
+
+      {linked && result.error ? (
+        <div className="v2-stash-verify__alert" role="status">
+          <span>{t("taskStash.failed")}</span>
+          <button
+            type="button"
+            className="v2-btn v2-btn--sm"
+            disabled={result.fetching}
+            onClick={() => reload({ requestPolicy: "network-only" })}
+          >
+            {t("taskStash.retry")}
+          </button>
+        </div>
+      ) : null}
+
+      {scenes.length > 0 ? (
+        <ul className="v2-stash-verify__list">
+          {scenes.map((scene) => {
+            const title = scene.title?.trim() || t("taskStash.untitled");
+            const missingFields = [
+              !scene.title?.trim() && "title",
+              !scene.code?.trim() && "code",
+              !scene.date && "date",
+              !scene.studio && "studio",
+              !scene.performers.length && "performers",
+            ].filter((field): field is string => Boolean(field));
+            return (
+              <li key={scene.id} className="v2-stash-verify__item">
+                <div className="v2-stash-verify__item-main">
+                  <div className="v2-stash-verify__item-title">{title}</div>
+                  {scene.date || scene.studio || scene.performers.length > 0 ? (
+                    <div className="v2-stash-verify__item-meta">
+                      {[scene.date, scene.studio, scene.performers.join("、")]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  ) : null}
+                  {missingFields.length > 0 ? (
+                    <div className="v2-stash-verify__warn">
+                      <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+                      <span>
+                        {t("taskModel.ingest.missingFields", {
+                          fields: missingFields
+                            .map((field) => t(`taskModel.ingest.fields.${field}`))
+                            .join(t("taskModel.ingest.fieldSeparator")),
+                        })}
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+                {scene.url ? (
+                  <a
+                    className="v2-btn v2-btn--ghost v2-btn--sm"
+                    href={scene.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={t("taskStash.open")}
+                    aria-label={t("taskStash.openLabel", { title })}
+                  >
+                    <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
+                  </a>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {linked && !refreshing && !result.error && missing > 0 ? (
+        <div className="v2-stash-verify__warn">
+          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+          <span>{t(scenes.length ? "taskStash.missing" : "taskStash.notFound", { count: missing })}</span>
+        </div>
+      ) : null}
+
+      {!linked && task.stage === "COMPLETED" ? (
+        <div className="v2-stash-verify__warn">
+          <FontAwesomeIcon icon={faTriangleExclamation} aria-hidden="true" />
+          <span>{t("taskStash.empty")}</span>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function V2TaskInspector({
   taskId,
   initialTask = null,
@@ -487,7 +639,6 @@ export function V2TaskInspector({
   const [showCompletedIngest, setShowCompletedIngest] = useState(false);
   const [reportFilter, setReportFilter] = useState<ReportFilter>("all");
   const [reportChoice, setReportChoice] = useState<ReportChoiceState | null>(null);
-  const [reportChoiceError, setReportChoiceError] = useState("");
   const [{ fetching: selectingCandidate }, selectReportCandidate] = useMutation(
     SelectTaskReportCandidateDocument,
   );
@@ -501,7 +652,6 @@ export function V2TaskInspector({
     setShowCompletedIngest(false);
     setReportFilter("all");
     setReportChoice(null);
-    setReportChoiceError("");
   }, [taskId, initialMode]);
 
   const [read, refresh] = useTaskDetail(taskId);
@@ -565,7 +715,6 @@ export function V2TaskInspector({
 
   const openReportChoice = (target: ReportEvaluation) => {
     if (!task || !report || !task.revision || !report.reportId || !report.canSelect) return;
-    setReportChoiceError("");
     setReportChoice({
       target,
       revision: task.revision,
@@ -578,7 +727,6 @@ export function V2TaskInspector({
     if (!task || !reportChoice?.target.candidateId || selectingCandidate || reportChoiceStale) {
       return;
     }
-    setReportChoiceError("");
     try {
       const result = await selectReportCandidate({
         id: task.id,
@@ -588,9 +736,13 @@ export function V2TaskInspector({
       });
       if (result.error) throw result.error;
       if (!result.data?.selectTaskReportCandidate) throw new Error();
+      pushToast(
+        "tone-success",
+        t(reportChoice.replacing ? "sourcingManual.replaced" : "sourcingManual.accepted"),
+      );
       setReportChoice(null);
     } catch (error) {
-      setReportChoiceError(describeQueryError(error));
+      pushToast("tone-danger", describeQueryError(error));
     } finally {
       reload();
     }
@@ -759,6 +911,17 @@ export function V2TaskInspector({
                     {t("v2.tasks.inspectorReport")}
                   </button>
                 ) : null}
+                <button
+                  type="button"
+                  className="v2-btn v2-btn--ghost v2-btn--sm v2-inspector__tabs-action"
+                  title={t("taskInfo.copyDiagnostics")}
+                  onClick={() =>
+                    void copyText(taskDiagnostics(task), t("taskInfo.diagnosticsCopied"))
+                  }
+                >
+                  <FontAwesomeIcon icon={faCopy} aria-hidden="true" />
+                  <span>{t("taskInfo.copyDiagnostics")}</span>
+                </button>
               </div>
 
               <div className="v2-inspector__body">
@@ -900,6 +1063,9 @@ export function V2TaskInspector({
                       })}
                     </div>
 
+                    {/* Stash ingested scene verification */}
+                    <V2TaskStashVerification task={task} />
+
                     {/* Compact task metadata footer */}
                     <dl className="v2-pipeline-meta v2-mono">
                       <div>
@@ -920,6 +1086,93 @@ export function V2TaskInspector({
                         </div>
                       ) : null}
                     </dl>
+
+                    {/* Collapsible extended task metadata */}
+                    <details key={`v2-meta:${task.id}`} className="v2-tech-collapse">
+                      <summary>{t("taskDetail.moreInformation")}</summary>
+                      <div className="v2-tech-collapse__body">
+                        <dl className="v2-kv-grid">
+                          <div className="v2-kv-item">
+                            <dt>{t("taskDetail.sourcingMode")}</dt>
+                            <dd>
+                              {t(
+                                task.files?.some((file) => file.reason === "USER_UPLOADED")
+                                  ? "taskUpload.sourcingModeLabel"
+                                  : task.sourcingMode === "USER_SELECTED"
+                                    ? "filmCreation.specifiedResource"
+                                    : "filmCreation.automatic",
+                              )}
+                            </dd>
+                          </div>
+                          <div className="v2-kv-item">
+                            <dt>{t("taskDetail.updated")}</dt>
+                            <dd className="v2-mono">{formatDateTime(task.updatedAt, "compact")}</dd>
+                          </div>
+                          {presentation.metaLine ? (
+                            <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+                              <dt>{t("taskDetail.category")}</dt>
+                              <dd>{presentation.metaLine}</dd>
+                            </div>
+                          ) : null}
+                          {task.film?.endpoint ? (
+                            <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+                              <dt>{t("taskDetail.originalMetadataSource")}</dt>
+                              <dd className="v2-kv-copy">
+                                <span className="v2-mono">{task.film.endpoint}</span>
+                                <button
+                                  type="button"
+                                  className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
+                                  aria-label={t("taskExperience.copy", {
+                                    label: t("taskDetail.originalMetadataSource"),
+                                  })}
+                                  title={t("taskExperience.copy", {
+                                    label: t("taskDetail.originalMetadataSource"),
+                                  })}
+                                  onClick={() =>
+                                    void copyText(
+                                      task.film!.endpoint,
+                                      t("taskExperience.copied", {
+                                        label: t("taskDetail.originalMetadataSource"),
+                                      }),
+                                    )
+                                  }
+                                >
+                                  <FontAwesomeIcon icon={faCopy} aria-hidden="true" />
+                                </button>
+                              </dd>
+                            </div>
+                          ) : null}
+                          {task.stashScanPath?.trim() ? (
+                            <div className="v2-kv-item" style={{ gridColumn: "1 / -1" }}>
+                              <dt>{t("taskInfo.libraryLocation")}</dt>
+                              <dd className="v2-kv-copy">
+                                <span className="v2-mono">{task.stashScanPath.trim()}</span>
+                                <button
+                                  type="button"
+                                  className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
+                                  aria-label={t("taskExperience.copy", {
+                                    label: t("taskInfo.libraryLocation"),
+                                  })}
+                                  title={t("taskExperience.copy", {
+                                    label: t("taskInfo.libraryLocation"),
+                                  })}
+                                  onClick={() =>
+                                    void copyText(
+                                      task.stashScanPath!.trim(),
+                                      t("taskExperience.copied", {
+                                        label: t("taskInfo.libraryLocation"),
+                                      }),
+                                    )
+                                  }
+                                >
+                                  <FontAwesomeIcon icon={faCopy} aria-hidden="true" />
+                                </button>
+                              </dd>
+                            </div>
+                          ) : null}
+                        </dl>
+                      </div>
+                    </details>
                   </div>
                 ) : null}
 
@@ -1179,7 +1432,6 @@ export function V2TaskInspector({
           onClose={() => {
             if (!selectingCandidate) {
               setReportChoice(null);
-              setReportChoiceError("");
             }
           }}
         >
@@ -1237,21 +1489,7 @@ export function V2TaskInspector({
                 {t("reportChoice.warning")}
               </p>
             ) : null}
-            {reportChoiceError ? (
-              <div
-                role="alert"
-                style={{
-                  padding: 8,
-                  borderRadius: 6,
-                  background: "var(--v2-danger-wash)",
-                  border: "1px solid var(--v2-danger-border)",
-                  color: "var(--v2-danger)",
-                  fontSize: 12,
-                }}
-              >
-                {reportChoiceError}
-              </div>
-            ) : reportChoiceStale && !selectingCandidate ? (
+            {reportChoiceStale && !selectingCandidate ? (
               <div
                 role="alert"
                 style={{
@@ -1273,7 +1511,6 @@ export function V2TaskInspector({
                 disabled={selectingCandidate}
                 onClick={() => {
                   setReportChoice(null);
-                  setReportChoiceError("");
                 }}
               >
                 {t("taskRoute.cancel")}

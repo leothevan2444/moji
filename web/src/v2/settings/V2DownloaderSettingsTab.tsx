@@ -1,8 +1,10 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCheck, faCircleInfo, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
+import { useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
+import type { AppOutletContext } from "../../app/AppLayout";
 import { LoadingContent } from "../../components/common/LoadingContent";
 import QBTransferSettings from "../../components/settings/QBTransferSettings";
 import { SettingsSubpanel } from "../../components/settings/SettingsPanels";
@@ -47,11 +49,11 @@ interface PolicyDraft {
 /* ── Subpage 12: 下载器 · 连接 (connection) ──────────────────────────── */
 function V2DownloaderConnectionPanel() {
   const { t } = useTranslation();
+  const { pushToast } = useOutletContext<AppOutletContext>();
   const [{ data, fetching, error }, refreshSettings] = useQuery({
     query: ServiceConnectionSettingsDocument,
   });
   const [{ fetching: testing }, testConnection] = useMutation(TestServiceConnectionDocument);
-  const [testResult, setTestResult] = useState<{ revision: number; code: string } | null>(null);
 
   const initial = useMemo(
     () => ({
@@ -85,15 +87,8 @@ function V2DownloaderConnectionPanel() {
     currentDraft.current = { draft, revision: currentDraft.current.revision + 1 };
   }
 
-  useEffect(() => {
-    if (!testResult) return;
-    const timeout = window.setTimeout(() => setTestResult(null), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [testResult]);
-
   const runTest = async () => {
     const sent = currentDraft.current.revision;
-    setTestResult(null);
     const result = await testConnection({
       input: {
         service: SettingsConnectionService.Qbittorrent,
@@ -103,10 +98,11 @@ function V2DownloaderConnectionPanel() {
       },
     });
     if (currentDraft.current.revision === sent) {
-      setTestResult({
-        revision: sent,
-        code: result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED"),
-      });
+      const code = result.error ? "FAILED" : (result.data?.testServiceConnection.code ?? "FAILED");
+      pushToast(
+        code === ServiceConnectionTestCode.Ok ? "tone-success" : "tone-danger",
+        t(`serviceConnection.results.${code}`),
+      );
     }
   };
 
@@ -120,8 +116,6 @@ function V2DownloaderConnectionPanel() {
       />
     );
   }
-
-  const showTestResult = !testing && testResult?.revision === currentDraft.current.revision;
 
   return (
     <LoadingContent variant="section" loading={fetching} preserve>
@@ -169,20 +163,6 @@ function V2DownloaderConnectionPanel() {
               >
                 {t(testing ? "serviceConnection.testing" : "serviceConnection.test")}
               </button>
-              {showTestResult ? (
-                <div
-                  className={`v2-stest-pill ${
-                    testResult.code === ServiceConnectionTestCode.Ok ? "is-ok" : "is-fail"
-                  }`}
-                  role={testResult.code === ServiceConnectionTestCode.Ok ? "status" : "alert"}
-                >
-                  <FontAwesomeIcon
-                    icon={testResult.code === ServiceConnectionTestCode.Ok ? faCheck : faXmark}
-                    aria-hidden="true"
-                  />
-                  <span>{t(`serviceConnection.results.${testResult.code}`)}</span>
-                </div>
-              ) : null}
             </div>
           </form>
         </V2SettingsCard>

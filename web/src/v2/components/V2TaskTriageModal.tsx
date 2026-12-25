@@ -44,7 +44,7 @@ import { V2SceneThumb } from "./V2SceneThumb";
 import { V2StatusBadge } from "./V2StatusBadge";
 
 type TaskResult = Pick<DashboardTask, "id" | "stage" | "stageStatus">;
-type Notify = (tone: "tone-success" | "tone-danger", message: string) => void;
+type Notify = (tone: "tone-success" | "tone-danger" | "tone-info", message: string) => void;
 
 export interface V2TaskTriageModalProps {
   readonly open: boolean;
@@ -387,7 +387,6 @@ function V2TaskTriageItem({
   const { t } = useTranslation();
   const [{ data, fetching, error }, refresh] = useTaskDetail(snapshot.id);
   const [{ fetching: retrying }, retry] = useMutation(RetryTaskDocumentDocument);
-  const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const [uploadMode, setUploadMode] = useState(false);
@@ -422,23 +421,20 @@ function V2TaskTriageItem({
     submission.current = true;
     setSubmitting(true);
     changeBusy(true);
-    setMessage("");
     try {
       const result = await retry({ id: task.id });
       if (result.error) throw result.error;
       const next = result.data?.retryTask;
       if (!next?.id) throw new Error(t("taskProcessingQueue.noResult"));
       if (taskGroup({ ...task, ...next }) === "attention") {
-        setMessage(t("taskProcessingQueue.stillBlocked"));
+        onNotify("tone-info", t("taskProcessingQueue.stillBlocked"));
         refresh({ requestPolicy: "network-only" });
       } else {
         onNotify("tone-success", t("taskProcessingQueue.retried", { task: taskSummary(task) }));
         accept(next);
       }
     } catch (err) {
-      const text = describeQueryError(err);
-      setMessage(text);
-      onNotify("tone-danger", text);
+      onNotify("tone-danger", describeQueryError(err));
     } finally {
       submission.current = false;
       setSubmitting(false);
@@ -565,12 +561,6 @@ function V2TaskTriageItem({
           </details>
         ) : null}
       </div>
-
-      {message ? (
-        <p role="alert" style={{ margin: 0, fontSize: 12, color: "var(--v2-danger)" }}>
-          {message}
-        </p>
-      ) : null}
 
       {isSourcing ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>

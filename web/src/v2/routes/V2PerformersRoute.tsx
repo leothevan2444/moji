@@ -6,6 +6,9 @@ import {
   faClockRotateLeft,
   faHeart,
   faRotate,
+  faTriangleExclamation,
+  faUsers,
+  faXmark,
 } from "@fortawesome/free-solid-svg-icons";
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router";
@@ -52,6 +55,7 @@ import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2SortDirectionButton } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
+import { V2StatusFilterGroup } from "../components/V2StatusFilterGroup";
 import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import type { V2OutletContext } from "../V2AppLayout";
 import { useV2ShellSummary } from "../V2ShellSummaryContext";
@@ -62,12 +66,128 @@ const PerformerBatchResultDrawer = lazy(() =>
   })),
 );
 
+type PerformerConfirmState = {
+  readonly action: "unsubscribe" | "refresh" | "refreshAll";
+  readonly ids: string[];
+  readonly unsubscribedCount?: number;
+  readonly performerName?: string;
+  readonly totalCount?: number;
+};
+
+function V2PerformerConfirmModal({
+  confirm,
+  pending,
+  onConfirm,
+  onClose,
+}: {
+  readonly confirm: PerformerConfirmState | null;
+  readonly pending: boolean;
+  readonly onConfirm: () => void;
+  readonly onClose: () => void;
+}) {
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    if (!confirm) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !pending) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [confirm, pending, onClose]);
+
+  if (!confirm) return null;
+
+  const isRefresh = confirm.action === "refresh" || confirm.action === "refreshAll";
+  const isRefreshAll = confirm.action === "refreshAll";
+  const count = isRefreshAll ? (confirm.totalCount ?? 0) : confirm.ids.length;
+  const heading = isRefreshAll
+    ? count > 0
+      ? t("performerBatch.confirm.refresh.title", { count })
+      : t("performerUi.checkAll")
+    : confirm.action === "refresh" && confirm.performerName
+      ? t("performerBatch.confirm.checkName", { name: confirm.performerName })
+      : t(`performerBatch.confirm.${confirm.action}.title`, { count });
+  const detailText = isRefreshAll
+    ? t("performerUi.checkAllHelp")
+    : t(`performerBatch.confirm.${confirm.action}.detail`, { count });
+
+  return (
+    <div
+      className="v2-modal-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !pending) onClose();
+      }}
+    >
+      <div
+        className="v2-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="v2-performer-confirm-title"
+      >
+        <div className="v2-confirm-dialog__head">
+          <div className="v2-confirm-dialog__title-row">
+            <span
+              className={`v2-confirm-dialog__icon${isRefresh ? " is-warning" : " is-danger"}`}
+              aria-hidden="true"
+            >
+              <FontAwesomeIcon icon={faTriangleExclamation} />
+            </span>
+            <h3 id="v2-performer-confirm-title" className="v2-confirm-dialog__title">
+              {t(isRefresh ? "performerBatch.confirm.checkTitle" : "performerBatch.confirmTitle")}
+            </h3>
+          </div>
+          <button
+            type="button"
+            className="v2-btn v2-btn--ghost v2-btn--sm v2-btn--icon"
+            disabled={pending}
+            aria-label={t("performerBatch.cancel")}
+            onClick={onClose}
+          >
+            <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="v2-confirm-dialog__body">
+          <div className="v2-confirm-dialog__heading">{heading}</div>
+          <p className="v2-confirm-dialog__desc">{detailText}</p>
+          {isRefresh && (confirm.unsubscribedCount ?? 0) > 0 ? (
+            <p className="v2-confirm-dialog__note">
+              {t("performerBatch.confirm.unsubscribed", { count: confirm.unsubscribedCount })}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="v2-confirm-dialog__foot">
+          <button type="button" className="v2-btn" disabled={pending} onClick={onClose}>
+            {t("performerBatch.cancel")}
+          </button>
+          <button
+            type="button"
+            className={`v2-btn ${isRefresh ? "v2-btn--primary" : "v2-btn--danger"}`}
+            disabled={pending}
+            onClick={onConfirm}
+          >
+            {pending
+              ? t("performerBatch.processing")
+              : t(isRefresh ? "performerBatch.confirm.checkAction" : "performerBatch.confirmAction")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const FILTER_TABS = [
-  { id: "all", key: "performerWorkspace.filters.all" },
-  { id: "subscribed", key: "performerWorkspace.filters.subscribed" },
-  { id: "favorite", key: "performerWorkspace.filters.favorite" },
-  { id: "review", key: "performerWorkspace.filters.review" },
-  { id: "error", key: "performerWorkspace.filters.error" },
+  { id: "all", key: "performerWorkspace.filters.all", icon: faUsers },
+  { id: "subscribed", key: "performerWorkspace.filters.subscribed", icon: faBell },
+  { id: "favorite", key: "performerWorkspace.filters.favorite", icon: faHeart },
+  { id: "review", key: "performerWorkspace.filters.review", icon: faClipboardQuestion },
+  { id: "error", key: "performerWorkspace.filters.error", icon: faTriangleExclamation },
 ] as const;
 
 export function Component() {
@@ -85,6 +205,7 @@ export function Component() {
   const deferredSceneSearch = useDeferredValue(state.sceneQ);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchConfirm, setBatchConfirm] = useState<PerformerConfirmState | null>(null);
   const [batchResult, setBatchResult] = useState<PerformerBatchResultView | null>(null);
   const [pendingSubscription, setPendingSubscription] = useState<string | null>(null);
   const [pendingSceneKeys, setPendingSceneKeys] = useState<string[]>([]);
@@ -92,6 +213,7 @@ export function Component() {
 
   useEffect(() => {
     setSelectedIds([]);
+    setBatchConfirm(null);
   }, [performerId]);
 
   const filterScopeKey = `${state.filter}|${state.q}`;
@@ -224,10 +346,36 @@ export function Component() {
     const result = await workspace.startCheck(ids);
     if (result.error) {
       pushToast("tone-danger", describeQueryError(result.error));
-    } else if (result.run) {
+      return false;
+    }
+    if (result.run) {
       pushToast("tone-info", t("subscriptionChecks.started"));
       openCheckHistory(result.run.id);
     }
+    return true;
+  };
+
+  const requestCheckOne = (performer: { id: string; name: string; subscribed: boolean }) => {
+    if (!performer.subscribed) {
+      setBatchConfirm({
+        action: "refresh",
+        ids: [performer.id],
+        unsubscribedCount: 1,
+        performerName: performer.name,
+      });
+      return;
+    }
+    void startCheck([performer.id]);
+  };
+
+  const requestBatchRefresh = (ids: string[]) => {
+    if (!ids.length) return;
+    const unsubscribedCount = ids.filter((id) => !subscribedById.has(id)).length;
+    setBatchConfirm({
+      action: "refresh",
+      ids,
+      unsubscribedCount,
+    });
   };
 
   const toggleSelection = (id: string) => {
@@ -294,7 +442,21 @@ export function Component() {
       setSelectedIds((current) => current.filter((id) => !removed.has(id)));
       presentBatchResult(payload);
     }
+    setBatchConfirm(null);
     await workspace.reloadStashPerformers();
+  };
+
+  const confirmPendingAction = async () => {
+    if (!batchConfirm) return;
+    if (batchConfirm.action === "unsubscribe") {
+      await runBatchUnsubscribe(batchConfirm.ids);
+    } else if (batchConfirm.action === "refreshAll") {
+      const ok = await startCheck();
+      if (ok) setBatchConfirm(null);
+    } else {
+      const ok = await startCheck(batchConfirm.ids);
+      if (ok) setBatchConfirm(null);
+    }
   };
 
   const queueSelectedScenes = async () => {
@@ -371,6 +533,8 @@ export function Component() {
     }
   };
 
+  const confirmPending = Boolean(workspace.unsubscribingPerformers || workspace.startingCheck);
+
   if (performerId) {
     const detail = workspace.performerDetail;
     const fallbackPerformer =
@@ -380,7 +544,8 @@ export function Component() {
     const activePerformer = detail?.performer ?? fallbackPerformer;
     const sub = activePerformer ? (subscribedById.get(activePerformer.id) ?? null) : null;
     return (
-      <V2PerformerDetailView
+      <>
+        <V2PerformerDetailView
         performerDetail={detail}
         fallbackPerformer={fallbackPerformer}
         performerSummary={workspace.fetchingPerformerSummary ? null : workspace.performerSummary}
@@ -439,7 +604,7 @@ export function Component() {
           if (activePerformer) void toggleSubscribe(activePerformer);
         }}
         onCheckOne={() => {
-          if (activePerformer) void startCheck([activePerformer.id]);
+          if (activePerformer) requestCheckOne(activePerformer);
         }}
         onSceneSearchChange={(sceneQ) => update({ sceneQ, scenePage: 1 })}
         onSourceChange={(val) =>
@@ -486,6 +651,13 @@ export function Component() {
           navigate(taskHref(location, taskId), { preventScrollReset: true })
         }
       />
+      <V2PerformerConfirmModal
+        confirm={batchConfirm}
+        pending={confirmPending}
+        onConfirm={() => void confirmPendingAction()}
+        onClose={() => setBatchConfirm(null)}
+      />
+      </>
     );
   }
 
@@ -508,19 +680,19 @@ export function Component() {
     <>
       <V2WorkspaceShell
         headerLeft={
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            {FILTER_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`v2-btn v2-btn--sm${state.filter === tab.id ? " v2-btn--active" : ""}`}
-                onClick={() => update({ filter: tab.id, page: 1 })}
-              >
-                <span>{t(tab.key)}</span>
-                <span className="v2-mono">{countMap[tab.id] ?? "—"}</span>
-              </button>
-            ))}
-          </div>
+          <V2StatusFilterGroup
+            kind="performers"
+            value={state.filter}
+            loading={workspace.loadingStashPerformers}
+            silentAfterLoad
+            onChange={(nextFilter) => update({ filter: nextFilter as typeof state.filter, page: 1 })}
+            items={FILTER_TABS.map((tab) => ({
+              id: tab.id,
+              label: t(tab.key),
+              icon: tab.icon,
+              count: countMap[tab.id],
+            }))}
+          />
         }
         headerRight={
           <div className="v2-toolbar-inline">
@@ -534,7 +706,13 @@ export function Component() {
                   workspace.startingCheck ||
                   workspace.checksLoading,
               )}
-              onClick={() => void startCheck()}
+              onClick={() =>
+                setBatchConfirm({
+                  action: "refreshAll",
+                  ids: [],
+                  totalCount: filterCounts?.subscribed ?? workspace.subscribedPerformers.length,
+                })
+              }
             >
               <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
               <span>
@@ -638,7 +816,9 @@ export function Component() {
                     type="button"
                     className="v2-btn v2-btn--sm"
                     disabled={batchBusy}
-                    onClick={() => void runBatchUnsubscribe(subscribedIDs)}
+                    onClick={() =>
+                      setBatchConfirm({ action: "unsubscribe", ids: subscribedIDs })
+                    }
                   >
                     <FontAwesomeIcon icon={faBell} aria-hidden="true" />
                     <span>{t("performerUi.removeSubscription")} ({subscribedIDs.length})</span>
@@ -648,7 +828,7 @@ export function Component() {
                   type="button"
                   className="v2-btn v2-btn--sm"
                   disabled={batchBusy}
-                  onClick={() => void startCheck(selectedIds)}
+                  onClick={() => requestBatchRefresh(selectedIds)}
                 >
                   <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                   <span>{t("v2.console.checkAll")} ({selectedIds.length})</span>
@@ -836,7 +1016,7 @@ export function Component() {
                             aria-busy={Boolean(checkRun || workspace.startingCheck)}
                             aria-label={t("performerUi.checkName", { name: performer.name })}
                             title={checkTooltip}
-                            onClick={() => void startCheck([performer.id])}
+                            onClick={() => requestCheckOne(performer)}
                           >
                             <FontAwesomeIcon icon={faBinoculars} aria-hidden="true" />
                             {checkRun ? (
@@ -893,6 +1073,13 @@ export function Component() {
           ) : null}
         </section>
       </V2WorkspaceShell>
+
+      <V2PerformerConfirmModal
+        confirm={batchConfirm}
+        pending={confirmPending}
+        onConfirm={() => void confirmPendingAction()}
+        onClose={() => setBatchConfirm(null)}
+      />
 
       {batchResult ? (
         <Drawer

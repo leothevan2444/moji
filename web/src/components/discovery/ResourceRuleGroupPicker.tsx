@@ -7,11 +7,13 @@ export function ResourceRuleGroupPicker({
   onChange,
   disabled,
   compact = false,
+  selectClassName,
 }: {
   value?: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   compact?: boolean;
+  selectClassName?: string;
 }) {
   const { t } = useTranslation();
   const [query] = useQuery({ query: ResourceRuleGroupsDocument });
@@ -27,6 +29,7 @@ export function ResourceRuleGroupPicker({
     <label>
       {compact ? null : t("resourceSelection.groupForPreview")}
       <select
+        className={selectClassName}
         aria-label={t("resourceSelection.groupForPreview")}
         value={value ?? policy.activeGroup}
         disabled={disabled || query.fetching}

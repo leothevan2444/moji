@@ -2,9 +2,12 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowUpRightFromSquare,
   faChevronDown,
+  faClipboardQuestion,
+  faClockRotateLeft,
   faGrip,
   faList,
   faRotate,
+  faRotateRight,
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +49,7 @@ import {
 import { V2Pagination } from "../components/V2Pagination";
 import { V2ReviewListTable, reviewStatusTone } from "../components/V2ReviewListTable";
 import { V2StatusBadge } from "../components/V2StatusBadge";
+import { V2StatusFilterGroup } from "../components/V2StatusFilterGroup";
 import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import { isCodeVr } from "../utils/upcomingGrouping";
@@ -809,35 +813,33 @@ export function Component() {
     >
       <V2WorkspaceShell
         headerLeft={
-          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            {[
+          <V2StatusFilterGroup
+            kind="reviews"
+            value={view === ReleaseReviewView.All ? ReleaseReviewView.History : view}
+            loading={listLoading}
+            silentAfterLoad
+            onChange={(nextView) => updateParams({ view: nextView })}
+            items={[
               {
                 id: ReleaseReviewView.Pending,
                 label: t("releaseReview.views.PENDING"),
+                icon: faClipboardQuestion,
                 count: counts.pendingCount,
               },
               {
                 id: ReleaseReviewView.Retry,
                 label: t("releaseReview.views.RETRY"),
+                icon: faRotateRight,
                 count: counts.failedCount,
               },
               {
                 id: ReleaseReviewView.History,
                 label: t("releaseReview.views.HISTORY"),
+                icon: faClockRotateLeft,
                 count: counts.historyCount,
               },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`v2-btn v2-btn--sm${view === tab.id ? " v2-btn--active" : ""}`}
-                onClick={() => updateParams({ view: tab.id })}
-              >
-                <span>{tab.label}</span>
-                <span className="v2-mono">{tab.count ?? "—"}</span>
-              </button>
-            ))}
-          </div>
+            ]}
+          />
         }
         headerRight={
           <div className="v2-toolbar-inline">

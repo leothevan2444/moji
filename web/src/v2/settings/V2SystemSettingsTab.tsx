@@ -117,13 +117,13 @@ function V2AllowedOriginsCard({ origins }: { origins: readonly string[] }) {
 
 function V2AccessSettingsPanel() {
   const { t } = useTranslation();
+  const { pushToast } = useOutletContext<AppOutletContext>();
   const [{ data, fetching, error }, refresh] = useQuery({ query: AccessSettingsDocument });
   const [, remove] = useMutation(DeleteApiKeyDocument);
   const [accountOpen, setAccountOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<AccessKeyFieldsFragment | "new" | null>(null);
   const [deleting, setDeleting] = useState<AccessKeyFieldsFragment | null>(null);
   const [pending, setPending] = useState(false);
-  const [failure, setFailure] = useState("");
 
   const settings = useFragment(AccessSettingsFieldsFragmentDoc, data?.accessSettings);
   const keys = useFragment(AccessKeyFieldsFragmentDoc, settings?.apiKeys ?? []);
@@ -176,8 +176,7 @@ function V2AccessSettingsPanel() {
               type="button"
               className="v2-btn v2-btn--danger v2-btn--sm"
               onClick={() => {
-                setFailure("");
-                void logout().catch(() => setFailure(t("access.logoutFailed")));
+                void logout().catch(() => pushToast("tone-danger", t("access.logoutFailed")));
               }}
             >
               {t("access.logout")}
@@ -261,7 +260,6 @@ function V2AccessSettingsPanel() {
                           aria-label={t("access.deleteNamedKey", { name: key.name })}
                           title={t("access.deleteKey")}
                           onClick={() => {
-                            setFailure("");
                             setDeleting(key);
                           }}
                         >
@@ -279,12 +277,6 @@ function V2AccessSettingsPanel() {
           <div className="v2-sempty">{t("access.noKeys")}</div>
         )}
       </V2SettingsCard>
-
-      {failure && !deleting ? (
-        <div role="alert" className="v2-salert v2-salert--danger">
-          {failure}
-        </div>
-      ) : null}
 
       {accountOpen ? (
         <AccountCredentialsDialog
@@ -307,20 +299,21 @@ function V2AccessSettingsPanel() {
           confirmLabel={t("access.deleteKey")}
           cancelLabel={t("systemSettings.cancel")}
           pending={pending}
-          error={failure || null}
+          error={null}
           onConfirm={() => {
             setPending(true);
-            setFailure("");
             void remove({ id: deleting.id }).then((result) => {
               setPending(false);
               if (result.error || !result.data?.deleteAPIKey) {
-                setFailure(
+                pushToast(
+                  "tone-danger",
                   result.error
                     ? describeQueryError(result.error)
                     : t("settings.autosave.noAcknowledgement"),
                 );
                 return;
               }
+              pushToast("tone-success", t("access.deleteKey"));
               setDeleting(null);
               reload();
             });
@@ -328,7 +321,6 @@ function V2AccessSettingsPanel() {
           onCancel={() => {
             if (!pending) {
               setDeleting(null);
-              setFailure("");
             }
           }}
         >

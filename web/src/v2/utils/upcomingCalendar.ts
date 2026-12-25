@@ -59,17 +59,6 @@ export function defaultCalendarMonth(serverToday?: string | null): CalendarMonth
   return { year: now.getFullYear(), month: now.getMonth() + 1 };
 }
 
-export function calendarMonthRange(target: CalendarMonth): {
-  readonly dateFrom: string;
-  readonly dateTo: string;
-} {
-  const daysInMonth = new Date(Date.UTC(target.year, target.month, 0)).getUTCDate();
-  return {
-    dateFrom: formatIsoDate(target.year, target.month, 1),
-    dateTo: formatIsoDate(target.year, target.month, daysInMonth),
-  };
-}
-
 /**
  * Returns the full inclusive date span rendered by the Monday-first calendar grid,
  * including leading days from the previous month and trailing days from the next month.
