@@ -122,6 +122,8 @@ function CandPagination({
 
 export interface TaskReplaceSourceProps {
   readonly task: DashboardTask;
+  readonly initialMagnetURL?: string;
+  readonly onMagnetChange?: (magnet: string) => void;
   readonly onResolved: (
     task: Pick<DashboardTask, "id" | "stage" | "stageStatus">,
   ) => void | Promise<void>;
@@ -681,6 +683,8 @@ function TaskIndexerSearchPanel({
 
 export function TaskReplaceSource({
   task,
+  initialMagnetURL = "",
+  onMagnetChange,
   onResolved,
   onNotify,
   onBusyChange,
@@ -688,7 +692,7 @@ export function TaskReplaceSource({
   const { t } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
-  const [magnetURL, setMagnetURL] = useState("");
+  const [magnetURL, setMagnetURL] = useState(initialMagnetURL);
   const [confirmMismatch, setConfirmMismatch] = useState(false);
   const [resolvingKey, setResolvingKey] = useState<string | null>(null);
   const [uploadName, setUploadName] = useState("");
@@ -810,7 +814,9 @@ export function TaskReplaceSource({
             disabled={busy}
             value={magnetURL}
             onChange={(event) => {
-              setMagnetURL(event.target.value);
+              const next = event.target.value;
+              setMagnetURL(next);
+              onMagnetChange?.(next);
               setConfirmMismatch(false);
             }}
             placeholder={t("taskUi.resolution.magnetPlaceholder")}

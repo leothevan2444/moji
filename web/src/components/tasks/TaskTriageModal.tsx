@@ -14,9 +14,9 @@ import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { LoadingIndicator } from "../common/LoadingIndicator";
 import { Drawer } from "../layout/Drawer";
-import { BlockedSourcingResolution } from "./BlockedSourcingResolution";
 import { TaskFiles } from "./TaskFiles";
-import { TaskMediaUpload } from "./TaskMediaUpload";
+import { TaskMediaUploadPanel } from "./TaskMediaUploadPanel";
+import { TaskReplaceSource } from "./TaskReplaceSource";
 import { taskHref } from "./taskLocation";
 import {
   RetryTaskDocumentDocument,
@@ -578,7 +578,7 @@ function TaskTriageItem({
             </div>
           ) : null}
           {uploadMode && allowUpload ? (
-            <TaskMediaUpload
+            <TaskMediaUploadPanel
               task={task}
               onNotify={onNotify}
               onBusyChange={changeBusy}
@@ -593,7 +593,7 @@ function TaskTriageItem({
               }}
             />
           ) : (
-            <BlockedSourcingResolution
+            <TaskReplaceSource
               task={task}
               initialMagnetURL={draft?.magnet}
               onMagnetChange={(magnet) => onDraftChange({ magnet })}

@@ -20,7 +20,3 @@ export function SettingsSubpanel({ id, children }: { id: string | string[]; chil
   const visible = active === null || (Array.isArray(id) ? id.includes(active) : active === id);
   return <div className="settings-subpanel" hidden={!visible}>{children}</div>;
 }
-
-export function SettingsGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
-  return <fieldset className="settings-group"><legend>{title}</legend>{description ? <p className="settings-note">{description}</p> : null}<div className="settings-group__fields">{children}</div></fieldset>;
-}

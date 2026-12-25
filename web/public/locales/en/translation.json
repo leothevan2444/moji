@@ -54,13 +54,6 @@
     "noKeys": "No API keys yet"
   },
   "aggregateSearch": {
-    "windowSearch": "Search within results window",
-    "editQuery": "Search keywords",
-    "label": "Search everything",
-    "placeholder": "Search codes, films, performers, tasks or torrents",
-    "title": "Search · {{query}}",
-    "liveResults": "Live search results",
-    "allResults": "View all search results",
     "empty": "No matching results",
     "openStash": "Open in Stash",
     "stashbox": "Search in StashBox",
@@ -89,8 +82,7 @@
   },
   "sortControls": {
     "asc": "Ascending",
-    "desc": "Descending",
-    "direction": "{{field}}: {{current}}; switch to {{next}}"
+    "desc": "Descending"
   },
   "filterCount": {
     "reviewsLabel": "Film review views",
@@ -101,9 +93,6 @@
     "unknown": "Count unavailable",
     "tasksCount": "{{count}} tasks",
     "performersCount": "{{count}} performers"
-  },
-  "workspaceToolbar": {
-    "more": "More actions and filters"
   },
   "pagination": {
     "navigation": "{{label}} pagination ({{position}})",
@@ -140,7 +129,6 @@
     "pending": "Working…"
   },
   "resourceSelection": {
-    "selectedWatermark": "Selected",
     "tierReason": "Priority tier matched: {{name}}",
     "fallbackReason": "Fallback",
     "excludedReason": "Excluded by: {{rules}}",
@@ -149,14 +137,10 @@
     "noGroupUsed": "No rule group used",
     "unrecordedGroup": "Rule group not recorded",
     "unnamedResource": "Resource name not recorded",
-    "viewReport": "View selection report",
     "evaluatedResources": "Candidate resources ({{count}})",
-    "groupLabel": "Rule group",
-    "fallbackLabel": "Fallback selection",
     "recommend": "Recommend a resource",
     "chooseRecommended": "Select recommended resource",
     "moveUp": "Move {{name}} up",
-    "moveDown": "Move {{name}} down",
     "ruleNumber": "Rule {{number}}",
     "name": "Name",
     "scope": "Match field",
@@ -174,9 +158,7 @@
       "INSUFFICIENT_DATA": "Insufficient information to confirm"
     },
     "unknown": "Not yet verified: {{rules}}",
-    "report": "Selection report",
     "partial": "Some sites or candidates were not fully checked.",
-    "noReport": "No selection details available",
     "ends": {
       "PREFERRED": "First-priority resource found",
       "BEST_AVAILABLE": "Selected the best acceptable resource in this round",
@@ -206,7 +188,6 @@
       "CHINESE_MARKER": "Previous rule: Chinese label found",
       "FALLBACK_ALLOWED": "No priority tier matched; the group allows fallback"
     },
-    "noGroups": "No rule groups configured; no additional filtering",
     "ruleLibrary": "Rule library",
     "groups": "Rule groups",
     "groupName": "Group name",
@@ -216,7 +197,6 @@
     "require": "Admission rules",
     "exclude": "Exclusion rules",
     "rule": "Rule",
-    "addReference": "Add rule reference",
     "removeReference": "Remove reference to {{name}}",
     "usedBy": "Referenced by rule groups: {{groups}}",
     "tiersHelp": "All rules in a tier must match. Prefer the first matching tier in order. Empty tiers never match.",
@@ -237,7 +217,6 @@
     },
     "evidenceOmitted": "{{count}} additional condition evidence entries were not recorded.",
     "editRule": "Edit rule",
-    "editGroup": "Edit rule group",
     "noRules": "No rules yet",
     "noGroupItems": "No rule groups yet",
     "activeGroup": "Active rule group",
@@ -302,14 +281,11 @@
     "noSources": "No sources are available.",
     "title": "Trending scenes",
     "source": "Trending source",
-    "download": "Download",
     "viewTask": "View task",
     "failed": "Trending scenes could not be loaded. Retry or choose another source.",
     "empty": "No trending scenes are available from this source."
   },
   "discoveryWorkspace": {
-    "searchControls": "Search scope and actions",
-    "selectedSites": "{{count}} sites selected",
     "previewToggle": "Rule preview",
     "enablePreview": "Enable rule preview",
     "disablePreview": "Disable rule preview",
@@ -342,7 +318,6 @@
     "chooseAnother": "Choose another film"
   },
   "performerActivity": {
-    "help": "About activity levels and values",
     "latestSourceHelp": "Latest valid release among loaded works from the preferred StashBox. Future and unknown dates are excluded; the catalog may be incomplete.",
     "value": "Activity value",
     "rank": "Activity level",
@@ -351,7 +326,6 @@
     "lowerBound": "Confirmed minimum; level 5 is established.",
     "history": "History",
     "recentRuns": "Recent runs",
-    "loadFailed": "Unable to update activity and check schedule.",
     "states": {
       "READY": "Rated",
       "LOADING": "Loading",
@@ -376,7 +350,6 @@
       "EVALUATING": "Checking releases and assessing.",
       "WAITING_EVALUATION": "Waiting for a release check."
     },
-    "valueHelp": "Weighted total of recent releases.",
     "cardUnknown": "Level 0 means no reliable rating yet."
   },
   "indexerLogin": {
@@ -400,24 +373,12 @@
     "failed": "Unable to complete login. Refresh verification and retry."
   },
   "homeIndexers": {
-    "title": "Indexers",
-    "manage": "Manage indexers",
-    "refresh": "Refresh indexer overview"
+    "title": "Indexers"
   },
   "indexerOverview": {
-    "enabled": "Enabled sites",
     "searches": "Searches",
     "successRate": "Search success rate",
-    "averageElapsed": "Average search time",
-    "seconds": "s",
-    "window": "{{from}} to {{to}}; counts actual site searches, excluding cache hits.",
-    "unavailable": "Indexer statistics are unavailable. Try again.",
-    "records": "{{count}} saved records",
-    "viewRecords": "View indexer records",
-    "period": "Search statistics period",
-    "twoWeeks": "2 weeks",
-    "enabledHint": "Current enabled sites, independent of the search statistics period.",
-    "noSamples": "No actual searches were recorded for this period."
+    "averageElapsed": "Average search time"
   },
   "indexerRecordUi": {
     "copyIdentifier": "Copy {{label}}: {{value}}",
@@ -488,9 +449,6 @@
   },
   "indexerCache": {
     "title": "Search cache",
-    "status": "Status",
-    "enabled": "Enabled",
-    "disabled": "Disabled",
     "entries": "Cached queries",
     "usage": "Usage / limit",
     "ttl": "Successful result retention (seconds)",
@@ -501,9 +459,6 @@
     "all": "All sites",
     "clear": "Clear search cache",
     "effect": "The next search will fetch results again. Active searches continue; selected resources and created tasks are retained.",
-    "seconds": "{{count}} seconds",
-    "seconds_one": "{{count}} second",
-    "seconds_other": "{{count}} seconds",
     "useCache": "Enable search cache",
     "capacity": "Cache capacity (MiB)",
     "reload": "Load current settings",
@@ -637,40 +592,13 @@
     "label": "Indexers",
     "search": "Search resources",
     "results": "Resource search results",
-    "tryDetail": "Search indexers for resources instead.",
     "unknownSize": "Unknown size",
-    "builtin": "Built-in",
-    "code": "Code",
-    "confirmQueue": "Confirm creation",
-    "close": "Close",
-    "ready": "Start a search to see results.",
     "loading": "Loading search results",
     "cancel": "Cancel search",
     "cancelling": "Cancelling search",
     "searchAgain": "Search again",
-    "refresh": "Refresh status",
     "truncated": "The search limit was reached. Narrow the search to see other candidates.",
-    "copyErrorHint": "(Click to copy error details)",
-    "copyError": "Click to copy error details",
-    "errorCopied": "Error details copied",
-    "incompleteResults": "Incomplete results",
-    "sites": "Site progress",
-    "progress": {
-      "finished": "{{finished}}/{{total}} sites finished",
-      "searching": "Searching {{count}}",
-      "waiting": "Waiting {{count}}",
-      "issues": "Issues {{count}}",
-      "details": "Site details",
-      "results": "{{count}} results",
-      "results_one": "{{count}} result",
-      "results_other": "{{count}} results"
-    },
-    "cached": "Cached results",
-    "preview": "Apply preview",
-    "fileCost": "File previews may download torrents, within the configured inspection budget.",
-    "inspection": "Inspected {{count}}; this request allows up to {{limit}}",
     "noMatching": "No results match the current rules.",
-    "noSources": "No sites are available. Add sites or refresh the Jackett catalog in indexer settings.",
     "states": {
       "QUEUED": "Queued",
       "RUNNING": "Searching",
@@ -694,9 +622,7 @@
     "site": "Site",
     "allSites": "All sites",
     "keyword": "Filter candidates",
-    "placeholder": "Title keywords",
-    "pagination": "Candidate pages",
-    "page": "Page {{page}}"
+    "placeholder": "Title keywords"
   },
   "sourcingErrors": {
     "libraryCheck": "Unable to check the library",
@@ -786,26 +712,19 @@
     "allDates": "All dates",
     "week": "Next 7 days",
     "month": "Next 30 days",
-    "loadFailed": "Unable to load releases",
-    "retry": "Retry",
-    "loading": "Loading…",
     "noSubscriptions": "No subscribed performers",
     "noMatch": "No matching releases",
     "empty": "No upcoming releases",
     "performers": "View performers",
     "unknownCode": "Code pending",
-    "expected": "Expected {{date}}",
     "source": "Source",
     "update": "Refresh",
     "updating": "Refreshing…",
     "updated": "Updated",
     "review": "Download review",
-    "open": "View {{name}}",
-    "trailer": "Trailer",
-    "noTrailer": "No trailer available"
+    "open": "View {{name}}"
   },
   "settings": {
-    "title": "Configuration & system",
     "tabs": {
       "indexers": "Indexers",
       "stash": "Stash",
@@ -870,9 +789,6 @@
     "keyReady": "Key configured",
     "keyMissing": "Missing key"
   },
-  "resourceRules": {
-    "title": "Resource selection"
-  },
   "systemSettings": {
     "developerMode": "Developer mode",
     "developerModeInfo": "Shows the database performance monitor.",
@@ -883,9 +799,6 @@
     "maxSizeInfo": "64–20480 MB. When exceeded, images not accessed recently are removed first.",
     "retention": "Cache retention days",
     "retentionInfo": "1–365 days, measured from the last access.",
-    "usage": "Current usage: {{size}}",
-    "images": "Images: {{count}}",
-    "cleanup": "Last cleanup: {{time}}",
     "clearing": "Clearing...",
     "clear": "Clear image cache",
     "clearTitle": "Clear image cache?",
@@ -904,9 +817,6 @@
     "keep": "Delete only the Moji task record",
     "removeTorrent": "Also remove the qBittorrent task",
     "removeFiles": "Also remove the qBittorrent task and files"
-  },
-  "aboutSettings": {
-    "version": "Version"
   },
   "serviceConnection": {
     "url": "Service address",
@@ -940,12 +850,6 @@
     "selectStashRoot": "Select a library directory",
     "noStashRoot": "No Stash library directories available",
     "title": "Media delivery"
-  },
-  "indexerSettings": {
-    "drag": "Drag to reorder indexers",
-    "title": "Indexer query order",
-    "detail": "Searches earlier indexers first and moves on if no eligible resource is found. Manual searches continue collecting results from later indexers.",
-    "empty": "Enable indexers in Jackett first."
   },
   "releasePolicy": {
     "behaviors": {
@@ -1168,53 +1072,6 @@
     }
   },
   "checkDetails": {
-    "phase": "Stage: {{phase}}",
-    "notStarted": "This stage has not run.",
-    "notRecorded": "Detailed observations were not captured for this check.",
-    "duration": "{{count}} seconds elapsed",
-    "catalog": "Current catalog check",
-    "releases": "Current release processing",
-    "retries": "Historical failure retries",
-    "catalogCounts": "Read {{pages}} pages and {{scenes}} catalog entries; {{releases}} films were in this check’s release processing range.",
-    "releaseCounts": "New {{fresh}} · Previously recorded {{known}} · Tasks accepted / linked {{queued}} · In library {{library}} · Review {{review}} · Policy skipped {{skipped}} · Upcoming {{upcoming}}",
-    "creationFailures": "Task creation failures in this check: {{count}}",
-    "retryCounts": "Historical failures {{total}} · Retried {{attempted}} · Handled {{succeeded}} · Retry failures {{failed}} · Deferred {{deferred}}",
-    "deferred": "Deferred items wait for backoff or manual handling. Each performer check retries up to 32 films and retains the rest. A manual check can retry immediately.",
-    "openFailures": "Review failed films",
-    "films": "Film processing details ({{count}})",
-    "technicalError": "View original error",
-    "nextRetry": "Next automatic retry: {{time}}",
-    "openTask": "View task",
-    "openFilm": "Resolve this film",
-    "omitted": "Another {{count}} results are not expanded here. See download reviews.",
-    "phases": {
-      "CATALOG": "Reading catalog",
-      "RELEASES": "Processing releases",
-      "HISTORICAL_RETRIES": "Retrying historical failures",
-      "NEW_RELEASE": "Current release processing",
-      "HISTORICAL_RETRY": "Historical failure retry",
-      "FINISHED": "Finished"
-    },
-    "modes": {
-      "poll": "Incremental check",
-      "backfill": "Initial catalog check"
-    },
-    "stops": {
-      "max_pages_reached": "Reached the page limit for this check; historical catalog was not fully scanned.",
-      "known_release_boundary": "Reached previously recorded releases.",
-      "release_date_boundary": "Reached the release date boundary.",
-      "empty_page": "The source returned no further processable entries.",
-      "repeated_page": "The source repeated a page; pagination stopped.",
-      "catalog_complete": "Reached the end of the source catalog."
-    },
-    "outcomes": {
-      "DOWNLOADED": "Task accepted / linked",
-      "IN_LIBRARY": "Already in library",
-      "FAILED": "Failed",
-      "PENDING": "Sent for review",
-      "SKIPPED": "Skipped by current policy",
-      "DEFERRED": "Deferred"
-    },
     "errors": {
       "UPSTREAM_TEMPORARY": "The source or network is temporarily unavailable. Retry when available.",
       "CANCELLED": "Operation cancelled.",
@@ -1226,48 +1083,11 @@
     }
   },
   "subscriptionChecks": {
-    "nextCheckIn": "Next check {{time}}",
-    "nextCheckUnknown": "Next check not scheduled",
-    "lastFinishedScheduled": "Latest finished scheduled check",
-    "historyNone": "No finished scheduled checks recorded",
-    "historyUnavailable": "Check status has not loaded",
-    "recentStatistics": "Recent checks",
-    "statSucceeded": "Succeeded",
-    "statFailed": "Issues",
-    "statSkipped": "Skipped",
-    "statisticsHelp": "Actor outcomes from {{count}} recent retained finished runs (up to 100), with no fixed time window, including manual and automatic checks. Repeat checks count separately; interruptions count as issues.",
-    "automaticUnavailable": "Automatic checks unavailable",
-    "allBusy": "A check of all subscriptions is running. Please try again shortly.",
-    "title": "Release checks",
-    "followRun": "Follow this check on Home",
-    "openRun": "View {{trigger}} · {{time}}",
-    "currentPerformers": "Checking: {{names}}",
-    "moreActive": "Additional active checks: {{count}}",
     "startedAt": "Started at",
     "finished": "Finished at",
-    "notFound": "This run no longer exists or has passed its retention period.",
-    "refresh": "Refresh check status",
-    "loading": "Loading check status…",
-    "syncError": "Unable to confirm the latest check status. Starting checks is temporarily unavailable.",
-    "schedule": "Scheduled checks",
-    "enabled": "Enabled",
-    "disabled": "Disabled",
-    "lastScheduled": "Latest scheduled run",
-    "nextScheduled": "Next scheduled run",
-    "never": "No run recorded",
-    "current": "Current activity",
-    "idle": "Idle",
-    "runningCount": "Active checks: {{count}}",
-    "history": "Recent runs ({{count}})",
-    "noHistory": "No runs yet",
     "started": "Check submitted. Follow its progress in Release checks on Home.",
-    "inRun": "This performer is included in an active check",
-    "loadingPerformers": "Loading subscribed performers…",
     "progress": "Checked {{completed}} / {{total}} performers",
-    "progressLabel": "Check progress",
     "counts": "Succeeded {{succeeded}} · Failed {{failed}} · Skipped {{skipped}}",
-    "finishedAt": "Finished at {{time}}",
-    "runId": "Run ID",
     "triggers": {
       "MANUAL": "Manual check",
       "SCHEDULED": "Scheduled check"
@@ -1308,14 +1128,12 @@
   "releaseReview": {
     "select": "Select {{code}}",
     "title": "Download review",
-    "entry": "Download review · {{count}}",
     "actorEntry": "{{count}} awaiting review",
     "search": "Search",
     "performer": "Performer",
     "allPerformers": "All performers",
     "limit": "Select at most 100 releases at a time.",
     "selected": "{{count}} selected",
-    "selectPage": "Select this page",
     "clear": "Clear selection",
     "downloadSelected": "Download selected ({{count}})",
     "rejectSelected": "Reject selected ({{count}})",
@@ -1331,7 +1149,6 @@
     "empty": "No releases match these filters",
     "unknownDate": "Unknown release date",
     "reason": "Reason: {{reason}}",
-    "error": "View failure details",
     "states": {
       "ALL": "All records",
       "PENDING": "Awaiting review",
@@ -1360,24 +1177,11 @@
       "unknown": "Recorded for manual review",
       "release_date_out_of_range_block": "Outside the automatic download date range; skipped by policy"
     },
-    "resultsByCode": {
-      "DOWNLOAD_READY": "Download task linked. Open it to view progress.",
-      "ALREADY_IN_LIBRARY": "Already in Stash. No task was created.",
-      "REJECTED": "Decision saved. No task was created.",
-      "RECONSIDERED": "Returned to review. No task was created.",
-      "UPDATED": "Decision saved.",
-      "ALREADY_HANDLED": "Already handled. Check the latest status.",
-      "NOT_FOUND": "The record no longer exists.",
-      "CANCELLED": "Operation interrupted. Please retry.",
-      "TASK_CREATION_FAILED": "Task creation failed. Selection retained.",
-      "SAVE_FAILED": "Could not save the result. Refresh and try again."
-    },
     "views": {
       "PENDING": "Awaiting review",
       "RETRY": "Needs retry",
       "HISTORY": "History"
     },
-    "statusLabel": "Review status",
     "reasonFilter": "Review reason",
     "allReasons": "All reasons",
     "sort": "Sort",
@@ -1387,16 +1191,10 @@
       "CODE": "Code"
     },
     "detail": "View film details",
-    "enterSelection": "Enter selection mode",
-    "exitSelection": "Exit selection mode",
     "selectionActions": "Film review batch actions",
-    "previewEmpty": "No films awaiting review",
-    "viewAll": "View all",
-    "unknownUpcoming": "Upcoming count is unavailable",
     "notFound": "Film record not found",
     "clearFilters": "Clear filters",
     "selectedPerformers": "{{count}} performers selected",
-    "detailActions": "Film review actions",
     "metadata": {
       "releaseDate": "Release date",
       "performers": "Performers",
@@ -1405,35 +1203,10 @@
     }
   },
   "homeStash": {
-    "settings": "Stash settings",
-    "refresh": "Refresh Stash status",
-    "open": "Open Stash",
-    "connection": "Connection",
-    "version": "Version",
-    "scenes": "Scenes",
     "pendingScans": "Moji tasks awaiting scan",
-    "lastSuccess": "Last successful connection: {{time}}",
-    "states": {
-      "connected": "Connected",
-      "unknown": "Status unknown",
-      "unavailable": "Unavailable",
-      "unconfigured": "Not configured"
-    },
-    "impacts": {
-      "unavailable": "Stash scanning, identification and ingest verification are affected.",
-      "unknown": "Cannot confirm whether Stash is available.",
-      "unconfigured": "Configure the Stash connection first."
-    }
+    "lastSuccess": "Last successful connection: {{time}}"
   },
   "workbench": {
-    "manageShort": "Manage",
-    "subscribedActors": "Subscribed performers",
-    "latestCheckIssues": "Latest check issues",
-    "viewSubscriptionIssues": "View performers with latest check issues ({{count}})",
-    "nextTask": "Review next task",
-    "queueHint": "Continue when ready. Unsubmitted choices are kept while you review the queue.",
-    "handledTitle": "{{task}} handled",
-    "handledDetail": "This item has left the attention queue. Processing can continue.",
     "issues": {
       "STASH_CODE_NOT_FOUND": "No exact code match",
       "STASH_CODE_AMBIGUOUS": "Choose an identification result",
@@ -1449,53 +1222,16 @@
       "STASH_IDENTIFY_SOURCES_MISSING": "Configure Stash identification sources"
     },
     "offline": "Connection lost. Reconnecting automatically.",
-    "findMovie": "Find movies",
-    "search": "Search",
-    "overview": "Task overview",
-    "attention": "Needs attention",
-    "active": "In progress",
-    "subscriptions": "My subscriptions",
-    "recent": "Recently added",
-    "handleQueue": "Review queue",
-    "allAttention": "View all attention items",
-    "allTasks": "All active tasks",
-    "allCompleted": "All completed tasks",
-    "noAttention": "Nothing needs your attention.",
-    "emptyTitle": "No tasks in progress",
-    "emptyDetail": "Find a movie or subscribe to a performer to keep track of new releases.",
-    "waitingTitle": "Moji is waiting for available resources",
-    "waitingDetail": "No tasks are currently executing. Resource searches run periodically without your intervention.",
-    "subscriptionHelp": "Keep track of new releases from your subscribed performers.",
-    "subscriptionEmpty": "Subscribe to performers to track their next releases automatically.",
-    "subscriptionIssuesHelp": "Currently subscribed performers only, counting each performer once by their latest check outcome. Failed or interrupted checks count as issues; a successful check clears them. Historical task-creation retry failures are excluded.",
-    "unchecked": "{{count}} awaiting their first check",
-    "lastChecked": "Last check: {{time}}",
-    "reviewSubscription": "Review subscription issue {{number}}",
-    "manageSubscriptions": "Manage performers & subscriptions",
-    "completedAt": "Completed {{time}}",
     "openStash": "Open in Stash",
-    "noRecent": "Movies appear here after file preparation and Stash ingest finish.",
     "delivery": "Delivery configuration",
     "configured": "Configured",
     "configure": "Configure",
     "setupTitle": "Finish setup to start processing",
-    "setupDetail": "Connect the three services and configure delivery paths to advance tasks automatically.",
-    "recentFilter": "Completed in the last 24 hours",
-    "clearRecentFilter": "Show all time",
-    "refreshFailed": "Sync failed. Showing the last available data",
-    "metrics": {
-      "attention": "Needs attention",
-      "active": "In progress",
-      "waiting": "Waiting for resources",
-      "completed": "Added in last 24h"
-    }
+    "setupDetail": "Connect the three services and configure delivery paths to advance tasks automatically."
   },
   "taskProcessingQueue": {
-    "currentTask": "Current task",
     "advancing": "Task handled. Moving on…",
     "title": "Task workbench",
-    "open": "Open task workbench ({{count}} tasks)",
-    "entryHelp": "Review all tasks needing attention, regardless of list filters",
     "navigation": "Review task navigation",
     "previous": "Previous",
     "next": "Next",
@@ -1515,7 +1251,6 @@
     "errorDetails": "View details"
   },
   "sourcingManual": {
-    "intro": "Candidates are searched automatically. You can also provide a magnet link or torrent file.",
     "candidates": "Candidate torrents",
     "searchingFor": "Searching for {{code}} candidates…",
     "validating": "Validating…",
@@ -1530,7 +1265,6 @@
     "selectCandidate": "Select: {{title}}",
     "fileLabel": "Upload torrent file",
     "fileHelp": "Choose a .torrent file up to 8 MiB. Moji checks its name and video codes.",
-    "useFile": "Use torrent file",
     "invalidFile": "Choose a non-empty .torrent file no larger than 8 MiB.",
     "seeders": "{{count}} seeders",
     "unknownSeeders": "Seeders unknown",
@@ -1539,31 +1273,12 @@
     "details": "Indexer details",
     "noLinks": "No links available"
   },
-  "taskActionHints": {
-    "resolve": "Search for a seed or provide a magnet link",
-    "files": "Choose and confirm movie files to download",
-    "retry": "Retry the current blocked stage",
-    "ingest": "Prepare downloaded files and import them into Stash",
-    "check": "Search for available resources now",
-    "delete": "Delete this task after confirmation"
-  },
   "taskCardActions": {
-    "resolve": "Select seed",
-    "files": "Files",
-    "retry": "Retry",
-    "ingest": "Ingest",
-    "check": "Check",
-    "pending": "Working…",
-    "delete": "Delete",
-    "deleting": "Deleting…"
+    "resolve": "Select seed"
   },
   "resourceTracking": {
     "waiting": "Waiting for resources",
     "waitingDetail": "No verified resource is available yet. Moji keeps searching periodically and starts downloading when a valid resource appears.",
-    "nextCheck": "Next check: {{time}}",
-    "lastChecked": "Last resource check",
-    "nextChecked": "Next resource check",
-    "checkNow": "Check resources now",
     "interval": "Resource retry interval (hours)",
     "intervalHelp": "Applies to tasks waiting for resources, independently of subscription checks."
   },
@@ -1576,8 +1291,6 @@
     "contentLocation": "Content location",
     "saveDirectory": "Save directory",
     "libraryLocation": "Library location",
-    "transferMethod": "Transfer method",
-    "transferTarget": "Destination",
     "copyDiagnostics": "Copy diagnostic information",
     "diagnosticsCopied": "Diagnostic information copied"
   },
@@ -1593,28 +1306,15 @@
     "missing": "Unavailable linked movies: {{count}}"
   },
   "taskFlow": {
-    "ingested": "In library",
     "running": {
       "scanning": "Scanning movie files",
       "generating": "Generating previews and playback assets",
       "identifying": "Identifying movie information",
       "verifying": "Verifying library results"
-    },
-    "completedAt": "Completed at {{time}}",
-    "ingestProgress": "Ingest progress",
-    "ingestSteps": "Ingest steps",
-    "stepsCompleted": "{{completed}} / {{total}} steps complete",
-    "states": {
-      "done": "Done",
-      "current": "In progress",
-      "error": "Needs attention",
-      "upcoming": "Upcoming"
     }
   },
   "fileList": {
     "title": "Torrent information",
-    "fileCount": "{{count}} file",
-    "fileCount_other": "{{count}} files",
     "downloads": "Download files",
     "choose": "Movie files & merge order",
     "subtitles": "Retained subtitles",
@@ -1630,13 +1330,8 @@
   "taskExperience": {
     "torrentUrl": "Torrent URL",
     "afterDownload": "File preparation and library ingest follow the download.",
-    "ingestSubmitted": "Pending-ingest tasks submitted.",
-    "errorCode": "Error code",
-    "errorMessage": "Raw error",
-    "scanError": "Raw Stash error",
     "downloadProgress": "Download progress {{progress}}%",
     "stalledFor": "Stalled {{duration}}",
-    "deadScore": "Dead score {{score}}",
     "deadReasons": {
       "STALLED": "No download progress",
       "META_STALLED": "Metadata unavailable",
@@ -1651,58 +1346,29 @@
     "stallDurationHoursMinutes": "{{hours}}h {{minutes}}m",
     "stallDurationDays": "{{days}}d",
     "stallDurationDaysHours": "{{days}}d {{hours}}h",
-    "downloadFinished": "Download complete",
-    "downloadCompletedAt": "Download completed",
     "actions": {
       "resolve": "Select seed manually",
       "replaceSource": "Replace magnet / torrent",
-      "uploadMedia": "Upload movie files",
-      "files": "Select movie files",
       "retry": "Retry current stage",
-      "ingest": "Start ingest",
       "pending": "Submitting…"
     },
-    "more": "More actions for {{task}}",
-    "options": "Task actions",
-    "created": "Created {{time}}",
-    "updated": "Updated {{time}}",
-    "ingest": "Ingest",
-    "currentStep": "Current stage: {{stage}}",
-    "files": "File list ({{count}})",
-    "filesSummary": "{{selected}} of {{total}} files selected",
     "copy": "Copy {{label}}",
-    "copied": "{{label}} copied",
-    "scanAll": "Process all pending-ingest tasks",
-    "processing": "Processing pending-ingest tasks…"
+    "copied": "{{label}} copied"
   },
   "stashBoxCacheUi": {
     "title": "StashBox data cache",
     "ttl": "Data TTL (hours)",
     "ttlInfo": "12–360 hours. Expired metadata is refreshed; browsing can use old data if refresh fails.",
-    "scenes": "Scenes: {{count}}",
-    "performers": "Performers: {{count}}",
     "clear": "Clear data cache",
     "clearTitle": "Clear StashBox data cache?",
     "clearDescription": "Deletes locally cached metadata, which will be fetched again when needed.",
     "cleared": "StashBox data cache cleared."
   },
-  "performerCacheUi": {
-    "loadedItems": "Discovered items: {{count}}",
-    "loadingMorePages": "Page {{page}} · Loading on demand",
-    "pageUnknownTotal": "Page {{page}}"
-  },
   "mediaFiles": {
-    "selected": "Selected",
-    "review": "Review needed",
     "skipped": "Skipped",
-    "title": "File preparation",
     "keepSubtitles": "Keep subtitles",
     "keepSubtitlesInfo": "Keeps external subtitles and embedded subtitles when merging parts. Embedded subtitles in single-file videos are always retained.",
-    "summary": "Single movies retain their original format. Movie parts are merged in the order below. External subtitles follow the retention setting.",
     "selectionSaved": "File selection saved. The download will continue.",
-    "classified": "Classified",
-    "playbackOrder": "Movie merge order",
-    "confirm": "Confirm files and merge order",
     "moveUp": "Move {{file}} up",
     "moveDown": "Move {{file}} down",
     "blocked": "Select movie files",
@@ -1711,9 +1377,7 @@
     "prepareFailedDetail": "Check delivery paths, media processing tools, and part compatibility. Detailed diagnostics are available in logs.",
     "kinds": {
       "MAIN": "Movie or movie part",
-      "SUBTITLE": "Subtitle",
-      "DISCARD": "Advertisement, sample, or other extra",
-      "UNKNOWN_VIDEO": "Video requiring review"
+      "SUBTITLE": "Subtitle"
     },
     "reasons": {
       "TARGET_CODE": "Matches the target code",
@@ -1733,18 +1397,11 @@
     "language": "Language",
     "loading": "Loading page",
     "helpLoading": "Loading help",
-    "collapse": "Collapse",
-    "expand": "Expand",
     "close": "Close",
     "cancel": "Cancel",
     "retry": "Retry",
     "reload": "Reload",
-    "add": "Add rule",
     "delete": "Delete",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "items": "{{count}} item",
-    "items_other": "{{count}} items",
     "refresh": "Refresh"
   },
   "settingsLayout": {
@@ -1767,8 +1424,6 @@
       "cache": "Network & cache"
     },
     "groups": {
-      "selectionEngine": "Resource selection engine",
-      "connection": "Service connection",
       "downloads": "Download options",
       "downloadsHelp": "The save path is the directory visible to qBittorrent.",
       "processing": "Media processing",
@@ -1778,14 +1433,7 @@
     }
   },
   "navigation": {
-    "label": "Main navigation",
-    "home": "Home",
-    "tasks": "Tasks",
-    "performers": "Performers",
-    "discover": "Discover",
-    "stats": "Statistics",
-    "settings": "Settings",
-    "help": "Help"
+    "label": "Main navigation"
   },
   "help": {
     "title": "Markdown help",
@@ -1797,7 +1445,6 @@
     "pauseFollow": "Pause following",
     "resumeFollow": "Resume following",
     "scope": "Oldest first, up to 200 recent matching entries. Download includes all levels in the current file, excluding rotated backups.",
-    "refreshing": "Refreshing...",
     "refresh": "Refresh logs",
     "copy": "Copy current list",
     "downloading": "Downloading...",
@@ -1848,7 +1495,6 @@
     "routeTitle": "Page failed to load",
     "moduleLoad": "Page module failed to load",
     "unknown": "The request failed. Try again later.",
-    "withId": "The request failed. Try again later. Correlation ID: {{id}}",
     "network": "Network request failed: {{message}}",
     "backend": {
       "LOCAL_SEARCH_UNAVAILABLE": "This source could not be searched. Retry or check the service connection.",
@@ -1879,9 +1525,7 @@
     }
   },
   "nsfwMask": {
-    "label": "NSFW image masking",
-    "enable": "Mask images",
-    "disable": "Show images"
+    "label": "NSFW image masking"
   },
   "theme": {
     "label": "Theme: {{theme}}",
@@ -1892,7 +1536,6 @@
     "resolved": "(Currently showing: {{theme}})"
   },
   "stats": {
-    "title": "Automation review",
     "rangeLabel": "Review window",
     "ranges": {
       "7": "7 days",
@@ -1909,8 +1552,7 @@
       "delivered": "Delivered scenes",
       "deliveredBytes": "Delivered size",
       "medianDuration": "Median total time",
-      "subscriptionAuto": "Subscription auto rate",
-      "autoRatio": "{{auto}} / {{total}} automatic"
+      "subscriptionAuto": "Subscription auto rate"
     },
     "throughput": {
       "title": "Daily deliveries",
@@ -1926,7 +1568,6 @@
     },
     "durations": {
       "title": "Stage durations",
-      "note": "Sourcing time includes waiting for available resources; only completed tasks with recorded timestamps are included.",
       "empty": "No stage duration samples in this window.",
       "median": "Median",
       "p90": "P90",
@@ -1940,7 +1581,6 @@
     },
     "blocked": {
       "title": "Currently blocked",
-      "note": "Counts currently blocked tasks only.",
       "empty": "No tasks are currently blocked.",
       "viewTasks": "View blocked tasks",
       "stages": {
@@ -1971,7 +1611,6 @@
     },
     "waiting": {
       "title": "Waiting for resources",
-      "note": "Tasks currently waiting to re-search: {{count}}",
       "viewWaiting": "View waiting tasks",
       "empty": "No tasks are waiting for resources.",
       "buckets": {
@@ -1983,13 +1622,9 @@
     },
     "library": {
       "title": "Library growth",
-      "startedOn": "Recording since {{date}}.",
       "empty": "No library samples recorded yet. Samples update hourly once Stash is reachable.",
       "emptyInRange": "No library samples in this window.",
       "scenes": "Scenes",
-      "delta": "Net change",
-      "totalSize": "Library size",
-      "duration": "Total duration",
       "performers": "Performers",
       "chartSummary": "Library scene count series across {{count}} sampled days."
     },
@@ -2005,9 +1640,6 @@
     }
   },
   "toast": {
-    "success": "Success",
-    "error": "Error",
-    "info": "Notice",
     "close": "Dismiss message",
     "copyFailed": "Copy failed. Check the browser's clipboard permission."
   },
@@ -2053,36 +1685,14 @@
   },
   "home": {
     "services": "External services",
-    "ingestPolicy": "Ingest policy",
-    "todos": "Tasks requiring attention",
-    "todosNote": "Failed, pending-scan, and stalled tasks appear here.",
-    "noTodos": "Nothing requires attention",
-    "noTodosDetail": "Failed, pending-scan, and abnormal tasks are prioritized here.",
-    "configure": "Configure",
-    "loadFailed": "Home failed to load",
-    "retryNoResult": "The retry failed because the server returned no task record.",
     "retried": "Retried task: {{task}}.",
-    "diagnostics": {
-      "stashError": "Configured but recently unreachable. Check the Stash service.",
-      "stashMissing": "Configure Stash before using ingest and performer updates.",
-      "stashPending": "Stash is configured and waiting for its first check, or its status is stale."
-    },
     "ingest": {
       "copy": "Copy",
       "move": "Move"
     }
   },
-  "taskList": {
-    "hiddenSelection": "{{count}} selected on other pages or outside the current filter",
-    "pageSize": "Items per page",
-    "page": "Page {{page}} / {{pages}} · {{count}} items",
-    "selectPage": "Select this page ({{count}})"
-  },
   "tasks": {
-    "title": "Workspace",
-    "metrics": "In progress {{active}} · Waiting for resources {{waiting}} · Completed {{completed}} · Needs attention {{failed}}",
     "searchPlaceholder": "Search tasks, codes, trackers, or statuses",
-    "statusLabel": "Task category",
     "sortLabel": "Task sort order",
     "filters": {
       "all": "All tasks",
@@ -2091,8 +1701,6 @@
       "failed": "Needs attention",
       "waiting": "Waiting for resources"
     },
-    "enableGrouping": "Enable task grouping",
-    "disableGrouping": "Disable task grouping",
     "sorts": {
       "title": "Title",
       "createdAt": "Creation time",
@@ -2101,57 +1709,24 @@
       "stalledDuration": "Stall duration",
       "deadScore": "Dead score"
     },
-    "actions": {
-      "sync": "Sync progress",
-      "scanAll": "Trigger scans",
-      "scanGroup": "Process all pending ingest",
-      "retryBlocked": "Retry blocked tasks",
-      "retryingBlocked": "Retrying blocked tasks..."
-    },
     "empty": {
       "title": "No matching tasks",
       "detail": "Try different filters or create a task from Discover."
-    },
-    "groups": {
-      "attention": {
-        "label": "Needs attention",
-        "description": "Failed tasks, scan errors, and tasks requiring review."
-      },
-      "active": {
-        "label": "In progress",
-        "description": "Tasks queued or progressing through sourcing, download, and ingest."
-      },
-      "waiting": {
-        "label": "Waiting for resources",
-        "description": "No usable resource yet; the system checks periodically."
-      },
-      "completed": {
-        "label": "Completed",
-        "description": "Tasks whose workflows have completed."
-      }
     }
   },
   "taskRoute": {
     "retryNoResult": "The retry failed because the server returned no task record.",
     "retried": "Retried task: {{task}}.",
-    "noneBlocked": "There are no blocked tasks to retry.",
-    "retrySummary": "Blocked-task retry complete: {{succeeded}} succeeded and {{failed}} failed.",
     "deleteNoResult": "Deletion failed because the server returned no deleted task record.",
     "noStashScene": "No Stash scene linked yet",
     "configureDeletion": "Change deletion settings",
     "deleteTaskRecord": "Delete the Moji task records.",
     "deleteStashScene": "Also delete linked Stash scenes, files (including funscripts), and generated files. This cannot be undone.",
     "deleted": "Deleted task: {{task}}.",
-    "loadFailed": "Tasks failed to load",
-    "resolutionTitle": "Select seed manually · {{task}}",
-    "replaceSourceTitle": "Replace download source · {{task}}",
-    "uploadTitle": "Upload movie files · {{task}}",
-    "task": "Task",
     "details": "Task details",
     "loading": "Loading task...",
     "notFound": "Task not found",
     "deleteTitle": "Confirm deletion",
-    "confirmDelete": "Confirm task deletion",
     "cancel": "Cancel",
     "deleting": "Deleting...",
     "confirm": "Confirm deletion"
@@ -2176,30 +1751,14 @@
     "cancelUpload": "Cancel upload",
     "summary": "{{count}} files selected · {{size}}",
     "committed": "Uploaded media for {{code}} and queued ingest.",
-    "unavailableTitle": "Movie upload is unavailable for this task",
     "unavailableDetail": "The task may already be processing media, scanning, completed, or pending cleanup. Refresh to inspect its current status."
   },
   "taskBatch": {
-    "more": "More task actions",
-    "moreActions": "More actions for {{task}}",
-    "multiSelect": "Enter multi-select mode",
-    "exitMultiSelect": "Exit multi-select mode",
-    "deselectTask": "Deselect task: {{task}}",
-    "syncNow": "Sync now",
-    "syncing": "Syncing…",
-    "syncHelp": "Sync downloads and advance file preparation and Stash ingest",
-    "syncComplete": "Download status synced and ingest workflow advanced.",
-    "selectionActions": "Selected task actions",
-    "selectTask": "Select task: {{task}}",
     "selected": "{{count}} selected",
-    "hidden": "{{count}} selected outside the current filter",
-    "selectVisible": "Select visible ({{count}})",
     "retry": "Retry ({{count}})",
-    "ingest": "Process ingest ({{count}})",
     "delete": "Delete ({{count}})",
     "clear": "Clear selection",
     "limit": "You can select up to {{count}} tasks at once.",
-    "groupLimit": "There are more than {{count}} ingest tasks. Filter and select them in batches.",
     "batchComplete": "Successfully processed {{count}} tasks.",
     "confirmDeleteCount": "Delete the {{count}} selected tasks.",
     "deletePolicies": {
@@ -2234,34 +1793,19 @@
     "cannotResolveDetail": "The task may have left resource waiting or blocked sourcing. Close this panel and refresh the list.",
     "resolution": {
       "noResult": "The server returned no resumed task record.",
-      "title": "Choose or add a resource",
-      "detail": "Provide a magnet link, upload a torrent file, or select an indexer result for {{code}} to continue the existing task.",
       "magnetPlaceholder": "Paste magnet:?xt=urn:btih:...",
       "magnetLabel": "Magnet link",
       "submitting": "Submitting...",
       "useMagnet": "Use magnet link",
-      "searching": "Searching...",
       "searchAgain": "Search again",
       "search": "Search candidates",
-      "found": "Found {{count}} candidate",
-      "found_other": "Found {{count}} candidates",
       "none": "No candidates yet. Paste a magnet link, upload a torrent file, or wait for the next automatic check.",
       "selecting": "Selecting...",
       "select": "Select"
     },
     "card": {
-      "aria": "{{task}}, status: {{status}}. Open details.",
-      "resolveLabel": "Resolve task manually: {{task}}",
-      "resolve": "Resolve manually",
-      "retryLabel": "Retry task: {{task}}",
       "retrying": "Retrying...",
-      "retry": "Retry",
-      "scanLabel": "Rescan task: {{task}}",
-      "scanning": "Scanning...",
-      "scan": "Rescan",
-      "deleteLabel": "Delete task: {{task}}",
-      "deleting": "Deleting...",
-      "delete": "Delete"
+      "retry": "Retry"
     }
   },
   "taskModel": {
@@ -2308,12 +1852,10 @@
     "states": {
       "blocked": "Blocked",
       "transferring": "Transferring",
-      "scanning": "Scanning",
       "pendingIngest": "Pending ingest",
       "completed": "Completed",
       "downloading": "Downloading",
-      "queued": "Queued",
-      "closed": "Closed"
+      "queued": "Queued"
     },
     "failure": {
       "candidateMismatch": "Candidate code mismatch",
@@ -2392,23 +1934,17 @@
     "presentation": {
       "transfer": "Download complete; Moji is preparing file delivery.",
       "target": "Preparing the delivery target.",
-      "scan": "Download complete; waiting for Stash to finish.",
-      "stashAccepted": "Stash accepted this task.",
       "pending": "Download complete; waiting to trigger or finish the Stash scan.",
       "noScan": "No scan result is available yet.",
       "completed": "Download and ingest completed.",
       "closed": "Task workflow closed.",
-      "downloaderWaiting": "Waiting for the downloader to advance the task.",
-      "progress": "Current progress: {{progress}}%",
       "queued": "Task created; searching for resources.",
       "stageWaiting": "Waiting for the current stage to advance."
     }
   },
   "taskRestart": {
-    "action": "Reselect torrent",
     "title": "Reselect torrent and start over?",
     "description": "This will delete the corresponding qBittorrent download task and downloaded files, along with the movie and its related data in your library.",
-    "next": "Moji will then search for and select a torrent automatically, download it, and add it to your library again.",
     "warning": "Files will be deleted without a backup and cannot be recovered.",
     "confirm": "Delete files and reselect torrent",
     "pending": "Deleting previous task files…",
@@ -2431,16 +1967,8 @@
     "empty": "No piece information yet"
   },
   "torrentCard": {
-    "seeders": "Seeders",
-    "peers": "Peers",
-    "seedersHint": "Connected seeders (total seeders reported by trackers).",
-    "peersHint": "Connected leechers (total leechers reported by trackers).",
     "availabilityHint": "Distributed copies among connected peers, not a seeder count. Below 1 means the pieces cannot currently form a complete copy.",
     "lastObservedHint": "The last time Moji observed this torrent in the qBittorrent list.",
-    "actionUnavailable": "The current state is unconfirmed or an action is in progress.",
-    "actionAbsent": "This torrent is no longer present in qBittorrent.",
-    "actionIngestActive": "Linked tasks have not all finished ingest. Torrent removal is unavailable.",
-    "actionFilesUnsafe": "Safe file deletion is unconfirmed: independent library copies or shared-file checks have not passed.",
     "completedSize": "Completed / size",
     "selectedFiles": "Files: {{selected}} selected / {{total}} total · {{size}}"
   },
@@ -2448,66 +1976,16 @@
     "moreInformation": "More information",
     "sourcingMode": "Resource selection",
     "originalMetadataSource": "Original metadata source",
-    "performers": "Performers",
-    "overview": "Task overview",
-    "created": "Created",
     "updated": "Last updated",
-    "completedAt": "Completed",
-    "currentProgress": "Current progress",
-    "lifecycle": "Lifecycle",
-    "data": "Task information",
     "magnet": "Magnet link",
-    "taskCode": "Task code",
-    "copyMagnet": "Copy magnet link",
-    "copiedMagnet": "Magnet link copied",
-    "code": "Code",
     "source": "Task source",
-    "savePath": "qB save directory",
     "category": "Category",
     "tags": "Tags",
-    "contentPath": "qB content path",
     "torrentName": "Torrent name",
-    "copyName": "Copy torrent name",
-    "copiedName": "Torrent name copied",
-    "torrentHash": "Torrent hash",
-    "copyHash": "Copy torrent hash",
-    "copiedHash": "Torrent hash copied",
-    "waitingSync": "Waiting to sync",
-    "progress": "Progress",
-    "sourcePath": "Moji delivery source",
-    "action": "Delivery action",
-    "targetPath": "Moji delivery target",
-    "result": "Delivery result",
-    "resultDone": "Completed",
-    "notTriggered": "Not triggered",
-    "error": "Delivery error",
-    "scanPath": "Stash scan path",
-    "scanStage": "Scan stage",
-    "notStarted": "Not started",
-    "scanHint": "Scan hint",
-    "actions": "Actions",
-    "retrying": "Retrying current task",
-    "retryBlocked": "Retry blocked task",
-    "syncAll": "Sync all task progress",
-    "triggering": "Triggering scan for this task",
-    "trigger": "Trigger scan for this task",
-    "scanPending": "Scan pending-ingest tasks",
-    "deleting": "Deleting current task",
-    "delete": "Delete current task"
+    "torrentHash": "Torrent hash"
   },
   "discoverUi": {
-    "search": "Search",
-    "searchMode": "Search mode",
-    "keyword": "Search keywords",
-    "searchStashBox": "Search StashBox",
-    "searchJackett": "Search Jackett",
     "stashResults": "StashBox search results",
-    "jackettResults": "Jackett search results",
-    "query": "Query: {{query}}",
-    "fastPreview": "Preview fast rules",
-    "filePreview": "Preview structure rules",
-    "inspecting": "Inspecting torrent structures...",
-    "inspected": "Inspected {{inspected}} / {{total}} eligible candidates",
     "placeholders": {
       "first": "Enter a code, title, performer, or keyword",
       "second": "Try STARS-001 or IPX-789",
@@ -2524,57 +2002,16 @@
       "publishDesc": "Newest publish date first"
     },
     "toolbar": {
-      "sort": "Sort",
-      "sortAria": "Sort order",
-      "results": "Results",
-      "summary": "{{label}} · Page {{page}} / {{pages}} · {{total}} total",
-      "previous": "Previous page",
-      "next": "Next page"
-    },
-    "filters": {
-      "title": "Indexer filters",
-      "disconnected": "Jackett disconnected",
-      "disconnectedDetail": "No Jackett indexers are available. Check the Jackett URL and API key in Settings.",
-      "selected": "{{count}} selected",
-      "loading": "Loading indexers…",
-      "disabled": "This indexer is not configured in Jackett",
-      "clear": "Clear filters"
-    },
-    "history": {
-      "aria": "Search history",
-      "recent": "Recent searches",
-      "clear": "Clear",
-      "remove": "Remove {{entry}} from history"
+      "sort": "Sort"
     },
     "result": {
-      "source": "Data source",
-      "code": "Code · {{code}}",
-      "studio": "Studio · {{studio}}",
-      "performers": "Performers · {{performers}}",
-      "noDate": "No date",
-      "original": "Original page",
-      "magnet": "Magnet link",
-      "originalDownload": "Original download",
-      "adding": "Adding",
-      "create": "Create task",
-      "enter": "Enter keywords to search",
-      "enterDetail": "Search by code, title, performer, or any keyword. Press / to focus the field.",
-      "noStash": "No matching StashBox results",
-      "tryJackettDetail": "Try the broader Jackett fallback search.",
-      "tryJackett": "Try Jackett →",
-      "noFiltered": "No results with these filters",
-      "noFilteredDetail": "Remove some indexer restrictions and try again.",
-      "noResults": "No results",
-      "noJackett": "Jackett returned no usable candidates."
+      "create": "Create task"
     }
   },
   "performerRoute": {
     "unsubscribed": "Unsubscribed from {{name}}.",
     "subscribed": "Subscribed to {{name}}; Moji records the state in custom_fields.",
-    "checked": "Checked {{name}} for scene updates.",
-    "checkedAll": "Finished checking all subscribed performers for scene updates.",
     "reloaded": "Reloaded the performer list from Stash.",
-    "noSelection": "No selected scenes can be submitted. Refresh the list and try again.",
     "batchNoResult": "Bulk download failed because the server returned no result.",
     "batchSummary": "Created {{queued}} tasks, skipped {{skipped}}, and failed {{failed}}.",
     "createNoResult": "Task creation failed because the server returned no result.",
@@ -2596,25 +2033,11 @@
     }
   },
   "performerBatch": {
-    "multiSelect": "Select multiple performers",
-    "exitMultiSelect": "Exit performer selection",
-    "selectionActions": "Selected performer actions",
-    "selected": "{{count}} performers selected",
-    "hidden": "{{count}} selected performers are outside this page",
-    "selectVisible": "Select this page ({{count}})",
-    "subscribe": "Subscribe ({{count}})",
-    "unsubscribe": "Unsubscribe ({{count}})",
-    "refresh": "Check selected ({{count}})",
-    "refreshHelp": "Check selected performers for scene updates and apply subscription rules",
-    "clear": "Clear selection",
-    "selectName": "Select performer {{name}}",
-    "deselectName": "Deselect performer {{name}}",
     "limit": "You can select up to {{count}} performers at once.",
     "processing": "Processing…",
     "confirmAction": "Confirm",
     "cancel": "Cancel",
     "confirmTitle": "Confirm performer batch action",
-    "noResult": "The batch operation returned no result.",
     "complete": "Successfully processed {{count}} performers.",
     "resultTitle": "Performer batch results",
     "batchId": "Batch {{id}}",
@@ -2650,17 +2073,8 @@
     }
   },
   "performerWorkspace": {
-    "checks": "Checks",
-    "checkTime": "Last check",
-    "worksAndTasks": "Scenes and tasks",
-    "libraryWorks": "Scenes in Stash",
-    "sourceWorks": "Scenes at source",
-    "activeTasks": "Ongoing tasks",
-    "activeTasksHelp": "Unfinished associated tasks, including waiting and blocked tasks. Each task is counted once.",
-    "partialTasksHelp": "The source catalog is not fully loaded. Task counts cover loaded scenes only.",
     "filter": "Filter performers",
     "sort": "Sort",
-    "pageSize": "Page size",
     "filters": {
       "all": "All performers",
       "subscribed": "Subscribed",
@@ -2674,22 +2088,9 @@
       "scene_count": "Scenes in Stash",
       "activity": "Activity"
     },
-    "sceneCount": "Scenes in library: {{count}}",
-    "stashLibrary": "Open {{name}} in Stash · Scenes in library: {{count}}",
-    "noReleases": "Checked; no release records yet.",
-    "loading": "Loading performer information…",
-    "retry": "Reload",
     "total": "{{count}} results",
-    "visible": "{{count}} on this page",
-    "selectedScenes": "{{count}} scenes selected (kept across pages)",
-    "hiddenScenes": "{{count}} selected on other pages",
-    "selectionHelp": "Select performers for batch actions. Selections are kept across pages and filters.",
-    "errorReason": "View reason",
-    "errorDetails": "View check failure details",
     "sourceFilter": "Scene source",
     "libraryFilter": "Library status",
-    "filterEmpty": "No performers match the current filters",
-    "clearFilters": "Clear search and filters",
     "castFilter": "Cast type",
     "castAll": "All",
     "castSolo": "Single",
@@ -2699,63 +2100,29 @@
     "upcoming": "Upcoming",
     "releaseProcessing": "Processing release",
     "selectScenes": "Select scenes",
-    "exitSceneSelection": "Exit selection",
-    "firstPage": "First page",
-    "lastPage": "Last page",
-    "targetPage": "Page number",
-    "jumpToPage": "Go",
     "downloadProgress": "Downloading {{progress}}%",
     "dualSource": "Dual source",
     "detail": "Performer details",
     "back": "Back to list",
     "favorite": "Favorited in Stash",
-    "notFavorite": "Not favorited in Stash",
     "removeSubscription": "Remove Moji subscription",
     "addSubscription": "Add Moji subscription",
     "unsubscribeName": "Unsubscribe from {{name}}",
     "subscribeName": "Subscribe to {{name}}",
-    "subscribed": "Subscribed",
     "unsubscribed": "Not subscribed",
     "preferredBox": "Preferred StashBox",
-    "noPreferredBox": "No preferred StashBox match",
-    "unmatched": "No match",
-    "checkNow": "Check for updates",
-    "checkUpdatesHelp": "Check for scene updates and apply subscription rules",
     "checkAllHelp": "Check all subscribed performers for scene updates and apply subscription rules",
     "checkName": "Check {{name}} for updates",
-    "stashHome": "Open Stash profile",
-    "stashHomeName": "Open {{name}} in Stash",
-    "aliases": "Aliases",
-    "none": "None",
-    "description": "Description",
-    "noDescription": "No additional description",
-    "profile": "Profile",
     "latest": "Latest release",
-    "lastCheck": "Last check",
     "neverChecked": "Never checked",
     "checkStatus": "Check status",
     "failed": "Check failed",
     "normal": "Healthy",
-    "pendingReleases": "Release records without tasks",
-    "processedReleases": "Processed releases",
-    "deduped": "After deduplication",
     "sceneSearch": "Search scene titles, codes, or studios",
     "allSources": "All sources",
     "allStates": "All states",
     "inLibrary": "In library",
     "notInLibrary": "Not in library",
-    "pageSize": "{{size}} per page",
-    "selectPage": "Select this page ({{count}})",
-    "clearSelection": "Clear selection",
-    "creatingMany": "Creating {{count}} tasks…",
-    "createMany": "Create download tasks ({{count}})",
-    "createDownload": "Create download tasks",
-    "pageItems": "Page items: {{count}}",
-    "pagination": "Pages: {{page}} / {{pages}}",
-    "state": "Status: {{state}}",
-    "loading": "Loading",
-    "ready": "Ready",
-    "source": "Sources: {{sources}}",
     "deselectName": "Deselect {{name}}",
     "selectName": "Select {{name}}",
     "deselect": "Deselect",
@@ -2764,45 +2131,21 @@
     "unknownStudio": "Unknown studio",
     "noTitle": "Untitled",
     "cast": "Performers: {{names}}",
-    "castCount": "{{count}} performer",
-    "castCount_other": "{{count}} performers",
     "tags": "Tags: {{names}}",
-    "tagCount_other": "{{count}} tags",
-    "tagCount": "{{count}} tag",
     "sceneInLibrary": "Scene is in the library",
     "taskTitle": "{{stage}} · {{status}}; open task",
-    "createScene": "Create a download task for this scene",
     "creating": "Creating…",
     "createTask": "Create task",
     "original": "View original page",
-    "originalName": "View the original page for {{name}}",
-    "noScenes": "No matching scenes",
-    "noScenesDetail": "Adjust the search or filters and try again.",
     "previous": "Previous",
     "next": "Next",
     "page": "Page {{page}} / {{pages}}",
-    "detailMissing": "Performer details not found",
-    "detailMissingHelp": "Return to the list and select the performer again.",
-    "list": "Performers",
     "search": "Search Stash performers by name or alias",
-    "pageSizeRows": "{{size}} per page",
-    "refresh": "Refresh list",
-    "reloadFromStash": "Reload from Stash",
-    "reloadHint": "Reload performer details and subscription markers without checking releases",
-    "updatedAt": "List updated at {{time}}",
-    "checking": "Checking for updates…",
-    "moreActions": "More actions",
     "checkAll": "Check all performers for updates",
-    "checkAllSubscribed": "Check all for updates",
     "noPerformers": "No matching performers",
     "noPerformersDetail": "Try a different query or confirm that Stash returns performer data.",
     "subscribe": "Subscribe",
-    "unsubscribe": "Unsubscribe",
-    "works": "Scenes",
-    "recent": "Latest record: {{release}} · {{date}}",
-    "waitingFirst": "Subscribed; waiting for the first check.",
-    "notSubscribed": "Not subscribed.",
-    "lastChecked": "Last checked: {{time}}"
+    "unsubscribe": "Unsubscribe"
   },
   "titles": {
     "tasks": "Tasks · Moji",

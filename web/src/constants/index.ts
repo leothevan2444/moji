@@ -1,4 +1,4 @@
-export { NAV_ITEMS, SETTINGS_TABS } from "./navigation";
+export { SETTINGS_TABS } from "./navigation";
 export {
   DEFAULT_RESOURCE_SELECTION,
   EMPTY_POLICY_SETTINGS_FORM,

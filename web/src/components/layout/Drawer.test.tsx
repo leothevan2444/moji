@@ -27,8 +27,8 @@ function InitiallyNested() {
   const [open, setOpen] = useState(false), [nested, setNested] = useState(false);
   return <>
     <button onClick={() => {setOpen(true); setNested(true);}}>Open film</button>
-    {open ? <Drawer visibleDrawer="discovery" closing={false} title="Review" onClose={() => setOpen(false)}><button>Review action</button></Drawer> : null}
-    {open && nested ? <Drawer visibleDrawer="discovery" closing={false} title="Film" onClose={() => setNested(false)}><button>Film action</button></Drawer> : null}
+    {open ? <Drawer visibleDrawer="review-queue" closing={false} title="Review" onClose={() => setOpen(false)}><button>Review action</button></Drawer> : null}
+    {open && nested ? <Drawer visibleDrawer="task" closing={false} title="Film" onClose={() => setNested(false)}><button>Film action</button></Drawer> : null}
   </>;
 }
 

@@ -54,13 +54,6 @@
     "noKeys": "暂无 API Key"
   },
   "aggregateSearch": {
-    "windowSearch": "结果窗口搜索",
-    "editQuery": "搜索关键词",
-    "label": "聚合搜索",
-    "placeholder": "搜索番号、影片、演员、任务或种子",
-    "title": "搜索 · {{query}}",
-    "liveResults": "实时搜索结果",
-    "allResults": "查看全部搜索结果",
     "empty": "没有匹配结果",
     "openStash": "在 Stash 中打开",
     "stashbox": "在 StashBox 中搜索",
@@ -89,8 +82,7 @@
   },
   "sortControls": {
     "asc": "升序",
-    "desc": "降序",
-    "direction": "{{field}}：{{current}}；点击切换为{{next}}"
+    "desc": "降序"
   },
   "filterCount": {
     "reviewsLabel": "影片复核视图",
@@ -101,9 +93,6 @@
     "unknown": "数量暂不可用",
     "tasksCount": "{{count}} 项任务",
     "performersCount": "{{count}} 位演员"
-  },
-  "workspaceToolbar": {
-    "more": "更多操作与筛选"
   },
   "pagination": {
     "navigation": "{{label}}分页（{{position}}）",
@@ -140,7 +129,6 @@
     "pending": "正在处理…"
   },
   "resourceSelection": {
-    "selectedWatermark": "已选中",
     "tierReason": "命中优先级：{{name}}",
     "fallbackReason": "兜底",
     "excludedReason": "命中排除条件：{{rules}}",
@@ -149,14 +137,10 @@
     "noGroupUsed": "未使用规则组",
     "unrecordedGroup": "未记录规则组",
     "unnamedResource": "未记录资源名称",
-    "viewReport": "查看选种报告",
     "evaluatedResources": "候选资源（{{count}}）",
-    "groupLabel": "规则组",
-    "fallbackLabel": "兜底选择",
     "recommend": "按规则推荐资源",
     "chooseRecommended": "选用推荐资源",
     "moveUp": "上移{{name}}",
-    "moveDown": "下移{{name}}",
     "ruleNumber": "规则 {{number}}",
     "name": "名称",
     "scope": "匹配内容",
@@ -174,9 +158,7 @@
       "INSUFFICIENT_DATA": "信息不足，无法确认"
     },
     "unknown": "尚未确认：{{rules}}",
-    "report": "选种报告",
     "partial": "部分站点搜索未完成，结果可能不完整。",
-    "noReport": "暂无选择说明",
     "ends": {
       "PREFERRED": "找到第一优先层级资源",
       "BEST_AVAILABLE": "选出本轮最佳匹配资源",
@@ -206,7 +188,6 @@
       "CHINESE_MARKER": "旧规则：发现中文声明",
       "FALLBACK_ALLOWED": "未命中优先层级，规则组允许兜底"
     },
-    "noGroups": "未配置规则组，不附加过滤",
     "ruleLibrary": "规则库",
     "groups": "规则组",
     "groupName": "规则组名称",
@@ -216,7 +197,6 @@
     "require": "准入规则",
     "exclude": "排除规则",
     "rule": "规则",
-    "addReference": "引用规则",
     "removeReference": "移除对{{name}}的引用",
     "usedBy": "被以下规则组引用：{{groups}}",
     "tiersHelp": "每个层级需匹配全部规则；按顺序优先选择首个匹配层级。空层级不会命中。",
@@ -237,7 +217,6 @@
     },
     "evidenceOmitted": "另有 {{count}} 条条件依据未记录。",
     "editRule": "编辑规则",
-    "editGroup": "编辑规则组",
     "noRules": "暂无规则",
     "noGroupItems": "暂无规则组",
     "activeGroup": "当前使用的规则组",
@@ -302,14 +281,11 @@
     "noSources": "暂无可用数据源。",
     "title": "近期热门",
     "source": "热门影片来源",
-    "download": "下载",
     "viewTask": "查看任务",
     "failed": "暂时无法读取此来源的热门影片，请重试或切换来源。",
     "empty": "该来源暂无热门影片。"
   },
   "discoveryWorkspace": {
-    "searchControls": "搜索范围与操作",
-    "selectedSites": "已选 {{count}} 个站点",
     "previewToggle": "规则预览",
     "enablePreview": "启用规则预览",
     "disablePreview": "关闭规则预览",
@@ -342,7 +318,6 @@
     "chooseAnother": "选择其他影片"
   },
   "performerActivity": {
-    "help": "查看活跃度与活跃值说明",
     "latestSourceHelp": "首选 StashBox 已加载作品中最近的有效发行日期；不含未来发行或日期未知的作品，目录可能尚未完整加载。",
     "value": "活跃值",
     "rank": "活跃度",
@@ -351,7 +326,6 @@
     "lowerBound": "已读取作品的活跃值下限，已确认 5 档。",
     "history": "历史记录",
     "recentRuns": "最近运行记录",
-    "loadFailed": "无法更新活跃度与检查安排。",
     "states": {
       "READY": "已评估",
       "LOADING": "加载中",
@@ -376,7 +350,6 @@
       "EVALUATING": "正在检查作品并评估。",
       "WAITING_EVALUATION": "等待作品检查。"
     },
-    "valueHelp": "近期发行记录的加权总值。",
     "cardUnknown": "0 档：尚无可靠评分。"
   },
   "indexerLogin": {
@@ -400,24 +373,12 @@
     "failed": "无法完成登录，请刷新验证状态后重试。"
   },
   "homeIndexers": {
-    "title": "索引器",
-    "manage": "管理索引器",
-    "refresh": "刷新索引器概况"
+    "title": "索引器"
   },
   "indexerOverview": {
-    "enabled": "启用站点",
     "searches": "搜索次数",
     "successRate": "搜索成功率",
-    "averageElapsed": "平均搜索耗时",
-    "seconds": "秒",
-    "window": "{{from}} 至 {{to}}；统计实际逐站搜索，不含缓存命中。",
-    "unavailable": "暂时无法读取索引统计，请重试。",
-    "records": "已保存 {{count}} 条记录",
-    "viewRecords": "查看索引记录",
-    "period": "搜索统计区间",
-    "twoWeeks": "两周",
-    "enabledHint": "当前启用站点数，与搜索统计区间无关。",
-    "noSamples": "所选区间暂无实际搜索记录。"
+    "averageElapsed": "平均搜索耗时"
   },
   "indexerRecordUi": {
     "copyIdentifier": "复制{{label}}：{{value}}",
@@ -488,9 +449,6 @@
   },
   "indexerCache": {
     "title": "搜索缓存",
-    "status": "状态",
-    "enabled": "已启用",
-    "disabled": "已关闭",
     "entries": "缓存查询数",
     "usage": "占用 / 上限",
     "ttl": "成功结果保留时间（秒）",
@@ -501,9 +459,6 @@
     "all": "全部站点",
     "clear": "清除搜索缓存",
     "effect": "下次搜索将重新获取结果。进行中的搜索继续，已选资源和已创建任务保留。",
-    "seconds": "{{count}} 秒",
-    "seconds_one": "{{count}} 秒",
-    "seconds_other": "{{count}} 秒",
     "useCache": "启用搜索缓存",
     "capacity": "缓存容量上限（MiB）",
     "reload": "载入当前设置",
@@ -637,38 +592,13 @@
     "label": "索引器",
     "search": "搜索资源",
     "results": "资源搜索结果",
-    "tryDetail": "可以改用索引器搜索资源。",
     "unknownSize": "大小未知",
-    "builtin": "内置",
-    "code": "番号",
-    "confirmQueue": "确认创建",
-    "close": "关闭",
-    "ready": "点击搜索以开始。",
     "loading": "正在读取搜索结果",
     "cancel": "取消搜索",
     "cancelling": "正在取消搜索",
     "searchAgain": "重新搜索",
-    "refresh": "刷新状态",
     "truncated": "结果达到搜索上限，部分候选未显示。可缩小搜索范围。",
-    "copyErrorHint": "（点击复制错误信息）",
-    "copyError": "点击复制错误信息",
-    "errorCopied": "错误信息已复制",
-    "incompleteResults": "结果不完整",
-    "sites": "站点进度",
-    "progress": {
-      "finished": "已结束 {{finished}}/{{total}} 站",
-      "searching": "搜索中 {{count}}",
-      "waiting": "等待 {{count}}",
-      "issues": "异常 {{count}}",
-      "details": "站点详情",
-      "results": "{{count}} 个结果"
-    },
-    "cached": "缓存结果",
-    "preview": "应用预览",
-    "fileCost": "文件预览可能下载种子，按已配置的检查预算执行。",
-    "inspection": "已检查 {{count}} 项，本次上限 {{limit}} 项",
     "noMatching": "没有符合当前规则的结果。",
-    "noSources": "暂无可用站点，请在索引器设置中添加站点或刷新 Jackett 目录。",
     "states": {
       "QUEUED": "等待搜索",
       "RUNNING": "正在搜索",
@@ -692,9 +622,7 @@
     "site": "站点",
     "allSites": "全部站点",
     "keyword": "筛选候选",
-    "placeholder": "输入标题关键词",
-    "pagination": "候选分页",
-    "page": "第 {{page}} 页"
+    "placeholder": "输入标题关键词"
   },
   "sourcingErrors": {
     "libraryCheck": "无法检查媒体库",
@@ -784,26 +712,19 @@
     "allDates": "全部日期",
     "week": "未来 7 天",
     "month": "未来 30 天",
-    "loadFailed": "加载失败",
-    "retry": "重试",
-    "loading": "加载中…",
     "noSubscriptions": "暂无订阅演员",
     "noMatch": "没有匹配的影片",
     "empty": "暂无待发行影片",
     "performers": "查看演员",
     "unknownCode": "番号待定",
-    "expected": "预计 {{date}}",
     "source": "来源",
     "update": "刷新",
     "updating": "刷新中…",
     "updated": "已更新",
     "review": "下载复核",
-    "open": "查看 {{name}}",
-    "trailer": "预告片",
-    "noTrailer": "暂无预告片"
+    "open": "查看 {{name}}"
   },
   "settings": {
-    "title": "设置",
     "tabs": {
       "indexers": "索引器",
       "stash": "Stash",
@@ -868,9 +789,6 @@
     "keyReady": "密钥已配置",
     "keyMissing": "缺少密钥"
   },
-  "resourceRules": {
-    "title": "资源选择"
-  },
   "systemSettings": {
     "developerMode": "开发者模式",
     "developerModeInfo": "显示数据库性能监控入口。",
@@ -881,9 +799,6 @@
     "maxSizeInfo": "64–20480 MB；超出上限时，优先清理最久未访问的图片。",
     "retention": "缓存保留天数",
     "retentionInfo": "1–365 天，按最后访问时间计算。",
-    "usage": "当前占用：{{size}}",
-    "images": "图片：{{count}} 张",
-    "cleanup": "最近清理：{{time}}",
     "clearing": "清理中...",
     "clear": "清空图片缓存",
     "clearTitle": "清空图片缓存？",
@@ -902,9 +817,6 @@
     "keep": "仅删除 Moji 任务记录",
     "removeTorrent": "同时删除 qBittorrent 下载任务",
     "removeFiles": "同时删除 qBittorrent 下载任务和文件"
-  },
-  "aboutSettings": {
-    "version": "版本"
   },
   "serviceConnection": {
     "url": "服务地址",
@@ -938,12 +850,6 @@
     "selectStashRoot": "选择媒体库目录",
     "noStashRoot": "未读取到 Stash 媒体库目录",
     "title": "媒体交付"
-  },
-  "indexerSettings": {
-    "drag": "拖动调整查询顺序",
-    "title": "索引站点查询顺序",
-    "detail": "优先搜索靠前的站点，没有合格资源时再搜索下一站。手动搜索会继续收集后续站点的结果。",
-    "empty": "请先在 Jackett 中启用索引站点。"
   },
   "releasePolicy": {
     "behaviors": {
@@ -1166,53 +1072,6 @@
     }
   },
   "checkDetails": {
-    "phase": "阶段：{{phase}}",
-    "notStarted": "此阶段尚未执行。",
-    "notRecorded": "此检查记录未采集详细过程信息。",
-    "duration": "耗时 {{count}} 秒",
-    "catalog": "本次目录检查",
-    "releases": "本次发行处理",
-    "retries": "历史失败重试",
-    "catalogCounts": "读取 {{pages}} 页、{{scenes}} 条目录记录；{{releases}} 部影片进入本次发行处理范围。",
-    "releaseCounts": "新增 {{fresh}} · 已记录 {{known}} · 任务已接收／关联 {{queued}} · 已入库 {{library}} · 待复核 {{review}} · 策略跳过 {{skipped}} · 待发行 {{upcoming}}",
-    "creationFailures": "本次任务创建失败 {{count}} 部",
-    "retryCounts": "历史失败 {{total}} · 本次重试 {{attempted}} · 已处理 {{succeeded}} · 重试失败 {{failed}} · 延后 {{deferred}}",
-    "deferred": "延后项会等待退避到期或人工处理；每位演员每次最多重试 32 部，剩余记录保留。手动检查可以立即重试。",
-    "openFailures": "查看失败影片并处理",
-    "films": "影片处理明细（{{count}}）",
-    "technicalError": "查看原始错误",
-    "nextRetry": "下次自动重试：{{time}}",
-    "openTask": "查看任务",
-    "openFilm": "处理此影片",
-    "omitted": "另有 {{count}} 条结果未在此记录中展开，请到下载复核查看。",
-    "phases": {
-      "CATALOG": "读取目录",
-      "RELEASES": "处理发行",
-      "HISTORICAL_RETRIES": "重试历史失败",
-      "NEW_RELEASE": "本次发行处理",
-      "HISTORICAL_RETRY": "历史失败重试",
-      "FINISHED": "已结束"
-    },
-    "modes": {
-      "poll": "增量检查",
-      "backfill": "首次目录检查"
-    },
-    "stops": {
-      "max_pages_reached": "达到本次读取页数上限，未全量扫描历史目录。",
-      "known_release_boundary": "已到达已知发行边界。",
-      "release_date_boundary": "已到达发行日期范围边界。",
-      "empty_page": "来源没有返回更多可处理记录。",
-      "repeated_page": "来源重复返回相同页面，已停止翻页。",
-      "catalog_complete": "已读完来源目录。"
-    },
-    "outcomes": {
-      "DOWNLOADED": "任务已接收／关联",
-      "IN_LIBRARY": "已在媒体库中",
-      "FAILED": "失败",
-      "PENDING": "转为待复核",
-      "SKIPPED": "按当前策略跳过",
-      "DEFERRED": "延后处理"
-    },
     "errors": {
       "UPSTREAM_TEMPORARY": "来源或网络暂时不可用，可重试。",
       "CANCELLED": "操作已取消。",
@@ -1224,48 +1083,11 @@
     }
   },
   "subscriptionChecks": {
-    "nextCheckIn": "下次检查：{{time}}",
-    "nextCheckUnknown": "下次检查待安排",
-    "lastFinishedScheduled": "最近完成的定时检查",
-    "historyNone": "尚无已结束的定时检查记录",
-    "historyUnavailable": "尚未读取检查状态",
-    "recentStatistics": "近期检查",
-    "statSucceeded": "成功",
-    "statFailed": "异常",
-    "statSkipped": "跳过",
-    "statisticsHelp": "统计最近保留的 {{count}} 次已结束运行（最多 100 次）中的演员检查结果，不按固定天数，包含手动和自动检查。重复检查分别计数，中断计入异常。",
-    "automaticUnavailable": "自动检查暂不可用",
-    "allBusy": "全部订阅检查正在运行，请稍后再试。",
-    "title": "作品检查",
-    "followRun": "在主页查看本次检查进度",
-    "openRun": "查看{{trigger}} · {{time}}",
-    "currentPerformers": "正在检查：{{names}}",
-    "moreActive": "另有 {{count}} 项检查运行中",
     "startedAt": "开始时间",
     "finished": "结束时间",
-    "notFound": "运行记录不存在或已超出保留期限。",
-    "refresh": "刷新检查状态",
-    "loading": "正在读取检查状态…",
-    "syncError": "无法确认最新检查状态，暂时不能发起检查。",
-    "schedule": "定时检查",
-    "enabled": "已开启",
-    "disabled": "已停用",
-    "lastScheduled": "最近定时运行",
-    "nextScheduled": "下次定时运行",
-    "never": "暂无运行记录",
-    "current": "当前运行",
-    "idle": "空闲",
-    "runningCount": "正在运行 {{count}} 项检查",
-    "history": "最近运行记录（{{count}}）",
-    "noHistory": "暂无运行记录",
     "started": "检查已提交，可在主页的作品检查中查看进度。",
-    "inRun": "此演员已包含在正在运行的检查中",
-    "loadingPerformers": "正在读取已订阅演员…",
     "progress": "已检查 {{completed}} / {{total}} 位演员",
-    "progressLabel": "检查进度",
     "counts": "成功 {{succeeded}} · 失败 {{failed}} · 跳过 {{skipped}}",
-    "finishedAt": "结束于 {{time}}",
-    "runId": "运行 ID",
     "triggers": {
       "MANUAL": "手动检查",
       "SCHEDULED": "定时检查"
@@ -1306,14 +1128,12 @@
   "releaseReview": {
     "select": "选择 {{code}}",
     "title": "下载复核",
-    "entry": "下载复核 · {{count}}",
     "actorEntry": "待复核 {{count}} 部",
     "search": "搜索",
     "performer": "演员",
     "allPerformers": "全部演员",
     "limit": "一次最多选择 100 部影片。",
     "selected": "已选 {{count}} 部",
-    "selectPage": "选择本页",
     "clear": "清空选择",
     "downloadSelected": "下载所选（{{count}}）",
     "rejectSelected": "不下载所选（{{count}}）",
@@ -1329,7 +1149,6 @@
     "empty": "没有符合条件的发行记录",
     "unknownDate": "发行日期不明确",
     "reason": "原因：{{reason}}",
-    "error": "查看失败原因",
     "states": {
       "ALL": "全部记录",
       "PENDING": "待复核",
@@ -1358,24 +1177,11 @@
       "unknown": "记录供人工复核",
       "release_date_out_of_range_block": "超出自动下载时间范围，按设置跳过"
     },
-    "resultsByCode": {
-      "DOWNLOAD_READY": "已关联下载任务，可查看任务进度。",
-      "ALREADY_IN_LIBRARY": "影片已在 Stash 库中，未创建任务。",
-      "REJECTED": "已保存不下载的决定，未创建任务。",
-      "RECONSIDERED": "已恢复为待复核，未创建任务。",
-      "UPDATED": "处理结果已保存。",
-      "ALREADY_HANDLED": "已被处理，请查看最新状态。",
-      "NOT_FOUND": "记录已不存在。",
-      "CANCELLED": "操作已中断，请重试。",
-      "TASK_CREATION_FAILED": "创建任务失败，选择已保留。",
-      "SAVE_FAILED": "保存结果失败，请刷新后重试。"
-    },
     "views": {
       "PENDING": "待复核",
       "RETRY": "需重试",
       "HISTORY": "历史"
     },
-    "statusLabel": "复核状态",
     "reasonFilter": "复核原因",
     "allReasons": "全部原因",
     "sort": "排序",
@@ -1385,16 +1191,10 @@
       "CODE": "番号"
     },
     "detail": "查看影片详情",
-    "enterSelection": "进入多选模式",
-    "exitSelection": "退出多选模式",
     "selectionActions": "影片复核批量操作",
-    "previewEmpty": "暂无待复核影片",
-    "viewAll": "查看全部",
-    "unknownUpcoming": "暂时无法确认待发行数量",
     "notFound": "影片记录不存在",
     "clearFilters": "清除筛选",
     "selectedPerformers": "已选 {{count}} 位演员",
-    "detailActions": "影片复核操作",
     "metadata": {
       "releaseDate": "发行日期",
       "performers": "演员",
@@ -1403,35 +1203,10 @@
     }
   },
   "homeStash": {
-    "settings": "Stash 设置",
-    "refresh": "刷新 Stash 状态",
-    "open": "打开 Stash",
-    "connection": "连接状态",
-    "version": "版本",
-    "scenes": "影片数",
     "pendingScans": "Moji 待扫描任务",
-    "lastSuccess": "最近连接成功：{{time}}",
-    "states": {
-      "connected": "已连接",
-      "unknown": "状态未知",
-      "unavailable": "不可用",
-      "unconfigured": "未配置"
-    },
-    "impacts": {
-      "unavailable": "Stash 扫描、识别和入库校验受到影响。",
-      "unknown": "暂时无法确认 Stash 是否可用。",
-      "unconfigured": "请先配置 Stash 连接。"
-    }
+    "lastSuccess": "最近连接成功：{{time}}"
   },
   "workbench": {
-    "manageShort": "管理",
-    "subscribedActors": "已订阅演员",
-    "latestCheckIssues": "最近检查异常",
-    "viewSubscriptionIssues": "查看最近检查异常的演员（{{count}} 位）",
-    "nextTask": "处理下一项",
-    "queueHint": "处理完成后点击继续，未提交的选择会保留。",
-    "handledTitle": "{{task}} 已处理",
-    "handledDetail": "已退出待处理队列，任务会继续执行。",
     "issues": {
       "STASH_CODE_NOT_FOUND": "番号挖掘未匹配",
       "STASH_CODE_AMBIGUOUS": "番号挖掘需要选择",
@@ -1447,53 +1222,16 @@
       "STASH_IDENTIFY_SOURCES_MISSING": "请配置 Stash 识别来源"
     },
     "offline": "连接中断，正在自动重连。",
-    "findMovie": "找影片",
-    "search": "搜索",
-    "overview": "任务概况",
-    "attention": "需要处理",
-    "active": "正在进行",
-    "subscriptions": "我的订阅",
-    "recent": "最近入库",
-    "handleQueue": "连续处理",
-    "allAttention": "查看全部待处理",
-    "allTasks": "全部进行中任务",
-    "allCompleted": "全部已完成",
-    "noAttention": "当前没有需要处理的任务。",
-    "emptyTitle": "暂时没有进行中的任务",
-    "emptyDetail": "搜索一部影片，或订阅演员，让 Moji 持续追踪新作品。",
-    "waitingTitle": "Moji 正在等待可用资源",
-    "waitingDetail": "暂无正在执行的任务。等待资源的影片会定期重新搜索，无需人工处理。",
-    "subscriptionHelp": "自动追踪已订阅演员的新作品。",
-    "subscriptionEmpty": "订阅喜欢的演员，自动追踪后续作品。",
-    "subscriptionIssuesHelp": "仅统计当前已订阅演员，每位演员只看最近一次检查结果；失败和中断计为异常，检查成功后移出。历史任务创建重试失败不计入。",
-    "unchecked": "{{count}} 项等待首次检查",
-    "lastChecked": "最近检查：{{time}}",
-    "reviewSubscription": "查看异常订阅 {{number}}",
-    "manageSubscriptions": "管理演员与订阅",
-    "completedAt": "{{time}}完成",
     "openStash": "在 Stash 打开",
-    "noRecent": "完成文件处理和 Stash 入库后，结果会显示在这里。",
     "delivery": "交付配置",
     "configured": "已配置",
     "configure": "去配置",
     "setupTitle": "完善设置，开始自动处理",
-    "setupDetail": "连接三个依赖服务并配置入库路径。配置完成后，任务会自动推进。",
-    "recentFilter": "仅显示近 24 小时完成",
-    "clearRecentFilter": "查看全部时间",
-    "refreshFailed": "同步失败，正在显示上次的数据",
-    "metrics": {
-      "attention": "待处理",
-      "active": "进行中",
-      "waiting": "等待资源",
-      "completed": "近 24h 入库"
-    }
+    "setupDetail": "连接三个依赖服务并配置入库路径。配置完成后，任务会自动推进。"
   },
   "taskProcessingQueue": {
-    "currentTask": "当前任务",
     "advancing": "此任务已处理，正在切换…",
     "title": "任务处理台",
-    "open": "打开任务处理台（{{count}} 项）",
-    "entryHelp": "依次处理全部需处理任务，不受列表筛选影响",
     "navigation": "切换待处理任务",
     "previous": "上一个",
     "next": "下一个",
@@ -1513,7 +1251,6 @@
     "errorDetails": "查看详细原因"
   },
   "sourcingManual": {
-    "intro": "候选种子会自动搜索，也可直接提供磁力链接或种子文件。",
     "candidates": "候选种子",
     "searchingFor": "正在搜索 {{code}} 的候选种子…",
     "validating": "校验中…",
@@ -1528,7 +1265,6 @@
     "selectCandidate": "选用：{{title}}",
     "fileLabel": "上传种子文件",
     "fileHelp": "选择 .torrent 文件，最大 8 MiB。Moji 会校验种子名称和视频番号。",
-    "useFile": "使用种子文件",
     "invalidFile": "请选择非空的 .torrent 文件，大小不能超过 8 MiB。",
     "seeders": "{{count}} 个做种者",
     "unknownSeeders": "做种数未知",
@@ -1537,31 +1273,12 @@
     "details": "站点详情",
     "noLinks": "暂无可用链接"
   },
-  "taskActionHints": {
-    "resolve": "搜索并选择种子，或补充磁力链接",
-    "files": "选择并确认需要下载的影片文件",
-    "retry": "重新执行当前受阻阶段",
-    "ingest": "整理下载文件并导入 Stash",
-    "check": "立即搜索新的可用资源",
-    "delete": "删除当前任务，操作前需要确认"
-  },
   "taskCardActions": {
-    "resolve": "手动选种",
-    "files": "选文件",
-    "retry": "重试",
-    "ingest": "入库",
-    "check": "检查资源",
-    "pending": "处理中…",
-    "delete": "删除",
-    "deleting": "删除中…"
+    "resolve": "手动选种"
   },
   "resourceTracking": {
     "waiting": "等待资源",
     "waitingDetail": "尚无通过验证的资源。Moji 会持续定期搜索，找到有效资源后自动开始下载。",
-    "nextCheck": "下次检查：{{time}}",
-    "lastChecked": "上次资源检查",
-    "nextChecked": "下次资源检查",
-    "checkNow": "立即检查资源",
     "interval": "寻源重试间隔（小时）",
     "intervalHelp": "只影响等待资源的任务，不影响订阅检查。"
   },
@@ -1574,8 +1291,6 @@
     "contentLocation": "内容位置",
     "saveDirectory": "保存目录",
     "libraryLocation": "入库位置",
-    "transferMethod": "搬运方式",
-    "transferTarget": "目标位置",
     "copyDiagnostics": "复制诊断信息",
     "diagnosticsCopied": "诊断信息已复制"
   },
@@ -1591,27 +1306,15 @@
     "missing": "有 {{count}} 部关联影片未找到"
   },
   "taskFlow": {
-    "ingested": "已入库",
     "running": {
       "scanning": "正在扫描影片文件",
       "generating": "正在生成预览与播放资源",
       "identifying": "正在识别影片信息",
       "verifying": "正在校验入库结果"
-    },
-    "completedAt": "完成于 {{time}}",
-    "ingestProgress": "入库进度",
-    "ingestSteps": "入库子步骤",
-    "stepsCompleted": "已完成 {{completed}} / {{total}} 步",
-    "states": {
-      "done": "已完成",
-      "current": "进行中",
-      "error": "需处理",
-      "upcoming": "待开始"
     }
   },
   "fileList": {
     "title": "种子信息",
-    "fileCount": "{{count}} 个文件",
     "downloads": "下载文件",
     "choose": "正片与合并顺序",
     "subtitles": "保留字幕",
@@ -1626,13 +1329,8 @@
   "taskExperience": {
     "torrentUrl": "种子链接",
     "afterDownload": "下载完成后将继续文件整理与入库。",
-    "ingestSubmitted": "已提交待入库任务处理。",
-    "errorCode": "错误代码",
-    "errorMessage": "原始错误",
-    "scanError": "Stash 原始错误",
     "downloadProgress": "下载进度 {{progress}}%",
     "stalledFor": "已停滞 {{duration}}",
-    "deadScore": "死种指数 {{score}}",
     "deadReasons": {
       "STALLED": "长时间无下载进展",
       "META_STALLED": "长期未获取到元数据",
@@ -1647,58 +1345,29 @@
     "stallDurationHoursMinutes": "{{hours}} 小时 {{minutes}} 分钟",
     "stallDurationDays": "{{days}} 天",
     "stallDurationDaysHours": "{{days}} 天 {{hours}} 小时",
-    "downloadFinished": "下载已完成",
-    "downloadCompletedAt": "下载完成时间",
     "actions": {
       "resolve": "手动选种",
       "replaceSource": "替换磁力 / 种子",
-      "uploadMedia": "上传影片入库",
-      "files": "选择影片文件",
       "retry": "重试当前阶段",
-      "ingest": "开始入库",
       "pending": "正在提交…"
     },
-    "more": "更多操作：{{task}}",
-    "options": "任务操作",
-    "created": "创建于 {{time}}",
-    "updated": "更新于 {{time}}",
-    "ingest": "入库",
-    "currentStep": "当前阶段：{{stage}}",
-    "files": "文件清单（{{count}}）",
-    "filesSummary": "已选 {{selected}} / {{total}} 个文件",
     "copy": "复制{{label}}",
-    "copied": "已复制{{label}}",
-    "scanAll": "处理全部待入库任务",
-    "processing": "正在处理待入库任务…"
+    "copied": "已复制{{label}}"
   },
   "stashBoxCacheUi": {
     "title": "StashBox 数据缓存",
     "ttl": "数据有效期（小时）",
     "ttlInfo": "12–360 小时；过期后重新获取，失败时保留旧数据供浏览。",
-    "scenes": "影片：{{count}}",
-    "performers": "演员：{{count}}",
     "clear": "清空数据缓存",
     "clearTitle": "清空 StashBox 数据缓存？",
     "clearDescription": "删除本地元数据缓存；之后访问时重新获取。",
     "cleared": "StashBox 数据缓存已清空。"
   },
-  "performerCacheUi": {
-    "loadedItems": "已发现条目：{{count}}",
-    "loadingMorePages": "第 {{page}} 页 · 数据按需加载中",
-    "pageUnknownTotal": "第 {{page}} 页"
-  },
   "mediaFiles": {
-    "selected": "已选",
-    "review": "待确认",
     "skipped": "跳过",
-    "title": "文件整理",
     "keepSubtitles": "保留字幕",
     "keepSubtitlesInfo": "保留外置字幕；合并分段视频时也保留内嵌字幕。单文件的内嵌字幕不受此开关影响。",
-    "summary": "单个正片保留原格式直接搬运，多个分段按下方顺序合并；外置字幕按保留设置交付给 Stash。",
     "selectionSaved": "文件选择已保存，任务将继续下载。",
-    "classified": "已分类",
-    "playbackOrder": "正片合并顺序",
-    "confirm": "确认文件与合并顺序",
     "moveUp": "上移 {{file}}",
     "moveDown": "下移 {{file}}",
     "blocked": "需要选择正片",
@@ -1707,9 +1376,7 @@
     "prepareFailedDetail": "请检查文件交付路径、媒体处理工具及分段兼容性；详细原因可在日志中查看。",
     "kinds": {
       "MAIN": "正片或正片分段",
-      "SUBTITLE": "字幕",
-      "DISCARD": "广告、样片或其他冗余文件",
-      "UNKNOWN_VIDEO": "用途待确认的视频"
+      "SUBTITLE": "字幕"
     },
     "reasons": {
       "TARGET_CODE": "匹配目标番号",
@@ -1729,17 +1396,11 @@
     "language": "语言",
     "loading": "页面加载中",
     "helpLoading": "帮助加载中",
-    "collapse": "收起",
-    "expand": "展开",
     "close": "关闭",
     "cancel": "取消",
     "retry": "重试",
     "reload": "重新加载",
-    "add": "添加规则",
     "delete": "删除",
-    "moveUp": "上移",
-    "moveDown": "下移",
-    "items": "{{count}} 项",
     "refresh": "刷新"
   },
   "settingsLayout": {
@@ -1762,8 +1423,6 @@
       "cache": "网络与缓存"
     },
     "groups": {
-      "selectionEngine": "资源选择引擎",
-      "connection": "服务连接",
       "downloads": "下载任务参数",
       "downloadsHelp": "保存路径以 qBittorrent 看到的目录为准。",
       "processing": "媒体处理",
@@ -1773,14 +1432,7 @@
     }
   },
   "navigation": {
-    "label": "主导航",
-    "home": "主页",
-    "tasks": "任务",
-    "performers": "演员",
-    "discover": "发现",
-    "stats": "统计",
-    "settings": "设置",
-    "help": "帮助"
+    "label": "主导航"
   },
   "help": {
     "title": "Markdown 帮助",
@@ -1792,7 +1444,6 @@
     "pauseFollow": "暂停跟随",
     "resumeFollow": "恢复跟随",
     "scope": "从旧到新显示最近 200 条匹配日志；下载包含当前文件的全部级别，不包含轮转备份。",
-    "refreshing": "刷新中...",
     "refresh": "刷新日志",
     "copy": "复制当前列表",
     "downloading": "下载中...",
@@ -1843,7 +1494,6 @@
     "routeTitle": "页面加载失败",
     "moduleLoad": "页面模块加载失败",
     "unknown": "请求失败，请稍后重试。",
-    "withId": "请求失败，请稍后重试。关联 ID：{{id}}",
     "network": "网络请求失败：{{message}}",
     "backend": {
       "LOCAL_SEARCH_UNAVAILABLE": "此来源暂时无法搜索，请重试或检查服务连接。",
@@ -1874,9 +1524,7 @@
     }
   },
   "nsfwMask": {
-    "label": "NSFW 图片打码",
-    "enable": "开启图片打码",
-    "disable": "关闭图片打码"
+    "label": "NSFW 图片打码"
   },
   "theme": {
     "label": "主题：{{theme}}",
@@ -1887,7 +1535,6 @@
     "resolved": "（当前显示：{{theme}}）"
   },
   "stats": {
-    "title": "运行回顾",
     "rangeLabel": "统计时间范围",
     "ranges": {
       "7": "7 天",
@@ -1904,8 +1551,7 @@
       "delivered": "入库影片",
       "deliveredBytes": "入库体积",
       "medianDuration": "创建至入库中位耗时",
-      "subscriptionAuto": "订阅全自动率",
-      "autoRatio": "{{auto}} / {{total}} 部自动完成"
+      "subscriptionAuto": "订阅全自动率"
     },
     "throughput": {
       "title": "每日入库产出",
@@ -1921,7 +1567,6 @@
     },
     "durations": {
       "title": "阶段耗时",
-      "note": "寻源耗时包含等待可用资源的时间；各阶段仅统计已完成且有时间戳的任务。",
       "empty": "所选范围内暂无足够的阶段耗时记录。",
       "median": "中位数",
       "p90": "P90",
@@ -1935,7 +1580,6 @@
     },
     "blocked": {
       "title": "当前阻塞原因",
-      "note": "仅统计当前处于阻塞状态的任务。",
       "empty": "当前没有阻塞任务。",
       "viewTasks": "查看待处理任务",
       "stages": {
@@ -1966,7 +1610,6 @@
     },
     "waiting": {
       "title": "资源等待",
-      "note": "当前等待重新搜源的任务总数：{{count}}",
       "viewWaiting": "查看等待任务",
       "empty": "当前没有等待资源的任务。",
       "buckets": {
@@ -1978,13 +1621,9 @@
     },
     "library": {
       "title": "媒体库增长",
-      "startedOn": "从 {{date}} 开始记录。",
       "empty": "尚未记录媒体库采样数据。连接 Stash 后每小时更新当天记录。",
       "emptyInRange": "所选范围内暂无媒体库采样记录。",
       "scenes": "场景数",
-      "delta": "区间净变化",
-      "totalSize": "媒体库体积",
-      "duration": "总时长",
       "performers": "演员数",
       "chartSummary": "媒体库场景数变化曲线，共 {{count}} 个采样日。"
     },
@@ -2000,9 +1639,6 @@
     }
   },
   "toast": {
-    "success": "成功",
-    "error": "错误",
-    "info": "提示",
     "close": "关闭消息",
     "copyFailed": "复制失败，请检查浏览器剪贴板权限。"
   },
@@ -2048,36 +1684,14 @@
   },
   "home": {
     "services": "外部服务",
-    "ingestPolicy": "入库策略",
-    "todos": "待办任务",
-    "todosNote": "失败项、待扫描项和长时间停滞项都放在这里。",
-    "noTodos": "暂无待处理项",
-    "noTodosDetail": "这里会优先显示失败、待扫和异常任务。",
-    "configure": "去配置",
-    "loadFailed": "首页加载失败",
-    "retryNoResult": "任务重试失败，后端没有返回任务记录。",
     "retried": "已重试任务：{{task}}。",
-    "diagnostics": {
-      "stashError": "已配置但最近未联通，请检查 Stash 服务状态。",
-      "stashMissing": "Stash 必须先配置，否则入库与演员更新流程无法展开。",
-      "stashPending": "Stash 已配置，等待首次探测或最近状态已过期。"
-    },
     "ingest": {
       "copy": "复制",
       "move": "移动"
     }
   },
-  "taskList": {
-    "hiddenSelection": "{{count}} 项已选在其他页或筛选结果之外",
-    "pageSize": "每页条数",
-    "page": "第 {{page}} / {{pages}} 页 · 共 {{count}} 项",
-    "selectPage": "选择本页 {{count}} 项"
-  },
   "tasks": {
-    "title": "工作台",
-    "metrics": "进行中 {{active}} · 等待资源 {{waiting}} · 已完成 {{completed}} · 需处理 {{failed}}",
     "searchPlaceholder": "搜索任务、番号、tracker、状态",
-    "statusLabel": "任务分类",
     "sortLabel": "任务排序",
     "filters": {
       "all": "全部任务",
@@ -2086,8 +1700,6 @@
       "failed": "需处理",
       "waiting": "等待资源"
     },
-    "enableGrouping": "开启任务分组",
-    "disableGrouping": "关闭任务分组",
     "sorts": {
       "title": "标题",
       "createdAt": "创建时间",
@@ -2096,57 +1708,24 @@
       "stalledDuration": "停滞时长",
       "deadScore": "死种指数"
     },
-    "actions": {
-      "sync": "同步进度",
-      "scanAll": "触发扫描",
-      "scanGroup": "处理全部待入库",
-      "retryBlocked": "重试受阻任务",
-      "retryingBlocked": "正在重试受阻任务..."
-    },
     "empty": {
       "title": "没有匹配的任务",
       "detail": "换个过滤条件，或者先去发现区创建任务。"
-    },
-    "groups": {
-      "attention": {
-        "label": "需处理",
-        "description": "失败、扫描报错或需要人工回看的任务。"
-      },
-      "active": {
-        "label": "进行中",
-        "description": "已排队或正在选种、下载和入库的任务。"
-      },
-      "waiting": {
-        "label": "等待资源",
-        "description": "暂未找到可用资源，系统将定期检查。"
-      },
-      "completed": {
-        "label": "已完成",
-        "description": "流程已闭环的任务。"
-      }
     }
   },
   "taskRoute": {
     "retryNoResult": "任务重试失败，后端没有返回任务记录。",
     "retried": "已重试任务：{{task}}。",
-    "noneBlocked": "当前没有受阻任务需要重试。",
-    "retrySummary": "受阻任务重试完成：成功 {{succeeded}} 个，失败 {{failed}} 个。",
     "deleteNoResult": "任务删除失败，后端没有返回已删除的任务记录。",
     "noStashScene": "尚未关联 Stash 影片",
     "configureDeletion": "前往修改配置",
     "deleteTaskRecord": "删除 Moji 任务记录。",
     "deleteStashScene": "同时删除 Stash 中关联的影片、文件（含 funscript）及生成的附加文件。此操作不可撤销。",
     "deleted": "已删除任务：{{task}}。",
-    "loadFailed": "任务加载失败",
-    "resolutionTitle": "手动选种 · {{task}}",
-    "replaceSourceTitle": "替换下载源 · {{task}}",
-    "uploadTitle": "上传影片入库 · {{task}}",
-    "task": "任务",
     "details": "任务详情",
     "loading": "正在加载任务...",
     "notFound": "任务不存在",
     "deleteTitle": "删除确认",
-    "confirmDelete": "确认删除任务",
     "cancel": "取消",
     "deleting": "删除中...",
     "confirm": "确认删除"
@@ -2171,30 +1750,14 @@
     "cancelUpload": "取消上传",
     "summary": "已选 {{count}} 个文件 · 共 {{size}}",
     "committed": "{{code}} 影片已上传并进入整理入库流程。",
-    "unavailableTitle": "任务当前无法上传影片",
     "unavailableDetail": "该任务可能已开始整理、扫描、完成入库，或正在清理旧文件。请返回查看最新状态。"
   },
   "taskBatch": {
-    "more": "更多任务操作",
-    "moreActions": "{{task}} 的更多操作",
-    "multiSelect": "进入多选模式",
-    "exitMultiSelect": "退出多选模式",
-    "deselectTask": "取消选择任务：{{task}}",
-    "syncNow": "立即同步",
-    "syncing": "同步中…",
-    "syncHelp": "同步下载状态并推进文件整理与 Stash 入库",
-    "syncComplete": "已同步下载状态并推进入库流程。",
-    "selectionActions": "所选任务操作",
-    "selectTask": "选择任务：{{task}}",
     "selected": "已选择 {{count}} 项",
-    "hidden": "其中 {{count}} 项不在当前筛选结果中",
-    "selectVisible": "选择当前结果（{{count}}）",
     "retry": "重试（{{count}}）",
-    "ingest": "处理入库（{{count}}）",
     "delete": "删除（{{count}}）",
     "clear": "清除选择",
     "limit": "一次最多选择 {{count}} 个任务。",
-    "groupLimit": "待入库任务超过 {{count}} 项，请先通过筛选和多选分批处理。",
     "batchComplete": "已成功处理 {{count}} 个任务。",
     "confirmDeleteCount": "将删除所选的 {{count}} 个任务。",
     "deletePolicies": {
@@ -2229,33 +1792,19 @@
     "cannotResolveDetail": "任务可能已经离开等待资源或选种受阻阶段，请关闭后刷新任务列表。",
     "resolution": {
       "noResult": "后端没有返回已恢复的任务记录。",
-      "title": "选择或补充资源",
-      "detail": "为 {{code}} 填入磁力链接、上传种子文件，或从索引结果中选择资源以继续。",
       "magnetPlaceholder": "粘贴 magnet:?xt=urn:btih:...",
       "magnetLabel": "磁力链接",
       "submitting": "提交中...",
       "useMagnet": "使用磁力链接",
-      "searching": "正在搜索...",
       "searchAgain": "重新搜索候选",
       "search": "搜索候选",
-      "found": "找到 {{count}} 个候选",
       "none": "暂无候选。可以粘贴磁力链接、上传种子文件，或等待后续自动检查。",
       "selecting": "选用中...",
       "select": "选用"
     },
     "card": {
-      "aria": "{{task}}，状态：{{status}}，点击查看详情",
-      "resolveLabel": "人工处理任务：{{task}}",
-      "resolve": "人工处理",
-      "retryLabel": "重试任务：{{task}}",
       "retrying": "重试中...",
-      "retry": "重试",
-      "scanLabel": "重扫任务：{{task}}",
-      "scanning": "扫描中...",
-      "scan": "重扫",
-      "deleteLabel": "删除任务：{{task}}",
-      "deleting": "删除中...",
-      "delete": "删除"
+      "retry": "重试"
     }
   },
   "taskModel": {
@@ -2302,12 +1851,10 @@
     "states": {
       "blocked": "受阻",
       "transferring": "搬运中",
-      "scanning": "扫描中",
       "pendingIngest": "待入库",
       "completed": "已完成",
       "downloading": "下载中",
-      "queued": "待下载",
-      "closed": "已闭环"
+      "queued": "待下载"
     },
     "failure": {
       "candidateMismatch": "候选番号不匹配",
@@ -2386,23 +1933,17 @@
     "presentation": {
       "transfer": "下载已完成，Moji 正在准备文件搬运。",
       "target": "正在准备交付目标路径。",
-      "scan": "已完成下载，正在等待 Stash 收口。",
-      "stashAccepted": "Stash 已接手当前任务。",
       "pending": "下载已结束，等待触发或完成 Stash 扫描。",
       "noScan": "当前尚未有扫描结果。",
       "completed": "下载与入库链路已完成。",
       "closed": "任务已闭环。",
-      "downloaderWaiting": "任务正在等待下载器推进。",
-      "progress": "当前进度 {{progress}}%",
       "queued": "任务已创建，正在搜寻资源。",
       "stageWaiting": "当前阶段等待继续推进。"
     }
   },
   "taskRestart": {
-    "action": "重新选种",
     "title": "重新选种并从头开始？",
     "description": "将删除此任务在 qBittorrent 中的下载任务和已下载文件，同时删除已入库的影片及相关数据。",
-    "next": "清理完成后，将重新自动搜索和选择种子，从头下载和入库。",
     "warning": "已下载文件将直接删除，不会备份，且无法恢复。",
     "confirm": "删除文件并重新选种",
     "pending": "正在清理旧任务…",
@@ -2425,16 +1966,8 @@
     "empty": "尚无分片信息"
   },
   "torrentCard": {
-    "seeders": "Seeder",
-    "peers": "Peer",
-    "seedersHint": "已连接的做种者数量（Tracker 记录的做种者总数）。",
-    "peersHint": "已连接的下载者数量（Tracker 记录的下载者总数）。",
     "availabilityHint": "当前连接节点的分布式副本数，不等于做种者人数；小于 1 表示分片不足以凑齐一份完整内容。",
     "lastObservedHint": "Moji 最近一次在 qBittorrent 列表中观测到该种子的时间。",
-    "actionUnavailable": "状态未确认或操作处理中，暂不可执行。",
-    "actionAbsent": "该种子已不在 qBittorrent 中。",
-    "actionIngestActive": "关联任务尚未全部完成入库，暂不能移除种子。",
-    "actionFilesUnsafe": "尚不能确认下载文件可安全删除：独立副本或文件共享占用校验未通过。",
     "completedSize": "已完成 / 总大小",
     "selectedFiles": "已选 {{selected}} / 共 {{total}} 个文件 · {{size}}"
   },
@@ -2442,66 +1975,16 @@
     "moreInformation": "详细信息",
     "sourcingMode": "选源方式",
     "originalMetadataSource": "原始资料来源",
-    "performers": "演员",
-    "overview": "任务总览",
-    "created": "创建时间",
     "updated": "最近更新",
-    "completedAt": "完成时间",
-    "currentProgress": "当前进度",
-    "lifecycle": "生命周期",
-    "data": "任务信息",
     "magnet": "磁力链接",
-    "taskCode": "任务番号",
-    "copyMagnet": "复制磁力链接",
-    "copiedMagnet": "磁力链接已复制",
-    "code": "番号",
     "source": "任务来源",
-    "savePath": "qB 保存目录",
     "category": "分类",
     "tags": "标签",
-    "contentPath": "qB 内容路径",
     "torrentName": "种子名称",
-    "copyName": "复制 Torrent 名称",
-    "copiedName": "Torrent 名称已复制",
-    "torrentHash": "Torrent Hash",
-    "copyHash": "复制 Torrent Hash",
-    "copiedHash": "Torrent Hash 已复制",
-    "waitingSync": "待同步",
-    "progress": "进度",
-    "sourcePath": "Moji 搬运源路径",
-    "action": "交付动作",
-    "targetPath": "Moji 交付目标路径",
-    "result": "交付结果",
-    "resultDone": "已完成",
-    "notTriggered": "未触发",
-    "error": "交付错误",
-    "scanPath": "Stash 扫描路径",
-    "scanStage": "扫描阶段",
-    "notStarted": "未开始",
-    "scanHint": "扫描提示",
-    "actions": "操作",
-    "retrying": "正在重试当前任务",
-    "retryBlocked": "重试受阻任务",
-    "syncAll": "同步全部任务进度",
-    "triggering": "正在触发当前任务扫描",
-    "trigger": "触发当前任务扫描",
-    "scanPending": "触发待入库任务扫描",
-    "deleting": "正在删除任务",
-    "delete": "删除此任务"
+    "torrentHash": "Torrent Hash"
   },
   "discoverUi": {
-    "search": "搜索",
-    "searchMode": "搜索模式",
-    "keyword": "搜索关键词",
-    "searchStashBox": "搜索 StashBox",
-    "searchJackett": "搜索 Jackett",
     "stashResults": "StashBox 搜索结果",
-    "jackettResults": "Jackett 搜索结果",
-    "query": "搜索词：{{query}}",
-    "fastPreview": "快速规则预览",
-    "filePreview": "文件结构规则预览",
-    "inspecting": "正在检查文件结构...",
-    "inspected": "已检查 {{inspected}} / {{total}} 条可检查候选",
     "placeholders": {
       "first": "输入番号、标题、演员或关键词",
       "second": "试试 STARS-001 / IPX-789",
@@ -2518,57 +2001,16 @@
       "publishDesc": "发布日期从新到旧"
     },
     "toolbar": {
-      "sort": "排序",
-      "sortAria": "排序方式",
-      "results": "结果",
-      "summary": "{{label}} · 第 {{page}} / {{pages}} 页 · 共 {{total}} 条",
-      "previous": "上一页",
-      "next": "下一页"
-    },
-    "filters": {
-      "title": "索引器筛选",
-      "disconnected": "未连接 Jackett",
-      "disconnectedDetail": "当前没有可用的 Jackett 索引器。请到设置里检查 Jackett URL / API Key。",
-      "selected": "已选 {{count}} 个",
-      "loading": "正在加载索引器列表…",
-      "disabled": "Jackett 端未配置此索引器",
-      "clear": "清空筛选"
-    },
-    "history": {
-      "aria": "搜索历史",
-      "recent": "最近搜索",
-      "clear": "清空",
-      "remove": "删除历史 {{entry}}"
+      "sort": "排序"
     },
     "result": {
-      "source": "数据来源",
-      "code": "番号 · {{code}}",
-      "studio": "片商 · {{studio}}",
-      "performers": "演员 · {{performers}}",
-      "noDate": "无日期",
-      "original": "原始页面",
-      "magnet": "磁力链接",
-      "originalDownload": "原始下载",
-      "adding": "添加中",
-      "create": "创建任务",
-      "enter": "输入关键词开始搜索",
-      "enterDetail": "支持番号、标题、演员名或任意关键词。按 / 可快速聚焦搜索框。",
-      "noStash": "StashBox 没有匹配结果",
-      "tryJackettDetail": "试试切到 Jackett 备用搜索，索引更广。",
-      "tryJackett": "试试 Jackett →",
-      "noFiltered": "当前筛选下没有结果",
-      "noFilteredDetail": "取消部分索引器限制后再试一次。",
-      "noResults": "没有结果",
-      "noJackett": "Jackett 没有返回可用候选。"
+      "create": "创建任务"
     }
   },
   "performerRoute": {
     "unsubscribed": "已取消订阅 {{name}}。",
     "subscribed": "已订阅 {{name}}，Moji 会通过 custom_fields 记录状态。",
-    "checked": "已检查 {{name}} 的作品更新。",
-    "checkedAll": "已完成全部已订阅演员的作品更新检查。",
     "reloaded": "已从 Stash 重新加载演员列表。",
-    "noSelection": "当前没有可提交的已选作品，请刷新列表后重试。",
     "batchNoResult": "批量下载失败，后端没有返回结果。",
     "batchSummary": "已创建 {{queued}} 个任务，跳过 {{skipped}} 个，失败 {{failed}} 个。",
     "createNoResult": "创建任务失败，后端没有返回结果。",
@@ -2590,25 +2032,11 @@
     }
   },
   "performerBatch": {
-    "multiSelect": "进入演员多选",
-    "exitMultiSelect": "退出演员多选",
-    "selectionActions": "所选演员操作",
-    "selected": "已选择 {{count}} 位演员",
-    "hidden": "其中 {{count}} 位不在当前页",
-    "selectVisible": "选择当前页（{{count}}）",
-    "subscribe": "订阅（{{count}}）",
-    "unsubscribe": "取消订阅（{{count}}）",
-    "refresh": "检查所选（{{count}}）",
-    "refreshHelp": "检查所选演员的作品更新，并按订阅规则处理",
-    "clear": "清空选择",
-    "selectName": "选择演员 {{name}}",
-    "deselectName": "取消选择演员 {{name}}",
     "limit": "一次最多选择 {{count}} 位演员。",
     "processing": "处理中…",
     "confirmAction": "确认执行",
     "cancel": "取消",
     "confirmTitle": "确认演员批量操作",
-    "noResult": "批量操作失败，后端没有返回结果。",
     "complete": "已成功处理 {{count}} 位演员。",
     "resultTitle": "演员批量操作结果",
     "batchId": "批次 {{id}}",
@@ -2644,17 +2072,8 @@
     }
   },
   "performerWorkspace": {
-    "checks": "检查",
-    "checkTime": "上次检查",
-    "worksAndTasks": "作品与任务",
-    "libraryWorks": "Stash 已入库作品",
-    "sourceWorks": "数据源作品",
-    "activeTasks": "进行中任务",
-    "activeTasksHelp": "未完成的关联任务，包含等待和受阻任务；按任务去重统计。",
-    "partialTasksHelp": "数据源尚未加载完整，任务数仅统计已加载作品的关联任务。",
     "filter": "筛选演员",
     "sort": "排序",
-    "pageSize": "每页条数",
     "filters": {
       "all": "全部演员",
       "subscribed": "已订阅",
@@ -2668,22 +2087,9 @@
       "scene_count": "作品数（Stash 库中）",
       "activity": "活跃度"
     },
-    "sceneCount": "已入库作品 {{count}} 部",
-    "stashLibrary": "前往 {{name}} 的 Stash 主页 · 已入库作品 {{count}} 部",
-    "noReleases": "已检查，暂无发行记录。",
-    "loading": "正在加载演员信息…",
-    "retry": "重新加载",
     "total": "共 {{count}} 条",
-    "visible": "本页 {{count}} 条",
-    "selectedScenes": "已选 {{count}} 部（跨页保留）",
-    "hiddenScenes": "其中 {{count}} 部不在本页",
-    "selectionHelp": "勾选演员进行批量操作，翻页和筛选会保留选择。",
-    "errorReason": "查看原因",
-    "errorDetails": "查看检查失败原因",
     "sourceFilter": "影片来源",
     "libraryFilter": "入库状态",
-    "filterEmpty": "没有符合当前筛选条件的演员",
-    "clearFilters": "清除搜索与筛选",
     "castFilter": "出演类型",
     "castAll": "全部",
     "castSolo": "单人作品",
@@ -2693,63 +2099,29 @@
     "upcoming": "待发行",
     "releaseProcessing": "发行处理中",
     "selectScenes": "多选作品",
-    "exitSceneSelection": "退出多选",
-    "firstPage": "首页",
-    "lastPage": "尾页",
-    "targetPage": "跳转页码",
-    "jumpToPage": "跳转",
     "downloadProgress": "下载 {{progress}}%",
     "dualSource": "双源",
     "detail": "演员详情",
     "back": "返回列表",
     "favorite": "Stash 已收藏",
-    "notFavorite": "Stash 未收藏",
     "removeSubscription": "取消 Moji 订阅",
     "addSubscription": "添加 Moji 订阅",
     "unsubscribeName": "取消订阅 {{name}}",
     "subscribeName": "订阅 {{name}}",
-    "subscribed": "已订阅",
     "unsubscribed": "未订阅",
     "preferredBox": "首选 StashBox",
-    "noPreferredBox": "未匹配到首选 StashBox",
-    "unmatched": "未匹配",
-    "checkNow": "检查更新",
-    "checkUpdatesHelp": "检查作品更新，并按订阅规则处理",
     "checkAllHelp": "检查全部已订阅演员的作品更新，并按订阅规则处理",
     "checkName": "检查 {{name}} 的作品更新",
-    "stashHome": "前往 Stash 主页",
-    "stashHomeName": "前往 {{name}} 的 Stash 主页",
-    "aliases": "别名",
-    "none": "暂无",
-    "description": "说明",
-    "noDescription": "无补充说明",
-    "profile": "资料",
     "latest": "最近发行",
-    "lastCheck": "上次检查",
     "neverChecked": "尚未检查",
     "checkStatus": "检查状态",
     "failed": "检查失败",
     "normal": "正常",
-    "pendingReleases": "未创建任务的发行记录",
-    "processedReleases": "已处理发行",
-    "deduped": "去重后",
     "sceneSearch": "搜索影片标题、番号、片商",
     "allSources": "全部来源",
     "allStates": "全部状态",
     "inLibrary": "已入库",
     "notInLibrary": "未入库",
-    "pageSize": "每页 {{size}}",
-    "selectPage": "全选本页（{{count}}）",
-    "clearSelection": "清空选择",
-    "creatingMany": "正在创建 {{count}} 个任务…",
-    "createMany": "创建下载任务（{{count}}）",
-    "createDownload": "创建下载任务",
-    "pageItems": "当前页条目：{{count}}",
-    "pagination": "分页：{{page}} / {{pages}}",
-    "state": "状态：{{state}}",
-    "loading": "加载中",
-    "ready": "已就绪",
-    "source": "来源：{{sources}}",
     "deselectName": "取消选择 {{name}}",
     "selectName": "选择 {{name}}",
     "deselect": "取消选择",
@@ -2758,43 +2130,21 @@
     "unknownStudio": "未知工作室",
     "noTitle": "无标题",
     "cast": "参演演员：{{names}}",
-    "castCount": "{{count}} 位参演演员",
     "tags": "标签：{{names}}",
-    "tagCount": "{{count}} 个标签",
     "sceneInLibrary": "影片已入库",
     "taskTitle": "{{stage}} · {{status}}，点击查看任务",
-    "createScene": "为当前影片创建下载任务",
     "creating": "创建中…",
     "createTask": "创建任务",
     "original": "查看原始页",
-    "originalName": "查看 {{name}} 的原始页",
-    "noScenes": "没有匹配影片",
-    "noScenesDetail": "调整搜索词或筛选条件后再试。",
     "previous": "上一页",
     "next": "下一页",
     "page": "第 {{page}} / {{pages}} 页",
-    "detailMissing": "未找到演员详情",
-    "detailMissingHelp": "可以返回列表后重新选择演员。",
-    "list": "演员列表",
     "search": "按名称或别名搜索 Stash 演员",
-    "pageSizeRows": "每页 {{size}} 条",
-    "refresh": "刷新列表",
-    "reloadFromStash": "从 Stash 重新加载",
-    "reloadHint": "重新获取演员资料和订阅标记，不检查最新发行",
-    "updatedAt": "列表更新于 {{time}}",
-    "checking": "正在检查更新…",
-    "moreActions": "更多操作",
     "checkAll": "检查全部演员的作品更新",
-    "checkAllSubscribed": "检查全部",
     "noPerformers": "没有找到匹配的演员",
     "noPerformersDetail": "可以尝试修改关键词，或先确认 Stash 已正确返回演员数据。",
     "subscribe": "订阅",
-    "unsubscribe": "取消订阅",
-    "works": "作品",
-    "recent": "最近记录：{{release}} · {{date}}",
-    "waitingFirst": "已订阅，等待首次检查结果。",
-    "notSubscribed": "尚未订阅。",
-    "lastChecked": "最近检查：{{time}}"
+    "unsubscribe": "取消订阅"
   },
   "titles": {
     "tasks": "任务 · Moji",

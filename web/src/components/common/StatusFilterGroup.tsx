@@ -35,9 +35,9 @@ export interface StatusFilterGroupProps {
 }
 
 /**
- * V2 segmented status filter button group modeled on v1 FilterCountHeading's
- * 4-tier responsive density measurement, smooth sliding indicator, and keyboard
- * toolbar navigation, styled natively in V2 editorial flat tokens.
+ * Segmented status filter button group with 4-tier responsive density
+ * measurement (`inline` -> `stacked` -> `selected` -> `icons`), smooth sliding
+ * indicator, and keyboard toolbar navigation.
  */
 export function StatusFilterGroup({
   kind,
