@@ -670,22 +670,9 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.goto("/settings/logs");
     await expect(page).toHaveURL(/\/ops\/logs$/);
 
-    await page.goto("/settings/indexers");
-    await expect(page.locator(".v2-settings-nav__group")).toHaveCount(6);
-    await expect(page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]')).toHaveCount(4);
-    await expect(page.locator(".v2-settings-host .v2-segmented")).toHaveCount(0);
-    // Top non-configurable settings header strip removed
-    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
-    await page.locator('.v2-settings-subnav [role="tab"]').nth(1).click();
-    await expect(page).toHaveURL(/panel=/);
-
-    // Tasks -> Schedule preserves sourcingRetryIntervalHours ("寻源重试间隔")
-    await page.goto("/settings/tasks?panel=schedule");
-    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
-    await expect(page.locator('#v2-settings-panel input[type="number"]')).toBeVisible();
-
-    // Real settings autosave persists developer_mode
+    // Real settings autosave persists developer_mode on System -> General
     await page.goto("/settings/system");
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-srow")).toHaveCount(4);
     const devSwitch = page.locator('input[role="switch"]').first();
     await expect(devSwitch).toBeVisible();
     const initialChecked = await devSwitch.isChecked();
@@ -699,6 +686,95 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
       await page.goto("/ops/performance");
       await expect(page.locator(".v2-shell")).toBeVisible();
     }
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("settings 18 subpages match Stitch component structures without top non-configurable headers", async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/settings/indexers?ui=v2");
+    await expect(page.locator(".v2-shell")).toBeVisible();
+    await expect(page.locator(".v2-settings-nav__group")).toHaveCount(6);
+    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
+
+    const clickGroup = (idx: number) =>
+      page.locator(".v2-settings-nav__group").nth(idx).locator(".v2-settings-nav__item").click();
+    const clickSub = (idx: number) =>
+      page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]').nth(idx).click();
+
+    // 1. Indexers (4 subpages)
+    await expect(page.locator('.v2-settings-nav .v2-settings-subnav [role="tab"]')).toHaveCount(4);
+    await expect(page.locator(".v2-stoolbar")).toBeVisible();
+    await expect(page.locator(".v2-stoolbar .v2-sseg")).toBeVisible();
+    await clickSub(1);
+    await expect(page).toHaveURL(/panel=definitions/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-smetrics--3")).toBeVisible();
+    await clickSub(2);
+    await expect(page).toHaveURL(/panel=connection/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-scard__guide")).toBeVisible();
+    await clickSub(3);
+    await expect(page).toHaveURL(/panel=cache/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-smetrics--4")).toBeVisible();
+
+    // 2. Downloader (3 subpages; speed preserves native qBittorrent proxy host)
+    await clickGroup(1);
+    await expect(page).toHaveURL(/\/settings\/downloader/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-scard")).toHaveCount(2);
+    await clickSub(1);
+    await expect(page).toHaveURL(/panel=speed/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-qb-proxy-host")).toBeVisible();
+    await clickSub(2);
+    await expect(page).toHaveURL(/panel=cleanup/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-scard")).toHaveCount(1);
+
+    // 3. Stash (3 subpages)
+    await clickGroup(2);
+    await expect(page).toHaveURL(/\/settings\/stash/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-scard")).toHaveCount(1);
+    await clickSub(1);
+    await expect(page).toHaveURL(/panel=delivery/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-spath-pair")).toHaveCount(2);
+    await clickSub(2);
+    await expect(page).toHaveURL(/panel=metadata/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-smetrics--4")).toBeVisible();
+
+    // 4. Tasks & subscriptions (4 subpages; schedule includes sourcingRetryIntervalHours)
+    await clickGroup(3);
+    await expect(page).toHaveURL(/\/settings\/tasks/);
+    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-sradio")).toHaveCount(3);
+    await expect(page.locator("#v2-sourcing-retry-interval")).toBeVisible();
+    await clickSub(1);
+    await expect(page).toHaveURL(/panel=releases/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-sseg")).toHaveCount(4);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-slink-card")).toHaveCount(2);
+    await clickSub(2);
+    await expect(page).toHaveURL(/panel=resources/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-sresources")).toBeVisible();
+    await clickSub(3);
+    await expect(page).toHaveURL(/panel=deletion/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-sradio")).toHaveCount(3);
+
+    // 5. System (3 subpages)
+    await clickGroup(4);
+    await expect(page).toHaveURL(/\/settings\/system/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-srow")).toHaveCount(4);
+    await clickSub(1);
+    await expect(page).toHaveURL(/panel=access/);
+    await expect(page.locator(".v2-saccount-bar")).toBeVisible();
+    await clickSub(2);
+    await expect(page).toHaveURL(/panel=imageCache/);
+    await expect(page.locator(".settings-subpanel:not([hidden]) .v2-smanage-strip")).toBeVisible();
+
+    // 6. About (1 subpage)
+    await clickGroup(5);
+    await expect(page).toHaveURL(/\/settings\/about/);
+    await expect(page.locator(".v2-sentry-card")).toHaveCount(3);
+    await expect(page.locator(".v2-settings-head")).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

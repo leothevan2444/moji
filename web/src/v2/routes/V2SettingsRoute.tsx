@@ -22,12 +22,12 @@ const V2_SETTINGS_TABS: readonly V2SettingsTab[] = SETTINGS_TABS.filter(
 );
 
 const tabs = {
-  indexers: lazy(() => import("../../components/settings/IndexersSettingsTab")),
-  stash: lazy(() => import("../../components/settings/StashSettingsTab")),
-  tasks: lazy(() => import("../../components/settings/TaskSubscriptionSettingsTab")),
-  downloader: lazy(() => import("../../components/settings/DownloaderSettingsTab")),
-  system: lazy(() => import("../../components/settings/SystemSettingsTab")),
-  about: lazy(() => import("../../components/settings/AboutSettingsTab")),
+  indexers: lazy(() => import("../settings/V2IndexersSettingsTab")),
+  stash: lazy(() => import("../settings/V2StashSettingsTab")),
+  tasks: lazy(() => import("../settings/V2TasksSettingsTab")),
+  downloader: lazy(() => import("../settings/V2DownloaderSettingsTab")),
+  system: lazy(() => import("../settings/V2SystemSettingsTab")),
+  about: lazy(() => import("../settings/V2AboutSettingsTab")),
 } satisfies Record<V2SettingsTab, ReturnType<typeof lazy>>;
 
 class V2TabErrorBoundary extends ReactComponent<
