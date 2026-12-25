@@ -1,3 +1,5 @@
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faCheck, faCircleExclamation, faSpinner } from "@fortawesome/free-solid-svg-icons";
 import {
   Component as ReactComponent,
   lazy,
@@ -8,12 +10,77 @@ import {
 import { Navigate, useNavigate, useParams, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Provider } from "urql";
-import { SettingsAutosaveProvider } from "../../components/settings/SettingsAutosaveProvider";
+import {
+  SettingsAutosaveProvider,
+  useSettingsAutosaveAggregate,
+} from "../../components/settings/SettingsAutosaveProvider";
 import { SETTINGS_PANELS, SettingsPanelContext } from "../../components/settings/SettingsPanels";
-import { SettingsLoading } from "../../components/settings/SettingsTabCommon";
 import { SETTINGS_TABS } from "../../constants";
 import { settingsClient } from "../../graphql/client";
+import { describeQueryError } from "../../services/queryError";
 import type { SettingsTab } from "../../types";
+import { V2LoadingState } from "../components/V2LoadingState";
+
+function V2SettingsAutosaveFloat() {
+  const { t } = useTranslation();
+  const { status, error, retryAll } = useSettingsAutosaveAggregate();
+
+  if (status === "idle") return null;
+
+  if (status === "error") {
+    const message = error ? describeQueryError(error) : t("settings.autosave.error");
+    return (
+      <div
+        className="v2-settings-save-float v2-settings-save-float--error"
+        role="alert"
+        aria-live="assertive"
+      >
+        <FontAwesomeIcon
+          icon={faCircleExclamation}
+          className="v2-settings-save-float__icon"
+          aria-hidden="true"
+        />
+        <span className="v2-settings-save-float__text">{message}</span>
+        <button type="button" className="v2-btn v2-btn--sm" onClick={retryAll}>
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (status === "saving") {
+    return (
+      <div
+        className="v2-settings-save-float v2-settings-save-float--saving"
+        role="status"
+        aria-live="polite"
+        aria-label={t("settings.autosave.saving")}
+        title={t("settings.autosave.saving")}
+      >
+        <FontAwesomeIcon
+          icon={faSpinner}
+          spin
+          className="v2-settings-save-float__spinner"
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="v2-settings-save-float v2-settings-save-float--saved"
+      role="status"
+      aria-live="polite"
+      aria-label={t("v2.settings.autosaved")}
+      title={t("v2.settings.autosaved")}
+    >
+      <span className="v2-settings-save-float__check" aria-hidden="true">
+        <FontAwesomeIcon icon={faCheck} />
+      </span>
+    </div>
+  );
+}
 
 type V2SettingsTab = Exclude<SettingsTab, "logs">;
 
@@ -86,7 +153,11 @@ export function Component() {
       { replace: true },
     );
 
-  const loading = <SettingsLoading title={t(`settings.tabs.${active}`)} />;
+  const loading = (
+    <section className="v2-panel">
+      <V2LoadingState />
+    </section>
+  );
   const failed = (
     <section className="v2-panel" style={{ padding: 20 }}>
       <h3 style={{ margin: "0 0 8px", fontSize: 14 }}>{t(`settings.tabs.${active}`)}</h3>
@@ -185,6 +256,7 @@ export function Component() {
                   </Suspense>
                 </V2TabErrorBoundary>
               </SettingsPanelContext.Provider>
+              <V2SettingsAutosaveFloat />
             </SettingsAutosaveProvider>
           </Provider>
         </div>

@@ -29,7 +29,6 @@ import {
   V2SettingsCard,
   V2SettingsRadioCard,
   V2SettingsRow,
-  V2SettingsSaveBadge,
   V2SettingsSwitch,
   V2SettingsUnitInput,
 } from "./V2SettingsPrimitives";
@@ -191,13 +190,6 @@ function V2DownloaderConnectionPanel() {
         <V2SettingsCard
           title={t("settingsLayout.groups.downloads")}
           description={t("settingsLayout.groups.downloadsHelp")}
-          right={
-            <V2SettingsSaveBadge
-              state={autosave.state}
-              error={autosave.error}
-              retry={autosave.retry}
-            />
-          }
         >
           <div className="v2-sform">
             <div className="v2-sgrid v2-sgrid--3">
@@ -266,16 +258,9 @@ function V2SpeedLimitField({ snapshot, upload }: { snapshot: Snapshot; upload: b
 
   return (
     <form className="v2-sfield" onSubmit={(event) => event.preventDefault()}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span className="v2-sfield__label">
-          {t(upload ? "downloader.uploadLimit" : "downloader.downloadLimit")}
-        </span>
-        <V2SettingsSaveBadge
-          state={autosave.state}
-          error={autosave.error}
-          retry={autosave.retry}
-        />
-      </div>
+      <span className="v2-sfield__label">
+        {t(upload ? "downloader.uploadLimit" : "downloader.downloadLimit")}
+      </span>
       <V2SettingsUnitInput
         value={autosave.value}
         unit={t("v2.settings.unitKiBs")}
@@ -339,25 +324,18 @@ function V2DownloaderCleanupPanel({
       title={t("downloader.policy")}
       description={t("downloader.policyScope")}
       right={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-          <V2SettingsSaveBadge
-            state={autosave.state}
-            error={autosave.error}
-            retry={autosave.retry}
-          />
-          <V2SettingsSwitch
-            checked={draft.enabled}
-            label={t("downloader.enablePolicy")}
-            onChange={(enabled) =>
-              patch({
-                enabled,
-                ...(enabled && !draft.afterIngest && !draft.capacityEnabled
-                  ? { afterIngest: true }
-                  : {}),
-              })
-            }
-          />
-        </div>
+        <V2SettingsSwitch
+          checked={draft.enabled}
+          label={t("downloader.enablePolicy")}
+          onChange={(enabled) =>
+            patch({
+              enabled,
+              ...(enabled && !draft.afterIngest && !draft.capacityEnabled
+                ? { afterIngest: true }
+                : {}),
+            })
+          }
+        />
       }
     >
       {draft.enabled ? (

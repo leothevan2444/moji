@@ -34,6 +34,7 @@ import { useTrendingScenes } from "../../hooks/useTrendingScenes";
 import { describeQueryError } from "../../services/queryError";
 import { formatBytes, formatDurationSeconds, formatPublishDate, safeHttpUrl } from "../../utils";
 import { V2FilmConfirmInspector } from "../components/V2FilmConfirmInspector";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2StatusBadge, type V2BadgeTone } from "../components/V2StatusBadge";
@@ -171,7 +172,7 @@ function V2TrendingSection({
       </div>
 
       {sources.fetching ? (
-        <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+        <V2LoadingState />
       ) : sources.error ? (
         <div role="alert" style={{ padding: 16, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <span style={{ color: "var(--v2-danger)" }}>{t("trending.failed")}</span>
@@ -222,7 +223,7 @@ function V2TrendingGrid({
   }
 
   if (loading && items.length === 0) {
-    return <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>;
+    return <V2LoadingState />;
   }
 
   if (!items.length) {
@@ -534,7 +535,14 @@ export function Component() {
         ) : null}
 
         {hasActiveSearch ? (
-          <section className="v2-panel">
+          <section className="v2-panel" aria-busy={mode === "stashbox" ? discovered.fetching : resultsLoading}>
+            <V2LoadingBar
+              active={
+                mode === "stashbox"
+                  ? discovered.fetching && stashItems.length > 0
+                  : resultsLoading && candidates.length > 0
+              }
+            />
             <div className="v2-panel__header">
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
@@ -711,7 +719,7 @@ export function Component() {
                   {describeQueryError(discovered.error)}
                 </div>
               ) : discovered.fetching && stashItems.length === 0 ? (
-                <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+                <V2LoadingState />
               ) : stashItems.length === 0 ? (
                 <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
                   {t("filmCreation.noResults")}
@@ -769,9 +777,7 @@ export function Component() {
                 </div>
               )
             ) : resultsLoading && candidates.length === 0 ? (
-              <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
-                {t("torrentSearch.loading")}
-              </div>
+              <V2LoadingState label={t("torrentSearch.loading")} />
             ) : candidates.length === 0 ? (
               <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
                 {t("torrentSearch.noMatching")}

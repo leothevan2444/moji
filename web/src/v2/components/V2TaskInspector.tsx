@@ -53,6 +53,7 @@ import { isCodeVr } from "../utils/upcomingGrouping";
 import { v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import type { V2OutletContext } from "../V2AppLayout";
 import { V2ActorList } from "./V2ActorList";
+import { V2LoadingBar, V2LoadingState } from "./V2LoadingState";
 import { V2InspectorHeader } from "./V2MediaPrimitives";
 import { V2StatusBadge, type V2BadgeTone } from "./V2StatusBadge";
 import {
@@ -63,6 +64,7 @@ import {
 
 export interface V2TaskInspectorProps {
   readonly taskId: string | null;
+  readonly initialTask?: DashboardTask | null;
   readonly initialMode?: TaskWindowMode;
   readonly onClose: () => void;
   readonly onRetry: (id: string) => void;
@@ -362,7 +364,8 @@ function V2TaskLiveDownloadCard({
   const torrent = data?.downloader.torrents[0] ?? null;
 
   if (!torrent) {
-    if (fetching || !task.torrentHash) return null;
+    if (!task.torrentHash) return null;
+    if (fetching) return <V2LoadingState compact />;
     return (
       <div className="v2-live-dl-empty">
         <span>{t("v2.taskDetail.noActiveTorrent")}</span>
@@ -458,6 +461,7 @@ function V2TaskLiveDownloadCard({
 
 export function V2TaskInspector({
   taskId,
+  initialTask = null,
   initialMode = "details",
   onClose,
   onRetry,
@@ -507,7 +511,9 @@ export function V2TaskInspector({
     onUpdated?.();
   };
 
-  const task = read.data?.task as DashboardTask | null | undefined;
+  const loadedTask = read.data?.task as DashboardTask | null | undefined;
+  const task = loadedTask ?? (initialTask && initialTask.id === taskId ? initialTask : null);
+  const loadingDetail = read.fetching;
   const presentation = task ? taskPresentation(task) : null;
   const stageBadges = task ? v2TaskStageAndSubstate(task, t) : null;
   const hasReport = Boolean(task?.selectionReport);
@@ -628,6 +634,7 @@ export function V2TaskInspector({
         />
 
         <div className="v2-inspector__scroll">
+          <V2LoadingBar active={loadingDetail && Boolean(task)} />
           {read.error ? (
             <div className="v2-inspector__body">
               <div
@@ -657,8 +664,8 @@ export function V2TaskInspector({
           ) : null}
 
           {read.fetching && !task ? (
-            <div className="v2-inspector__body" style={{ color: "var(--v2-secondary)" }}>
-              {t("taskRoute.loading")}
+            <div className="v2-inspector__body">
+              <V2LoadingState label={t("taskRoute.loading")} />
             </div>
           ) : null}
 
@@ -918,42 +925,48 @@ export function V2TaskInspector({
 
                 {activeTab === "files" ? (
                   <div className="v2-files-tab">
-                    {/* Layer 1: Live qB transfer metrics & pieces bar */}
-                    <Provider value={settingsClient}>
-                      <V2TaskLiveDownloadCard task={task} pushToast={pushToast} />
-                    </Provider>
+                    {!loadedTask && loadingDetail ? (
+                      <V2LoadingState compact />
+                    ) : (
+                      <>
+                        {/* Layer 1: Live qB transfer metrics & pieces bar */}
+                        <Provider value={settingsClient}>
+                          <V2TaskLiveDownloadCard task={task} pushToast={pushToast} />
+                        </Provider>
 
-                    {/* Layer 2: Structured media file selection & delivery list */}
-                    {task.files?.length ? (
-                      <div className="v2-settings-host">
-                        <TaskFiles
-                          key={task.id}
-                          task={task}
-                          torrentControls={<span className="v2-sr-only" />}
-                          onCopy={copyText}
-                          onBusyChange={setEditingFiles}
-                          onResolved={() => {
-                            setEditingFiles(false);
-                            reload();
-                          }}
-                        />
-                      </div>
-                    ) : !task.torrentHash && !task.torrentName && !task.savePath && !task.contentPath && !task.torrentUrl ? (
-                      <div className="v2-live-dl-empty">
-                        <span>{t("v2.taskDetail.noActiveTorrent")}</span>
-                      </div>
-                    ) : null}
+                        {/* Layer 2: Structured media file selection & delivery list */}
+                        {task.files?.length ? (
+                          <div className="v2-settings-host">
+                            <TaskFiles
+                              key={task.id}
+                              task={task}
+                              torrentControls={<span className="v2-sr-only" />}
+                              onCopy={copyText}
+                              onBusyChange={setEditingFiles}
+                              onResolved={() => {
+                                setEditingFiles(false);
+                                reload();
+                              }}
+                            />
+                          </div>
+                        ) : !task.torrentHash && !task.torrentName && !task.savePath && !task.contentPath && !task.torrentUrl ? (
+                          <div className="v2-live-dl-empty">
+                            <span>{t("v2.taskDetail.noActiveTorrent")}</span>
+                          </div>
+                        ) : null}
 
-                    {/* Layer 3: Collapsed torrent & path technical details */}
-                    {task.torrentName || task.torrentHash || task.torrentUrl || task.savePath || task.contentPath ? (
-                      <details className="v2-tech-collapse v2-settings-host">
-                        <summary>{t("v2.taskDetail.technicalDetails")}</summary>
-                        <div className="v2-tech-collapse__body">
-                          <TorrentIdentity task={task} onCopy={copyText} />
-                          <TorrentInformation task={task} onCopy={copyText} />
-                        </div>
-                      </details>
-                    ) : null}
+                        {/* Layer 3: Collapsed torrent & path technical details */}
+                        {task.torrentName || task.torrentHash || task.torrentUrl || task.savePath || task.contentPath ? (
+                          <details className="v2-tech-collapse v2-settings-host">
+                            <summary>{t("v2.taskDetail.technicalDetails")}</summary>
+                            <div className="v2-tech-collapse__body">
+                              <TorrentIdentity task={task} onCopy={copyText} />
+                              <TorrentInformation task={task} onCopy={copyText} />
+                            </div>
+                          </details>
+                        ) : null}
+                      </>
+                    )}
                   </div>
                 ) : null}
 

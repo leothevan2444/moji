@@ -167,5 +167,13 @@ func (r *queryResolver) HomeTaskSnapshot(ctx context.Context) (*model.HomeTaskSn
 	if err != nil {
 		return nil, err
 	}
-	return &model.HomeTaskSnapshot{Total: p.Total, Attention: p.Attention, Active: p.Active, Waiting: p.Waiting, CompletedLast24Hours: p.CompletedLast24Hours, AttentionTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.AttentionTasks)), ActiveTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.ActiveTasks)), RecentTasks: r.enrichTaskSummaries(ctx, taskSummaryModels(p.RecentTasks)), Sequence: p.Sequence, StreamID: p.StreamID}, nil
+	attention := taskSummaryModels(p.AttentionTasks)
+	active := taskSummaryModels(p.ActiveTasks)
+	recent := taskSummaryModels(p.RecentTasks)
+	combined := make([]*model.TaskSummary, 0, len(attention)+len(active)+len(recent))
+	combined = append(combined, attention...)
+	combined = append(combined, active...)
+	combined = append(combined, recent...)
+	r.enrichTaskSummaries(ctx, combined)
+	return &model.HomeTaskSnapshot{Total: p.Total, Attention: p.Attention, Active: p.Active, Waiting: p.Waiting, CompletedLast24Hours: p.CompletedLast24Hours, AttentionTasks: attention, ActiveTasks: active, RecentTasks: recent, Sequence: p.Sequence, StreamID: p.StreamID}, nil
 }

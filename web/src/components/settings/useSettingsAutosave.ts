@@ -2,7 +2,10 @@ import { useCallback, useContext, useEffect, useRef, useSyncExternalStore } from
 import { useMutation } from "urql";
 import { useTranslation } from "react-i18next";
 import { PatchSettingsDocument, type SettingsPatchInput } from "../../graphql/generated/graphql";
-import { SettingsAutosaveContext } from "./SettingsAutosaveProvider";
+import {
+  SettingsAutosaveContext,
+  SettingsAutosaveRegistryContext,
+} from "./SettingsAutosaveProvider";
 import { SettingsAutosave, type SettingsObject } from "./settingsAutosave";
 
 interface Options<T> {
@@ -12,6 +15,7 @@ interface Options<T> {
 }
 export function useSettingsAutosave<T>(key: string, initial: T, encode: (value: T) => SettingsObject, options: Options<T> = {}) {
   const store = useContext(SettingsAutosaveContext);
+  const registry = useContext(SettingsAutosaveRegistryContext);
   if (!store) throw new Error("Settings autosave requires SettingsAutosaveProvider");
   const [, mutate] = useMutation(PatchSettingsDocument);
   const { t } = useTranslation();
@@ -20,6 +24,7 @@ export function useSettingsAutosave<T>(key: string, initial: T, encode: (value: 
     const existing = store.get(key) as SettingsAutosave<T> | undefined;
     entry.current = existing ?? new SettingsAutosave(initial, encode, async () => {}, options.sourceRevision);
     store.set(key, entry.current as SettingsAutosave<unknown>);
+    registry?.notifyRegistered();
   }
   const current = entry.current;
   current.encode = encode;

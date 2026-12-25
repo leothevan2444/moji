@@ -283,3 +283,42 @@ func TestCacheDisabledDoesNotPersistFile(t *testing.T) {
 		t.Fatalf("unexpected persisted cache %+v", status)
 	}
 }
+
+func TestRegisterReusesMemoryCacheAndRecoversDeletedFile(t *testing.T) {
+	s := newTestService(t, DefaultConfig())
+	descriptor := Descriptor{Kind: SourceStash, InstanceURL: "http://stash.test", ImageURL: "/cached-poster.png"}
+	proxy1, err := s.Register(context.Background(), descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := strings.TrimPrefix(proxy1, "/api/images/")
+	path := s.registrationPath(key)
+	info1, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxy2, err := s.Register(context.Background(), descriptor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if proxy1 != proxy2 {
+		t.Fatalf("expected identical proxy path, got %q vs %q", proxy1, proxy2)
+	}
+	info2, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !info1.ModTime().Equal(info2.ModTime()) {
+		t.Fatalf("expected cached registration without rewrite: %v -> %v", info1.ModTime(), info2.ModTime())
+	}
+	// If the registration file is removed externally, Register must recreate it.
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Register(context.Background(), descriptor); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("registration file was not recreated after deletion: %v", err)
+	}
+}

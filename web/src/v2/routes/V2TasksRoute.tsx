@@ -35,6 +35,7 @@ import {
   taskSummary,
   type DashboardTask,
 } from "../../utils/taskUtils";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import {
   V2MediaGridCard,
@@ -423,6 +424,7 @@ export function Component() {
         activeTaskId ? (
           <V2TaskInspector
             taskId={activeTaskId}
+            initialTask={tasks.find((item) => item.id === activeTaskId) ?? null}
             initialMode={activeTaskMode}
             onClose={closeInspector}
             onRetry={(id) => void handleRetrySingle(id)}
@@ -603,9 +605,10 @@ export function Component() {
           ) : null
         }
       >
-      <section className="v2-panel">
+      <section className="v2-panel" aria-busy={fetching}>
+        <V2LoadingBar active={fetching && tasks.length > 0} />
         {fetching && tasks.length === 0 ? (
-          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : !error && tasks.length === 0 ? (
           <div style={{ padding: 24, color: "var(--v2-secondary)" }}>
             <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>{t("tasks.empty.title")}</div>

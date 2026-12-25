@@ -19,6 +19,7 @@ import (
 	"github.com/leothevan2444/moji/internal/taskruntime"
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
 	stashboxgraphql "github.com/leothevan2444/moji/pkg/stashbox/graphql"
+	"golang.org/x/sync/singleflight"
 )
 
 var errNoMatchingStashBoxMapping = errors.New("subscription: no stash_id matched any configured stash-box endpoint")
@@ -56,6 +57,10 @@ type Service struct {
 	reviews          ReleaseReviewStore
 	history          releaseHistoryStore
 	reviewTasks      ReviewTaskLister
+
+	performerLinkMu    sync.RWMutex
+	performerLinkGroup singleflight.Group
+	performerLinkCache *performerLinkIndex
 }
 
 func (s *Service) SetImageProxy(proxy *imagecache.Service, stashConfig func() (string, string)) {

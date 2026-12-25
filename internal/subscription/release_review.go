@@ -5,7 +5,6 @@ import (
 	"errors"
 	"github.com/leothevan2444/moji/internal/film"
 	"github.com/leothevan2444/moji/internal/ordering"
-	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
 	"slices"
 	"sort"
 	"strings"
@@ -311,17 +310,15 @@ func (s *Service) ListReleaseReviews(ctx context.Context, query ReleaseReviewQue
 	if err := s.attachReviewTasks(ctx, page.Items); err != nil {
 		return ReleaseReviewPage{}, err
 	}
-	var allActors []*stashgraphql.PerformerFragment
-	if len(page.Items) > 0 && s.stash != nil {
-		if actors, err := s.stash.AllPerformers(ctx); err == nil {
-			allActors = actors
-		}
+	var linkIndex *performerLinkIndex
+	if len(page.Items) > 0 {
+		linkIndex = s.loadPerformerLinkIndex(ctx)
 	}
 	for i := range page.Items {
-		page.Items[i].PerformerLinks = matchStashPerformerLinks(
+		page.Items[i].PerformerLinks = matchStashPerformerLinksWithIndex(
 			page.Items[i].PerformerNames,
 			page.Items[i].Performers,
-			allActors,
+			linkIndex,
 		)
 	}
 	return page, nil

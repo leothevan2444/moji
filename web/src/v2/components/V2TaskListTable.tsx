@@ -1,10 +1,15 @@
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { taskCardPresentation, type DashboardTask } from "../../utils/taskUtils";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import { v2TaskRowLabels, v2TaskStageAndSubstate } from "../utils/v2RouteMap";
 import { V2MediaListRow } from "./V2MediaPrimitives";
 import { V2StatusBadge } from "./V2StatusBadge";
-import { V2TaskActionButtons, type V2TaskDialogMode } from "./V2TaskActions";
+import {
+  estimateTaskSingleRowActionWidth,
+  V2TaskActionButtons,
+  type V2TaskDialogMode,
+} from "./V2TaskActions";
 
 function formatStall(seconds?: number | null): string {
   if (!seconds || seconds <= 0) return "—";
@@ -12,6 +17,14 @@ function formatStall(seconds?: number | null): string {
   const m = Math.floor((seconds % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${Math.max(1, m)}m`;
 }
+
+// Minimum comfortable width for the "Film & Code" column (96px thumb + 12px gap + >=272px text/badges)
+// before switching the Actions column to balanced 2-row button partitioning.
+const FILM_COL_COMFORT_WIDTH_PX = 380;
+// Fixed width budget of non-film, non-action columns (releaseDate + progress + health + cell padding).
+const OTHER_COLS_BASE_PX = 324;
+const CHECKBOX_COL_PX = 34;
+const ACTION_CELL_PADDING_PX = 24;
 
 export interface V2TaskListTableProps {
   readonly tasks: readonly DashboardTask[];
@@ -29,6 +42,9 @@ export interface V2TaskListTableProps {
 /**
  * Single shared task list table used identically by both Tasks and Console
  * (with `selectable={false}` on Console to omit only the leading checkbox column).
+ * Observes container width and switches action buttons into balanced 2-row layout
+ * whenever keeping actions on 1 row would squeeze the Film & Code column below
+ * its comfortable reading width.
  */
 export function V2TaskListTable({
   tasks,
@@ -43,9 +59,41 @@ export function V2TaskListTable({
   onOpenDialog,
 }: Readonly<V2TaskListTableProps>) {
   const { t } = useTranslation();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(0);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const update = () => setContainerWidth(el.clientWidth);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const maxSingleRowActionWidth = useMemo(() => {
+    let maxW = 0;
+    for (const task of tasks) {
+      const w = estimateTaskSingleRowActionWidth(task, t);
+      if (w > maxW) maxW = w;
+    }
+    return maxW;
+  }, [tasks, t]);
+
+  // Trigger balanced 2-row wrapping strictly when the Film & Code column would
+  // be squeezed below FILM_COL_COMFORT_WIDTH_PX under single-row actions.
+  const balancedTwoRows = useMemo(() => {
+    if (containerWidth <= 0) return false;
+    const fixedCols = OTHER_COLS_BASE_PX + (selectable ? CHECKBOX_COL_PX : 0);
+    const availableForFilm =
+      containerWidth - fixedCols - (maxSingleRowActionWidth + ACTION_CELL_PADDING_PX);
+    return availableForFilm < FILM_COL_COMFORT_WIDTH_PX;
+  }, [containerWidth, selectable, maxSingleRowActionWidth]);
 
   return (
-    <div className="v2-table-wrap">
+    <div ref={wrapRef} className="v2-table-wrap">
       <table className="v2-table v2-table--responsive v2-table--media">
         <thead>
           <tr>
@@ -132,7 +180,7 @@ export function V2TaskListTable({
                   <V2TaskActionButtons
                     task={task}
                     compact
-                    wrap
+                    balancedTwoRows={balancedTwoRows}
                     disabled={batchBusy}
                     retrying={pendingRetryId === task.id}
                     onRetry={onRetryTask}

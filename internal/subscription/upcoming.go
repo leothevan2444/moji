@@ -141,16 +141,18 @@ func (s *Service) ListUpcomingReleases(ctx context.Context, q UpcomingQuery) (Up
 		page.Performers = append(page.Performers, a)
 	}
 	sort.Slice(page.Performers, func(i, j int) bool { return page.Performers[i].Name < page.Performers[j].Name })
+	linkIndex := buildPerformerLinkIndex(allActors, s.currentTime().Add(performerLinkCacheTTL))
+	s.cachePerformerLinkIndex(linkIndex)
 	for i := range page.Items {
 		for j, a := range page.Items[i].Performers {
 			if actor := active[a.ID]; actor != nil {
 				page.Items[i].Performers[j].Name = actor.Name
 			}
 		}
-		page.Items[i].PerformerLinks = matchStashPerformerLinks(
+		page.Items[i].PerformerLinks = matchStashPerformerLinksWithIndex(
 			page.Items[i].Release.PerformerNames,
 			page.Items[i].Performers,
-			allActors,
+			linkIndex,
 		)
 	}
 	page.SubscribedCount = len(ids)

@@ -46,7 +46,6 @@ import { V2StatusBadge } from "../components/V2StatusBadge";
 import {
   V2SettingsCard,
   V2SettingsRow,
-  V2SettingsSaveBadge,
   V2SettingsSwitch,
   V2SettingsUnitInput,
 } from "./V2SettingsPrimitives";
@@ -96,12 +95,9 @@ function V2AllowedOriginsCard({ origins }: { origins: readonly string[] }) {
       title={t("access.origins")}
       description={t("access.originsHelp")}
       right={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-          <span className="v2-mono v2-scard__tag">
-            {t("v2.settings.originsCount", { count: lineCount })}
-          </span>
-          <V2SettingsSaveBadge state={form.state} error={form.error} retry={form.retry} />
-        </div>
+        <span className="v2-mono v2-scard__tag">
+          {t("v2.settings.originsCount", { count: lineCount })}
+        </span>
       }
     >
       <div className="v2-sform">
@@ -435,16 +431,12 @@ export default function V2SystemSettingsTab() {
     refresh();
   };
 
-  const saveBadge = (
-    <V2SettingsSaveBadge state={autosave.state} error={autosave.error} retry={autosave.retry} />
-  );
-
   return (
     <LoadingContent variant="section" loading={fetching} preserve>
       <div className="v2-sstack">
         {/* Subpage 15: General */}
         <SettingsSubpanel id="general">
-          <V2SettingsCard title={t("settingsLayout.panels.general")} right={saveBadge}>
+          <V2SettingsCard title={t("settingsLayout.panels.general")}>
             <div className="v2-srows">
               <V2SettingsRow
                 title={t("common.language")}
@@ -553,7 +545,6 @@ export default function V2SystemSettingsTab() {
           <V2SettingsCard
             title={t("systemSettings.cache")}
             description={t("systemSettings.cacheInfo")}
-            right={saveBadge}
           >
             <div className="v2-srows">
               <V2SettingsRow

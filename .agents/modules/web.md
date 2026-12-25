@@ -111,6 +111,14 @@ Home 桌面左栏采用“需要处理”置顶通栏（展示来源、失败原
 
 日志查看器显式读取显示加载，重连静默补读最近 200 条（旧到新），上滚或暂停冻结滚动，下载返回活动文件全部级别。中文/英文同步维护（`qps-ploc`/`ar-XB` 供开发验证），资源真值在 `resources.ts` 并经 `i18n:export` 同步 JSON；错误按稳定 code/params/correlationId 本地化，不暴露上游原文。
 
+## Web UI v2 补充边界
+
+- 双版本路由切换入口由 [uiVersion.ts](../../web/src/uiVersion.ts) 维护（默认 `v1`，通过 `localStorage` 与 `?ui=v2` 切换），跨版本切回 `v1` 经 [v2RouteMap.ts](../../web/src/v2/utils/v2RouteMap.ts) 映射路由避免 404。
+- 控制台（[V2ConsoleRoute.tsx](../../web/src/v2/routes/V2ConsoleRoute.tsx)）、任务管理（[V2TasksRoute.tsx](../../web/src/v2/routes/V2TasksRoute.tsx)）与发行复核（[V2ReviewsRoute.tsx](../../web/src/v2/routes/V2ReviewsRoute.tsx)）复用共享列表表格（[V2TaskListTable.tsx](../../web/src/v2/components/V2TaskListTable.tsx)、[V2ReviewListTable.tsx](../../web/src/v2/components/V2ReviewListTable.tsx)）；任务列表操作栏按影片列剩余宽度触发平衡双行排布（[balancedActionRows.ts](../../web/src/v2/utils/balancedActionRows.ts)），列表与网格番号保持单行不换行。
+- 待发行日历（[V2UpcomingRoute.tsx](../../web/src/v2/routes/V2UpcomingRoute.tsx)）查询并展示整个网格包含跨月前后日期的影片；所有视图页通过 [V2LoadingState.tsx](../../web/src/v2/components/V2LoadingState.tsx) 展示首次加载与重拉进度条。
+- 系统设置 18 个子页（`web/src/v2/settings/`）通过 `SettingsAutosaveProvider` 聚合状态，统一在页面右下角浮动指示器展示保存中、保存成功与失败重试（下载器限速与队列保留原生 `QBTransferSettings` qBittorrent 代理语义）。
+- 页面与详情加载优化：图片注册表（`internal/imagecache`）复用内存索引避免重复读盘，演员链接匹配（`internal/subscription`）采用 30s TTL + singleflight 索引缓存，演员详情并发拉取 Stash 与 StashBox 并延迟图片代理至分页切片；前端点击任务、复核与演员详情优先利用当前列表摘要即刻渲染首屏并消除多余的 `network-only` 阻塞请求。
+
 ## 修改时验证
 
 - 数据/交互选择最小有效 hook、组件、路由或 graphcache 测试，覆盖迟到结果、序列缺口、跨页选择与部分成功。

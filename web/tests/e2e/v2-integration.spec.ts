@@ -174,9 +174,11 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     // Console attention tasks table shares exact Tasks columns minus checkbox (5 cols)
     await expect(page.locator(".v2-table--media thead th")).toHaveCount(5);
     // Switch to pending reviews tab directly inside Console (exact Reviews columns minus checkbox: 4 cols)
+    // and MUST NOT display the redundant "前往复核" link button
     await inboxTabs.nth(1).click();
     await expect(page.locator(".v2-table--media thead th")).toHaveCount(4);
     await expect(page.locator(".v2-table--media tbody tr").first()).toBeVisible();
+    await expect(page.locator('.v2-console-inbox__right a[href="/reviews"]')).toHaveCount(0);
     // Open Review Streaming Queue directly from Console reviews tab
     const openReviewQueueBtn = page.locator(".v2-console-inbox__right button").first();
     await expect(openReviewQueueBtn).toContainText(/开启处理队列|Open queue/);
@@ -280,6 +282,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     expect(actionBounds.filter((r) => r.count >= 2).every((r) => r.firstLineCount >= 2)).toBe(true);
     const taskRowHeights = actionBounds.map((r) => r.rowHeight);
     expect(Math.max(...taskRowHeights) - Math.min(...taskRowHeights)).toBeLessThanOrEqual(2);
+    // Film code never wraps even in tight layouts
+    const taskCodeNoWrap = await page
+      .locator(".v2-table tbody .v2-row-link")
+      .first()
+      .evaluate((el) => getComputedStyle(el).whiteSpace);
+    expect(taskCodeNoWrap).toBe("nowrap");
     // "24h 入库" is NOT in the first-row status tab group
     await expect(page.locator('[role="group"]').first()).not.toContainText("24h");
 
@@ -402,6 +410,11 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
       .last()
       .evaluate((el) => getComputedStyle(el).textAlign);
     expect(reviewActionHeaderAlign).toBe("left");
+    const reviewCodeNoWrap = await page
+      .locator(".v2-table tbody .v2-row-link")
+      .first()
+      .evaluate((el) => getComputedStyle(el).whiteSpace);
+    expect(reviewCodeNoWrap).toBe("nowrap");
     const reviewBtns = page.locator(".v2-table tbody tr").first().locator("td:last-child button");
     await expect(reviewBtns).toHaveCount(2);
     const sameLine = await reviewBtns.evaluateAll((els) => {
@@ -446,6 +459,11 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     expect(actorCardMetrics.every((m) => !m.hasFooter && m.hasBell && m.flames === 5)).toBe(true);
     const actorHeights = actorCardMetrics.map((m) => m.height);
     expect(Math.max(...actorHeights) - Math.min(...actorHeights)).toBeLessThanOrEqual(2);
+    const flameGap = await page
+      .locator(".v2-activity-flames .performer-activity-icons")
+      .first()
+      .evaluate((el) => getComputedStyle(el).gap);
+    expect(flameGap).toBe("2px");
     expect(await page.locator('svg[data-icon="bookmark"]').count()).toBe(0);
 
     // Recent runs opens in a standalone modal overlay (P1)
@@ -670,14 +688,16 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await page.goto("/settings/logs");
     await expect(page).toHaveURL(/\/ops\/logs$/);
 
-    // Real settings autosave persists developer_mode on System -> General
+    // Real settings autosave persists developer_mode on System -> General and displays unified bottom-right indicator
     await page.goto("/settings/system");
     await expect(page.locator(".settings-subpanel:not([hidden]) .v2-srow")).toHaveCount(4);
+    await expect(page.locator("main.v2-content")).not.toContainText("自动保存已开启");
+    await expect(page.locator(".v2-ssave")).toHaveCount(0);
     const devSwitch = page.locator('input[role="switch"]').first();
     await expect(devSwitch).toBeVisible();
     const initialChecked = await devSwitch.isChecked();
     await devSwitch.click();
-    await page.waitForTimeout(1200);
+    await expect(page.locator(".v2-settings-save-float--saved")).toBeVisible({ timeout: 5000 });
     await page.reload();
     await expect(page.locator('input[role="switch"]').first()).toBeChecked({
       checked: !initialChecked,
@@ -770,11 +790,12 @@ test.describe("Moji v2 real-backend E2E integration (seeded, zero mocks)", () =>
     await expect(page).toHaveURL(/panel=imageCache/);
     await expect(page.locator(".settings-subpanel:not([hidden]) .v2-smanage-strip")).toBeVisible();
 
-    // 6. About (1 subpage)
+    // 6. About (1 subpage) & verify no subpage shows deprecated "自动保存已开启" copy
     await clickGroup(5);
     await expect(page).toHaveURL(/\/settings\/about/);
     await expect(page.locator(".v2-sentry-card")).toHaveCount(3);
     await expect(page.locator(".v2-settings-head")).toHaveCount(0);
+    await expect(page.locator("main.v2-content")).not.toContainText("自动保存已开启");
 
     expect(pageErrors).toEqual([]);
     expect(consoleErrors).toEqual([]);

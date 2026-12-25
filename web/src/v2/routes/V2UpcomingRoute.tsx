@@ -24,6 +24,7 @@ import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { usePerformerSubscriptionEvents } from "../../hooks/usePerformerSubscriptionEvents";
 import { describeQueryError } from "../../services/queryError";
 import { V2ActorList } from "../components/V2ActorList";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import {
   V2InspectorHeader,
@@ -36,7 +37,7 @@ import { V2UpcomingCalendar } from "../components/V2UpcomingCalendar";
 import { V2WorkspaceShell } from "../components/V2WorkspaceShell";
 import { normalizeActorLinks } from "../utils/actorDisplay";
 import {
-  calendarMonthRange,
+  calendarGridRange,
   defaultCalendarMonth,
   type CalendarMonth,
 } from "../utils/upcomingCalendar";
@@ -90,7 +91,7 @@ export function Component() {
   const [refreshedItem, setRefreshedItem] = useState<UpcomingRelease | null>(null);
   const [feedback, setFeedback] = useState<{ key: string; text: string } | null>(null);
 
-  const monthRange = useMemo(() => calendarMonthRange(calendarMonth), [calendarMonth]);
+  const monthRange = useMemo(() => calendarGridRange(calendarMonth), [calendarMonth]);
 
   const [result, execute] = useQuery({
     query: UpcomingReleasesDocument,
@@ -508,8 +509,8 @@ export function Component() {
         }
       >
         {result.fetching && !data ? (
-          <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
-            {t("common.loading")}
+          <div className="v2-panel">
+            <V2LoadingState />
           </div>
         ) : !result.error && data && data.items.length === 0 && viewMode === "grid" ? (
           <div
@@ -538,67 +539,73 @@ export function Component() {
             ) : null}
           </div>
         ) : viewMode === "calendar" ? (
-          <V2UpcomingCalendar
-            items={data?.items ?? []}
-            selectedKey={selected?.key ?? null}
-            serverToday={serverToday}
-            month={calendarMonth}
-            onMonthChange={(next) => {
-              setCalendarUserNavigated(true);
-              setCalendarMonth(next);
-            }}
-            onSelect={openFilm}
-          />
+          <div style={{ position: "relative" }} aria-busy={result.fetching}>
+            <V2LoadingBar active={result.fetching && Boolean(data)} />
+            <V2UpcomingCalendar
+              items={data?.items ?? []}
+              selectedKey={selected?.key ?? null}
+              serverToday={serverToday}
+              month={calendarMonth}
+              onMonthChange={(next) => {
+                setCalendarUserNavigated(true);
+                setCalendarMonth(next);
+              }}
+              onSelect={openFilm}
+            />
+          </div>
         ) : (
-          grouped.map((group) => (
-            <section key={group.bucket ?? "all"} className="v2-section-group">
-              {group.bucket ? (
-                <div className="v2-section-group-header">
-                  <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
-                  <span className="v2-mono">{group.entries.length}</span>
+          <div style={{ position: "relative" }} aria-busy={result.fetching}>
+            <V2LoadingBar active={result.fetching && Boolean(data)} />
+            {grouped.map((group) => (
+              <section key={group.bucket ?? "all"} className="v2-section-group">
+                {group.bucket ? (
+                  <div className="v2-section-group-header">
+                    <span>{t(`v2.upcoming.buckets.${group.bucket}`)}</span>
+                    <span className="v2-mono">{group.entries.length}</span>
+                  </div>
+                ) : null}
+                <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
+                  {group.entries.map(({ item, countdown }) => {
+                    const badge = statusFor(item);
+                    const actors = normalizeActorLinks(
+                      item.performerLinks,
+                      item.performerNames,
+                      item.performers,
+                    );
+                    return (
+                      <V2MediaGridCard
+                        key={item.key}
+                        active={selected?.key === item.key}
+                        uniformTitle
+                        onOpen={() => openFilm(item)}
+                        openLabel={t("upcoming.open", {
+                          name: item.code || t("upcoming.unknownCode"),
+                        })}
+                        coverSrc={item.imageUrl}
+                        code={item.code || t("upcoming.unknownCode")}
+                        releaseDate={item.date}
+                        title={item.title}
+                        actors={actors}
+                        showActorsInBody
+                        topLeft={
+                          <span
+                            className={`v2-media-card__pill${
+                              countdown.urgent ? " v2-media-card__pill--urgent" : ""
+                            }`}
+                          >
+                            {formatCountdownPill(countdown, t)}
+                          </span>
+                        }
+                        topRightBadges={
+                          badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null
+                        }
+                      />
+                    );
+                  })}
                 </div>
-              ) : null}
-              <div className={`v2-media-grid${selected ? " v2-media-grid--with-inspector" : ""}`}>
-                {group.entries.map(({ item, countdown }) => {
-                  const badge = statusFor(item);
-                  const actors = normalizeActorLinks(
-                    item.performerLinks,
-                    item.performerNames,
-                    item.performers,
-                  );
-                  return (
-                    <V2MediaGridCard
-                      key={item.key}
-                      active={selected?.key === item.key}
-                      uniformTitle
-                      onOpen={() => openFilm(item)}
-                      openLabel={t("upcoming.open", {
-                        name: item.code || t("upcoming.unknownCode"),
-                      })}
-                      coverSrc={item.imageUrl}
-                      code={item.code || t("upcoming.unknownCode")}
-                      releaseDate={item.date}
-                      title={item.title}
-                      actors={actors}
-                      showActorsInBody
-                      topLeft={
-                        <span
-                          className={`v2-media-card__pill${
-                            countdown.urgent ? " v2-media-card__pill--urgent" : ""
-                          }`}
-                        >
-                          {formatCountdownPill(countdown, t)}
-                        </span>
-                      }
-                      topRightBadges={
-                        badge ? <V2StatusBadge label={badge.label} tone={badge.tone} /> : null
-                      }
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ))
+              </section>
+            ))}
+          </div>
         )}
       </V2WorkspaceShell>
     </V2MasterDetail>

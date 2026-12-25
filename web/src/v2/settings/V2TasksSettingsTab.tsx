@@ -15,7 +15,6 @@ import {
   parseNumericInput,
   SettingsError,
   SettingsLoading,
-  SettingsSaveStatus,
 } from "../../components/settings/SettingsTabCommon";
 import { useSettingsAutosave } from "../../components/settings/useSettingsAutosave";
 import { EMPTY_POLICY_SETTINGS_FORM } from "../../constants";
@@ -34,7 +33,6 @@ import {
   V2SettingsCard,
   V2SettingsRadioCard,
   V2SettingsRow,
-  V2SettingsSaveBadge,
   V2SettingsSegmented,
   V2SettingsSwitch,
   V2SettingsUnitInput,
@@ -195,10 +193,6 @@ function V2TasksScheduleAndReleases({ settings }: { settings: RuntimeSettings })
       subscriptionReleasePolicy: { ...cur.subscriptionReleasePolicy, [key]: next },
     }));
 
-  const saveBadge = (
-    <V2SettingsSaveBadge state={autosave.state} error={autosave.error} retry={autosave.retry} />
-  );
-
   const activeGroupObj = settings.policies.torrentSelection.groups.find(
     (g) => g.id === settings.policies.torrentSelection.activeGroup,
   );
@@ -211,7 +205,6 @@ function V2TasksScheduleAndReleases({ settings }: { settings: RuntimeSettings })
           <V2SettingsCard
             title={t("taskSettings.frequency")}
             description={t("taskSettings.frequencyScope")}
-            right={saveBadge}
           >
             <div className="v2-sform">
               <div className="v2-sradio-list" role="radiogroup" aria-label={t("taskSettings.frequency")}>
@@ -247,7 +240,6 @@ function V2TasksScheduleAndReleases({ settings }: { settings: RuntimeSettings })
           <V2SettingsCard
             title={t("v2.settings.scheduleSourcingTitle")}
             description={t("resourceTracking.intervalHelp")}
-            right={saveBadge}
           >
             <div className="v2-srows">
               <V2SettingsRow
@@ -281,12 +273,7 @@ function V2TasksScheduleAndReleases({ settings }: { settings: RuntimeSettings })
           <V2SettingsCard
             title={t("taskSettings.policyTitle")}
             description={t("taskSettings.policyScope")}
-            right={
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                <V2StatusBadge label={t("v2.settings.releasesPriorityBadge")} tone="info" />
-                {saveBadge}
-              </div>
-            }
+            right={<V2StatusBadge label={t("v2.settings.releasesPriorityBadge")} tone="info" />}
           >
             <div className="v2-srows">
               <V2SettingsRow
@@ -457,7 +444,7 @@ function V2TasksResourcesPanel({ settings }: { settings: RuntimeSettings }) {
     <div className="v2-sresources">
       <ResourceSelectionEditor
         active={panel === null || panel === "resources"}
-        saveStatus={<SettingsSaveStatus {...autosave} />}
+        saveStatus={null}
         value={autosave.value.torrentSelection}
         onChange={(torrentSelection) =>
           autosave.setValue((cur) => ({ ...cur, torrentSelection }))
@@ -496,13 +483,6 @@ function V2TaskDeletionPanel() {
       <V2SettingsCard
         title={t("taskDeletion.title")}
         description={t("taskDeletion.info")}
-        right={
-          <V2SettingsSaveBadge
-            state={autosave.state}
-            error={autosave.error}
-            retry={autosave.retry}
-          />
-        }
       >
         <div className="v2-sform">
           <div className="v2-sradio-list" role="radiogroup" aria-label={t("taskDeletion.title")}>

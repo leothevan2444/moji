@@ -5,7 +5,7 @@ import { PerformerActivityDocument } from "../graphql/generated/graphql";
 import { useSubscriptionCheckPolling } from "./useSubscriptionCheckPolling";
 
 export function usePerformerActivity(id: string | null, checking: boolean) {
- const [result, refresh] = useQuery({ query: PerformerActivityDocument, variables: {id:id ?? ""}, pause:!id, requestPolicy: "network-only" });
+ const [result, refresh] = useQuery({ query: PerformerActivityDocument, variables: {id:id ?? ""}, pause:!id, requestPolicy: "cache-and-network" });
  const reload = useCallback(() => refresh({requestPolicy:"network-only"}),[refresh]);
  const poll=useCallback(()=>refresh({requestPolicy:"network-only",silent:true}),[refresh]);
  useSubscriptionCheckPolling(Boolean(id),checking,poll);

@@ -48,6 +48,7 @@ import {
   stashPerformerURL,
 } from "../../utils";
 import { ActivityLevelIcons } from "../../components/performers/ActivityLevelIcons";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2SortDirectionButton } from "../components/V2MediaPrimitives";
 import { V2Pagination } from "../components/V2Pagination";
 import { V2PerformerDetailView } from "../components/V2PerformerDetailView";
@@ -372,13 +373,22 @@ export function Component() {
 
   if (performerId) {
     const detail = workspace.performerDetail;
-    const sub = detail ? (subscribedById.get(detail.performer.id) ?? null) : null;
+    const fallbackPerformer =
+      workspace.stashPerformers.find((entry) => entry.id === performerId) ??
+      subscribedById.get(performerId)?.performer ??
+      null;
+    const activePerformer = detail?.performer ?? fallbackPerformer;
+    const sub = activePerformer ? (subscribedById.get(activePerformer.id) ?? null) : null;
     return (
       <V2PerformerDetailView
         performerDetail={detail}
+        fallbackPerformer={fallbackPerformer}
         performerSummary={workspace.fetchingPerformerSummary ? null : workspace.performerSummary}
         performerSubscription={sub}
-        performerActivity={workspace.performerActivity ?? null}
+        performerActivity={
+          workspace.performerActivity ??
+          (activePerformer ? (activityById.get(activePerformer.id) ?? null) : null)
+        }
         performerActivityError={workspace.performerActivityError}
         checkActivity={workspace.checkActivity}
         checksLoading={workspace.checksLoading}
@@ -386,11 +396,13 @@ export function Component() {
         checkStarting={workspace.startingCheck}
         stashBaseURL={stashBaseURL}
         reviewCount={
-          detail
-            ? (reviewCounts[detail.performer.id] ?? sub?.reviewReleaseCount ?? 0)
+          activePerformer
+            ? (reviewCounts[activePerformer.id] ?? sub?.reviewReleaseCount ?? 0)
             : 0
         }
-        pendingSubscription={Boolean(detail && pendingSubscription === detail.performer.id)}
+        pendingSubscription={Boolean(
+          activePerformer && pendingSubscription === activePerformer.id,
+        )}
         reloading={reloadingList || workspace.refreshingPerformerCache}
         scenes={workspace.performerScenes}
         scenePage={workspace.performerScenePage}
@@ -424,10 +436,10 @@ export function Component() {
         }}
         onReload={() => void handleReload()}
         onToggleSubscribe={() => {
-          if (detail) void toggleSubscribe(detail.performer);
+          if (activePerformer) void toggleSubscribe(activePerformer);
         }}
         onCheckOne={() => {
-          if (detail) void startCheck([detail.performer.id]);
+          if (activePerformer) void startCheck([activePerformer.id]);
         }}
         onSceneSearchChange={(sceneQ) => update({ sceneQ, scenePage: 1 })}
         onSourceChange={(val) =>
@@ -654,9 +666,12 @@ export function Component() {
           ) : null
         }
       >
-        <section className="v2-panel">
+        <section className="v2-panel" aria-busy={workspace.loadingStashPerformers}>
+          <V2LoadingBar
+            active={workspace.loadingStashPerformers && workspace.stashPerformers.length > 0}
+          />
           {workspace.loadingStashPerformers && workspace.stashPerformers.length === 0 ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+            <V2LoadingState />
           ) : !workspace.stashPerformersError && workspace.stashPerformers.length === 0 ? (
             <div style={{ padding: 28, color: "var(--v2-secondary)" }}>
               <div style={{ fontWeight: 600, color: "var(--v2-ink)", marginBottom: 4 }}>

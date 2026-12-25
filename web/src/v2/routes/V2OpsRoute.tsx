@@ -58,6 +58,7 @@ import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { progressPercent } from "../../utils/taskUtils";
 import { ToolbarSearch } from "../../components/common/workspace-toolbar/ToolbarSearch";
 import { taskHref } from "../../components/tasks/taskLocation";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2PieChart, type V2PieItem } from "../components/V2PieChart";
 import { V2StatusBadge } from "../components/V2StatusBadge";
 import type { V2OutletContext } from "../V2AppLayout";
@@ -255,6 +256,7 @@ function V2StatsSection() {
 
       <div className="v2-stats-grid">
         <section className="v2-panel v2-stats-card--wide">
+          <V2LoadingBar active={taskRes.fetching && Boolean(tr)} />
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{t("stats.throughput.title")}</h3>
             {taskRes.error ? (
@@ -273,7 +275,7 @@ function V2StatsSection() {
                 {describeQueryError(taskRes.error)}
               </div>
             ) : !tr ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : (
               <DailyStackedBars
                 days={tr.days}
@@ -302,7 +304,7 @@ function V2StatsSection() {
           </div>
           <div style={{ padding: 16 }}>
             {!tr ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : (
               <V2PieChart
                 items={durationItems}
@@ -323,7 +325,7 @@ function V2StatsSection() {
           </div>
           <div style={{ padding: 16 }}>
             {!tr ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : (
               <V2PieChart
                 items={blockedItems}
@@ -353,7 +355,7 @@ function V2StatsSection() {
                 {describeQueryError(subRes.error)}
               </div>
             ) : !sr ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : (
               <>
                 <div className="v2-mono" style={{ fontSize: 12, color: "var(--v2-secondary)", marginBottom: 10 }}>
@@ -380,7 +382,7 @@ function V2StatsSection() {
           </div>
           <div style={{ padding: 16 }}>
             {!tr ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : (
               <V2PieChart
                 items={waitingItems}
@@ -415,7 +417,7 @@ function V2StatsSection() {
                 {describeQueryError(libRes.error)}
               </div>
             ) : !lg ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : !lg.firstSampledOn ? (
               <div style={{ color: "var(--v2-secondary)" }}>{t("stats.library.empty")}</div>
             ) : (
@@ -456,7 +458,7 @@ function V2StatsSection() {
               {describeQueryError(idxRes.error)}
             </div>
           ) : !ir ? (
-            <div style={{ padding: 16, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+            <V2LoadingState compact />
           ) : ir.statisticsErrorCode ? (
             <div style={{ padding: 16, color: "var(--v2-secondary)" }}>{t("stats.indexers.unavailable")}</div>
           ) : ir.sites.length === 0 ? (
@@ -742,7 +744,8 @@ function V2TorrentsInner() {
         </div>
       ) : null}
 
-      <section className="v2-panel">
+      <section className="v2-panel" aria-busy={fetching}>
+        <V2LoadingBar active={fetching && Boolean(snapshot)} />
         <div
           style={{
             padding: "10px 16px",
@@ -785,7 +788,7 @@ function V2TorrentsInner() {
         </div>
 
         {!snapshot && fetching ? (
-          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : torrents.length === 0 ? (
           <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("downloader.empty")}</div>
         ) : (
@@ -1370,8 +1373,9 @@ function V2LogsSection() {
   };
 
   return (
-    <section className="v2-panel">
-      <LogEventStream
+      <section className="v2-panel" aria-busy={fetching}>
+        <V2LoadingBar active={fetching && logs.length > 0} />
+        <LogEventStream
         pause={false}
         onEntries={(entries) => setStreamed((current) => mergeLogEntries([], [...entries, ...current]))}
         onResync={() => void refresh({ requestPolicy: "network-only", silent: true })}
@@ -1452,7 +1456,7 @@ function V2LogsSection() {
         }}
       >
         {fetching && logs.length === 0 ? (
-          <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : logs.length === 0 ? (
           <div style={{ color: "var(--v2-ash)" }}>—</div>
         ) : (
@@ -1552,8 +1556,8 @@ function V2PerformanceSection() {
       ) : null}
 
       {!metrics && fetching ? (
-        <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
-          {t("common.loading")}
+        <div className="v2-panel">
+          <V2LoadingState />
         </div>
       ) : null}
 

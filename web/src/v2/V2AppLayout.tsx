@@ -44,8 +44,11 @@ import {
 import {
   HomePageDocumentDocument,
   HomeSubscriptionChecksDocument,
+  HomeTaskFragmentDoc,
   ReleaseWorkSummaryDocument,
 } from "../graphql/generated/graphql";
+import { useFragment as readFragment } from "../graphql/generated/fragment-masking";
+import { taskSummaryToDashboard } from "../utils/taskSummary";
 import { subscribeTaskBatches } from "../graphql/taskRealtime";
 import type { HelpTopicId } from "../help/types";
 import { useFreshQuery } from "../hooks/useFreshQuery";
@@ -61,6 +64,7 @@ import { describeQueryError } from "../services/queryError";
 import { switchUiVersion } from "../uiVersion";
 import { V2CheckHistoryInspector } from "./components/V2CheckHistoryInspector";
 import { V2CommandSearch } from "./components/V2CommandSearch";
+import { V2LoadingState } from "./components/V2LoadingState";
 import { useV2InspectorBreakpoint, V2InspectorOverlay } from "./components/V2MasterDetail";
 import { V2ReviewQueueModal } from "./components/V2ReviewQueueModal";
 import { V2TaskInspector } from "./components/V2TaskInspector";
@@ -531,6 +535,22 @@ export function V2AppLayout() {
     navigate(closeTaskHref(location), { replace: true, preventScrollReset: true });
   }, [location, navigate]);
 
+  const globalInitialTask = useMemo(() => {
+    if (!globalTaskWindow || !homeData?.homeOverview) return null;
+    const all = [
+      ...homeData.homeOverview.attentionTasks,
+      ...homeData.homeOverview.activeTasks,
+      ...homeData.homeOverview.recentTasks,
+    ];
+    for (const masked of all) {
+      const dashboard = taskSummaryToDashboard(readFragment(HomeTaskFragmentDoc, masked));
+      if (dashboard.id === globalTaskWindow.id) {
+        return dashboard;
+      }
+    }
+    return null;
+  }, [globalTaskWindow, homeData?.homeOverview]);
+
   const handleGlobalTaskRetry = useCallback(
     async (id: string) => {
       setPendingTaskRetry(id);
@@ -786,7 +806,7 @@ export function V2AppLayout() {
         <div className="v2-workspace">
           <main className="v2-content">
             <V2ShellSummaryContext.Provider value={shellSummary}>
-              <Suspense fallback={<div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>}>
+              <Suspense fallback={<V2LoadingState />}>
                 <Outlet
                   context={
                     {
@@ -931,6 +951,7 @@ export function V2AppLayout() {
         {globalTaskWindow ? (
           <V2TaskInspector
             taskId={globalTaskWindow.id}
+            initialTask={globalInitialTask}
             initialMode={globalTaskWindow.mode}
             onClose={closeGlobalTask}
             onRetry={(id) => void handleGlobalTaskRetry(id)}

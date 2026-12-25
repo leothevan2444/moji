@@ -37,6 +37,7 @@ import { formatBytes, formatBytesRate, formatDateTime } from "../../utils/format
 import { qbittorrentStateLabel } from "../../utils/qbittorrentState";
 import { taskSummaryToDashboard } from "../../utils/taskSummary";
 import { taskCardPresentation, type DashboardTask } from "../../utils/taskUtils";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2ReviewListTable } from "../components/V2ReviewListTable";
 import { V2SceneThumb } from "../components/V2SceneThumb";
 import {
@@ -479,6 +480,13 @@ export function Component() {
 
       {/* Intervention Inbox with Stitch borderless blue-underline tabs & 3 -> +5 expansion */}
       <section className="v2-panel" aria-label={t("v2.console.triageTitle")}>
+        <V2LoadingBar
+          active={
+            inboxTab === "tasks"
+              ? fetching && Boolean(overview)
+              : reviewsFetching && pendingReviewItems.length > 0
+          }
+        />
         <div className="v2-panel__header v2-console-inbox__header">
           <div className="v2-console-inbox__left">
             <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
@@ -492,7 +500,11 @@ export function Component() {
                 className={`v2-inbox-tab${inboxTab === "tasks" ? " is-active" : ""}`}
                 onClick={() => setInboxTab("tasks")}
               >
-                <span>{t("v2.console.attentionTab", { count: attentionTasks.length })}</span>
+                <span>
+                  {t("v2.console.attentionTab", {
+                    count: overview?.attention ?? attentionTasks.length,
+                  })}
+                </span>
               </button>
               <button
                 type="button"
@@ -507,7 +519,7 @@ export function Component() {
           </div>
 
           <div className="v2-console-inbox__right">
-            {inboxTab === "tasks" && attentionTasks.length > 0 ? (
+            {inboxTab === "tasks" && (overview?.attention ?? attentionTasks.length) > 0 ? (
               <button
                 type="button"
                 className="v2-btn v2-btn--primary v2-btn--sm"
@@ -517,30 +529,22 @@ export function Component() {
                 <span>{t("v2.console.openQueue")}</span>
               </button>
             ) : null}
-            {inboxTab === "reviews" ? (
-              <>
-                {pendingReviewCount > 0 ? (
-                  <button
-                    type="button"
-                    className="v2-btn v2-btn--primary v2-btn--sm"
-                    title={t("v2.console.openQueue")}
-                    onClick={openReviewQueue}
-                  >
-                    <span>{t("v2.console.openQueue")}</span>
-                  </button>
-                ) : null}
-                <Link to="/reviews" className="v2-inline-link">
-                  <span>{t("v2.console.openReviews")}</span>
-                  <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
-                </Link>
-              </>
+            {inboxTab === "reviews" && pendingReviewCount > 0 ? (
+              <button
+                type="button"
+                className="v2-btn v2-btn--primary v2-btn--sm"
+                title={t("v2.console.openQueue")}
+                onClick={openReviewQueue}
+              >
+                <span>{t("v2.console.openQueue")}</span>
+              </button>
             ) : null}
           </div>
         </div>
 
         {inboxTab === "tasks" ? (
           fetching && !overview ? (
-            <div style={{ padding: 20, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+            <V2LoadingState />
           ) : !error && attentionTasks.length === 0 ? (
             <div className="v2-console-inbox__empty">
               <span style={{ fontWeight: 500 }}>{t("v2.console.triageClear")}</span>
@@ -589,7 +593,7 @@ export function Component() {
             </button>
           </div>
         ) : reviewsFetching && pendingReviewItems.length === 0 ? (
-          <div style={{ padding: 20, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : pendingReviewItems.length === 0 ? (
           <div className="v2-console-inbox__empty">
             <span style={{ fontWeight: 500 }}>{t("v2.console.reviewsClear")}</span>
@@ -630,16 +634,19 @@ export function Component() {
 
       <div className="v2-console-split">
         <section className="v2-panel">
+          <V2LoadingBar active={fetching && Boolean(overview)} />
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
-              {t("v2.console.activeTitle", { count: activeTasks.length })}
+              {t("v2.console.activeTitle", { count: overview?.active ?? activeTasks.length })}
             </h3>
             <Link to={v2RunningTasksHref()} className="v2-inline-link">
               <span>{t("v2.console.viewAllTasks")}</span>
               <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
-          {activeTasks.length === 0 ? (
+          {fetching && !overview ? (
+            <V2LoadingState compact />
+          ) : activeTasks.length === 0 ? (
             <div style={{ padding: 16, color: "var(--v2-ash)", fontSize: 12 }}>—</div>
           ) : (
             <div className="v2-table-wrap">
@@ -704,6 +711,7 @@ export function Component() {
         </section>
 
         <section className="v2-panel">
+          <V2LoadingBar active={fetching && Boolean(overview)} />
           <div className="v2-panel__header">
             <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>
               {t("v2.console.recentTitle", {
@@ -715,7 +723,9 @@ export function Component() {
               <FontAwesomeIcon icon={faArrowRight} aria-hidden="true" />
             </Link>
           </div>
-          {recentTasks.length === 0 ? (
+          {fetching && !overview ? (
+            <V2LoadingState compact />
+          ) : recentTasks.length === 0 ? (
             <div style={{ padding: 16, color: "var(--v2-ash)", fontSize: 12 }}>—</div>
           ) : (
             <div className="v2-table-wrap">

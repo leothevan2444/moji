@@ -83,7 +83,6 @@ import {
   V2SettingsCard,
   V2SettingsMetricStrip,
   V2SettingsRow,
-  V2SettingsSaveBadge,
   V2SettingsSegmented,
   V2SettingsSwitch,
   V2SettingsUnitInput,
@@ -517,7 +516,6 @@ function V2IndexerSitesPanel() {
         </LoadingContent>
         <footer className="v2-scard__footer">
           <span>{t("v2.settings.sitesOrderHint")}</span>
-          <span className="v2-mono">{t("v2.settings.autosaveReady")}</span>
         </footer>
       </section>
 
@@ -646,7 +644,6 @@ function V2IndexerDefinitionPolicyCard({
     <V2SettingsCard
       title={t("indexerPolicy.title")}
       description={t("indexerPolicy.scope")}
-      right={<V2SettingsSaveBadge state={form.state} error={form.error} retry={form.retry} />}
     >
       <div className="v2-srows">
         <V2SettingsRow
@@ -1176,13 +1173,6 @@ function V2IndexerExternalPanel() {
                 <span>{t(`serviceConnection.results.${testResult.code}`)}</span>
               </div>
             ) : null}
-            <div style={{ marginLeft: "auto" }}>
-              <V2SettingsSaveBadge
-                state={autosave.state}
-                error={autosave.error}
-                retry={autosave.retry}
-              />
-            </div>
           </div>
         </form>
       </V2SettingsCard>
@@ -1265,14 +1255,11 @@ function V2IndexerCacheCard({
     <V2SettingsCard
       title={t("indexerCache.title")}
       right={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-          <V2SettingsSaveBadge state={form.state} error={form.error} retry={form.retry} />
-          <V2SettingsSwitch
-            checked={form.value.enabled}
-            label={t("indexerCache.useCache")}
-            onChange={(enabled) => form.setValue((v) => ({ ...v, enabled }))}
-          />
-        </div>
+        <V2SettingsSwitch
+          checked={form.value.enabled}
+          label={t("indexerCache.useCache")}
+          onChange={(enabled) => form.setValue((v) => ({ ...v, enabled }))}
+        />
       }
       footer={
         <>
@@ -1520,14 +1507,11 @@ function V2IndexerNetworkCards({
       <V2SettingsCard
         title={t("indexerNetwork.proxy")}
         right={
-          <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
-            <V2SettingsSaveBadge state={form.state} error={form.error} retry={form.retry} />
-            <V2SettingsSwitch
-              checked={value.proxyEnabled}
-              label={t("indexerNetwork.enableProxy")}
-              onChange={(next) => change("proxyEnabled", next)}
-            />
-          </div>
+          <V2SettingsSwitch
+            checked={value.proxyEnabled}
+            label={t("indexerNetwork.enableProxy")}
+            onChange={(next) => change("proxyEnabled", next)}
+          />
         }
       >
         <div className="v2-sform">

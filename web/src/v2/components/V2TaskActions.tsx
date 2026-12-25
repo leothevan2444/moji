@@ -25,6 +25,11 @@ import {
   taskSummary,
   type DashboardTask,
 } from "../../utils/taskUtils";
+import {
+  estimateCompactButtonWidth,
+  partitionActionsIntoBalancedRows,
+  rowTotalWidth,
+} from "../utils/balancedActionRows";
 import type { V2OutletContext } from "../V2AppLayout";
 
 export type V2TaskDialogMode = "resolve" | "upload" | "restart" | "delete";
@@ -34,10 +39,40 @@ export interface V2TaskActionButtonsProps {
   readonly iconOnly?: boolean;
   readonly compact?: boolean;
   readonly wrap?: boolean;
+  /** When true, partitions 3+ buttons into 2 balanced rows to preserve Film column width. */
+  readonly balancedTwoRows?: boolean;
   readonly disabled?: boolean;
   readonly retrying?: boolean;
   readonly onRetry: (taskId: string) => void;
   readonly onOpenDialog: (task: DashboardTask, mode: V2TaskDialogMode) => void;
+}
+
+/**
+ * Computes the single-row width needed by a task's visible action buttons
+ * so the table can decide whether the Film & Code column would become too narrow.
+ */
+export function estimateTaskSingleRowActionWidth(
+  task: DashboardTask,
+  t: (key: string) => string,
+): number {
+  const widths: { key: string; estWidth: number }[] = [];
+  if (task.stage === "COMPLETED" && task.stashSceneUrl) {
+    widths.push({ key: "stash", estWidth: estimateCompactButtonWidth(t("v2.tasks.openInStash")) });
+  }
+  if (task.stageStatus === "BLOCKED") {
+    widths.push({ key: "retry", estWidth: estimateCompactButtonWidth(t("taskUi.card.retry")) });
+  }
+  if (canReplaceTaskSource(task)) {
+    widths.push({ key: "replace", estWidth: estimateCompactButtonWidth(t("v2.tasks.replaceSource")) });
+  }
+  if (canUploadTaskMedia(task)) {
+    widths.push({ key: "upload", estWidth: estimateCompactButtonWidth(t("v2.tasks.uploadMedia")) });
+  }
+  if (task.stage === "DOWNLOADING") {
+    widths.push({ key: "restart", estWidth: estimateCompactButtonWidth(t("v2.tasks.restartSourcing")) });
+  }
+  widths.push({ key: "delete", estWidth: estimateCompactButtonWidth(t("v2.tasks.deleteAction")) });
+  return rowTotalWidth(widths);
 }
 
 /**
@@ -49,6 +84,7 @@ export function V2TaskActionButtons({
   iconOnly = false,
   compact = false,
   wrap = false,
+  balancedTwoRows = false,
   disabled = false,
   retrying = false,
   onRetry,
@@ -65,10 +101,21 @@ export function V2TaskActionButtons({
   const openStashLabel = t("v2.tasks.openInStash");
   const stashUrl = task.stage === "COMPLETED" ? task.stashSceneUrl : null;
 
-  return (
-    <div className={wrap ? "v2-action-group v2-action-group--wrap" : "v2-action-group"}>
-      {stashUrl ? (
+  const entries: Array<{
+    key: string;
+    estWidth: number;
+    priority: "primary" | "normal" | "danger";
+    node: React.ReactNode;
+  }> = [];
+
+  if (stashUrl) {
+    entries.push({
+      key: "stash",
+      estWidth: estimateCompactButtonWidth(openStashLabel),
+      priority: "normal",
+      node: (
         <a
+          key="stash"
           className={`v2-btn${sizeClass}${iconClass}`}
           href={stashUrl}
           target="_blank"
@@ -80,10 +127,18 @@ export function V2TaskActionButtons({
           <FontAwesomeIcon icon={faArrowUpRightFromSquare} aria-hidden="true" />
           {!iconOnly ? <span>{openStashLabel}</span> : null}
         </a>
-      ) : null}
+      ),
+    });
+  }
 
-      {task.stageStatus === "BLOCKED" ? (
+  if (task.stageStatus === "BLOCKED") {
+    entries.push({
+      key: "retry",
+      estWidth: estimateCompactButtonWidth(retryLabel),
+      priority: "primary",
+      node: (
         <button
+          key="retry"
           type="button"
           className={`v2-btn v2-btn--primary${sizeClass}${iconClass}`}
           disabled={disabled || retrying}
@@ -94,10 +149,18 @@ export function V2TaskActionButtons({
           <FontAwesomeIcon icon={faRotateRight} spin={retrying} aria-hidden="true" />
           {!iconOnly ? <span>{retryLabel}</span> : null}
         </button>
-      ) : null}
+      ),
+    });
+  }
 
-      {canReplaceTaskSource(task) ? (
+  if (canReplaceTaskSource(task)) {
+    entries.push({
+      key: "replace",
+      estWidth: estimateCompactButtonWidth(replaceLabel),
+      priority: "normal",
+      node: (
         <button
+          key="replace"
           type="button"
           className={`v2-btn${sizeClass}${iconClass}`}
           disabled={disabled}
@@ -108,10 +171,18 @@ export function V2TaskActionButtons({
           <FontAwesomeIcon icon={faMagnifyingGlass} aria-hidden="true" />
           {!iconOnly ? <span>{replaceLabel}</span> : null}
         </button>
-      ) : null}
+      ),
+    });
+  }
 
-      {canUploadTaskMedia(task) ? (
+  if (canUploadTaskMedia(task)) {
+    entries.push({
+      key: "upload",
+      estWidth: estimateCompactButtonWidth(uploadLabel),
+      priority: "normal",
+      node: (
         <button
+          key="upload"
           type="button"
           className={`v2-btn${sizeClass}${iconClass}`}
           disabled={disabled}
@@ -122,10 +193,18 @@ export function V2TaskActionButtons({
           <FontAwesomeIcon icon={faUpload} aria-hidden="true" />
           {!iconOnly ? <span>{uploadLabel}</span> : null}
         </button>
-      ) : null}
+      ),
+    });
+  }
 
-      {task.stage === "DOWNLOADING" ? (
+  if (task.stage === "DOWNLOADING") {
+    entries.push({
+      key: "restart",
+      estWidth: estimateCompactButtonWidth(restartLabel),
+      priority: "normal",
+      node: (
         <button
+          key="restart"
           type="button"
           className={`v2-btn${sizeClass}${iconClass}`}
           disabled={disabled}
@@ -136,9 +215,17 @@ export function V2TaskActionButtons({
           <FontAwesomeIcon icon={faArrowRotateLeft} aria-hidden="true" />
           {!iconOnly ? <span>{restartLabel}</span> : null}
         </button>
-      ) : null}
+      ),
+    });
+  }
 
+  entries.push({
+    key: "delete",
+    estWidth: estimateCompactButtonWidth(deleteLabel),
+    priority: "danger",
+    node: (
       <button
+        key="delete"
         type="button"
         className={`v2-btn v2-btn--danger${sizeClass}${iconClass}`}
         disabled={disabled}
@@ -149,6 +236,24 @@ export function V2TaskActionButtons({
         <FontAwesomeIcon icon={faTrash} aria-hidden="true" />
         {!iconOnly ? <span>{deleteLabel}</span> : null}
       </button>
+    ),
+  });
+
+  if (balancedTwoRows && !iconOnly && entries.length >= 3) {
+    const [row1, row2] = partitionActionsIntoBalancedRows(entries);
+    return (
+      <div className="v2-action-rows" data-balanced-rows="2">
+        <div className="v2-action-row">{row1.map((item) => item.node)}</div>
+        {row2.length > 0 ? (
+          <div className="v2-action-row">{row2.map((item) => item.node)}</div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <div className={wrap ? "v2-action-group v2-action-group--wrap" : "v2-action-group"}>
+      {entries.map((item) => item.node)}
     </div>
   );
 }

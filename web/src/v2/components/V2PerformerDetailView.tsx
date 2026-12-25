@@ -22,6 +22,7 @@ import {
 import type {
   PerformerSummary,
   StashPerformerDetail,
+  StashPerformerEntry,
   StashPerformerSceneEntry,
   SubscribedPerformerEntry,
 } from "../../components/performers/types";
@@ -45,6 +46,7 @@ import {
   taskPrimaryState,
 } from "../../utils";
 import { isCodeVr } from "../utils/upcomingGrouping";
+import { V2LoadingBar, V2LoadingState } from "./V2LoadingState";
 import { V2Pagination } from "./V2Pagination";
 
 function sceneSourceLabel(scene: StashPerformerSceneEntry, dualLabel: string): string {
@@ -55,6 +57,7 @@ function sceneSourceLabel(scene: StashPerformerSceneEntry, dualLabel: string): s
 
 export interface V2PerformerDetailViewProps {
   readonly performerDetail: StashPerformerDetail | null;
+  readonly fallbackPerformer?: StashPerformerEntry | null;
   readonly performerSummary: PerformerSummary | null;
   readonly performerSubscription: SubscribedPerformerEntry | null;
   readonly performerActivity: PerformerActivityQuery["performerActivity"] | null;
@@ -103,6 +106,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
   const { t } = useTranslation();
   const {
     performerDetail,
+    fallbackPerformer = null,
     performerSummary,
     performerSubscription,
     performerActivity,
@@ -131,7 +135,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
     queueingScenes,
   } = props;
 
-  const performer = performerDetail?.performer;
+  const performer = performerDetail?.performer ?? fallbackPerformer;
   const checkRun = performer ? performerCheckRun(checkActivity, performer.id) : undefined;
   const displayedRank = activityRankForDisplay(performerActivity ?? undefined);
   const ratingStatus = activityDisplayStatus(
@@ -209,12 +213,13 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
       ) : null}
 
       {detailLoading && !performer ? (
-        <div className="v2-panel" style={{ padding: 24, color: "var(--v2-secondary)" }}>
-          {t("common.loading")}
+        <div className="v2-panel">
+          <V2LoadingState />
         </div>
       ) : performer ? (
         <section
           className="v2-panel v2-performer-hero"
+          aria-busy={detailLoading}
           style={{
             padding: 18,
             display: "flex",
@@ -223,6 +228,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
             flexWrap: "wrap",
           }}
         >
+          <V2LoadingBar active={detailLoading && Boolean(performer)} />
           <div className="v2-performer-hero__avatar">
             {avatarUrl ? (
               <img
@@ -420,7 +426,8 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
         </section>
       ) : null}
 
-      <section className="v2-panel">
+      <section className="v2-panel" aria-busy={scenesLoading}>
+        <V2LoadingBar active={scenesLoading && scenes.length > 0} />
         <div className="v2-toolbar-row">
           <ToolbarSearch
             label={t("performerUi.sceneSearch")}
@@ -474,7 +481,7 @@ export function V2PerformerDetailView(props: Readonly<V2PerformerDetailViewProps
         ) : null}
 
         {scenesLoading && scenes.length === 0 ? (
-          <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : scenes.length === 0 ? (
           <div style={{ padding: 28, color: "var(--v2-secondary)" }}>{t("upcoming.noMatch")}</div>
         ) : (

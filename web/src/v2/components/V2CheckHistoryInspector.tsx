@@ -15,6 +15,7 @@ import { useFreshQuery as useQuery } from "../../hooks/useFreshQuery";
 import { useSubscriptionCheckPolling } from "../../hooks/useSubscriptionCheckPolling";
 import { describeQueryError } from "../../services/queryError";
 import { formatDateTime } from "../../utils";
+import { V2LoadingBar, V2LoadingState } from "./V2LoadingState";
 import { V2StatusBadge, type V2BadgeTone } from "./V2StatusBadge";
 
 function checkStatusTone(status: string): V2BadgeTone {
@@ -119,6 +120,7 @@ export function V2CheckHistoryInspector({
         </div>
       </div>
 
+      <V2LoadingBar active={(fetching && Boolean(checks)) || (detailFetching && Boolean(runDetail))} />
       <div className="v2-inspector__body">
         {error ? (
           <div role="alert" style={{ color: "var(--v2-danger)", fontSize: 12 }}>
@@ -143,7 +145,7 @@ export function V2CheckHistoryInspector({
               </div>
             ) : null}
             {detailFetching && !runDetail ? (
-              <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+              <V2LoadingState compact />
             ) : runDetail ? (
               <>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

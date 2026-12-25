@@ -36,6 +36,7 @@ import { useTaskEvents } from "../../hooks/useTaskEvents";
 import { describeQueryError } from "../../services/queryError";
 import { formatDateTime, safeHttpUrl } from "../../utils";
 import { V2ActorList } from "../components/V2ActorList";
+import { V2LoadingBar, V2LoadingState } from "../components/V2LoadingState";
 import { V2MasterDetail } from "../components/V2MasterDetail";
 import {
   V2InspectorHeader,
@@ -269,6 +270,10 @@ export function Component() {
     requestPolicy: "cache-and-network",
   });
 
+  const inListFilm = activeKey
+    ? data?.releaseReviews.items.find((item) => item.key === activeKey)
+    : undefined;
+
   const [detail, reloadDetail] = useQuery({
     query: ReleaseReviewsDocument,
     variables: {
@@ -280,8 +285,8 @@ export function Component() {
         pageSize: 1,
       },
     },
-    pause: !activeKey,
-    requestPolicy: "network-only",
+    pause: !activeKey || Boolean(inListFilm),
+    requestPolicy: "cache-and-network",
   });
 
   const [, processReviews] = useMutation(ProcessReleaseReviewsDocument);
@@ -416,9 +421,9 @@ export function Component() {
   const read = useCallback(
     (silent: boolean) => {
       reload({ requestPolicy: "network-only", silent });
-      if (activeKey) reloadDetail({ requestPolicy: "network-only", silent });
+      if (activeKey && !inListFilm) reloadDetail({ requestPolicy: "network-only", silent });
     },
-    [reload, reloadDetail, activeKey],
+    [reload, reloadDetail, activeKey, inListFilm],
   );
 
   const refresh = useCallback(() => {
@@ -639,7 +644,7 @@ export function Component() {
         ) : null}
 
         {detail.fetching && !activeFilm ? (
-          <div style={{ color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+          <V2LoadingState />
         ) : activeFilm ? (
           <>
             <div className="v2-media-card__cover" style={{ borderRadius: 6, border: "1px solid var(--v2-rule)" }}>
@@ -999,9 +1004,10 @@ export function Component() {
           ) : null
         }
       >
-        <section className="v2-panel">
+        <section className="v2-panel" aria-busy={listLoading}>
+          <V2LoadingBar active={listLoading && items.length > 0} />
           {listLoading && items.length === 0 ? (
-            <div style={{ padding: 24, color: "var(--v2-secondary)" }}>{t("common.loading")}</div>
+            <V2LoadingState />
           ) : !error && items.length === 0 ? (
             <div style={{ padding: 28, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
               <span style={{ color: "var(--v2-secondary)" }}>{t("releaseReview.empty")}</span>

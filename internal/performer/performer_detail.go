@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/film"
@@ -185,6 +186,7 @@ func (s *Service) buildPerformerScenePageWithPolicy(ctx context.Context, perform
 	}
 
 	pageItems := append([]Scene(nil), filtered[start:end]...)
+	s.proxyPerformerScenes(ctx, pageItems)
 	if err := s.attachPerformerSceneUpcoming(ctx, pageItems); err != nil {
 		return ScenePage{}, err
 	}
@@ -251,31 +253,59 @@ func (s *Service) attachPerformerSceneTasks(ctx context.Context, scenes []Scene)
 	return nil
 }
 
+func (s *Service) proxyPerformerScenes(ctx context.Context, scenes []Scene) {
+	for i := range scenes {
+		if scenes[i].ImageSource == SceneSourceStash {
+			scenes[i].ImageURL = s.proxyStashImage(ctx, scenes[i].ImageURL)
+		} else {
+			scenes[i].ImageURL = s.proxyStashBoxImage(ctx, scenes[i].StashBoxEndpoint, scenes[i].ImageURL)
+		}
+	}
+}
+
 func (s *Service) loadPerformerScenes(ctx context.Context, performer *stashgraphql.PerformerFragment, query SceneQuery, forceAll bool, policy metadata.CachePolicy) ([]Scene, int, int, int, bool, bool, *time.Time, *LatestRelease, error) {
 	if performer == nil {
 		return nil, 0, 0, 0, true, false, nil, nil, nil
 	}
 
-	stashScenes, err := s.fetchStashScenes(ctx, performer.ID)
-	if err != nil {
-		return nil, 0, 0, 0, false, false, nil, nil, err
-	}
 	if query.Source == SceneSourceFilterStash {
+		stashScenes, err := s.fetchStashScenes(ctx, performer.ID)
+		if err != nil {
+			return nil, 0, 0, 0, false, false, nil, nil, err
+		}
 		flat := make([]Scene, 0, len(stashScenes))
 		for _, scene := range stashScenes {
-			item := stashSceneToPerformerScene(scene)
-			item.ImageURL = s.proxyStashImage(ctx, item.ImageURL)
-			flat = append(flat, item)
+			flat = append(flat, stashSceneToPerformerScene(scene))
 		}
 		return flat, len(stashScenes), 0, 0, true, false, nil, nil, nil
 	}
 
-	target, targetErr := s.metadata.ResolvePerformerWithPolicy(ctx, performer, policy)
+	var (
+		stashScenes []*stashgraphql.SceneFragment
+		stashErr    error
+		target      *metadata.MatchedPerformer
+		targetErr   error
+		wg          sync.WaitGroup
+	)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		stashScenes, stashErr = s.fetchStashScenes(ctx, performer.ID)
+	}()
+	go func() {
+		defer wg.Done()
+		target, targetErr = s.metadata.ResolvePerformerWithPolicy(ctx, performer, policy)
+	}()
+	wg.Wait()
+
+	if stashErr != nil {
+		return nil, 0, 0, 0, false, false, nil, nil, stashErr
+	}
 	if targetErr != nil && !errors.Is(targetErr, metadata.ErrNoPerformerMapping) {
 		return nil, 0, 0, 0, false, false, nil, nil, targetErr
 	}
 	if target == nil || errors.Is(targetErr, metadata.ErrNoPerformerMapping) {
-		flat, _, _ := s.mergePerformerScenes(ctx, stashScenes, nil, "")
+		flat, _, _ := s.mergePerformerScenes(stashScenes, nil, "")
 		return flat, len(stashScenes), 0, 0, true, false, nil, nil, nil
 	}
 
@@ -285,11 +315,12 @@ func (s *Service) loadPerformerScenes(ctx context.Context, performer *stashgraph
 	}
 	var remoteResult stashboxcache.Result
 	for {
+		var err error
 		remoteResult, err = s.metadata.LoadPerformerScenes(ctx, target, minimum, policy)
 		if err != nil {
 			return nil, 0, 0, 0, false, false, nil, nil, err
 		}
-		flat, _, _ := s.mergePerformerScenes(ctx, stashScenes, remoteResult.Scenes, target.Endpoint)
+		flat, _, _ := s.mergePerformerScenes(stashScenes, remoteResult.Scenes, target.Endpoint)
 		if remoteResult.Complete {
 			updated := remoteResult.UpdatedAt
 			return flat, len(stashScenes), remoteResult.RemoteCount, remoteResult.LoadedCount, true, remoteResult.Stale, &updated, s.latestSourceRelease(remoteResult.Scenes, time.Now()), nil
@@ -308,7 +339,7 @@ func (s *Service) loadPerformerScenes(ctx context.Context, performer *stashgraph
 	}
 }
 
-func (s *Service) mergePerformerScenes(ctx context.Context, stashScenes []*stashgraphql.SceneFragment, stashboxScenes []*stashboxgraphql.SceneFragment, endpoint string) ([]Scene, int, int) {
+func (s *Service) mergePerformerScenes(stashScenes []*stashgraphql.SceneFragment, stashboxScenes []*stashboxgraphql.SceneFragment, endpoint string) ([]Scene, int, int) {
 
 	itemsByID := make(map[string]*Scene, len(stashScenes))
 	ordered := make([]*Scene, 0, len(stashScenes))
@@ -360,13 +391,7 @@ func (s *Service) mergePerformerScenes(ctx context.Context, stashScenes []*stash
 		if item == nil {
 			continue
 		}
-		copy := *item
-		if copy.ImageSource == SceneSourceStash {
-			copy.ImageURL = s.proxyStashImage(ctx, copy.ImageURL)
-		} else {
-			copy.ImageURL = s.proxyStashBoxImage(ctx, copy.StashBoxEndpoint, copy.ImageURL)
-		}
-		flat = append(flat, copy)
+		flat = append(flat, *item)
 	}
 	return flat, len(stashScenes), stashBoxCount
 }

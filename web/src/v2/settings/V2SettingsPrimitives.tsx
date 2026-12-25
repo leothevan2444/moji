@@ -1,9 +1,5 @@
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleCheck, faCircleExclamation, faSpinner } from "@fortawesome/free-solid-svg-icons";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 import { SettingsInfoTooltip } from "../../components/settings/SettingsInfoTooltip";
-import { describeQueryError } from "../../services/queryError";
 
 export interface V2SettingsCardProps {
   readonly title: string;
@@ -256,51 +252,5 @@ export function V2SettingsRadioCard({
       </div>
       {rightMeta ? <div className="v2-sradio__meta v2-mono">{rightMeta}</div> : null}
     </label>
-  );
-}
-
-export function V2SettingsSaveBadge({
-  state,
-  error,
-  retry,
-}: Readonly<{
-  state: string;
-  error: unknown;
-  retry: () => void;
-}>) {
-  const { t } = useTranslation();
-  if (state === "error") {
-    const errorText = error ? describeQueryError(error) : t("settings.autosave.error");
-    return (
-      <span className="v2-ssave v2-ssave--error" role="alert">
-        <FontAwesomeIcon icon={faCircleExclamation} aria-hidden="true" />
-        <span>{errorText}</span>
-        <button type="button" className="v2-btn v2-btn--sm" onClick={retry}>
-          {t("common.retry")}
-        </button>
-      </span>
-    );
-  }
-  if (state === "saving" || state === "pending") {
-    return (
-      <span className="v2-ssave v2-ssave--busy" role="status">
-        <FontAwesomeIcon icon={faSpinner} spin aria-hidden="true" />
-        <span>{t("settings.autosave.saving")}</span>
-      </span>
-    );
-  }
-  if (state === "saved") {
-    return (
-      <span className="v2-ssave v2-ssave--saved" role="status">
-        <FontAwesomeIcon icon={faCircleCheck} aria-hidden="true" />
-        <span>{t("v2.settings.autosaved")}</span>
-      </span>
-    );
-  }
-  return (
-    <span className="v2-ssave v2-ssave--idle">
-      <span className="v2-ssave__dot" aria-hidden="true" />
-      <span>{t("v2.settings.autosaveReady")}</span>
-    </span>
   );
 }

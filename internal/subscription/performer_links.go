@@ -3,9 +3,12 @@ package subscription
 import (
 	"context"
 	"strings"
+	"time"
 
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
 )
+
+const performerLinkCacheTTL = 30 * time.Second
 
 // PerformerLink associates a release performer name with a Stash library performer ID when known.
 type PerformerLink struct {
@@ -13,14 +16,13 @@ type PerformerLink struct {
 	StashPerformerID string
 }
 
-// matchStashPerformerLinks resolves Stash library IDs for every performer on a release,
-// matching against all Stash performers (not only subscribed ones) by primary name first
-// and alias_list second, falling back to recorded subscribed performers if Stash is unreachable.
-func matchStashPerformerLinks(
-	performerNames []string,
-	recorded []ReviewPerformer,
-	stashActors []*stashgraphql.PerformerFragment,
-) []PerformerLink {
+type performerLinkIndex struct {
+	byPrimaryName map[string]string
+	byAlias       map[string]string
+	expiresAt     time.Time
+}
+
+func buildPerformerLinkIndex(stashActors []*stashgraphql.PerformerFragment, expiresAt time.Time) *performerLinkIndex {
 	byPrimaryName := make(map[string]string, len(stashActors))
 	byAlias := make(map[string]string, len(stashActors))
 	for _, actor := range stashActors {
@@ -44,7 +46,88 @@ func matchStashPerformerLinks(
 			}
 		}
 	}
+	return &performerLinkIndex{
+		byPrimaryName: byPrimaryName,
+		byAlias:       byAlias,
+		expiresAt:     expiresAt,
+	}
+}
 
+func (s *Service) currentTime() time.Time {
+	if s != nil && s.now != nil {
+		return s.now()
+	}
+	return time.Now()
+}
+
+func (s *Service) cachePerformerLinkIndex(idx *performerLinkIndex) {
+	if s == nil || idx == nil {
+		return
+	}
+	s.performerLinkMu.Lock()
+	s.performerLinkCache = idx
+	s.performerLinkMu.Unlock()
+}
+
+func (s *Service) loadPerformerLinkIndex(ctx context.Context) *performerLinkIndex {
+	if s == nil || s.stash == nil {
+		return nil
+	}
+	now := s.currentTime()
+	s.performerLinkMu.RLock()
+	cached := s.performerLinkCache
+	s.performerLinkMu.RUnlock()
+	if cached != nil && now.Before(cached.expiresAt) {
+		return cached
+	}
+
+	value, err, _ := s.performerLinkGroup.Do("all-performers", func() (any, error) {
+		freshNow := s.currentTime()
+		s.performerLinkMu.RLock()
+		existing := s.performerLinkCache
+		s.performerLinkMu.RUnlock()
+		if existing != nil && freshNow.Before(existing.expiresAt) {
+			return existing, nil
+		}
+		actors, fetchErr := s.stash.AllPerformers(ctx)
+		if fetchErr != nil {
+			return nil, fetchErr
+		}
+		idx := buildPerformerLinkIndex(actors, s.currentTime().Add(performerLinkCacheTTL))
+		s.cachePerformerLinkIndex(idx)
+		return idx, nil
+	})
+	if err != nil {
+		// On transient upstream failure, retain last confirmed lookup index if available.
+		if cached != nil {
+			return cached
+		}
+		return nil
+	}
+	idx, _ := value.(*performerLinkIndex)
+	return idx
+}
+
+// matchStashPerformerLinks resolves Stash library IDs for every performer on a release,
+// matching against all Stash performers (not only subscribed ones) by primary name first
+// and alias_list second, falling back to recorded subscribed performers if Stash is unreachable.
+func matchStashPerformerLinks(
+	performerNames []string,
+	recorded []ReviewPerformer,
+	stashActors []*stashgraphql.PerformerFragment,
+) []PerformerLink {
+	return matchStashPerformerLinksWithIndex(
+		performerNames,
+		recorded,
+		buildPerformerLinkIndex(stashActors, time.Time{}),
+	)
+}
+
+func matchStashPerformerLinksWithIndex(
+	performerNames []string,
+	recorded []ReviewPerformer,
+	index *performerLinkIndex,
+) []PerformerLink {
 	recordedByName := make(map[string]string, len(recorded))
 	for _, actor := range recorded {
 		id := strings.TrimSpace(actor.ID)
@@ -59,11 +142,13 @@ func matchStashPerformerLinks(
 	}
 
 	resolveID := func(key string) string {
-		if id := byPrimaryName[key]; id != "" {
-			return id
-		}
-		if id := byAlias[key]; id != "" {
-			return id
+		if index != nil {
+			if id := index.byPrimaryName[key]; id != "" {
+				return id
+			}
+			if id := index.byAlias[key]; id != "" {
+				return id
+			}
 		}
 		return recordedByName[key]
 	}
@@ -117,13 +202,12 @@ func normalizePerformerNameKey(value string) string {
 }
 
 // ResolvePerformerLinksBatch matches Stash library IDs (by primary name and alias_list)
-// for a batch of performer name lists in a single AllPerformers lookup.
+// for a batch of performer name lists using a short-TTL cached lookup index.
 func (s *Service) ResolvePerformerLinksBatch(ctx context.Context, nameLists [][]string) [][]PerformerLink {
 	out := make([][]PerformerLink, len(nameLists))
 	if len(nameLists) == 0 {
 		return out
 	}
-	var stashActors []*stashgraphql.PerformerFragment
 	hasAnyName := false
 	for _, list := range nameLists {
 		if len(list) > 0 {
@@ -131,13 +215,12 @@ func (s *Service) ResolvePerformerLinksBatch(ctx context.Context, nameLists [][]
 			break
 		}
 	}
-	if hasAnyName && s != nil && s.stash != nil {
-		if actors, err := s.stash.AllPerformers(ctx); err == nil {
-			stashActors = actors
-		}
+	var index *performerLinkIndex
+	if hasAnyName {
+		index = s.loadPerformerLinkIndex(ctx)
 	}
 	for i, list := range nameLists {
-		out[i] = matchStashPerformerLinks(list, nil, stashActors)
+		out[i] = matchStashPerformerLinksWithIndex(list, nil, index)
 	}
 	return out
 }

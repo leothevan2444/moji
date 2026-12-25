@@ -71,6 +71,34 @@ export function calendarMonthRange(target: CalendarMonth): {
 }
 
 /**
+ * Returns the full inclusive date span rendered by the Monday-first calendar grid,
+ * including leading days from the previous month and trailing days from the next month.
+ */
+export function calendarGridRange(target: CalendarMonth): {
+  readonly dateFrom: string;
+  readonly dateTo: string;
+} {
+  const firstOfMonth = new Date(Date.UTC(target.year, target.month - 1, 1));
+  const leadDays = (firstOfMonth.getUTCDay() + 6) % 7;
+  const daysInMonth = new Date(Date.UTC(target.year, target.month, 0)).getUTCDate();
+  const totalCells = Math.ceil((leadDays + daysInMonth) / 7) * 7;
+  const startDate = new Date(Date.UTC(target.year, target.month - 1, 1 - leadDays));
+  const endDate = new Date(Date.UTC(target.year, target.month - 1, 1 - leadDays + totalCells - 1));
+  return {
+    dateFrom: formatIsoDate(
+      startDate.getUTCFullYear(),
+      startDate.getUTCMonth() + 1,
+      startDate.getUTCDate(),
+    ),
+    dateTo: formatIsoDate(
+      endDate.getUTCFullYear(),
+      endDate.getUTCMonth() + 1,
+      endDate.getUTCDate(),
+    ),
+  };
+}
+
+/**
  * Builds a Monday-first calendar grid (35 or 42 cells) for the given month
  * and groups dated items into day cells while collecting unparseable dates.
  * Items within the same day are deterministically ordered by code then title/key.

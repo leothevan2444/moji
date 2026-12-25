@@ -86,6 +86,8 @@ type Service struct {
 	cleanupCh        chan struct{}
 	credentialMu     sync.RWMutex
 	credentials      map[string]string
+	registeredMu     sync.RWMutex
+	registered       map[string]string
 	statusMu         sync.RWMutex
 	lastCleanupAt    *time.Time
 	lastError        string
@@ -109,6 +111,7 @@ func New(cacheDir string, provider ConfigProvider) (*Service, error) {
 		objectsDir:       filepath.Join(cacheDir, "objects"),
 		config:           provider,
 		credentials:      map[string]string{},
+		registered:       map[string]string{},
 		cleanupCh:        make(chan struct{}, 1),
 		thumbnailSlots:   make(chan struct{}, 2),
 		now:              time.Now,
@@ -151,13 +154,34 @@ func (s *Service) Register(ctx context.Context, d Descriptor) (string, error) {
 		return "", fmt.Errorf("imagecache: encode registration: %w", err)
 	}
 	registrationPath := s.registrationPath(key)
-	current, readErr := os.ReadFile(registrationPath)
-	if readErr != nil || string(current) != string(data) {
-		if err := writeAtomic(registrationPath, data, 0o600); err != nil {
-			return "", fmt.Errorf("imagecache: register: %w", err)
+	payload := string(data)
+	s.registeredMu.RLock()
+	cachedPayload, cached := s.registered[key]
+	s.registeredMu.RUnlock()
+
+	if cached && cachedPayload == payload {
+		if info, statErr := os.Stat(registrationPath); statErr == nil {
+			if s.now().Sub(info.ModTime()) >= registrationTouchAge {
+				now := s.now()
+				_ = os.Chtimes(registrationPath, now, now)
+			}
+		} else {
+			if err := writeAtomic(registrationPath, data, 0o600); err != nil {
+				return "", fmt.Errorf("imagecache: register: %w", err)
+			}
 		}
 	} else {
-		s.touchRegistrationIfStale(registrationPath)
+		current, readErr := os.ReadFile(registrationPath)
+		if readErr != nil || string(current) != payload {
+			if err := writeAtomic(registrationPath, data, 0o600); err != nil {
+				return "", fmt.Errorf("imagecache: register: %w", err)
+			}
+		} else {
+			s.touchRegistrationIfStale(registrationPath)
+		}
+		s.registeredMu.Lock()
+		s.registered[key] = payload
+		s.registeredMu.Unlock()
 	}
 	if strings.TrimSpace(d.APIKey) != "" {
 		s.credentialMu.Lock()
@@ -546,7 +570,11 @@ func (s *Service) Cleanup(_ context.Context) error {
 			continue
 		}
 		if info, err := item.Info(); err == nil && info.ModTime().Before(registrationCutoff) {
-			_ = os.Remove(path)
+			if os.Remove(path) == nil {
+				s.registeredMu.Lock()
+				delete(s.registered, key)
+				s.registeredMu.Unlock()
+			}
 		}
 	}
 	now := s.now().UTC()

@@ -45,7 +45,6 @@ import {
   V2SettingsCard,
   V2SettingsMetricStrip,
   V2SettingsRow,
-  V2SettingsSaveBadge,
   V2SettingsSegmented,
   V2SettingsSwitch,
   V2SettingsUnitInput,
@@ -126,13 +125,6 @@ function V2StashConnectionPanel() {
         title="Stash"
         description={t("v2.settings.stashEndpointHint")}
         right={<span className="v2-mono v2-scard__tag">GraphQL Endpoint</span>}
-        footer={
-          <V2SettingsSaveBadge
-            state={autosave.state}
-            error={autosave.error}
-            retry={autosave.retry}
-          />
-        }
       >
         <form className="v2-sform" onSubmit={(event) => event.preventDefault()}>
           <label className="v2-sfield">
@@ -240,16 +232,7 @@ function V2StashDeliveryPanel() {
     <LoadingContent variant="section" loading={fetching} preserve>
       <div className="v2-sstack">
         {/* Card 1: Processing & Delivery Strategy */}
-        <V2SettingsCard
-          title={t("settingsLayout.groups.processing")}
-          right={
-            <V2SettingsSaveBadge
-              state={autosave.state}
-              error={autosave.error}
-              retry={autosave.retry}
-            />
-          }
-        >
+        <V2SettingsCard title={t("settingsLayout.groups.processing")}>
           <div className="v2-srows">
             <V2SettingsRow
               title={t("libraryDelivery.action")}
@@ -475,24 +458,17 @@ function V2StashMetadataPriorityCard() {
       title={t("metadataSources.title")}
       description={t("metadataSources.detail")}
       right={
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-          <V2SettingsSaveBadge
-            state={autosave.state}
-            error={autosave.error}
-            retry={autosave.retry}
-          />
-          <button
-            type="button"
-            className="v2-btn v2-btn--sm"
-            disabled={refreshingBoxes}
-            onClick={() => void handleRefreshBoxes()}
-          >
-            <FontAwesomeIcon icon={faRotate} spin={refreshingBoxes} aria-hidden="true" />
-            <span>
-              {refreshingBoxes ? t("metadataSources.refreshing") : t("metadataSources.refresh")}
-            </span>
-          </button>
-        </div>
+        <button
+          type="button"
+          className="v2-btn v2-btn--sm"
+          disabled={refreshingBoxes}
+          onClick={() => void handleRefreshBoxes()}
+        >
+          <FontAwesomeIcon icon={faRotate} spin={refreshingBoxes} aria-hidden="true" />
+          <span>
+            {refreshingBoxes ? t("metadataSources.refreshing") : t("metadataSources.refresh")}
+          </span>
+        </button>
       }
     >
       <div className="v2-sform">
@@ -643,16 +619,7 @@ function V2StashBoxCacheCard() {
 
   return (
     <LoadingContent variant="section" loading={fetching} preserve>
-      <V2SettingsCard
-        title={t("stashBoxCacheUi.title")}
-        right={
-          <V2SettingsSaveBadge
-            state={autosave.state}
-            error={autosave.error}
-            retry={autosave.retry}
-          />
-        }
-      >
+      <V2SettingsCard title={t("stashBoxCacheUi.title")}>
         <div className="v2-sform">
           <div className="v2-scache-head-row">
             <div className="v2-sfield" style={{ maxWidth: 260 }}>
