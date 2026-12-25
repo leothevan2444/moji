@@ -1,8 +1,13 @@
+# Stash-Box v0.10.2-9 schema, introspected from JAVStash instance (commit 649b856).
+
 """
-The @defer directive may be specified on a fragment spread to imply de-prioritization, that causes the fragment to be omitted in the initial response, and delivered as a subsequent response afterward. A query with @defer directive will cause the request to potentially return multiple responses, where non-deferred data is delivered in the initial response and data deferred delivered in a subsequent response. @include and @skip take precedence over @defer.
+Directs the executor to defer this fragment when the `if` argument is true or undefined.
 """
 directive @defer(
+  """Deferred when true or undefined."""
   if: Boolean = true
+
+  """Unique name"""
   label: String
 ) on FRAGMENT_SPREAD | INLINE_FRAGMENT
 
@@ -16,7 +21,29 @@ input ActivateNewUserInput {
   password: String!
 }
 
-input ApplyEditInput {
+input AmendEditInput {
+  id: ID!
+  reason: String!
+
+  """Fields to remove from the diff (e.g., ["name", "disambiguation"])"""
+  remove_fields: [String!]
+
+  """Array items to remove from added arrays"""
+  remove_added_items: [AmendItemRemoval!]
+
+  """Array items to remove from removed arrays"""
+  remove_removed_items: [AmendItemRemoval!]
+}
+
+input AmendItemRemoval {
+  """Field name (e.g., "aliases", "urls", "images")"""
+  field: String!
+
+  """Indices to remove from the array"""
+  indices: [Int!]!
+}
+
+input ApproveEditInput {
   id: ID!
 }
 
@@ -51,6 +78,25 @@ input CancelEditInput {
   id: ID!
 }
 
+type ClusterMember {
+  hash: FingerprintHash!
+  scene_submissions: [ClusterSceneSubmission!]!
+}
+
+type ClusterOshash {
+  hash: FingerprintHash!
+  submissions: Int!
+  reports: Int!
+}
+
+type ClusterSceneSubmission {
+  scene: Scene!
+  submissions: Int!
+  reports: Int!
+  durations: [DurationCount!]!
+  linked_fingerprints: [ClusterOshash!]!
+}
+
 type CommentCommentedEdit {
   comment: EditComment!
 }
@@ -64,39 +110,25 @@ type CommentVotedEdit {
 }
 
 enum CriterionModifier {
-  """
-  =
-  """
+  """="""
   EQUALS
 
-  """
-  !=
-  """
+  """!="""
   NOT_EQUALS
 
-  """
-  >
-  """
+  """>"""
   GREATER_THAN
 
-  """
-  <
-  """
+  """<"""
   LESS_THAN
 
-  """
-  IS NULL
-  """
+  """IS NULL"""
   IS_NULL
 
-  """
-  IS NOT NULL
-  """
+  """IS NOT NULL"""
   NOT_NULL
 
-  """
-  INCLUDES ALL
-  """
+  """INCLUDES ALL"""
   INCLUDES_ALL
   INCLUDES
   EXCLUDES
@@ -116,6 +148,16 @@ input DateCriterionInput {
 }
 
 scalar DateTime
+
+input DeleteEditInput {
+  id: ID!
+  reason: String!
+}
+
+input DeleteFingerprintSubmissionsInput {
+  fingerprints: [FingerprintQueryInput!]!
+  scene_id: ID!
+}
 
 type DownvoteOwnEdit {
   edit: Edit!
@@ -141,7 +183,7 @@ input DraftEntityInput {
 }
 
 type DraftFingerprint {
-  hash: String!
+  hash: FingerprintHash!
   algorithm: FingerprintAlgorithm!
   duration: Int!
 }
@@ -150,19 +192,20 @@ type DraftSubmissionStatus {
   id: ID
 }
 
+type DurationCount {
+  duration: Int!
+  count: Int!
+}
+
 type Edit {
   id: ID!
   user: User
 
-  """
-  Object being edited - null if creating a new object
-  """
+  """Object being edited - null if creating a new object"""
   target: EditTarget
   target_type: TargetTypeEnum!
 
-  """
-  Objects to merge with the target. Only applicable to merges
-  """
+  """Objects to merge with the target. Only applicable to merges"""
   merge_sources: [EditTarget!]!
   operation: OperationEnum!
   bot: Boolean!
@@ -173,21 +216,15 @@ type Edit {
   """
   old_details: EditDetails
 
-  """
-  Entity specific options
-  """
+  """Entity specific options"""
   options: PerformerEditOptions
   comments: [EditComment!]!
   votes: [EditVote!]!
 
-  """
-  = Accepted - Rejected
-  """
+  """ = Accepted - Rejected"""
   vote_count: Int!
 
-  """
-  Is the edit considered destructive.
-  """
+  """Is the edit considered destructive."""
   destructive: Boolean!
   status: VoteStatusEnum!
   applied: Boolean!
@@ -204,6 +241,14 @@ type EditComment {
   user: User
   date: Time!
   comment: String!
+
+  """Set when a moderator has edited the comment text"""
+  updated: Time
+
+  """
+  Whether the comment is hidden from public view. Hidden comments are only returned to moderators.
+  """
+  hidden: Boolean!
   edit: Edit!
 }
 
@@ -215,78 +260,50 @@ input EditCommentInput {
 union EditDetails = PerformerEdit | SceneEdit | StudioEdit | TagEdit
 
 input EditInput {
-  """
-  Not required for create type
-  """
+  """Not required for create type"""
   id: ID
   operation: OperationEnum!
 
-  """
-  Only required for merge type
-  """
+  """Only required for merge type"""
   merge_source_ids: [ID!]
   comment: String
 
-  """
-  Edit submitted by an automated script. Requires bot permission
-  """
+  """Edit submitted by an automated script. Requires bot permission"""
   bot: Boolean
 }
 
 input EditQueryInput {
-  """
-  Filter by user id
-  """
+  """Filter by user id"""
   user_id: ID
 
-  """
-  Filter by status
-  """
+  """Filter by status"""
   status: VoteStatusEnum
 
-  """
-  Filter by operation
-  """
+  """Filter by operation"""
   operation: OperationEnum
 
-  """
-  Filter by vote count
-  """
+  """Filter by vote count"""
   vote_count: IntCriterionInput
 
-  """
-  Filter by applied status
-  """
+  """Filter by applied status"""
   applied: Boolean
 
-  """
-  Filter by target type
-  """
+  """Filter by target type"""
   target_type: TargetTypeEnum
 
-  """
-  Filter by target id
-  """
+  """Filter by target id"""
   target_id: ID
 
-  """
-  Filter by favorite status
-  """
+  """Filter by favorite status"""
   is_favorite: Boolean
 
-  """
-  Filter by user voted status
-  """
+  """Filter by user voted status"""
   voted: UserVotedFilterEnum
 
-  """
-  Filter to bot edits only
-  """
+  """Filter to bot edits only"""
   is_bot: Boolean
 
-  """
-  Filter out user's own edits
-  """
+  """Filter out user's own edits"""
   include_user_submitted: Boolean
   page: Int! = 1
   per_page: Int! = 25
@@ -377,41 +394,24 @@ type FavoriteStudioScene {
 }
 
 type Fingerprint {
-  id: Int!
-  hash: String!
+  hash: FingerprintHash!
   algorithm: FingerprintAlgorithm!
   duration: Int!
-
-  """
-  number of part if the official release consists of multiple files
-  """
-  part: Int
 
   """
   number of times this fingerprint has been submitted (excluding reports)
   """
   submissions: Int!
 
-  """
-  number of times this fingerprint has been reported
-  """
+  """number of times this fingerprint has been reported"""
   reports: Int!
   created: Time!
   updated: Time!
 
-  """
-  true if the current user set the part number
-  """
-  user_part_set: Boolean!
-
-  """
-  true if the current user submitted this fingerprint
-  """
+  """true if the current user submitted this fingerprint"""
   user_submitted: Boolean!
 
-  """
-  true if the current user reported this fingerprint
-  """
+  """true if the current user reported this fingerprint"""
   user_reported: Boolean!
 }
 
@@ -421,29 +421,61 @@ enum FingerprintAlgorithm {
   PHASH
 }
 
-input FingerprintEditInput {
-  user_ids: [ID!]
-  hash: String!
+input FingerprintBatchSubmission {
+  scene_id: ID!
+  hash: FingerprintHash!
   algorithm: FingerprintAlgorithm!
   duration: Int!
-  part: Int
+}
+
+type FingerprintCluster {
+  members: [ClusterMember!]!
+}
+
+input FingerprintClustersInput {
+  scene_id: ID!
+  distance: Int!
+}
+
+type FingerprintClustersResult {
+  clusters: [FingerprintCluster!]!
+
+  """
+  True when BFS expansion was capped by any of its limits (scene count,
+    member count, or iteration count); some related fingerprints may be
+    missing from the response.
+  """
+  truncated: Boolean!
+}
+
+input FingerprintEditInput {
+  user_ids: [ID!]
+  hash: FingerprintHash!
+  algorithm: FingerprintAlgorithm!
+  duration: Int!
   created: Time!
   submissions: Int
   updated: Time
 }
 
+scalar FingerprintHash
+
 input FingerprintInput {
-  """
-  assumes current user if omitted. Ignored for non-modify Users
-  """
+  """assumes current user if omitted. Ignored for non-modify Users"""
   user_ids: [ID!]
-  hash: String!
+  hash: FingerprintHash!
   algorithm: FingerprintAlgorithm!
   duration: Int!
 }
 
+type FingerprintMovedScene {
+  source_scene: Scene!
+  target_scene: Scene!
+  fingerprint_hash: FingerprintHash!
+}
+
 input FingerprintQueryInput {
-  hash: String!
+  hash: FingerprintHash!
   algorithm: FingerprintAlgorithm!
 }
 
@@ -454,20 +486,25 @@ input FingerprintSubmission {
   vote: FingerprintSubmissionType = VALID
 }
 
+type FingerprintSubmissionResult {
+  """The fingerprint hash that was submitted"""
+  hash: FingerprintHash!
+
+  """The scene ID that was submitted to"""
+  scene_id: ID!
+
+  """Error message if submission failed"""
+  error: String
+}
+
 enum FingerprintSubmissionType {
-  """
-  Positive vote
-  """
+  """Positive vote"""
   VALID
 
-  """
-  Report as invalid
-  """
+  """Report as invalid"""
   INVALID
 
-  """
-  Remove vote
-  """
+  """Remove vote"""
   REMOVE
 }
 
@@ -487,6 +524,11 @@ enum GenderEnum {
   TRANSGENDER_FEMALE
   INTERSEX
   NON_BINARY
+}
+
+type GenderFacet {
+  gender: GenderEnum!
+  count: Int!
 }
 
 enum GenderFilterEnum {
@@ -526,6 +568,15 @@ enum HairColorEnum {
   VARIOUS
   WHITE
   OTHER
+}
+
+input HideEditCommentInput {
+  """ID of the comment to hide/unhide"""
+  id: ID!
+  hidden: Boolean!
+
+  """Reason for the change, recorded in the moderation audit log"""
+  reason: String
 }
 
 input IDCriterionInput {
@@ -577,6 +628,37 @@ type Measurements {
   hip: Int
 }
 
+type ModAudit {
+  id: ID!
+  action: ModAuditActionEnum!
+  user: User
+  target_id: ID!
+  target_type: String!
+  data: String!
+  reason: String
+  created_at: Time!
+}
+
+enum ModAuditActionEnum {
+  EDIT_DELETE
+  EDIT_AMENDMENT
+  EDIT_COMMENT_UPDATE
+  EDIT_COMMENT_HIDE
+}
+
+input ModAuditQueryInput {
+  page: Int! = 1
+  per_page: Int! = 25
+  action: ModAuditActionEnum
+  user_id: ID
+}
+
+input MoveFingerprintSubmissionsInput {
+  fingerprints: [FingerprintQueryInput!]!
+  source_scene_id: ID!
+  target_scene_id: ID!
+}
+
 input MultiIDCriterionInput {
   value: [ID!]
   modifier: CriterionModifier!
@@ -606,31 +688,21 @@ type Mutation {
   imageCreate(input: ImageCreateInput!): Image
   imageDestroy(input: ImageDestroyInput!): Boolean!
 
-  """
-  User interface for registering
-  """
+  """User interface for registering"""
   newUser(input: NewUserInput!): ID
   activateNewUser(input: ActivateNewUserInput!): User
   generateInviteCode: ID @deprecated(reason: "Use generateInviteCodes")
 
-  """
-  Generates an invite code using an invite token
-  """
+  """Generates an invite code using an invite token"""
   generateInviteCodes(input: GenerateInviteCodeInput): [ID!]!
 
-  """
-  Removes a pending invite code - refunding the token
-  """
+  """Removes a pending invite code - refunding the token"""
   rescindInviteCode(code: ID!): Boolean!
 
-  """
-  Adds invite tokens for a user
-  """
+  """Adds invite tokens for a user"""
   grantInvite(input: GrantInviteInput!): Int!
 
-  """
-  Removes invite tokens from a user
-  """
+  """Removes invite tokens from a user"""
   revokeInvite(input: RevokeInviteInput!): Int!
   tagCategoryCreate(input: TagCategoryCreateInput!): TagCategory
   tagCategoryUpdate(input: TagCategoryUpdateInput!): TagCategory
@@ -638,128 +710,103 @@ type Mutation {
   siteCreate(input: SiteCreateInput!): Site
   siteUpdate(input: SiteUpdateInput!): Site
   siteDestroy(input: SiteDestroyInput!): Boolean!
+  siteCategoryCreate(input: SiteCategoryCreateInput!): SiteCategory
+  siteCategoryUpdate(input: SiteCategoryUpdateInput!): SiteCategory
+  siteCategoryDestroy(input: SiteCategoryDestroyInput!): Boolean!
 
   """
   Regenerates the api key for the given user, or the current user if id not provided
   """
   regenerateAPIKey(userID: ID): String!
 
-  """
-  Generates an email to reset a user password
-  """
+  """Generates an email to reset a user password"""
   resetPassword(input: ResetPasswordInput!): Boolean!
 
-  """
-  Changes the password for the current user
-  """
+  """Changes the password for the current user"""
   changePassword(input: UserChangePasswordInput!): Boolean!
 
-  """
-  Request an email change for the current user
-  """
+  """Request an email change for the current user"""
   requestChangeEmail: UserChangeEmailStatus!
   validateChangeEmail(token: ID!, email: String!): UserChangeEmailStatus!
   confirmChangeEmail(token: ID!): UserChangeEmailStatus!
 
-  """
-  Propose a new scene or modification to a scene
-  """
+  """Propose a new scene or modification to a scene"""
   sceneEdit(input: SceneEditInput!): Edit!
 
-  """
-  Propose a new performer or modification to a performer
-  """
+  """Propose a new performer or modification to a performer"""
   performerEdit(input: PerformerEditInput!): Edit!
 
-  """
-  Propose a new studio or modification to a studio
-  """
+  """Propose a new studio or modification to a studio"""
   studioEdit(input: StudioEditInput!): Edit!
 
-  """
-  Propose a new tag or modification to a tag
-  """
+  """Propose a new tag or modification to a tag"""
   tagEdit(input: TagEditInput!): Edit!
 
-  """
-  Update a pending scene edit
-  """
+  """Update a pending scene edit"""
   sceneEditUpdate(id: ID!, input: SceneEditInput!): Edit!
 
-  """
-  Update a pending performer edit
-  """
+  """Update a pending performer edit"""
   performerEditUpdate(id: ID!, input: PerformerEditInput!): Edit!
 
-  """
-  Update a pending studio edit
-  """
+  """Update a pending studio edit"""
   studioEditUpdate(id: ID!, input: StudioEditInput!): Edit!
 
-  """
-  Update a pending tag edit
-  """
+  """Update a pending tag edit"""
   tagEditUpdate(id: ID!, input: TagEditInput!): Edit!
 
-  """
-  Vote to accept/reject an edit
-  """
+  """Vote to accept/reject an edit"""
   editVote(input: EditVoteInput!): Edit!
 
-  """
-  Comment on an edit
-  """
+  """Comment on an edit"""
   editComment(input: EditCommentInput!): Edit!
 
-  """
-  Apply edit without voting
-  """
-  applyEdit(input: ApplyEditInput!): Edit!
+  """Edit a comment's text - moderator only"""
+  updateEditComment(input: UpdateEditCommentInput!): EditComment!
 
-  """
-  Cancel edit without voting
-  """
+  """Hide or unhide a comment from public view - moderator only"""
+  hideEditComment(input: HideEditCommentInput!): EditComment!
+
+  """Approve edit without voting"""
+  approveEdit(input: ApproveEditInput!): Edit!
+
+  """Cancel edit without voting"""
   cancelEdit(input: CancelEditInput!): Edit!
 
-  """
-  Matches/unmatches a scene to fingerprint
-  """
+  """Delete a closed edit - moderator only"""
+  deleteEdit(input: DeleteEditInput!): Boolean!
+
+  """Amend a closed edit by removing fields - moderator only"""
+  amendEdit(input: AmendEditInput!): Edit!
+
+  """Matches/unmatches a scene to fingerprint"""
   submitFingerprint(input: FingerprintSubmission!): Boolean!
 
-  """
-  Update scene fingerprint with a part number
-  """
-  fingerprintPartUpdate(
-    scene_id: ID!
-    fingerprint_id: Int!
-    part: Int
-  ): Boolean!
+  """Batch submit up to 1000 fingerprint matches"""
+  submitFingerprints(input: [FingerprintBatchSubmission!]!): [FingerprintSubmissionResult!]!
+
+  """Move all fingerprint submissions from source scene to target scene"""
+  sceneMoveFingerprintSubmissions(input: MoveFingerprintSubmissionsInput!): Boolean!
 
   """
-  Draft submissions
+  Delete all fingerprint submissions for a specific fingerprint on a scene
   """
+  sceneDeleteFingerprintSubmissions(input: DeleteFingerprintSubmissionsInput!): Boolean!
+
+  """Draft submissions"""
   submitSceneDraft(input: SceneDraftInput!): DraftSubmissionStatus!
   submitPerformerDraft(input: PerformerDraftInput!): DraftSubmissionStatus!
   destroyDraft(id: ID!): Boolean!
 
-  """
-  Favorite or unfavorite a performer
-  """
+  """Favorite or unfavorite a performer"""
   favoritePerformer(id: ID!, favorite: Boolean!): Boolean!
 
-  """
-  Favorite or unfavorite a studio
-  """
+  """Favorite or unfavorite a studio"""
   favoriteStudio(id: ID!, favorite: Boolean!): Boolean!
 
-  """
-  Mark all of the current users notifications as read.
-  """
+  """Mark all of the current users notifications as read."""
   markNotificationsRead(notification: MarkNotificationReadInput): Boolean!
 
-  """
-  Update notification subscriptions for current user.
-  """
+  """Update notification subscriptions for current user."""
   updateNotificationSubscriptions(subscriptions: [NotificationEnum!]!): Boolean!
 }
 
@@ -771,21 +818,11 @@ input NewUserInput {
 type Notification {
   created: Time!
   read: Boolean!
+  level: NotificationLevel!
   data: NotificationData!
 }
 
-union NotificationData =
-  | FavoritePerformerScene
-  | FavoritePerformerEdit
-  | FavoriteStudioScene
-  | FavoriteStudioEdit
-  | CommentOwnEdit
-  | CommentCommentedEdit
-  | CommentVotedEdit
-  | DownvoteOwnEdit
-  | FailedOwnEdit
-  | UpdatedEdit
-  | FingerprintedSceneEdit
+union NotificationData = FavoritePerformerScene | FavoritePerformerEdit | FavoriteStudioScene | FavoriteStudioEdit | CommentOwnEdit | CommentCommentedEdit | CommentVotedEdit | DownvoteOwnEdit | FailedOwnEdit | UpdatedEdit | FingerprintedSceneEdit | FingerprintMovedScene
 
 enum NotificationEnum {
   FAVORITE_PERFORMER_SCENE
@@ -799,6 +836,12 @@ enum NotificationEnum {
   COMMENT_VOTED_EDIT
   UPDATED_EDIT
   FINGERPRINTED_SCENE_EDIT
+  FINGERPRINT_MOVED
+}
+
+enum NotificationLevel {
+  NORMAL
+  URGENT
 }
 
 enum OperationEnum {
@@ -824,12 +867,9 @@ type Performer {
   eye_color: EyeColorEnum
   hair_color: HairColorEnum
 
-  """
-  Height in cm
-  """
+  """Height in cm"""
   height: Int
-  measurements: Measurements!
-    @deprecated(reason: "Use individual fields, cup/band/waist/hip_size")
+  measurements: Measurements! @deprecated(reason: "Use individual fields, cup/band/waist/hip_size")
   cup_size: String
   band_size: Int
   waist_size: Int
@@ -845,16 +885,12 @@ type Performer {
   scene_count: Int!
   scenes(input: PerformerScenesInput): [Scene!]!
 
-  """
-  IDs of performers that were merged into this one
-  """
+  """IDs of performers that were merged into this one"""
   merged_ids: [ID!]!
 
-  """
-  ID of performer that replaces this one
-  """
+  """ID of performer that replaces this one"""
   merged_into_id: ID
-  studios: [PerformerStudio!]!
+  studios(studio_id: ID): [PerformerStudio!]!
   is_favorite: Boolean!
   created: Time!
   updated: Time!
@@ -863,18 +899,14 @@ type Performer {
 type PerformerAppearance {
   performer: Performer!
 
-  """
-  Performing as alias
-  """
+  """Performing as alias"""
   as: String
 }
 
 input PerformerAppearanceInput {
   performer_id: ID!
 
-  """
-  Performing as alias
-  """
+  """Performing as alias"""
   as: String
 }
 
@@ -969,9 +1001,7 @@ type PerformerEdit {
   eye_color: EyeColorEnum
   hair_color: HairColorEnum
 
-  """
-  Height in cm
-  """
+  """Height in cm"""
   height: Int
   cup_size: String
   band_size: Int
@@ -984,8 +1014,8 @@ type PerformerEdit {
   removed_tattoos: [BodyModification!]
   added_piercings: [BodyModification!]
   removed_piercings: [BodyModification!]
-  added_images: [Image]
-  removed_images: [Image]
+  added_images: [Image!]
+  removed_images: [Image!]
   draft_id: ID
   aliases: [String!]!
   urls: [URL!]!
@@ -1023,14 +1053,10 @@ input PerformerEditDetailsInput {
 input PerformerEditInput {
   edit: EditInput!
 
-  """
-  Not required for destroy type
-  """
+  """Not required for destroy type"""
   details: PerformerEditDetailsInput
 
-  """
-  Controls aliases modification for merges and name modifications
-  """
+  """Controls aliases modification for merges and name modifications"""
   options: PerformerEditOptionsInput
 }
 
@@ -1040,9 +1066,7 @@ type PerformerEditOptions {
   """
   set_modify_aliases: Boolean!
 
-  """
-  Set performer alias on scenes attached to merge sources to old name
-  """
+  """Set performer alias on scenes attached to merge sources to old name"""
   set_merge_aliases: Boolean!
 }
 
@@ -1052,33 +1076,23 @@ input PerformerEditOptionsInput {
   """
   set_modify_aliases: Boolean = false
 
-  """
-  Set performer alias on scenes attached to merge sources to old name
-  """
+  """Set performer alias on scenes attached to merge sources to old name"""
   set_merge_aliases: Boolean = true
 }
 
 input PerformerQueryInput {
-  """
-  Searches name and disambiguation - assumes like query unless quoted
-  """
+  """Searches name and disambiguation - assumes like query unless quoted"""
   names: String
 
-  """
-  Searches name only - assumes like query unless quoted
-  """
+  """Searches name only - assumes like query unless quoted"""
   name: String
 
-  """
-  Search aliases only - assumes like query unless quoted
-  """
+  """Search aliases only - assumes like query unless quoted"""
   alias: String
   disambiguation: StringCriterionInput
   gender: GenderFilterEnum
 
-  """
-  Filter to search urls - assumes like query unless quoted
-  """
+  """Filter to search urls - assumes like query unless quoted"""
   url: String
   birthdate: DateCriterionInput
   deathdate: DateCriterionInput
@@ -1099,19 +1113,13 @@ input PerformerQueryInput {
   tattoos: BodyModificationCriterionInput
   piercings: BodyModificationCriterionInput
 
-  """
-  Filter by performerfavorite status for the current user
-  """
+  """Filter by performerfavorite status for the current user"""
   is_favorite: Boolean
 
-  """
-  Filter by a performer they have performed in scenes with
-  """
+  """Filter by a performer they have performed in scenes with"""
   performed_with: ID
 
-  """
-  Filter by a studio
-  """
+  """Filter by a studio"""
   studio_id: ID
   page: Int! = 1
   per_page: Int! = 25
@@ -1120,20 +1128,23 @@ input PerformerQueryInput {
 }
 
 input PerformerScenesInput {
-  """
-  Filter by another performer that also performs in the scenes
-  """
+  """Filter by another performer that also performs in the scenes"""
   performed_with: ID
 
-  """
-  Filter by a studio
-  """
+  """Filter by a studio"""
   studio_id: ID
 
-  """
-  Filter by tags
-  """
+  """Filter by tags"""
   tags: MultiIDCriterionInput
+}
+
+type PerformerSearchFacets {
+  genders: [GenderFacet!]!
+}
+
+input PerformerSearchFilter {
+  """Filter by gender"""
+  gender: GenderEnum
 }
 
 enum PerformerSortEnum {
@@ -1144,6 +1155,7 @@ enum PerformerSortEnum {
   CAREER_START_YEAR
   DEBUT
   LAST_SCENE
+  POPULARITY
   CREATED_AT
   UPDATED_AT
 }
@@ -1179,94 +1191,69 @@ input PerformerUpdateInput {
   image_ids: [ID!]
 }
 
-"""
-The query root for this schema
-"""
+"""The query root for this schema"""
 type Query {
-  """
-  Find a performer by ID
-  """
+  """Find a performer by ID"""
   findPerformer(id: ID!): Performer
   queryPerformers(input: PerformerQueryInput!): QueryPerformersResultType!
 
-  """
-  Find a studio by ID or name
-  """
+  """Find a studio by ID or name"""
   findStudio(id: ID, name: String): Studio
   queryStudios(input: StudioQueryInput!): QueryStudiosResultType!
 
-  """
-  Find a tag by ID or name
-  """
+  """Find a tag by ID or name"""
   findTag(id: ID, name: String): Tag
 
-  """
-  Find a tag with a matching name or alias
-  """
+  """Find a tag with a matching name or alias"""
   findTagOrAlias(name: String!): Tag
   queryTags(input: TagQueryInput!): QueryTagsResultType!
 
-  """
-  Find a tag category by ID
-  """
+  """Find a tag category by ID"""
   findTagCategory(id: ID!): TagCategory
   queryTagCategories: QueryTagCategoriesResultType!
 
-  """
-  Find a scene by ID
-  """
+  """Find a scene by ID"""
   findScene(id: ID!): Scene
 
-  """
-  Finds a scene by an algorithm-specific checksum
-  """
-  findSceneByFingerprint(fingerprint: FingerprintQueryInput!): [Scene!]!
-
-  """
-  Finds scenes that match a list of hashes
-  """
-  findScenesByFingerprints(fingerprints: [String!]!): [Scene!]!
-    @deprecated(reason: "Use findScenesBySceneFingerprints")
-  findScenesByFullFingerprints(
-    fingerprints: [FingerprintQueryInput!]!
-  ): [Scene!]! @deprecated(reason: "Use findScenesBySceneFingerprints")
-  findScenesBySceneFingerprints(
-    fingerprints: [[FingerprintQueryInput!]!]!
-  ): [[Scene!]!]!
+  """Finds scenes that match a list of hashes"""
+  findScenesBySceneFingerprints(fingerprints: [[FingerprintQueryInput!]!]!): [[Scene]!]!
   queryScenes(input: SceneQueryInput!): QueryScenesResultType!
 
-  """
-  Find an external site by ID
-  """
+  """Find an external site by ID"""
   findSite(id: ID!): Site
   querySites: QuerySitesResultType!
+  findSiteCategory(id: Int!): SiteCategory
+  querySiteCategories: QuerySiteCategoriesResultType!
+
+  """Discover favicon candidates for a URL, returned as base64 data URLs"""
+  fetchSiteFavicons(url: String!): [SiteFavicon!]!
   findEdit(id: ID!): Edit
   queryEdits(input: EditQueryInput!): QueryEditsResultType!
 
-  """
-  Find user by ID or username
-  """
+  """Find user by ID or username"""
   findUser(id: ID, username: String): User
   queryUsers(input: UserQueryInput!): QueryUsersResultType!
 
-  """
-  Returns currently authenticated user
-  """
+  """Returns currently authenticated user"""
   me: User
-  searchPerformer(term: String!, limit: Int): [Performer!]!
-  searchScene(term: String!, limit: Int): [Scene!]!
+  searchPerformer(term: String!, limit: Int): [Performer!]! @deprecated(reason: "Use searchPerformers")
+  searchPerformers(term: String!, limit: Int, page: Int, per_page: Int, filter: PerformerSearchFilter): QueryPerformersResultType!
+  searchScene(term: String!, limit: Int): [Scene!]! @deprecated(reason: "Use searchScenes")
+  searchScenes(term: String!, limit: Int, page: Int, per_page: Int): QueryScenesResultType!
   searchTag(term: String!, limit: Int): [Tag!]!
   searchStudio(term: String!, limit: Int): [Studio!]!
   findDraft(id: ID!): Draft
   findDrafts: [Draft!]!
   queryExistingScene(input: QueryExistingSceneInput!): QueryExistingSceneResult!
-  queryExistingPerformer(
-    input: QueryExistingPerformerInput!
-  ): QueryExistingPerformerResult!
+  queryExistingPerformer(input: QueryExistingPerformerInput!): QueryExistingPerformerResult!
   version: Version!
+
+  """Returns phash clusters for a scene"""
+  fingerprintClusters(input: FingerprintClustersInput!): FingerprintClustersResult!
   getConfig: StashBoxConfig!
   queryNotifications(input: QueryNotificationsInput!): QueryNotificationsResult!
-  getUnreadNotificationCount: Int!
+  getUnreadNotificationCount: UnreadNotificationCount!
+  queryModAudits(input: ModAuditQueryInput!): QueryModAuditsResultType!
 }
 
 type QueryEditsResultType {
@@ -1296,6 +1283,11 @@ type QueryExistingSceneResult {
   scenes: [Scene!]!
 }
 
+type QueryModAuditsResultType {
+  count: Int!
+  audits: [ModAudit!]!
+}
+
 input QueryNotificationsInput {
   page: Int! = 1
   per_page: Int! = 25
@@ -1311,11 +1303,19 @@ type QueryNotificationsResult {
 type QueryPerformersResultType {
   count: Int!
   performers: [Performer!]!
+
+  """Search facets, only available for searchPerformer queries"""
+  facets: PerformerSearchFacets
 }
 
 type QueryScenesResultType {
   count: Int!
   scenes: [Scene!]!
+}
+
+type QuerySiteCategoriesResultType {
+  count: Int!
+  site_categories: [SiteCategory!]!
 }
 
 type QuerySitesResultType {
@@ -1362,16 +1362,13 @@ enum RoleEnum {
   VOTE
   EDIT
   MODIFY
+  MODERATE
   ADMIN
 
-  """
-  May generate invites without tokens
-  """
+  """May generate invites without tokens"""
   INVITE
 
-  """
-  May grant and rescind invite tokens and resind invite keys
-  """
+  """May grant and rescind invite tokens and resind invite keys"""
   MANAGE_INVITES
   BOT
   READ_ONLY
@@ -1409,6 +1406,8 @@ input SceneCreateInput {
   studio_id: ID
   performers: [PerformerAppearanceInput!]
   tag_ids: [ID!]
+  hidevr: Boolean
+  hidecomp: Boolean
   image_ids: [ID!]
   fingerprints: [FingerprintEditInput!]!
   duration: Int
@@ -1468,15 +1467,13 @@ type SceneEdit {
   production_date: String
   studio: Studio
 
-  """
-  Added or modified performer appearance entries
-  """
+  """Added or modified performer appearance entries"""
   added_performers: [PerformerAppearance!]
   removed_performers: [PerformerAppearance!]
   added_tags: [Tag!]
   removed_tags: [Tag!]
-  added_images: [Image]
-  removed_images: [Image]
+  added_images: [Image!]
+  removed_images: [Image!]
   added_fingerprints: [Fingerprint!]
   removed_fingerprints: [Fingerprint!]
   duration: Int
@@ -1510,76 +1507,56 @@ input SceneEditDetailsInput {
 input SceneEditInput {
   edit: EditInput!
 
-  """
-  Not required for destroy type
-  """
+  """Not required for destroy type"""
   details: SceneEditDetailsInput
 }
 
 input SceneQueryInput {
-  """
-  Filter to search title and details - assumes like query unless quoted
-  """
   text: String
 
-  """
-  Filter to search title - assumes like query unless quoted
-  """
+  """Filter to search title - assumes like query unless quoted"""
   title: String
 
-  """
-  Filter to search urls - assumes like query unless quoted
-  """
+  """Filter to search urls - assumes like query unless quoted"""
   url: String
 
-  """
-  Filter by date
-  """
+  """Filter by scene code"""
+  code: StringCriterionInput
+
+  """Filter by date"""
   date: DateCriterionInput
 
-  """
-  Filter by production date
-  """
+  """Filter by production date"""
   production_date: DateCriterionInput
 
-  """
-  Filter to only include scenes with this studio
-  """
+  """Filter to only include scenes with this studio"""
   studios: MultiIDCriterionInput
 
-  """
-  Filter to only include scenes with this studio as primary or parent
-  """
+  """Filter to only include scenes with this studio as primary or parent"""
   parentStudio: String
 
-  """
-  Filter to only include scenes with these tags
-  """
+  """Filter to only include scenes with these tags"""
   tags: MultiIDCriterionInput
 
-  """
-  Filter to only include scenes with these performers
-  """
+  """Filter to only exclude scenes with VR tags"""
+  hidevr: Boolean
+
+  """Filter to only exclude scenes with compilation tags"""
+  hidecomp: Boolean
+
+  """Filter to only include scenes with these performers"""
   performers: MultiIDCriterionInput
 
-  """
-  Filter to include scenes with performer appearing as alias
-  """
+  """Filter to include scenes with performer appearing as alias"""
   alias: StringCriterionInput
 
-  """
-  Filter to only include scenes with these fingerprints
-  """
+  """Filter to only include scenes with these fingerprints"""
   fingerprints: MultiStringCriterionInput
 
-  """
-  Filter by favorited entity
-  """
+  """Filter by favorited entity"""
   favorites: FavoriteFilter
 
-  """
-  Filter to scenes with fingerprints submitted by the user
-  """
+  """Filter to scenes with fingerprints submitted by the user"""
   has_fingerprint_submissions: Boolean
   page: Int! = 1
   per_page: Int! = 25
@@ -1591,7 +1568,9 @@ enum SceneSortEnum {
   TITLE
   CODE
   DATE
+  DURATION
   TRENDING
+  POPULARITY
   CREATED_AT
   UPDATED_AT
 }
@@ -1621,8 +1600,38 @@ type Site {
   regex: String
   valid_types: [ValidSiteTypeEnum!]!
   icon: String!
+  category: SiteCategory
+
+  """
+  Whether links for this site are highlighted on entity pages, in addition to being listed in the links section
+  """
+  highlighted: Boolean!
   created: Time!
   updated: Time!
+}
+
+type SiteCategory {
+  id: Int!
+  name: String!
+  description: String
+  sort_order: Int!
+}
+
+input SiteCategoryCreateInput {
+  name: String!
+  description: String
+  sort_order: Int
+}
+
+input SiteCategoryDestroyInput {
+  id: Int!
+}
+
+input SiteCategoryUpdateInput {
+  id: Int!
+  name: String
+  description: String
+  sort_order: Int
 }
 
 input SiteCreateInput {
@@ -1631,10 +1640,26 @@ input SiteCreateInput {
   url: String
   regex: String
   valid_types: [ValidSiteTypeEnum!]!
+  category_id: Int
+  highlighted: Boolean!
+
+  """
+  Base64 data URL of the favicon to store. Empty string clears it, null leaves it unchanged.
+  """
+  favicon: String
 }
 
 input SiteDestroyInput {
   id: ID!
+}
+
+"""A favicon candidate discovered for a site URL."""
+type SiteFavicon {
+  """Source URL the icon was found at."""
+  url: String!
+
+  """Base64 data URL of the downloaded icon."""
+  image: String!
 }
 
 input SiteUpdateInput {
@@ -1644,6 +1669,13 @@ input SiteUpdateInput {
   url: String
   regex: String
   valid_types: [ValidSiteTypeEnum!]!
+  category_id: Int
+  highlighted: Boolean!
+
+  """
+  Base64 data URL of the favicon to store. Empty string clears it, null leaves it unchanged.
+  """
+  favicon: String
 }
 
 enum SortDirectionEnum {
@@ -1677,7 +1709,8 @@ type Studio {
   aliases: [String!]!
   urls: [URL!]!
   parent: Studio
-  child_studios: [Studio!]!
+  child_studios: [Studio!]! @deprecated(reason: "Use sub_studios instead")
+  sub_studios(input: StudioQueryInput): QueryStudiosResultType!
   images: [Image!]!
   deleted: Boolean!
   is_favorite: Boolean!
@@ -1701,14 +1734,12 @@ input StudioDestroyInput {
 type StudioEdit {
   name: String
 
-  """
-  Added and modified URLs
-  """
+  """Added and modified URLs"""
   added_urls: [URL!]
   removed_urls: [URL!]
   parent: Studio
-  added_images: [Image]
-  removed_images: [Image]
+  added_images: [Image!]
+  removed_images: [Image!]
   added_aliases: [String!]
   removed_aliases: [String!]
   images: [Image!]!
@@ -1726,16 +1757,12 @@ input StudioEditDetailsInput {
 input StudioEditInput {
   edit: EditInput!
 
-  """
-  Not required for destroy type
-  """
+  """Not required for destroy type"""
   details: StudioEditDetailsInput
 }
 
 input StudioQueryInput {
-  """
-  Filter to search name - assumes like query unless quoted
-  """
+  """Filter to search name - assumes like query unless quoted"""
   name: String
 
   """
@@ -1743,16 +1770,12 @@ input StudioQueryInput {
   """
   names: String
 
-  """
-  Filter to search url - assumes like query unless quoted
-  """
+  """Filter to search url - assumes like query unless quoted"""
   url: String
   parent: IDCriterionInput
   has_parent: Boolean
 
-  """
-  Filter by studio favorite status for the current user
-  """
+  """Filter by studio favorite status for the current user"""
   is_favorite: Boolean
   page: Int! = 1
   per_page: Int! = 25
@@ -1841,9 +1864,7 @@ input TagEditDetailsInput {
 input TagEditInput {
   edit: EditInput!
 
-  """
-  Not required for destroy type
-  """
+  """Not required for destroy type"""
   details: TagEditDetailsInput
 }
 
@@ -1859,19 +1880,13 @@ input TagQueryInput {
   """
   text: String
 
-  """
-  Searches name and aliases - assumes like query unless quoted
-  """
+  """Searches name and aliases - assumes like query unless quoted"""
   names: String
 
-  """
-  Filter to search name - assumes like query unless quoted
-  """
+  """Filter to search name - assumes like query unless quoted"""
   name: String
 
-  """
-  Filter to category ID
-  """
+  """Filter to category ID"""
   category_id: ID
   page: Int! = 1
   per_page: Int! = 25
@@ -1913,6 +1928,20 @@ input URLInput {
   site_id: ID!
 }
 
+type UnreadNotificationCount {
+  total: Int!
+  urgent: Int!
+}
+
+input UpdateEditCommentInput {
+  """ID of the comment to edit"""
+  id: ID!
+  comment: String!
+
+  """Reason for the edit, recorded in the moderation audit log"""
+  reason: String
+}
+
 type UpdatedEdit {
   edit: Edit!
 }
@@ -1923,35 +1952,23 @@ type User {
   id: ID!
   name: String!
 
-  """
-  Should not be visible to other users
-  """
+  """Should not be visible to other users"""
   roles: [RoleEnum!]
 
-  """
-  Should not be visible to other users
-  """
+  """Should not be visible to other users"""
   email: String
 
-  """
-  Should not be visible to other users
-  """
+  """Should not be visible to other users"""
   api_key: String
   notification_subscriptions: [NotificationEnum!]!
 
-  """
-  Vote counts by type
-  """
+  """ Vote counts by type """
   vote_count: UserVoteCount!
 
-  """
-  Edit counts by status
-  """
+  """ Edit counts by status """
   edit_count: UserEditCount!
 
-  """
-  Calls to the API from this user over a configurable time period
-  """
+  """Calls to the API from this user over a configurable time period"""
   api_calls: Int!
   invited_by: User
   invite_tokens: Int
@@ -1975,9 +1992,7 @@ enum UserChangeEmailStatus {
 }
 
 input UserChangePasswordInput {
-  """
-  Password in plain text
-  """
+  """Password in plain text"""
   existing_password: String
   new_password: String!
   reset_key: ID
@@ -1986,9 +2001,7 @@ input UserChangePasswordInput {
 input UserCreateInput {
   name: String!
 
-  """
-  Password in plain text
-  """
+  """Password in plain text"""
   password: String!
   roles: [RoleEnum!]!
   email: String!
@@ -2007,57 +2020,44 @@ type UserEditCount {
   immediate_rejected: Int!
   failed: Int!
   canceled: Int!
+  accepted_bot: Int!
+  rejected_bot: Int!
+  pending_bot: Int!
+  immediate_accepted_bot: Int!
+  immediate_rejected_bot: Int!
+  failed_bot: Int!
+  canceled_bot: Int!
 }
 
 input UserQueryInput {
-  """
-  Filter to search user name - assumes like query unless quoted
-  """
+  """Filter to search user name - assumes like query unless quoted"""
   name: String
 
-  """
-  Filter to search email - assumes like query unless quoted
-  """
+  """Filter to search email - assumes like query unless quoted"""
   email: String
 
-  """
-  Filter by roles
-  """
+  """Filter by roles"""
   roles: RoleCriterionInput
 
-  """
-  Filter by api key
-  """
+  """Filter by api key"""
   apiKey: String
 
-  """
-  Filter by successful edits
-  """
+  """Filter by successful edits"""
   successful_edits: IntCriterionInput
 
-  """
-  Filter by unsuccessful edits
-  """
+  """Filter by unsuccessful edits"""
   unsuccessful_edits: IntCriterionInput
 
-  """
-  Filter by votes on successful edits
-  """
+  """Filter by votes on successful edits"""
   successful_votes: IntCriterionInput
 
-  """
-  Filter by votes on unsuccessful edits
-  """
+  """Filter by votes on unsuccessful edits"""
   unsuccessful_votes: IntCriterionInput
 
-  """
-  Filter by number of API calls
-  """
+  """Filter by number of API calls"""
   api_calls: IntCriterionInput
 
-  """
-  Filter by user that invited
-  """
+  """Filter by user that invited"""
   invited_by: ID
   page: Int! = 1
   per_page: Int! = 25
@@ -2067,9 +2067,7 @@ input UserUpdateInput {
   id: ID!
   name: String
 
-  """
-  Password in plain text
-  """
+  """Password in plain text"""
   password: String
   roles: [RoleEnum!]
   email: String
@@ -2118,13 +2116,9 @@ enum VoteTypeEnum {
   ACCEPT
   REJECT
 
-  """
-  Immediately accepts the edit - bypassing the vote
-  """
+  """Immediately accepts the edit - bypassing the vote"""
   IMMEDIATE_ACCEPT
 
-  """
-  Immediately rejects the edit - bypassing the vote
-  """
+  """Immediately rejects the edit - bypassing the vote"""
   IMMEDIATE_REJECT
 }

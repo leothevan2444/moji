@@ -8,7 +8,7 @@ models:
   Date:
     model: github.com/99designs/gqlgen/graphql.String
 schema:
-- "./graphql/stashbox/schema/0.6.16-h.graphql"
+- "./graphql/stashbox/schema/0.10.2-9.graphql"
 query:
 - "./graphql/stashbox/*.graphql"
 generate:

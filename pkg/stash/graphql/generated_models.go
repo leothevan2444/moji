@@ -234,6 +234,7 @@ type BulkSceneUpdateInput struct {
 	URL              *string            `json:"url,omitempty"`
 	Urls             *BulkUpdateStrings `json:"urls,omitempty"`
 	Date             *string            `json:"date,omitempty"`
+	ProductionDate   *string            `json:"production_date,omitempty"`
 	Rating100        *int               `json:"rating100,omitempty"`
 	Organized        *bool              `json:"organized,omitempty"`
 	StudioID         *string            `json:"studio_id,omitempty"`
@@ -422,6 +423,10 @@ type ConfigGeneralInput struct {
 	PreviewSegments *int `json:"previewSegments,omitempty"`
 	// Preview segment duration, in seconds
 	PreviewSegmentDuration *float64 `json:"previewSegmentDuration,omitempty"`
+	// Maximum duration (in seconds) for generated marker preview videos. 0 disables the ceiling.
+	MaxMarkerPreviewDuration *int `json:"maxMarkerPreviewDuration,omitempty"`
+	// Duration (in seconds) for marker preview videos without an explicit end time. Must be positive.
+	DefaultMarkerPreviewDuration *int `json:"defaultMarkerPreviewDuration,omitempty"`
 	// Duration of start of video to exclude when generating previews
 	PreviewExcludeStart *string `json:"previewExcludeStart,omitempty"`
 	// Duration of end of video to exclude when generating previews
@@ -545,6 +550,10 @@ type ConfigGeneralResult struct {
 	PreviewSegments int `json:"previewSegments"`
 	// Preview segment duration, in seconds
 	PreviewSegmentDuration float64 `json:"previewSegmentDuration"`
+	// Maximum duration (in seconds) for generated marker preview videos. 0 disables the ceiling.
+	MaxMarkerPreviewDuration int `json:"maxMarkerPreviewDuration"`
+	// Duration (in seconds) for marker preview videos without an explicit end time. Must be positive.
+	DefaultMarkerPreviewDuration int `json:"defaultMarkerPreviewDuration"`
 	// Duration of start of video to exclude when generating previews
 	PreviewExcludeStart string `json:"previewExcludeStart"`
 	// Duration of end of video to exclude when generating previews
@@ -1155,6 +1164,7 @@ type GalleryFile struct {
 	Size           int            `json:"size"`
 	Fingerprint    *string        `json:"fingerprint,omitempty"`
 	Fingerprints   []*Fingerprint `json:"fingerprints"`
+	Galleries      []*Gallery     `json:"galleries"`
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
@@ -1526,6 +1536,14 @@ type GroupUpdateInput struct {
 	CustomFields *CustomFieldsInput `json:"custom_fields,omitempty"`
 }
 
+type HierarchicalCountInput struct {
+	Value    int               `json:"value"`
+	Value2   *int              `json:"value2,omitempty"`
+	Modifier CriterionModifier `json:"modifier"`
+	// Number of descendant levels to include. Negative values include all descendants.
+	Depth *int `json:"depth,omitempty"`
+}
+
 type HierarchicalMultiCriterionInput struct {
 	Value    []string          `json:"value,omitempty"`
 	Modifier CriterionModifier `json:"modifier"`
@@ -1669,6 +1687,7 @@ type ImageFile struct {
 	Format         string         `json:"format"`
 	Width          int            `json:"width"`
 	Height         int            `json:"height"`
+	Images         []*Image       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
@@ -2465,6 +2484,7 @@ type Scene struct {
 	URL              *string         `json:"url,omitempty"`
 	Urls             []string        `json:"urls"`
 	Date             *string         `json:"date,omitempty"`
+	ProductionDate   *string         `json:"production_date,omitempty"`
 	Rating100        *int            `json:"rating100,omitempty"`
 	Organized        bool            `json:"organized"`
 	OCounter         *int            `json:"o_counter,omitempty"`
@@ -2501,21 +2521,22 @@ type Scene struct {
 }
 
 type SceneCreateInput struct {
-	Title        *string            `json:"title,omitempty"`
-	Code         *string            `json:"code,omitempty"`
-	Details      *string            `json:"details,omitempty"`
-	Director     *string            `json:"director,omitempty"`
-	URL          *string            `json:"url,omitempty"`
-	Urls         []string           `json:"urls,omitempty"`
-	Date         *string            `json:"date,omitempty"`
-	Rating100    *int               `json:"rating100,omitempty"`
-	Organized    *bool              `json:"organized,omitempty"`
-	StudioID     *string            `json:"studio_id,omitempty"`
-	GalleryIds   []string           `json:"gallery_ids,omitempty"`
-	PerformerIds []string           `json:"performer_ids,omitempty"`
-	Groups       []*SceneGroupInput `json:"groups,omitempty"`
-	Movies       []*SceneMovieInput `json:"movies,omitempty"`
-	TagIds       []string           `json:"tag_ids,omitempty"`
+	Title          *string            `json:"title,omitempty"`
+	Code           *string            `json:"code,omitempty"`
+	Details        *string            `json:"details,omitempty"`
+	Director       *string            `json:"director,omitempty"`
+	URL            *string            `json:"url,omitempty"`
+	Urls           []string           `json:"urls,omitempty"`
+	Date           *string            `json:"date,omitempty"`
+	ProductionDate *string            `json:"production_date,omitempty"`
+	Rating100      *int               `json:"rating100,omitempty"`
+	Organized      *bool              `json:"organized,omitempty"`
+	StudioID       *string            `json:"studio_id,omitempty"`
+	GalleryIds     []string           `json:"gallery_ids,omitempty"`
+	PerformerIds   []string           `json:"performer_ids,omitempty"`
+	Groups         []*SceneGroupInput `json:"groups,omitempty"`
+	Movies         []*SceneMovieInput `json:"movies,omitempty"`
+	TagIds         []string           `json:"tag_ids,omitempty"`
 	// This should be a URL or a base64 encoded data URL
 	CoverImage *string         `json:"cover_image,omitempty"`
 	StashIds   []*StashIDInput `json:"stash_ids,omitempty"`
@@ -2637,6 +2658,8 @@ type SceneFilterType struct {
 	LastPlayedAt *TimestampCriterionInput `json:"last_played_at,omitempty"`
 	// Filter by date
 	Date *DateCriterionInput `json:"date,omitempty"`
+	// Filter by production date
+	ProductionDate *DateCriterionInput `json:"production_date,omitempty"`
 	// Filter by creation time
 	CreatedAt *TimestampCriterionInput `json:"created_at,omitempty"`
 	// Filter by last update time
@@ -2830,6 +2853,7 @@ type SceneUpdateInput struct {
 	URL              *string            `json:"url,omitempty"`
 	Urls             []string           `json:"urls,omitempty"`
 	Date             *string            `json:"date,omitempty"`
+	ProductionDate   *string            `json:"production_date,omitempty"`
 	Rating100        *int               `json:"rating100,omitempty"`
 	OCounter         *int               `json:"o_counter,omitempty"`
 	Organized        *bool              `json:"organized,omitempty"`
@@ -3119,13 +3143,14 @@ type ScrapedPerformerInput struct {
 }
 
 type ScrapedScene struct {
-	Title    *string  `json:"title,omitempty"`
-	Code     *string  `json:"code,omitempty"`
-	Details  *string  `json:"details,omitempty"`
-	Director *string  `json:"director,omitempty"`
-	URL      *string  `json:"url,omitempty"`
-	Urls     []string `json:"urls,omitempty"`
-	Date     *string  `json:"date,omitempty"`
+	Title          *string  `json:"title,omitempty"`
+	Code           *string  `json:"code,omitempty"`
+	Details        *string  `json:"details,omitempty"`
+	Director       *string  `json:"director,omitempty"`
+	URL            *string  `json:"url,omitempty"`
+	Urls           []string `json:"urls,omitempty"`
+	Date           *string  `json:"date,omitempty"`
+	ProductionDate *string  `json:"production_date,omitempty"`
 	// This should be a base64 encoded data URL
 	Image        *string                `json:"image,omitempty"`
 	File         *SceneFileType         `json:"file,omitempty"`
@@ -3142,14 +3167,15 @@ type ScrapedScene struct {
 func (ScrapedScene) IsScrapedContent() {}
 
 type ScrapedSceneInput struct {
-	Title        *string  `json:"title,omitempty"`
-	Code         *string  `json:"code,omitempty"`
-	Details      *string  `json:"details,omitempty"`
-	Director     *string  `json:"director,omitempty"`
-	URL          *string  `json:"url,omitempty"`
-	Urls         []string `json:"urls,omitempty"`
-	Date         *string  `json:"date,omitempty"`
-	RemoteSiteID *string  `json:"remote_site_id,omitempty"`
+	Title          *string  `json:"title,omitempty"`
+	Code           *string  `json:"code,omitempty"`
+	Details        *string  `json:"details,omitempty"`
+	Director       *string  `json:"director,omitempty"`
+	URL            *string  `json:"url,omitempty"`
+	Urls           []string `json:"urls,omitempty"`
+	Date           *string  `json:"date,omitempty"`
+	ProductionDate *string  `json:"production_date,omitempty"`
+	RemoteSiteID   *string  `json:"remote_site_id,omitempty"`
 }
 
 type ScrapedStudio struct {
@@ -3251,7 +3277,9 @@ type SetupInput struct {
 	CacheLocation        string `json:"cacheLocation"`
 	StoreBlobsInDatabase bool   `json:"storeBlobsInDatabase"`
 	// Empty to indicate default - only applicable if storeBlobsInDatabase is false
-	BlobsLocation string `json:"blobsLocation"`
+	BlobsLocation   string  `json:"blobsLocation"`
+	InitialUsername *string `json:"initialUsername,omitempty"`
+	InitialPassword *string `json:"initialPassword,omitempty"`
 }
 
 type StashBox struct {
@@ -3270,6 +3298,8 @@ type StashBoxBatchTagInput struct {
 	StashBoxEndpoint *string `json:"stash_box_endpoint,omitempty"`
 	// Fields to exclude when executing the tagging
 	ExcludeFields []string `json:"exclude_fields,omitempty"`
+	// Collection fields to merge (add to existing) instead of overwriting when executing the tagging
+	MergeFields []string `json:"merge_fields,omitempty"`
 	// Refresh items already tagged by StashBox if true. Only tag items with no StashBox tagging if false
 	Refresh bool `json:"refresh"`
 	// If batch adding studios, should their parent studios also be created?
@@ -3294,9 +3324,10 @@ type StashBoxDraftSubmissionInput struct {
 }
 
 type StashBoxFingerprint struct {
-	Algorithm string `json:"algorithm"`
-	Hash      string `json:"hash"`
-	Duration  int    `json:"duration"`
+	Algorithm   string `json:"algorithm"`
+	Hash        string `json:"hash"`
+	Duration    int    `json:"duration"`
+	Submissions int    `json:"submissions"`
 }
 
 type StashBoxFingerprintSubmissionInput struct {
@@ -3409,33 +3440,34 @@ type StringCriterionInput struct {
 }
 
 type Studio struct {
-	ID             string         `json:"id"`
-	Name           string         `json:"name"`
-	URL            *string        `json:"url,omitempty"`
-	Urls           []string       `json:"urls"`
-	ParentStudio   *Studio        `json:"parent_studio,omitempty"`
-	ChildStudios   []*Studio      `json:"child_studios"`
-	Aliases        []string       `json:"aliases"`
-	Tags           []*Tag         `json:"tags"`
-	IgnoreAutoTag  bool           `json:"ignore_auto_tag"`
-	Organized      bool           `json:"organized"`
-	ImagePath      *string        `json:"image_path,omitempty"`
-	SceneCount     int            `json:"scene_count"`
-	ImageCount     int            `json:"image_count"`
-	GalleryCount   int            `json:"gallery_count"`
-	PerformerCount int            `json:"performer_count"`
-	GroupCount     int            `json:"group_count"`
-	MovieCount     int            `json:"movie_count"`
-	StashIds       []*StashID     `json:"stash_ids"`
-	Rating100      *int           `json:"rating100,omitempty"`
-	Favorite       bool           `json:"favorite"`
-	Details        *string        `json:"details,omitempty"`
-	CreatedAt      time.Time      `json:"created_at"`
-	UpdatedAt      time.Time      `json:"updated_at"`
-	Groups         []*Group       `json:"groups"`
-	Movies         []*Movie       `json:"movies"`
-	OCounter       *int           `json:"o_counter,omitempty"`
-	CustomFields   map[string]any `json:"custom_fields"`
+	ID               string         `json:"id"`
+	Name             string         `json:"name"`
+	URL              *string        `json:"url,omitempty"`
+	Urls             []string       `json:"urls"`
+	ParentStudio     *Studio        `json:"parent_studio,omitempty"`
+	ChildStudios     []*Studio      `json:"child_studios"`
+	Aliases          []string       `json:"aliases"`
+	Tags             []*Tag         `json:"tags"`
+	IgnoreAutoTag    bool           `json:"ignore_auto_tag"`
+	Organized        bool           `json:"organized"`
+	ImagePath        *string        `json:"image_path,omitempty"`
+	SceneCount       int            `json:"scene_count"`
+	ImageCount       int            `json:"image_count"`
+	GalleryCount     int            `json:"gallery_count"`
+	PerformerCount   int            `json:"performer_count"`
+	GroupCount       int            `json:"group_count"`
+	SceneMarkerCount int            `json:"scene_marker_count"`
+	MovieCount       int            `json:"movie_count"`
+	OCounter         int            `json:"o_counter"`
+	StashIds         []*StashID     `json:"stash_ids"`
+	Rating100        *int           `json:"rating100,omitempty"`
+	Favorite         bool           `json:"favorite"`
+	Details          *string        `json:"details,omitempty"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+	Groups           []*Group       `json:"groups"`
+	Movies           []*Movie       `json:"movies"`
+	CustomFields     map[string]any `json:"custom_fields"`
 }
 
 type StudioCreateInput struct {
@@ -3443,6 +3475,7 @@ type StudioCreateInput struct {
 	URL      *string  `json:"url,omitempty"`
 	Urls     []string `json:"urls,omitempty"`
 	ParentID *string  `json:"parent_id,omitempty"`
+	ChildIds []string `json:"child_ids,omitempty"`
 	// This should be a URL or a base64 encoded data URL
 	Image     *string         `json:"image,omitempty"`
 	StashIds  []*StashIDInput `json:"stash_ids,omitempty"`
@@ -3521,6 +3554,7 @@ type StudioUpdateInput struct {
 	URL      *string  `json:"url,omitempty"`
 	Urls     []string `json:"urls,omitempty"`
 	ParentID *string  `json:"parent_id,omitempty"`
+	ChildIds []string `json:"child_ids,omitempty"`
 	// This should be a URL or a base64 encoded data URL
 	Image     *string         `json:"image,omitempty"`
 	StashIds  []*StashIDInput `json:"stash_ids,omitempty"`
@@ -3617,21 +3651,21 @@ type TagFilterType struct {
 	// Filter to only include tags missing this property
 	IsMissing *string `json:"is_missing,omitempty"`
 	// Filter by number of scenes with this tag
-	SceneCount *IntCriterionInput `json:"scene_count,omitempty"`
+	SceneCount *HierarchicalCountInput `json:"scene_count,omitempty"`
 	// Filter by number of images with this tag
-	ImageCount *IntCriterionInput `json:"image_count,omitempty"`
+	ImageCount *HierarchicalCountInput `json:"image_count,omitempty"`
 	// Filter by number of galleries with this tag
-	GalleryCount *IntCriterionInput `json:"gallery_count,omitempty"`
+	GalleryCount *HierarchicalCountInput `json:"gallery_count,omitempty"`
 	// Filter by number of performers with this tag
-	PerformerCount *IntCriterionInput `json:"performer_count,omitempty"`
+	PerformerCount *HierarchicalCountInput `json:"performer_count,omitempty"`
 	// Filter by number of studios with this tag
-	StudioCount *IntCriterionInput `json:"studio_count,omitempty"`
+	StudioCount *HierarchicalCountInput `json:"studio_count,omitempty"`
 	// Filter by number of movies with this tag
-	MovieCount *IntCriterionInput `json:"movie_count,omitempty"`
+	MovieCount *HierarchicalCountInput `json:"movie_count,omitempty"`
 	// Filter by number of group with this tag
-	GroupCount *IntCriterionInput `json:"group_count,omitempty"`
+	GroupCount *HierarchicalCountInput `json:"group_count,omitempty"`
 	// Filter by number of markers with this tag
-	MarkerCount *IntCriterionInput `json:"marker_count,omitempty"`
+	MarkerCount *HierarchicalCountInput `json:"marker_count,omitempty"`
 	// Filter by parent tags
 	Parents *HierarchicalMultiCriterionInput `json:"parents,omitempty"`
 	// Filter by child tags
@@ -3728,6 +3762,7 @@ type VideoFile struct {
 	AudioCodec     string         `json:"audio_codec"`
 	FrameRate      float64        `json:"frame_rate"`
 	BitRate        int            `json:"bit_rate"`
+	Scenes         []*Scene       `json:"scenes"`
 	CreatedAt      time.Time      `json:"created_at"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 }

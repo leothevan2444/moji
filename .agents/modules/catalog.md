@@ -20,7 +20,7 @@ Companion 卡片使用 `performerSubscriptionStates(ids)`：最多 100 个输入
 
 演员排序支持 `NAME`/`CREATED`/`SCENE_COUNT`/`ACTIVITY` 与独立 `ASC`/`DESC`，默认 `NAME`/`ASC`。创建时间来自 Stash `Performer.created_at`，作品数为 Stash `scene_count`；活跃度使用已保存且评估为 `READY` 的 `Activity.Value`，取消订阅后仍可排序，不触发重新检查。活跃度排序按每批最多 100 个 ID 读取评分后完成全局排序，再分页，并复用同一评分快照投影当前页；其他排序只读取当前页评分。缺失创建时间或有效活跃度在两个方向下都后置，0 是有效活跃值；默认排序不隐含订阅优先。
 
-发现页通过 registry 使用 `queryScenes` 查询 StashBox 目录（不使用 `searchScene` / `searchPerformer`），并提供统一内置/Jackett 资源搜索；服务器保存 run 及候选身份，选中的远程引用在服务端解析后进入 taskflow。发现服务不负责实现第二套下载逻辑。
+发现页通过 registry 使用 `queryScenes` 查询 StashBox 目录（不使用 `searchScene` / `searchPerformer`；番号/前缀优先使用 `code` 条件并在不支持 `code` 的端点或无命中时回退 `text`），并提供统一内置/Jackett 资源搜索；服务器保存 run 及候选身份，选中的远程引用在服务端解析后进入 taskflow。发现服务不负责实现第二套下载逻辑。
 
 StashBox 客户端统一发送 `User-Agent: Moji/<version>`（带 API Key 时首次通过 `me` 缓存用户名并拼装为 `Moji/<version> (user: <username>)`），默认限流 30 req/min 且按 Stash 配置封顶在 50 req/min，收到上游 HTTP 429 时依据 `Retry-After` 或指数退避暂停放行；[imagecache](../../internal/imagecache/service.go) 拉取 StashBox 图片时复用同一来源的 `User-Agent`，同源图片请求共享该端点的限流与 429 退避闸门。
 

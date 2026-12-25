@@ -135,7 +135,109 @@ func TestDiscoverySearchUsesQueryScenesNeverSearchScene(t *testing.T) {
 	if gotUA != "Moji/2.1.0 (user: discoverer)" {
 		t.Fatalf("User-Agent = %q, want %q", gotUA, "Moji/2.1.0 (user: discoverer)")
 	}
-	if gotInput.Text == nil || *gotInput.Text != "SONE-042" || gotInput.Page != 1 || gotInput.PerPage != 100 || gotInput.Sort != stashboxgraphql.SceneSortEnumTitle || gotInput.Direction != stashboxgraphql.SortDirectionEnumAsc {
+	if gotInput.Code == nil || gotInput.Code.Value != "SONE-042" || gotInput.Code.Modifier != stashboxgraphql.CriterionModifierIncludes || gotInput.Text != nil || gotInput.Page != 1 || gotInput.PerPage != 100 || gotInput.Sort != stashboxgraphql.SceneSortEnumTitle || gotInput.Direction != stashboxgraphql.SortDirectionEnumAsc {
 		t.Fatalf("unexpected QueryScenes input: %+v", gotInput)
+	}
+}
+
+func TestDiscoverySearchMatchesCodesHyphenatedCodesAndTextOnJAVStashLikeServer(t *testing.T) {
+	var seen []stashboxgraphql.SceneQueryInput
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			OperationName string `json:"operationName"`
+			Variables     struct {
+				Input stashboxgraphql.SceneQueryInput `json:"input"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if payload.OperationName == "Me" {
+			_, _ = w.Write([]byte(`{"data":{"me":{"id":"u1","name":"javuser"}}}`))
+			return
+		}
+		in := payload.Variables.Input
+		seen = append(seen, in)
+
+		// Emulate JAVStash behavior: `text` matches title only; `code` matches scene code.
+		if in.Code != nil && strings.EqualFold(in.Code.Value, "SONE-042") {
+			_, _ = w.Write([]byte(`{"data":{"queryScenes":{"count":1,"scenes":[{"id":"scene-42","title":"Title Only","code":"SONE-042","date":"2026-12-01"}]}}}`))
+			return
+		}
+		if in.Text != nil && strings.Contains(strings.ToLower(*in.Text), "love") {
+			_, _ = w.Write([]byte(`{"data":{"queryScenes":{"count":1,"scenes":[{"id":"scene-love","title":"Summer Love","code":"APGH-063","date":"2026-12-02"}]}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"queryScenes":{"count":0,"scenes":[]}}}`))
+	}))
+	defer server.Close()
+
+	client := stashboxpkg.NewClient(server.URL+"/graphql", "k", stashboxpkg.AppVersion("2.2.0"), stashboxpkg.MaxRequestsPerMinute(6000))
+	registry := metadata.NewRegistry(testClientFactory{client: client})
+	registry.Replace([]stash.StashBoxEndpoint{{Name: "JAVStash", Endpoint: server.URL + "/graphql", APIKey: "k"}})
+	service := NewService(metadata.NewService(nil, registry), nil, nil)
+
+	// Unhyphenated code falls back from SONE042 -> SONE-042 via `code`.
+	page, err := service.Search(context.Background(), "SONE042", 20, SortRelevance)
+	if err != nil || len(page.Items) != 1 || page.Items[0].Code != "SONE-042" {
+		t.Fatalf("unhyphenated code search failed: page=%+v err=%v", page, err)
+	}
+	// Title keyword searches `text` directly on first try.
+	seen = nil
+	page, err = service.Search(context.Background(), "love", 20, SortRelevance)
+	if err != nil || len(page.Items) != 1 || page.Items[0].SceneID != "scene-love" {
+		t.Fatalf("text keyword search failed: page=%+v err=%v", page, err)
+	}
+	if len(seen) != 1 || seen[0].Text == nil || *seen[0].Text != "love" || seen[0].Code != nil {
+		t.Fatalf("expected single text query for keyword, got %+v", seen)
+	}
+}
+
+func TestDiscoverySearchFallsBackAndCachesWhenEndpointRejectsCodeFilter(t *testing.T) {
+	var codeAttempts int
+	var textAttempts int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			OperationName string `json:"operationName"`
+			Variables     struct {
+				Input stashboxgraphql.SceneQueryInput `json:"input"`
+			} `json:"variables"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if payload.OperationName == "Me" {
+			_, _ = w.Write([]byte(`{"data":{"me":{"id":"u1","name":"user"}}}`))
+			return
+		}
+		in := payload.Variables.Input
+		if in.Code != nil {
+			codeAttempts++
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = w.Write([]byte(`{"errors":[{"message":"Field \"code\" is not defined by type \"SceneQueryInput\".","extensions":{"code":"GRAPHQL_VALIDATION_FAILED"}}]}`))
+			return
+		}
+		textAttempts++
+		_, _ = w.Write([]byte(`{"data":{"queryScenes":{"count":1,"scenes":[{"id":"scene-tpdb","title":"DEMO-100","code":"DEMO-100"}]}}}`))
+	}))
+	defer server.Close()
+
+	client := stashboxpkg.NewClient(server.URL+"/graphql", "", stashboxpkg.AppVersion("2.2.0"), stashboxpkg.MaxRequestsPerMinute(6000))
+	registry := metadata.NewRegistry(testClientFactory{client: client})
+	registry.Replace([]stash.StashBoxEndpoint{{Name: "ThePornDB", Endpoint: server.URL + "/graphql"}})
+	service := NewService(metadata.NewService(nil, registry), nil, nil)
+
+	for range 2 {
+		page, err := service.Search(context.Background(), "DEMO-100", 10, SortRelevance)
+		if err != nil || len(page.Items) != 1 || page.Items[0].SceneID != "scene-tpdb" {
+			t.Fatalf("fallback search failed: page=%+v err=%v", page, err)
+		}
+	}
+	if codeAttempts != 1 || textAttempts != 2 {
+		t.Fatalf("expected 1 code probe then cached text fallback, got codeAttempts=%d textAttempts=%d", codeAttempts, textAttempts)
 	}
 }

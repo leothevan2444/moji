@@ -45,17 +45,27 @@ type TaskCreator interface {
 type ImageProxy func(context.Context, string, string) string
 
 type Service struct {
-	metadata        *metadata.Service
-	tasks           TaskCreator
-	images          ImageProxy
-	trendingMu      sync.Mutex
-	trendingCache   map[string]trendingEntry
-	trendingSources map[string]*trendingSourceState
-	now             func() time.Time
+	metadata              *metadata.Service
+	tasks                 TaskCreator
+	images                ImageProxy
+	trendingMu            sync.Mutex
+	trendingCache         map[string]trendingEntry
+	trendingSources       map[string]*trendingSourceState
+	codeSupportMu         sync.RWMutex
+	codeFilterUnsupported map[string]bool
+	now                   func() time.Time
 }
 
 func NewService(source *metadata.Service, tasks TaskCreator, images ImageProxy) *Service {
-	return &Service{metadata: source, tasks: tasks, images: images, trendingCache: make(map[string]trendingEntry), trendingSources: make(map[string]*trendingSourceState), now: time.Now}
+	return &Service{
+		metadata:              source,
+		tasks:                 tasks,
+		images:                images,
+		trendingCache:         make(map[string]trendingEntry),
+		trendingSources:       make(map[string]*trendingSourceState),
+		codeFilterUnsupported: make(map[string]bool),
+		now:                   time.Now,
+	}
 }
 
 func (s *Service) Search(ctx context.Context, query string, limit int, sortBy Sort) (Page, error) {
@@ -91,19 +101,12 @@ func (s *Service) searchSource(ctx context.Context, query string, limit int, sor
 		if !ok || client == nil {
 			continue
 		}
-		result, err := client.QueryScenesPage(ctx, stashboxgraphql.SceneQueryInput{
-			Text:      &query,
-			Page:      1,
-			PerPage:   limit,
-			Sort:      sortField,
-			Direction: sortDirection,
-		})
+		items, err := s.queryScenesOnEndpoint(ctx, client, box.Endpoint, query, limit, sortField, sortDirection)
 		if err != nil {
 			lastErr = err
 			logging.Warnf("discovery: search failed endpoint=%s query=%q: %v", box.Endpoint, query, err)
 			continue
 		}
-		items := result.Scenes
 		if len(items) == 0 {
 			continue
 		}
@@ -129,6 +132,157 @@ func (s *Service) searchSource(ctx context.Context, query string, limit int, sor
 	}
 	return Page{Items: []Scene{}, SearchedQuery: query}, nil
 }
+
+type sceneSearchPlan struct {
+	code string
+	text string
+}
+
+func (s *Service) queryScenesOnEndpoint(
+	ctx context.Context,
+	client metadata.Client,
+	endpoint string,
+	query string,
+	limit int,
+	sortField stashboxgraphql.SceneSortEnum,
+	sortDirection stashboxgraphql.SortDirectionEnum,
+) ([]*stashboxgraphql.SceneFragment, error) {
+	endpointKey := metadata.NormalizeEndpoint(endpoint)
+	plans := sceneSearchPlans(query, !s.isCodeFilterUnsupported(endpointKey))
+	for _, plan := range plans {
+		if plan.code != "" && s.isCodeFilterUnsupported(endpointKey) {
+			continue
+		}
+		input := stashboxgraphql.SceneQueryInput{
+			Page:      1,
+			PerPage:   limit,
+			Sort:      sortField,
+			Direction: sortDirection,
+		}
+		if plan.code != "" {
+			input.Code = &stashboxgraphql.StringCriterionInput{
+				Value:    plan.code,
+				Modifier: stashboxgraphql.CriterionModifierIncludes,
+			}
+		} else {
+			text := plan.text
+			input.Text = &text
+		}
+		result, err := client.QueryScenesPage(ctx, input)
+		if err != nil {
+			if plan.code != "" && isUnsupportedCodeFieldError(err) {
+				s.markCodeFilterUnsupported(endpointKey)
+				continue
+			}
+			return nil, err
+		}
+		if len(result.Scenes) > 0 {
+			return result.Scenes, nil
+		}
+	}
+	return nil, nil
+}
+
+func (s *Service) isCodeFilterUnsupported(endpointKey string) bool {
+	s.codeSupportMu.RLock()
+	unsupported := s.codeFilterUnsupported[endpointKey]
+	s.codeSupportMu.RUnlock()
+	return unsupported
+}
+
+func (s *Service) markCodeFilterUnsupported(endpointKey string) {
+	s.codeSupportMu.Lock()
+	if s.codeFilterUnsupported == nil {
+		s.codeFilterUnsupported = make(map[string]bool)
+	}
+	s.codeFilterUnsupported[endpointKey] = true
+	s.codeSupportMu.Unlock()
+}
+
+// Stash-Box queryScenes `text` searches titles/details only, not scene codes.
+// Code-like inputs query `code` first with automatic fallback to `text`.
+func sceneSearchPlans(query string, codeSupported bool) []sceneSearchPlan {
+	if !codeSupported {
+		return []sceneSearchPlan{{text: query}}
+	}
+	compact, hasDigit, hasSep, allUpperLetter := classifyASCIIToken(query)
+	if !compact {
+		return []sceneSearchPlan{{text: query}}
+	}
+	if hasDigit || hasSep {
+		plans := []sceneSearchPlan{{code: query}}
+		if variant := hyphenatedCodeVariant(query); variant != "" {
+			plans = append(plans, sceneSearchPlan{code: variant})
+		}
+		return append(plans, sceneSearchPlan{text: query})
+	}
+	if allUpperLetter && len(query) >= 2 && len(query) <= 6 {
+		return []sceneSearchPlan{{code: query}, {text: query}}
+	}
+	return []sceneSearchPlan{{text: query}, {code: query}}
+}
+
+func classifyASCIIToken(s string) (compact, hasDigit, hasSep, allUpperLetter bool) {
+	if s == "" {
+		return false, false, false, false
+	}
+	allUpperLetter = true
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= 'A' && c <= 'Z':
+		case c >= 'a' && c <= 'z':
+			allUpperLetter = false
+		case c >= '0' && c <= '9':
+			hasDigit = true
+			allUpperLetter = false
+		case c == '-' || c == '_':
+			hasSep = true
+			allUpperLetter = false
+		default:
+			return false, false, false, false
+		}
+	}
+	return true, hasDigit, hasSep, allUpperLetter
+}
+
+func hyphenatedCodeVariant(s string) string {
+	lettersEnd := 0
+	for lettersEnd < len(s) {
+		c := s[lettersEnd]
+		if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') {
+			lettersEnd++
+			continue
+		}
+		break
+	}
+	digitsLen := len(s) - lettersEnd
+	if lettersEnd < 2 || lettersEnd > 8 || digitsLen < 2 || digitsLen > 6 {
+		return ""
+	}
+	for i := lettersEnd; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return ""
+		}
+	}
+	return s[:lettersEnd] + "-" + s[lettersEnd:]
+}
+
+func isUnsupportedCodeFieldError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	if !strings.Contains(msg, "code") {
+		return false
+	}
+	return strings.Contains(msg, "not defined") ||
+		strings.Contains(msg, "unknown field") ||
+		strings.Contains(msg, "graphql_validation_failed") ||
+		strings.Contains(msg, "cannot query field") ||
+		strings.Contains(msg, "undefined field")
+}
+
 func (s *Service) Queue(ctx context.Context, sceneID, endpoint string) (*taskruntime.Task, error) {
 	if s.tasks == nil {
 		return nil, errors.New("discovery: task creator is not configured")
