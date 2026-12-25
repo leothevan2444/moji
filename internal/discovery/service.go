@@ -75,9 +75,13 @@ func (s *Service) searchSource(ctx context.Context, query string, limit int, sor
 	if limit <= 0 {
 		limit = 50
 	}
+	if limit > 100 {
+		limit = 100
+	}
 	if sortBy == "" {
 		sortBy = SortRelevance
 	}
+	sortField, sortDirection := queryScenesSort(sortBy)
 	var lastErr error
 	for index, box := range s.metadata.Endpoints() {
 		if endpoint != "" && metadata.NormalizeEndpoint(endpoint) != metadata.NormalizeEndpoint(box.Endpoint) {
@@ -87,12 +91,19 @@ func (s *Service) searchSource(ctx context.Context, query string, limit int, sor
 		if !ok || client == nil {
 			continue
 		}
-		items, err := client.SearchScene(ctx, query)
+		result, err := client.QueryScenesPage(ctx, stashboxgraphql.SceneQueryInput{
+			Text:      &query,
+			Page:      1,
+			PerPage:   limit,
+			Sort:      sortField,
+			Direction: sortDirection,
+		})
 		if err != nil {
 			lastErr = err
 			logging.Warnf("discovery: search failed endpoint=%s query=%q: %v", box.Endpoint, query, err)
 			continue
 		}
+		items := result.Scenes
 		if len(items) == 0 {
 			continue
 		}
@@ -144,6 +155,17 @@ func value(v *string) string {
 	}
 	return strings.TrimSpace(*v)
 }
+func queryScenesSort(by Sort) (stashboxgraphql.SceneSortEnum, stashboxgraphql.SortDirectionEnum) {
+	switch by {
+	case SortDateAsc:
+		return stashboxgraphql.SceneSortEnumDate, stashboxgraphql.SortDirectionEnumAsc
+	case SortTitleAsc:
+		return stashboxgraphql.SceneSortEnumTitle, stashboxgraphql.SortDirectionEnumAsc
+	default:
+		return stashboxgraphql.SceneSortEnumDate, stashboxgraphql.SortDirectionEnumDesc
+	}
+}
+
 func sortScenes(items []Scene, by Sort) {
 	switch by {
 	case SortDateDesc:

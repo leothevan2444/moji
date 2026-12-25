@@ -22,22 +22,6 @@ func TestFindPerformerByID(t *testing.T) {
 	t.Logf("Found performer: %+v", performer)
 }
 
-func TestSearchPerformer(t *testing.T) {
-	client := requireStashboxClient(t)
-	performerName := os.Getenv("MOJI_STASHBOX_TEST_PERFORMER_NAME")
-	if performerName == "" {
-		t.Skip("set MOJI_STASHBOX_TEST_PERFORMER_NAME to run this StashBox integration test")
-	}
-
-	performers, err := client.SearchPerformer(context.Background(), performerName)
-	if err != nil {
-		t.Fatalf("failed to find performers: %v", err)
-	}
-	for _, performer := range performers {
-		t.Logf("Performer: %+v", performer)
-	}
-}
-
 func TestQueryPerformers(t *testing.T) {
 	client := requireStashboxClient(t)
 	name := os.Getenv("MOJI_STASHBOX_TEST_PERFORMER_NAME")

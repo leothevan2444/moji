@@ -14,14 +14,6 @@ func (c *Client) FindPerformerByID(ctx context.Context, id string) (*graphql.Per
 	return performer.FindPerformer, nil
 }
 
-func (c *Client) SearchPerformer(ctx context.Context, term string) ([]*graphql.PerformerFragment, error) {
-	performers, err := c.graphql.SearchPerformer(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	return performers.SearchPerformer, nil
-}
-
 func (c *Client) QueryPerformers(ctx context.Context, input graphql.PerformerQueryInput) ([]*graphql.PerformerFragment, error) {
 	performers, err := c.graphql.QueryPerformers(ctx, input)
 	if err != nil {

@@ -2,8 +2,13 @@ package metadata
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/leothevan2444/moji/pkg/stash"
 	stashboxpkg "github.com/leothevan2444/moji/pkg/stashbox"
@@ -162,18 +167,79 @@ func (*registryTestClient) FindSceneByID(context.Context, string) (*stashboxgrap
 	return nil, nil
 }
 
-func (*registryTestClient) SearchPerformer(context.Context, string) ([]*stashboxgraphql.PerformerFragment, error) {
-	return nil, nil
-}
-
-func (*registryTestClient) SearchScene(context.Context, string) ([]*stashboxgraphql.SceneFragment, error) {
-	return nil, nil
-}
-
 func (*registryTestClient) QueryScenes(context.Context, stashboxgraphql.SceneQueryInput) ([]*stashboxgraphql.SceneFragment, error) {
 	return nil, nil
 }
 
 func (*registryTestClient) QueryScenesPage(context.Context, stashboxgraphql.SceneQueryInput) (stashboxpkg.ScenePage, error) {
 	return stashboxpkg.ScenePage{}, nil
+}
+
+func TestEffectiveMaxRequestsPerMinuteBounds(t *testing.T) {
+	cases := []struct {
+		configured int
+		want       int
+	}{
+		{-10, stashboxpkg.DefaultMaxRequestsPerMinute},
+		{0, stashboxpkg.DefaultMaxRequestsPerMinute},
+		{20, 20},
+		{30, 30},
+		{50, 50},
+		{60, stashboxpkg.MaxSafeRequestsPerMinute},
+		{240, stashboxpkg.MaxSafeRequestsPerMinute},
+	}
+	for _, tc := range cases {
+		if got := EffectiveMaxRequestsPerMinute(tc.configured); got != tc.want {
+			t.Fatalf("EffectiveMaxRequestsPerMinute(%d) = %d, want %d", tc.configured, got, tc.want)
+		}
+	}
+}
+
+func TestDefaultRegistryBuildsCompliantClientsAndSharesOriginPolicy(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			OperationName string `json:"operationName"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.Header().Set("Content-Type", "application/json")
+		if body.OperationName == "Me" {
+			_, _ = w.Write([]byte(`{"data":{"me":{"id":"u1","name":"alice"}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"findScene":{"id":"scene-1"}}}`))
+	}))
+	defer server.Close()
+
+	registry := NewDefaultRegistryWithVersion("2.0.0")
+	registry.Replace([]stash.StashBoxEndpoint{
+		{Name: "JAVStash", Endpoint: server.URL + "/graphql", APIKey: "k-1", MaxRequestsPerMinute: 240},
+	})
+
+	rawClient, ok := registry.Get(server.URL + "/graphql")
+	if !ok {
+		t.Fatal("expected registered client")
+	}
+	concrete, ok := rawClient.(*stashboxpkg.Client)
+	if !ok {
+		t.Fatalf("expected *stashbox.Client, got %T", rawClient)
+	}
+	if got := concrete.MaxRequestsPerMinute(); got != stashboxpkg.MaxSafeRequestsPerMinute {
+		t.Fatalf("effective rate limit = %d, want capped %d", got, stashboxpkg.MaxSafeRequestsPerMinute)
+	}
+
+	if got := registry.UserAgent(context.Background(), server.URL); got != "Moji/2.0.0 (user: alice)" {
+		t.Fatalf("origin UserAgent = %q, want %q", got, "Moji/2.0.0 (user: alice)")
+	}
+
+	registry.RecordRateLimit(server.URL, 250*time.Millisecond)
+	shortCtx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	if err := registry.Wait(shortCtx, server.URL); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Wait during shared backoff = %v, want context.DeadlineExceeded", err)
+	}
+	shortCtx2, cancel2 := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel2()
+	if _, err := concrete.FindSceneByID(shortCtx2, "scene-1"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("FindSceneByID during shared backoff = %v, want context.DeadlineExceeded", err)
+	}
 }

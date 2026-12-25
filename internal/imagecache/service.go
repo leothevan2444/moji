@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/leothevan2444/moji/pkg/stashbox"
 	"golang.org/x/sync/singleflight"
 )
 
@@ -76,6 +77,12 @@ type imageResponse struct {
 	Data        []byte
 }
 
+type UpstreamPolicy interface {
+	UserAgent(ctx context.Context, instanceURL string) string
+	Wait(ctx context.Context, instanceURL string) error
+	RecordRateLimit(instanceURL string, retryAfter time.Duration)
+}
+
 type Service struct {
 	dir              string
 	registrationsDir string
@@ -88,6 +95,9 @@ type Service struct {
 	credentials      map[string]string
 	registeredMu     sync.RWMutex
 	registered       map[string]string
+	policyMu         sync.RWMutex
+	stashBoxPolicy   UpstreamPolicy
+	defaultUserAgent string
 	statusMu         sync.RWMutex
 	lastCleanupAt    *time.Time
 	lastError        string
@@ -112,6 +122,7 @@ func New(cacheDir string, provider ConfigProvider) (*Service, error) {
 		config:           provider,
 		credentials:      map[string]string{},
 		registered:       map[string]string{},
+		defaultUserAgent: stashbox.FormatUserAgent(stashbox.DefaultAppName, stashbox.DefaultAppVersion, ""),
 		cleanupCh:        make(chan struct{}, 1),
 		thumbnailSlots:   make(chan struct{}, 2),
 		now:              time.Now,
@@ -130,6 +141,28 @@ func New(cacheDir string, provider ConfigProvider) (*Service, error) {
 }
 
 func (s *Service) Close() error { return nil }
+
+func (s *Service) SetStashBoxPolicy(policy UpstreamPolicy) {
+	if s == nil {
+		return
+	}
+	s.policyMu.Lock()
+	s.stashBoxPolicy = policy
+	s.policyMu.Unlock()
+}
+
+func (s *Service) SetUserAgent(userAgent string) {
+	if s == nil {
+		return
+	}
+	trimmed := strings.TrimSpace(userAgent)
+	if trimmed == "" {
+		return
+	}
+	s.policyMu.Lock()
+	s.defaultUserAgent = trimmed
+	s.policyMu.Unlock()
+}
 
 func normalizeConfig(c Config) Config {
 	if c.MaxSizeMB == 0 {
@@ -350,7 +383,30 @@ func (s *Service) fetch(ctx context.Context, key string, reg registration) (imag
 		return imageResponse{}, err
 	}
 	req = req.WithContext(context.WithValue(req.Context(), requestSourceKey{}, source))
-	if sameOrigin(reg.OriginURL, reg.InstanceURL) {
+	isSameOrigin := sameOrigin(reg.OriginURL, reg.InstanceURL)
+	var policy UpstreamPolicy
+	var defaultUA string
+	if reg.Kind == SourceStashBox {
+		s.policyMu.RLock()
+		policy = s.stashBoxPolicy
+		defaultUA = s.defaultUserAgent
+		s.policyMu.RUnlock()
+		ua := defaultUA
+		if policy != nil {
+			if resolved := strings.TrimSpace(policy.UserAgent(ctx, reg.InstanceURL)); resolved != "" {
+				ua = resolved
+			}
+		}
+		if ua != "" {
+			req.Header.Set("User-Agent", ua)
+		}
+		if isSameOrigin && policy != nil {
+			if err := policy.Wait(ctx, reg.InstanceURL); err != nil {
+				return imageResponse{}, err
+			}
+		}
+	}
+	if isSameOrigin {
 		s.credentialMu.RLock()
 		apiKey := s.credentials[credentialKey(reg.Kind, reg.InstanceURL)]
 		s.credentialMu.RUnlock()
@@ -363,6 +419,10 @@ func (s *Service) fetch(ctx context.Context, key string, reg registration) (imag
 		return imageResponse{}, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests && reg.Kind == SourceStashBox && isSameOrigin && policy != nil {
+		retryAfter, _ := stashbox.ParseRetryAfter(resp.Header.Get("Retry-After"), s.now())
+		policy.RecordRateLimit(reg.InstanceURL, retryAfter)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return imageResponse{}, fmt.Errorf("imagecache: upstream status %d", resp.StatusCode)
 	}

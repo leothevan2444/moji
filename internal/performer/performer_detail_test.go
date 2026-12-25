@@ -41,14 +41,6 @@ func (c *pagedStashBoxClient) FindSceneByID(_ context.Context, id string) (*stas
 	return nil, nil
 }
 
-func (*pagedStashBoxClient) SearchPerformer(context.Context, string) ([]*stashboxgraphql.PerformerFragment, error) {
-	return nil, nil
-}
-
-func (*pagedStashBoxClient) SearchScene(context.Context, string) ([]*stashboxgraphql.SceneFragment, error) {
-	return nil, nil
-}
-
 func (c *pagedStashBoxClient) QueryScenes(_ context.Context, input stashboxgraphql.SceneQueryInput) ([]*stashboxgraphql.SceneFragment, error) {
 	c.inputs = append(c.inputs, input)
 	return c.pages[input.Page], nil

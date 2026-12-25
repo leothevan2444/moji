@@ -7,12 +7,15 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/leothevan2444/moji/pkg/stashbox"
 )
 
 var tinyPNG = []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}
@@ -320,5 +323,92 @@ func TestRegisterReusesMemoryCacheAndRecoversDeletedFile(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatalf("registration file was not recreated after deletion: %v", err)
+	}
+}
+
+type stashBoxOriginPolicy struct {
+	client *stashbox.Client
+}
+
+func (p stashBoxOriginPolicy) UserAgent(ctx context.Context, _ string) string {
+	return p.client.ResolveUserAgent(ctx)
+}
+
+func (p stashBoxOriginPolicy) Wait(ctx context.Context, _ string) error {
+	return p.client.WaitRateLimit(ctx)
+}
+
+func (p stashBoxOriginPolicy) RecordRateLimit(_ string, retryAfter time.Duration) {
+	p.client.RecordRateLimit(retryAfter)
+}
+
+func TestStashBoxImageProxySendsUserAgentAndPropagates429Backoff(t *testing.T) {
+	var imageCalls atomic.Int32
+	var gotImageUA string
+	var gotImageAPIKey string
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/graphql" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":{"me":{"id":"u1","name":"imguser"}}}`))
+			return
+		}
+		n := imageCalls.Add(1)
+		gotImageUA = r.Header.Get("User-Agent")
+		gotImageAPIKey = r.Header.Get("ApiKey")
+		if n == 1 {
+			w.Header().Set("Retry-After", "1")
+			http.Error(w, "rate limited", http.StatusTooManyRequests)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		_, _ = w.Write(tinyPNG)
+	}))
+	defer upstream.Close()
+	upstreamURL, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sbClient := stashbox.NewClient(upstream.URL+"/graphql", "sb-secret", stashbox.AppVersion("3.0.0"), stashbox.MaxRequestsPerMinute(6000))
+	s := newTestService(t, DefaultConfig())
+	s.SetStashBoxPolicy(stashBoxOriginPolicy{client: sbClient})
+	// Route the public-IP test URL to the isolated local test server so validateTargetURL runs unmodified.
+	s.client.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		cloned := req.Clone(req.Context())
+		cloned.URL.Scheme = upstreamURL.Scheme
+		cloned.URL.Host = upstreamURL.Host
+		return upstream.Client().Transport.RoundTrip(cloned)
+	})
+
+	proxy, err := s.Register(context.Background(), Descriptor{
+		Kind:        SourceStashBox,
+		InstanceURL: "https://8.8.8.8/graphql",
+		ImageURL:    "/poster.png",
+		APIKey:      "sb-secret",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	s.RegisterHandler(mux)
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, proxy, nil))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("expected 502 on upstream 429, got %d", rec.Code)
+	}
+	if gotImageUA != "Moji/3.0.0 (user: imguser)" {
+		t.Fatalf("image User-Agent = %q, want %q", gotImageUA, "Moji/3.0.0 (user: imguser)")
+	}
+	if gotImageAPIKey != "sb-secret" {
+		t.Fatalf("image ApiKey = %q, want %q", gotImageAPIKey, "sb-secret")
+	}
+
+	// Verify the 429 Retry-After propagated to the shared StashBox rate gate.
+	shortCtx, cancel := context.WithTimeout(context.Background(), 120*time.Millisecond)
+	defer cancel()
+	if err := sbClient.WaitRateLimit(shortCtx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected shared StashBox gate to be in backoff after image 429, got %v", err)
 	}
 }

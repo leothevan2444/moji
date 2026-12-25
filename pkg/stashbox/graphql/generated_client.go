@@ -11,9 +11,7 @@ import (
 type StashBoxGraphQLClient interface {
 	FindScenesBySceneFingerprints(ctx context.Context, fingerprints [][]*FingerprintQueryInput, interceptors ...clientv2.RequestInterceptor) (*FindScenesBySceneFingerprints, error)
 	FindSceneByID(ctx context.Context, id string, interceptors ...clientv2.RequestInterceptor) (*FindSceneByID, error)
-	SearchScene(ctx context.Context, term string, interceptors ...clientv2.RequestInterceptor) (*SearchScene, error)
 	FindPerformerByID(ctx context.Context, id string, interceptors ...clientv2.RequestInterceptor) (*FindPerformerByID, error)
-	SearchPerformer(ctx context.Context, term string, interceptors ...clientv2.RequestInterceptor) (*SearchPerformer, error)
 	QueryPerformers(ctx context.Context, input PerformerQueryInput, interceptors ...clientv2.RequestInterceptor) (*QueryPerformers, error)
 	QueryScenes(ctx context.Context, input SceneQueryInput, interceptors ...clientv2.RequestInterceptor) (*QueryScenes, error)
 	FindStudio(ctx context.Context, id *string, name *string, interceptors ...clientv2.RequestInterceptor) (*FindStudio, error)
@@ -761,35 +759,6 @@ func (t *FindSceneByID_FindScene_SceneFragment_Performers_PerformerAppearanceFra
 	return t.ID
 }
 
-type SearchScene_SearchScene_SceneFragment_Studio_StudioFragment_Parent struct {
-	ID   string "json:\"id\" graphql:\"id\""
-	Name string "json:\"name\" graphql:\"name\""
-}
-
-func (t *SearchScene_SearchScene_SceneFragment_Studio_StudioFragment_Parent) GetID() string {
-	if t == nil {
-		t = &SearchScene_SearchScene_SceneFragment_Studio_StudioFragment_Parent{}
-	}
-	return t.ID
-}
-func (t *SearchScene_SearchScene_SceneFragment_Studio_StudioFragment_Parent) GetName() string {
-	if t == nil {
-		t = &SearchScene_SearchScene_SceneFragment_Studio_StudioFragment_Parent{}
-	}
-	return t.Name
-}
-
-type SearchScene_SearchScene_SceneFragment_Performers_PerformerAppearanceFragment_Performer_PerformerFragment_Scenes struct {
-	ID string "json:\"id\" graphql:\"id\""
-}
-
-func (t *SearchScene_SearchScene_SceneFragment_Performers_PerformerAppearanceFragment_Performer_PerformerFragment_Scenes) GetID() string {
-	if t == nil {
-		t = &SearchScene_SearchScene_SceneFragment_Performers_PerformerAppearanceFragment_Performer_PerformerFragment_Scenes{}
-	}
-	return t.ID
-}
-
 type FindPerformerByID_FindPerformer_PerformerFragment_Scenes struct {
 	ID string "json:\"id\" graphql:\"id\""
 }
@@ -797,17 +766,6 @@ type FindPerformerByID_FindPerformer_PerformerFragment_Scenes struct {
 func (t *FindPerformerByID_FindPerformer_PerformerFragment_Scenes) GetID() string {
 	if t == nil {
 		t = &FindPerformerByID_FindPerformer_PerformerFragment_Scenes{}
-	}
-	return t.ID
-}
-
-type SearchPerformer_SearchPerformer_PerformerFragment_Scenes struct {
-	ID string "json:\"id\" graphql:\"id\""
-}
-
-func (t *SearchPerformer_SearchPerformer_PerformerFragment_Scenes) GetID() string {
-	if t == nil {
-		t = &SearchPerformer_SearchPerformer_PerformerFragment_Scenes{}
 	}
 	return t.ID
 }
@@ -1058,17 +1016,6 @@ func (t *FindSceneByID) GetFindScene() *SceneFragment {
 	return t.FindScene
 }
 
-type SearchScene struct {
-	SearchScene []*SceneFragment "json:\"searchScene\" graphql:\"searchScene\""
-}
-
-func (t *SearchScene) GetSearchScene() []*SceneFragment {
-	if t == nil {
-		t = &SearchScene{}
-	}
-	return t.SearchScene
-}
-
 type FindPerformerByID struct {
 	FindPerformer *PerformerFragment "json:\"findPerformer,omitempty\" graphql:\"findPerformer\""
 }
@@ -1078,17 +1025,6 @@ func (t *FindPerformerByID) GetFindPerformer() *PerformerFragment {
 		t = &FindPerformerByID{}
 	}
 	return t.FindPerformer
-}
-
-type SearchPerformer struct {
-	SearchPerformer []*PerformerFragment "json:\"searchPerformer\" graphql:\"searchPerformer\""
-}
-
-func (t *SearchPerformer) GetSearchPerformer() []*PerformerFragment {
-	if t == nil {
-		t = &SearchPerformer{}
-	}
-	return t.SearchPerformer
 }
 
 type QueryPerformers struct {
@@ -1448,146 +1384,6 @@ func (c *Client) FindSceneByID(ctx context.Context, id string, interceptors ...c
 	return &res, nil
 }
 
-const SearchSceneDocument = `query SearchScene ($term: String!) {
-	searchScene(term: $term) {
-		... SceneFragment
-	}
-}
-fragment SceneFragment on Scene {
-	id
-	title
-	code
-	details
-	director
-	duration
-	date
-	urls {
-		... URLFragment
-	}
-	images {
-		... ImageFragment
-	}
-	studio {
-		... StudioFragment
-	}
-	tags {
-		... TagFragment
-	}
-	performers {
-		... PerformerAppearanceFragment
-	}
-	fingerprints {
-		... FingerprintFragment
-	}
-}
-fragment URLFragment on URL {
-	url
-	type
-}
-fragment ImageFragment on Image {
-	id
-	url
-	width
-	height
-}
-fragment StudioFragment on Studio {
-	name
-	id
-	aliases
-	urls {
-		... URLFragment
-	}
-	parent {
-		name
-		id
-	}
-	images {
-		... ImageFragment
-	}
-}
-fragment TagFragment on Tag {
-	name
-	id
-}
-fragment PerformerAppearanceFragment on PerformerAppearance {
-	as
-	performer {
-		... PerformerFragment
-	}
-}
-fragment PerformerFragment on Performer {
-	id
-	name
-	disambiguation
-	aliases
-	gender
-	merged_ids
-	deleted
-	merged_into_id
-	urls {
-		... URLFragment
-	}
-	images {
-		... ImageFragment
-	}
-	scene_count
-	scenes {
-		id
-	}
-	birth_date
-	death_date
-	ethnicity
-	country
-	eye_color
-	hair_color
-	height
-	measurements {
-		... MeasurementsFragment
-	}
-	breast_type
-	career_start_year
-	career_end_year
-	tattoos {
-		... BodyModificationFragment
-	}
-	piercings {
-		... BodyModificationFragment
-	}
-}
-fragment MeasurementsFragment on Measurements {
-	band_size
-	cup_size
-	waist
-	hip
-}
-fragment BodyModificationFragment on BodyModification {
-	location
-	description
-}
-fragment FingerprintFragment on Fingerprint {
-	algorithm
-	hash
-	duration
-}
-`
-
-func (c *Client) SearchScene(ctx context.Context, term string, interceptors ...clientv2.RequestInterceptor) (*SearchScene, error) {
-	vars := map[string]any{
-		"term": term,
-	}
-
-	var res SearchScene
-	if err := c.Client.Post(ctx, "SearchScene", SearchSceneDocument, &res, vars, interceptors...); err != nil {
-		if c.Client.ParseDataWhenErrors {
-			return &res, err
-		}
-
-		return nil, err
-	}
-
-	return &res, nil
-}
-
 const FindPerformerByIDDocument = `query FindPerformerByID ($id: ID!) {
 	findPerformer(id: $id) {
 		... PerformerFragment
@@ -1661,89 +1457,6 @@ func (c *Client) FindPerformerByID(ctx context.Context, id string, interceptors 
 
 	var res FindPerformerByID
 	if err := c.Client.Post(ctx, "FindPerformerByID", FindPerformerByIDDocument, &res, vars, interceptors...); err != nil {
-		if c.Client.ParseDataWhenErrors {
-			return &res, err
-		}
-
-		return nil, err
-	}
-
-	return &res, nil
-}
-
-const SearchPerformerDocument = `query SearchPerformer ($term: String!) {
-	searchPerformer(term: $term) {
-		... PerformerFragment
-	}
-}
-fragment PerformerFragment on Performer {
-	id
-	name
-	disambiguation
-	aliases
-	gender
-	merged_ids
-	deleted
-	merged_into_id
-	urls {
-		... URLFragment
-	}
-	images {
-		... ImageFragment
-	}
-	scene_count
-	scenes {
-		id
-	}
-	birth_date
-	death_date
-	ethnicity
-	country
-	eye_color
-	hair_color
-	height
-	measurements {
-		... MeasurementsFragment
-	}
-	breast_type
-	career_start_year
-	career_end_year
-	tattoos {
-		... BodyModificationFragment
-	}
-	piercings {
-		... BodyModificationFragment
-	}
-}
-fragment URLFragment on URL {
-	url
-	type
-}
-fragment ImageFragment on Image {
-	id
-	url
-	width
-	height
-}
-fragment MeasurementsFragment on Measurements {
-	band_size
-	cup_size
-	waist
-	hip
-}
-fragment BodyModificationFragment on BodyModification {
-	location
-	description
-}
-`
-
-func (c *Client) SearchPerformer(ctx context.Context, term string, interceptors ...clientv2.RequestInterceptor) (*SearchPerformer, error) {
-	vars := map[string]any{
-		"term": term,
-	}
-
-	var res SearchPerformer
-	if err := c.Client.Post(ctx, "SearchPerformer", SearchPerformerDocument, &res, vars, interceptors...); err != nil {
 		if c.Client.ParseDataWhenErrors {
 			return &res, err
 		}
@@ -2162,9 +1875,7 @@ func (c *Client) QueryTrendingScenes(ctx context.Context, input SceneQueryInput,
 var DocumentOperationNames = map[string]string{
 	FindScenesBySceneFingerprintsDocument: "FindScenesBySceneFingerprints",
 	FindSceneByIDDocument:                 "FindSceneByID",
-	SearchSceneDocument:                   "SearchScene",
 	FindPerformerByIDDocument:             "FindPerformerByID",
-	SearchPerformerDocument:               "SearchPerformer",
 	QueryPerformersDocument:               "QueryPerformers",
 	QueryScenesDocument:                   "QueryScenes",
 	FindStudioDocument:                    "FindStudio",

@@ -27,14 +27,6 @@ func (c *Client) QueryScenes(ctx context.Context, input graphql.SceneQueryInput)
 	return page.Scenes, nil
 }
 
-func (c *Client) SearchScene(ctx context.Context, term string) ([]*graphql.SceneFragment, error) {
-	resp, err := c.graphql.SearchScene(ctx, term)
-	if err != nil {
-		return nil, err
-	}
-	return resp.SearchScene, nil
-}
-
 func (c *Client) FindSceneByID(ctx context.Context, id string) (*graphql.SceneFragment, error) {
 	resp, err := c.graphql.FindSceneByID(ctx, id)
 	if err != nil {

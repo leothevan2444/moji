@@ -45,6 +45,7 @@ import (
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 	"github.com/leothevan2444/moji/pkg/stash"
 	stashgraphql "github.com/leothevan2444/moji/pkg/stash/graphql"
+	stashboxpkg "github.com/leothevan2444/moji/pkg/stashbox"
 )
 
 var runtimeCacheSequence atomic.Uint64
@@ -275,6 +276,7 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 	if err != nil {
 		logging.Fatalf("configure image cache: %v", err)
 	}
+	imageService.SetUserAgent(stashboxpkg.FormatUserAgent(stashboxpkg.DefaultAppName, version, ""))
 	imageService.StartCleanup(context.Background())
 	cachePath := fmt.Sprintf("file:moji-stashbox-cache-%d?mode=memory&cache=shared", runtimeCacheSequence.Add(1))
 	cacheProvider := func() stashboxcache.Config {
@@ -343,9 +345,10 @@ func newHTTPRuntimeWithContext(ctx context.Context, cfg *config.Config, version 
 		taskFlowService.SetTimezone(timezone)
 	}
 	stashService := configureStashService(cfg, configStore, stashClient)
-	metadataService := configureMetadata(stashClient)
+	metadataService := configureMetadata(stashClient, version)
 	if metadataService != nil {
 		metadataService.SetCache(stashBoxCacheService)
+		imageService.SetStashBoxPolicy(metadataService.Registry())
 	}
 	performerSubscriptionEventBus := subscription.NewPerformerSubscriptionEventBus(16)
 	subscriptionService := configureSubscription(cfg, configStore, stashClient, metadataService, taskFlowService, imageService, manager)
@@ -1128,13 +1131,13 @@ func isIngestConfigured(cfg *config.Config) bool {
 		strings.TrimSpace(cfg.Ingest.Library.StashRoot) != ""
 }
 
-func configureMetadata(stashClient *stash.Client) *metadata.Service {
+func configureMetadata(stashClient *stash.Client, version string) *metadata.Service {
 	if stashClient == nil {
 		logging.Infof("runtime: StashBox metadata service disabled because stash client is not available")
 		return nil
 	}
 
-	registry := metadata.NewDefaultRegistry()
+	registry := metadata.NewDefaultRegistryWithVersion(version)
 	service := metadata.NewService(stashClient, registry)
 	refreshCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()

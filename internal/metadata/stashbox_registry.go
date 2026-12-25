@@ -2,8 +2,10 @@ package metadata
 
 import (
 	"context"
+	"net/url"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/leothevan2444/moji/pkg/stash"
 	stashboxpkg "github.com/leothevan2444/moji/pkg/stashbox"
@@ -13,10 +15,28 @@ import (
 type Client interface {
 	FindPerformerByID(context.Context, string) (*stashboxgraphql.PerformerFragment, error)
 	FindSceneByID(context.Context, string) (*stashboxgraphql.SceneFragment, error)
-	SearchPerformer(context.Context, string) ([]*stashboxgraphql.PerformerFragment, error)
-	SearchScene(context.Context, string) ([]*stashboxgraphql.SceneFragment, error)
 	QueryScenes(context.Context, stashboxgraphql.SceneQueryInput) ([]*stashboxgraphql.SceneFragment, error)
 	QueryScenesPage(context.Context, stashboxgraphql.SceneQueryInput) (stashboxpkg.ScenePage, error)
+}
+
+type httpPolicyClient interface {
+	ResolveUserAgent(context.Context) string
+	WaitRateLimit(context.Context) error
+	RecordRateLimit(time.Duration)
+}
+
+// EffectiveMaxRequestsPerMinute returns the request budget Moji applies for a
+// Stash-configured Stash-Box endpoint. Unconfigured endpoints fall back to the
+// conservative default and configured values are capped to leave shared-key
+// headroom under the 60 requests/minute rule.
+func EffectiveMaxRequestsPerMinute(configured int) int {
+	if configured <= 0 {
+		return stashboxpkg.DefaultMaxRequestsPerMinute
+	}
+	if configured > stashboxpkg.MaxSafeRequestsPerMinute {
+		return stashboxpkg.MaxSafeRequestsPerMinute
+	}
+	return configured
 }
 
 // StashBoxEndpoint is the public description of a Stash-Box instance. The API
@@ -34,32 +54,44 @@ type ClientFactory interface {
 	NewClient(box stash.StashBoxEndpoint) Client
 }
 
-// defaultStashboxClientFactory uses the real pkg/stashbox client builder.
-type defaultClientFactory struct{}
+// defaultClientFactory uses the real pkg/stashbox client builder.
+type defaultClientFactory struct {
+	appVersion string
+}
 
-func (defaultClientFactory) NewClient(box stash.StashBoxEndpoint) Client {
+func (f defaultClientFactory) NewClient(box stash.StashBoxEndpoint) Client {
 	return stashboxpkg.NewClient(
 		box.Endpoint,
 		box.APIKey,
-		stashboxpkg.MaxRequestsPerMinute(box.MaxRequestsPerMinute),
+		stashboxpkg.MaxRequestsPerMinute(EffectiveMaxRequestsPerMinute(box.MaxRequestsPerMinute)),
+		stashboxpkg.AppVersion(f.appVersion),
 	)
 }
 
 // NewDefaultRegistry returns a registry backed by the real Stash-Box
 // client builder.
 func NewDefaultRegistry() *Registry {
-	return NewRegistry(defaultClientFactory{})
+	return NewDefaultRegistryWithVersion("")
+}
+
+// NewDefaultRegistryWithVersion returns a registry backed by the real Stash-Box
+// client builder configured with the running application version for User-Agent headers.
+func NewDefaultRegistryWithVersion(appVersion string) *Registry {
+	reg := NewRegistry(defaultClientFactory{appVersion: appVersion})
+	reg.appVersion = appVersion
+	return reg
 }
 
 // Registry caches Stash-Box clients keyed by endpoint URL so application
 // services can dispatch lookups to the correct backend.
 type Registry struct {
-	mu      sync.RWMutex
-	clients map[string]Client
-	specs   map[string]stash.StashBoxEndpoint
-	factory ClientFactory
-	order   []string
-	keys    map[string]StashBoxEndpoint
+	mu         sync.RWMutex
+	appVersion string
+	clients    map[string]Client
+	specs      map[string]stash.StashBoxEndpoint
+	factory    ClientFactory
+	order      []string
+	keys       map[string]StashBoxEndpoint
 }
 
 func NewRegistry(factory ClientFactory) *Registry {
@@ -135,7 +167,7 @@ func (r *Registry) Replace(boxes []stash.StashBoxEndpoint) {
 func sameClientConfig(left, right stash.StashBoxEndpoint) bool {
 	return NormalizeEndpoint(left.Endpoint) == NormalizeEndpoint(right.Endpoint) &&
 		left.APIKey == right.APIKey &&
-		left.MaxRequestsPerMinute == right.MaxRequestsPerMinute
+		EffectiveMaxRequestsPerMinute(left.MaxRequestsPerMinute) == EffectiveMaxRequestsPerMinute(right.MaxRequestsPerMinute)
 }
 
 // Get returns the client for a normalized endpoint, or false if none is
@@ -176,6 +208,64 @@ func (r *Registry) APIKey(endpoint string) string {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.specs[key].APIKey
+}
+
+// UserAgent returns the compliant User-Agent for requests targeting instanceURL.
+func (r *Registry) UserAgent(ctx context.Context, instanceURL string) string {
+	if client, ok := r.policyClientForOrigin(instanceURL); ok {
+		return client.ResolveUserAgent(ctx)
+	}
+	version := ""
+	if r != nil {
+		r.mu.RLock()
+		version = r.appVersion
+		r.mu.RUnlock()
+	}
+	return stashboxpkg.FormatUserAgent(stashboxpkg.DefaultAppName, version, "")
+}
+
+// Wait blocks on the endpoint's shared rate limiter and backoff window.
+func (r *Registry) Wait(ctx context.Context, instanceURL string) error {
+	if client, ok := r.policyClientForOrigin(instanceURL); ok {
+		return client.WaitRateLimit(ctx)
+	}
+	return nil
+}
+
+// RecordRateLimit propagates an upstream HTTP 429 response into the endpoint's shared gate.
+func (r *Registry) RecordRateLimit(instanceURL string, retryAfter time.Duration) {
+	if client, ok := r.policyClientForOrigin(instanceURL); ok {
+		client.RecordRateLimit(retryAfter)
+	}
+}
+
+func (r *Registry) policyClientForOrigin(instanceURL string) (httpPolicyClient, bool) {
+	if r == nil {
+		return nil, false
+	}
+	targetOrigin := originKey(instanceURL)
+	if targetOrigin == "" {
+		return nil, false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, key := range r.order {
+		if originKey(key) != targetOrigin {
+			continue
+		}
+		if policy, ok := r.clients[key].(httpPolicyClient); ok {
+			return policy, true
+		}
+	}
+	return nil, false
+}
+
+func originKey(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return ""
+	}
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
 }
 
 // NormalizeEndpoint trims surrounding whitespace and lowercases the endpoint

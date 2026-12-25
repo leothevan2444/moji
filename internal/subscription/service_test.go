@@ -122,7 +122,6 @@ type fakeStashboxClient struct {
 	performer    *stashboxgraphql.PerformerFragment
 	scenes       []*stashboxgraphql.SceneFragment
 	scenesByPage map[int][]*stashboxgraphql.SceneFragment
-	searchErr    error
 	findSceneErr error
 	queryInputs  []stashboxgraphql.SceneQueryInput
 }
@@ -180,20 +179,6 @@ func (f *fakeStashboxClient) FindSceneByID(_ context.Context, id string) (*stash
 		}
 	}
 	return nil, nil
-}
-
-func (f *fakeStashboxClient) SearchPerformer(_ context.Context, _ string) ([]*stashboxgraphql.PerformerFragment, error) {
-	if f.performer == nil {
-		return nil, nil
-	}
-	return []*stashboxgraphql.PerformerFragment{f.performer}, nil
-}
-
-func (f *fakeStashboxClient) SearchScene(_ context.Context, _ string) ([]*stashboxgraphql.SceneFragment, error) {
-	if f.searchErr != nil {
-		return nil, f.searchErr
-	}
-	return append([]*stashboxgraphql.SceneFragment(nil), f.scenes...), nil
 }
 
 func (f *fakeStashboxClient) QueryScenes(_ context.Context, input stashboxgraphql.SceneQueryInput) ([]*stashboxgraphql.SceneFragment, error) {

@@ -136,20 +136,8 @@ query FindSceneByID($id: ID!) {
   }
 }
 
-query SearchScene($term: String!) {
-  searchScene(term: $term) {
-    ...SceneFragment
-  }
-}
-
 query FindPerformerByID($id: ID!) {
   findPerformer(id: $id) {
-    ...PerformerFragment
-  }
-}
-
-query SearchPerformer($term: String!) {
-  searchPerformer(term: $term) {
     ...PerformerFragment
   }
 }
