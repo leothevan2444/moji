@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
@@ -29,7 +29,7 @@ jobs:
           docker pull "$sdk_image"
       - name: Restore cached Jackett reference
         id: reference-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/indexer-reference
           key: indexer-reference-${{ runner.os }}-${{ hashFiles('scripts/indexer-diff/upstream.lock.json', 'scripts/indexer-diff/reference/**', 'scripts/indexer-diff/nuget-locks/**') }}
@@ -56,7 +56,7 @@ jobs:
           --report "$RUNNER_TEMP/indexer-relative-dates.json"
       - name: Restore cached pinned v11 corpus archive
         if: success() || failure()
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/indexer-corpus
           key: indexer-corpus-${{ runner.os }}-${{ hashFiles('scripts/indexer-definitions/corpus.lock.json') }}
@@ -76,7 +76,7 @@ jobs:
         run: go test ./internal/indexerdefs ./internal/indexeradmin -count=1
       - name: Upload compatibility reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: indexer-compatibility-reports
           path: |
