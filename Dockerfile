@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     test -n "$VERSION" \
     && GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -ldflags "-s -w -X github.com/leothevan2444/moji.releaseVersion=$VERSION" -o /out/moji ./cmd/moji
 
-FROM alpine:3.23 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk add --no-cache ca-certificates curl ffmpeg tini tzdata \
     && ffmpeg -version >/dev/null \
     && ffprobe -version >/dev/null \
