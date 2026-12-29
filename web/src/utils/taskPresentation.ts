@@ -2,6 +2,7 @@ import { serializeTaskSearchParams } from "../app/searchParams";
 import { qbittorrentStateLabel } from "./qbittorrentState";
 import {
   normalizeStatus,
+  taskFailureSummary,
   taskGroup,
   taskSummary,
   type DashboardTask,
@@ -53,7 +54,7 @@ const COMPLETED_MISSING_QB_STATES = new Set(["missing", "missingfiles", "removed
  * Derive the two-badge "stage & substate" model for task list rows:
  * - Stage (colored): strictly one of completed / active / waiting / attention
  * - Substate (gray, omitted when absent): missing torrent on completed tasks,
- *   or mapped qBittorrent state on active tasks.
+ *   failure reason on attention tasks, or mapped qBittorrent state on active tasks.
  */
 export function taskStageAndSubstate(
   task: DashboardTask,
@@ -77,10 +78,21 @@ export function taskStageAndSubstate(
     };
   }
   if (group === "attention") {
+    const hasErrorContext = Boolean(
+      task.stageErrorCode?.trim() ||
+        task.stageErrorMessage?.trim() ||
+        task.transferError?.trim() ||
+        task.stashScanError?.trim(),
+    );
+    const reasonLabel = hasErrorContext
+      ? taskFailureSummary(task, translate).title
+      : rawQb
+        ? qbittorrentStateLabel(rawQb, translate)
+        : translate("taskModel.failure.blocked");
     return {
       stageLabel: translate("tasks.filters.failed"),
       stageTone: "danger",
-      substateLabel: null,
+      substateLabel: reasonLabel || null,
     };
   }
   if (group === "waiting") {

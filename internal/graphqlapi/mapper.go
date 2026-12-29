@@ -8,6 +8,20 @@ import (
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
 
+func populateTaskStashSceneURL(item *model.Task, stashURL string) *model.Task {
+	if item != nil && stashURL != "" && len(item.StashSceneIds) > 0 && item.StashSceneIds[0] != "" {
+		item.StashSceneURL = stashTaskSceneURL(stashURL, item.StashSceneIds[0])
+	}
+	return item
+}
+
+func populateTaskSummaryStashSceneURL(item *model.TaskSummary, stashURL string) *model.TaskSummary {
+	if item != nil && stashURL != "" && item.StashSceneID != nil && *item.StashSceneID != "" {
+		item.StashSceneURL = stashTaskSceneURL(stashURL, *item.StashSceneID)
+	}
+	return item
+}
+
 func taskEventToModel(event *taskruntime.TaskEvent, includeTask ...bool) *model.TaskEvent {
 	if event == nil {
 		return nil
@@ -109,14 +123,18 @@ func taskToModel(task *taskruntime.Task) *model.Task {
 	}
 }
 
-func taskBatchPayloadToModel(payload taskruntime.TaskBatchPayload) *model.TaskBatchPayload {
+func taskBatchPayloadToModel(payload taskruntime.TaskBatchPayload, stashURL ...string) *model.TaskBatchPayload {
+	baseURL := ""
+	if len(stashURL) > 0 {
+		baseURL = stashURL[0]
+	}
 	results := make([]*model.TaskBatchResult, 0, len(payload.Results))
 	for _, result := range payload.Results {
 		results = append(results, &model.TaskBatchResult{
 			TaskID:     result.TaskID,
 			Status:     model.TaskBatchStatus(result.Status),
 			ReasonCode: result.ReasonCode,
-			Task:       taskToModel(result.Task),
+			Task:       populateTaskStashSceneURL(taskToModel(result.Task), baseURL),
 		})
 	}
 	return &model.TaskBatchPayload{

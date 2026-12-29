@@ -354,3 +354,49 @@ func TestPerformerWorkspaceSortsActivityBeforePaginationWithBoundedReads(t *test
 		t.Fatalf("visible activity was not projected from the sorting snapshot: %+v", page.Activities)
 	}
 }
+
+func TestPerformerScenePagePopulatesStashSceneURL(t *testing.T) {
+	page := performerdomain.ScenePage{
+		Page:     1,
+		PageSize: 24,
+		Items: []performerdomain.Scene{
+			{
+				Key:                 "stash:101",
+				PrimarySource:       performerdomain.SceneSourceStash,
+				SourceSceneID:       "101",
+				InLibrary:           true,
+				MatchedStashSceneID: "101",
+				HasStashSource:      true,
+			},
+			{
+				Key:                 "code:ABCD-202",
+				PrimarySource:       performerdomain.SceneSourceStashBox,
+				SourceSceneID:       "sb-202",
+				InLibrary:           true,
+				MatchedStashSceneID: "202",
+				HasStashSource:      true,
+				HasStashBoxSource:   true,
+			},
+			{
+				Key:               "stashbox:sb-303",
+				PrimarySource:     performerdomain.SceneSourceStashBox,
+				SourceSceneID:     "sb-303",
+				InLibrary:         false,
+				HasStashBoxSource: true,
+			},
+		},
+	}
+	mapped := performerScenePageToModel(page, "http://stash.local:9999/graphql")
+	if len(mapped.Items) != 3 {
+		t.Fatalf("expected 3 scenes, got %d", len(mapped.Items))
+	}
+	if mapped.Items[0].StashSceneURL == nil || *mapped.Items[0].StashSceneURL != "http://stash.local:9999/scenes/101" {
+		t.Fatalf("expected pure-stash scene URL, got %#v", mapped.Items[0].StashSceneURL)
+	}
+	if mapped.Items[1].StashSceneURL == nil || *mapped.Items[1].StashSceneURL != "http://stash.local:9999/scenes/202" {
+		t.Fatalf("expected merged scene URL, got %#v", mapped.Items[1].StashSceneURL)
+	}
+	if mapped.Items[2].StashSceneURL != nil {
+		t.Fatalf("expected nil URL for non-library scene, got %q", *mapped.Items[2].StashSceneURL)
+	}
+}

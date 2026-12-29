@@ -114,10 +114,14 @@ func discoveredSceneToModel(item discovery.Scene) *model.DiscoveredScene {
 	}
 }
 
-func performerScenePageToModel(page performerdomain.ScenePage) *model.StashPerformerSceneConnection {
+func performerScenePageToModel(page performerdomain.ScenePage, stashURL ...string) *model.StashPerformerSceneConnection {
+	baseURL := ""
+	if len(stashURL) > 0 {
+		baseURL = stashURL[0]
+	}
 	items := make([]*model.StashPerformerScene, 0, len(page.Items))
 	for _, item := range page.Items {
-		items = append(items, performerSceneToModel(item))
+		items = append(items, performerSceneToModel(item, baseURL))
 	}
 	var totalPages *int
 	if page.TotalCountExact {
@@ -143,7 +147,19 @@ func performerScenePageToModel(page performerdomain.ScenePage) *model.StashPerfo
 	}
 }
 
-func performerSceneToModel(item performerdomain.Scene) *model.StashPerformerScene {
+func performerSceneToModel(item performerdomain.Scene, stashURL ...string) *model.StashPerformerScene {
+	baseURL := ""
+	if len(stashURL) > 0 {
+		baseURL = stashURL[0]
+	}
+	localSceneID := item.MatchedStashSceneID
+	if localSceneID == "" && (item.HasStashSource || item.PrimarySource == performerdomain.SceneSourceStash) {
+		localSceneID = item.SourceSceneID
+	}
+	var sceneURL *string
+	if item.InLibrary && baseURL != "" && localSceneID != "" {
+		sceneURL = stashTaskSceneURL(baseURL, localSceneID)
+	}
 	stashIDs := make([]*model.StashSceneID, 0, len(item.StashIDs))
 	for _, stashID := range item.StashIDs {
 		stashIDs = append(stashIDs, &model.StashSceneID{
@@ -185,7 +201,8 @@ func performerSceneToModel(item performerdomain.Scene) *model.StashPerformerScen
 		ImageURL:            nilIfEmpty(item.ImageURL),
 		URL:                 nilIfEmpty(item.URL),
 		InLibrary:           item.InLibrary,
-		MatchedStashSceneID: nilIfEmpty(item.MatchedStashSceneID),
+		StashSceneURL:       sceneURL,
+		MatchedStashSceneID: nilIfEmpty(localSceneID),
 		HasStashSource:      item.HasStashSource,
 		HasStashBoxSource:   item.HasStashBoxSource,
 		StashBoxSceneID:     nilIfEmpty(item.StashBoxSceneID),

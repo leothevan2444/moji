@@ -100,7 +100,71 @@ describe("v2RouteMap", () => {
     ).toEqual({
       stageLabel: "tasks.filters.failed",
       stageTone: "danger",
-      substateLabel: null,
+      substateLabel: "downloader.states.stalledDL",
+    });
+
+    expect(
+      taskStageAndSubstate(
+        {
+          id: "f2",
+          stage: "DOWNLOADING",
+          stageStatus: "BLOCKED",
+          stageErrorCode: "TORRENT_MISSING",
+          qbittorrentState: "missing",
+        } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.failed",
+      stageTone: "danger",
+      substateLabel: "downloader.states.missing",
+    });
+
+    expect(
+      taskStageAndSubstate(
+        {
+          id: "f3",
+          stage: "SOURCING",
+          stageStatus: "BLOCKED",
+          stageErrorCode: "NO_CANDIDATE",
+        } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.failed",
+      stageTone: "danger",
+      substateLabel: "taskModel.failure.noCandidate",
+    });
+
+    expect(
+      taskStageAndSubstate(
+        {
+          id: "f4",
+          stage: "SCANNING",
+          stageStatus: "BLOCKED",
+          stageErrorCode: "STASH_INGEST_INCOMPLETE",
+        } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.failed",
+      stageTone: "danger",
+      substateLabel: "workbench.issues.STASH_INGEST_INCOMPLETE",
+    });
+
+    expect(
+      taskStageAndSubstate(
+        {
+          id: "f5",
+          stage: "SOURCING",
+          stageStatus: "BLOCKED",
+        } as DashboardTask,
+        tr,
+      ),
+    ).toEqual({
+      stageLabel: "tasks.filters.failed",
+      stageTone: "danger",
+      substateLabel: "taskModel.failure.blocked",
     });
   });
 });

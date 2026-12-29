@@ -1517,6 +1517,7 @@ type StashPerformerScene struct {
 	ImageURL            *string                 `json:"imageUrl,omitempty"`
 	URL                 *string                 `json:"url,omitempty"`
 	InLibrary           bool                    `json:"inLibrary"`
+	StashSceneURL       *string                 `json:"stashSceneUrl,omitempty"`
 	MatchedStashSceneID *string                 `json:"matchedStashSceneId,omitempty"`
 	HasStashSource      bool                    `json:"hasStashSource"`
 	HasStashBoxSource   bool                    `json:"hasStashBoxSource"`

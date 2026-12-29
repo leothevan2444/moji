@@ -234,6 +234,7 @@ type StashPerformerScene {
   imageUrl: String
   url: String
   inLibrary: Boolean!
+  stashSceneUrl: String
   matchedStashSceneId: ID
   hasStashSource: Boolean!
   hasStashBoxSource: Boolean!

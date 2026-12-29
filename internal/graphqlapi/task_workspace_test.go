@@ -8,6 +8,8 @@ import (
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
 	"github.com/leothevan2444/moji/internal/storage"
 	"github.com/leothevan2444/moji/internal/taskruntime"
+	"github.com/leothevan2444/moji/internal/tracker"
+	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
 
 type workspaceGraphQLRuntime struct {
@@ -213,5 +215,109 @@ func TestTaskWorkspaceDeadScoreSortAndFields(t *testing.T) {
 	}
 	if result.Data.Detail.Task == nil || result.Data.Detail.Task.DeadScore != items[0].DeadScore || len(result.Data.Detail.Task.DeadReasons) == 0 {
 		t.Fatalf("unexpected detail dead fields: %+v", result.Data.Detail.Task)
+	}
+}
+
+func TestTaskStashSceneURLPopulatedForAllStagesWithSceneID(t *testing.T) {
+	ctx := context.Background()
+	manager, err := storage.OpenManager(ctx, storage.DefaultManagerOptions(t.TempDir()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer manager.Close()
+	bus := taskruntime.NewTaskEventBus(8)
+	defer bus.Close()
+	store, err := taskruntime.NewEventingTaskStore(taskruntime.NewRelationalTaskStore(manager.Core, manager.Runtime, manager.Observations), bus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	if err := store.Create(ctx, &taskruntime.Task{
+		ID:                "ingest-blocked",
+		Source:            taskruntime.TaskSourceManual,
+		Code:              "ABCD-001",
+		Stage:             taskruntime.TaskStageScanning,
+		StageStatus:       taskruntime.TaskStageStatusBlocked,
+		StageErrorCode:    taskruntime.TaskStageErrorIngestVerify,
+		StashSceneIDsJSON: `["42"]`,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Create(ctx, &taskruntime.Task{
+		ID:          "no-scene",
+		Source:      taskruntime.TaskSourceManual,
+		Code:        "ABCD-002",
+		Stage:       taskruntime.TaskStageSourcing,
+		StageStatus: taskruntime.TaskStageStatusBlocked,
+		CreatedAt:   now.Add(time.Minute),
+		UpdatedAt:   now.Add(time.Minute),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	qbClient := qbittorrent.NewClient(func() qbittorrent.Config { return qbittorrent.Config{} })
+	trackerSvc := tracker.NewJackettService(func() tracker.JackettConfig { return tracker.JackettConfig{} })
+	service, err := taskruntime.NewService(trackerSvc, qbClient, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolver := NewResolver(nil, service, nil, "test")
+	resolver.RuntimeSettings = &SettingsSnapshot{
+		Stash: StashSettingsSnapshot{Configured: true, URL: "http://stash.local:9999/graphql"},
+	}
+
+	var result struct {
+		Data struct {
+			Page struct {
+				Items []struct {
+					ID            string
+					StashSceneURL *string
+				}
+			} `json:"taskPage"`
+			Detail struct {
+				Task *struct {
+					ID            string
+					StashSceneURL *string
+				}
+			} `json:"taskDetailSnapshot"`
+			Home struct {
+				AttentionTasks []struct {
+					ID            string
+					StashSceneURL *string
+				}
+			} `json:"homeTaskSnapshot"`
+		}
+		Errors []any
+	}
+	executeGraphQLInto(t, resolver, `{taskPage(input:{pageSize:10}){items{id stashSceneUrl}} taskDetailSnapshot(id:"ingest-blocked"){task{id stashSceneUrl}} homeTaskSnapshot{attentionTasks{id stashSceneUrl}}}`, &result)
+	if len(result.Errors) > 0 {
+		t.Fatalf("GraphQL errors: %+v", result.Errors)
+	}
+	const want = "http://stash.local:9999/scenes/42"
+	if result.Data.Detail.Task == nil || result.Data.Detail.Task.StashSceneURL == nil || *result.Data.Detail.Task.StashSceneURL != want {
+		t.Fatalf("expected detail stashSceneUrl %q, got %+v", want, result.Data.Detail.Task)
+	}
+	byID := map[string]*string{}
+	for _, item := range result.Data.Page.Items {
+		byID[item.ID] = item.StashSceneURL
+	}
+	if byID["ingest-blocked"] == nil || *byID["ingest-blocked"] != want {
+		t.Fatalf("expected page stashSceneUrl %q, got %+v", want, byID["ingest-blocked"])
+	}
+	if byID["no-scene"] != nil {
+		t.Fatalf("expected nil stashSceneUrl for task without scene ID, got %q", *byID["no-scene"])
+	}
+	foundHome := false
+	for _, item := range result.Data.Home.AttentionTasks {
+		if item.ID == "ingest-blocked" {
+			foundHome = true
+			if item.StashSceneURL == nil || *item.StashSceneURL != want {
+				t.Fatalf("expected home attention stashSceneUrl %q, got %+v", want, item.StashSceneURL)
+			}
+		}
+	}
+	if !foundHome {
+		t.Fatalf("expected ingest-blocked in homeTaskSnapshot.attentionTasks: %+v", result.Data.Home.AttentionTasks)
 	}
 }

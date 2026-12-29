@@ -222,6 +222,9 @@ func TestPerformerCastFiltersBeforePagination(t *testing.T) {
 			if !matchesPerformerSceneCast(item, cast) {
 				t.Fatal("wrong cast", item)
 			}
+			if !item.InLibrary || item.MatchedStashSceneID != item.SourceSceneID {
+				t.Fatalf("pure-stash scene must populate MatchedStashSceneID: %+v", item)
+			}
 		}
 		if cast != SceneCastFilterAll && len(page.Items) != 1 {
 			t.Fatal("filter applied after pagination", page)

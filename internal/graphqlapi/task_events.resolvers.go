@@ -48,6 +48,9 @@ func (r *subscriptionResolver) TaskEvents(ctx context.Context) (<-chan *model.Ta
 					return
 				}
 				mapped := taskEventToModel(event, includeTask)
+				stashURL := r.stashBaseURL()
+				populateTaskSummaryStashSceneURL(mapped.Summary, stashURL)
+				populateTaskStashSceneURL(mapped.Task, stashURL)
 				select {
 				case <-ctx.Done():
 					return

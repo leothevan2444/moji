@@ -25,6 +25,7 @@ import {
   taskSummary,
   type DashboardTask,
 } from "../../utils/taskUtils";
+import { safeHttpUrl } from "../../utils/url";
 import {
   estimateCompactButtonWidth,
   partitionActionsIntoBalancedRows,
@@ -60,7 +61,7 @@ export function estimateTaskSingleRowActionWidth(
   t: (key: string) => string,
 ): number {
   const widths: { key: string; estWidth: number }[] = [];
-  if (task.stage === "COMPLETED" && task.stashSceneUrl) {
+  if (safeHttpUrl(task.stashSceneUrl)) {
     widths.push({ key: "stash", estWidth: estimateCompactButtonWidth(t("v2.tasks.openInStash")) });
   }
   if (task.stageStatus === "BLOCKED") {
@@ -110,7 +111,7 @@ export function TaskActionButtons({
   const restartLabel = t("v2.tasks.restartSourcing");
   const deleteLabel = t("v2.tasks.deleteAction");
   const openStashLabel = t("v2.tasks.openInStash");
-  const stashUrl = task.stage === "COMPLETED" ? task.stashSceneUrl : null;
+  const stashUrl = safeHttpUrl(task.stashSceneUrl);
 
   const entries: Array<{
     key: string;
@@ -299,7 +300,10 @@ export function TaskActionDialog({
   const [editing, setEditing] = useState(false);
 
   const needsFullDetail = Boolean(
-    taskId && (mode === "resolve" || mode === "upload") && !initialTask?.film?.endpoint,
+    taskId &&
+      (mode === "resolve" || mode === "upload") &&
+      (!initialTask?.film?.endpoint ||
+        (mode === "resolve" && initialTask?.selectionReport === undefined)),
   );
   const [detailRead] = useTaskDetail(needsFullDetail ? taskId : null);
   const task = (detailRead.data?.task as DashboardTask | null | undefined) ?? initialTask ?? null;

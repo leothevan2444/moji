@@ -5,6 +5,7 @@ import {
   faChevronLeft,
   faChevronRight,
   faCircleExclamation,
+  faFileLines,
   faLink,
   faMagnifyingGlass,
   faRotateRight,
@@ -18,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation } from "urql";
 import { ResourceRuleGroupPicker } from "../discovery/ResourceRuleGroupPicker";
 import { PreparedTorrentDownloadActions } from "./PreparedTorrentDownloadActions";
+import { TaskSelectionReportPanel } from "./TaskSelectionReportPanel";
 import { candidateURL } from "./TorrentCandidateLinks";
 import { INDEXER_SORT_OPTIONS } from "../../constants";
 import {
@@ -697,6 +699,7 @@ export function TaskReplaceSource({
   const [resolvingKey, setResolvingKey] = useState<string | null>(null);
   const [uploadName, setUploadName] = useState("");
   const [indexedBusy, setIndexedBusy] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
 
   const [, resolveSourcingTask] = useMutation<
     ResolveBlockedSourcingTaskDocumentMutation,
@@ -711,16 +714,26 @@ export function TaskReplaceSource({
     inspection.status === "missing_code" ||
     inspection.status === "different_code";
   const hasExistingTorrent = Boolean(task.torrentHash?.trim()) || task.stage === "DOWNLOADING";
-  const busy = resolvingKey !== null || indexedBusy;
+  const busy = resolvingKey !== null || indexedBusy || reportBusy;
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
+
+  useEffect(
+    () => () => {
+      onBusyChange?.(false);
+    },
+    [onBusyChange],
+  );
 
   const reportError = (message: string) => {
     onNotify?.("tone-danger", message);
   };
 
   const submit = async (input: ResolveBlockedSourcingTaskInput, key: string) => {
-    if (submitting.current) return;
+    if (submitting.current || busy) return;
     submitting.current = true;
-    onBusyChange?.(true);
     setResolvingKey(key);
     try {
       const payload: ResolveBlockedSourcingTaskInput = {
@@ -746,7 +759,6 @@ export function TaskReplaceSource({
     } finally {
       submitting.current = false;
       setResolvingKey(null);
-      onBusyChange?.(false);
     }
   };
 
@@ -893,7 +905,7 @@ export function TaskReplaceSource({
         ) : null}
       </section>
 
-      {/* Bottom layer: high-density candidate torrents redesigned from Stitch prototype */}
+      {/* Bottom layer: candidate torrents for SOURCING, or persisted selection report for DOWNLOADING */}
       {task.stage === "SOURCING" ? (
         <>
           <div className="v2-source-or" aria-hidden="true">
@@ -904,11 +916,30 @@ export function TaskReplaceSource({
             disabled={busy}
             onResolved={onResolved}
             onNotify={onNotify}
-            onBusyChange={(value) => {
-              setIndexedBusy(value);
-              onBusyChange?.(value);
-            }}
+            onBusyChange={setIndexedBusy}
           />
+        </>
+      ) : task.stage === "DOWNLOADING" && task.selectionReport ? (
+        <>
+          <div className="v2-source-or" aria-hidden="true">
+            {t("v2.common.or")}
+          </div>
+          <section className="v2-source-section" aria-label={t("v2.tasks.inspectorReport")}>
+            <div className="v2-source-section__head">
+              <div className="v2-source-section__title-group">
+                <FontAwesomeIcon icon={faFileLines} aria-hidden="true" />
+                <h4>{t("v2.tasks.inspectorReport")}</h4>
+              </div>
+            </div>
+            <TaskSelectionReportPanel
+              task={task}
+              disabled={busy}
+              inlineConfirm
+              onNotify={onNotify}
+              onBusyChange={setReportBusy}
+              onSelected={onResolved}
+            />
+          </section>
         </>
       ) : null}
     </div>

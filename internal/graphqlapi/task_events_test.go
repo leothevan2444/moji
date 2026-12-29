@@ -106,3 +106,47 @@ func TestTaskEventsOverGraphQLTransportWebSocket(t *testing.T) {
 		t.Fatalf("unexpected subscription payload: %#v", payload)
 	}
 }
+
+func TestTaskEventsPopulatesStashSceneURL(t *testing.T) {
+	bus := taskruntime.NewTaskEventBus(2)
+	defer bus.Close()
+	resolver := &subscriptionResolver{Resolver: &Resolver{
+		TaskEventSource: bus,
+		RuntimeSettings: &SettingsSnapshot{
+			Stash: StashSettingsSnapshot{Configured: true, URL: "http://stash.local:9999/graphql"},
+		},
+	}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	channel, err := resolver.TaskEvents(ctx)
+	if err != nil {
+		t.Fatalf("TaskEvents: %v", err)
+	}
+	if ready := <-channel; ready.Type != model.TaskEventTypeReady {
+		t.Fatal("missing subscription ready marker")
+	}
+	task := &taskruntime.Task{
+		ID:                "task-ingest",
+		Stage:             taskruntime.TaskStageScanning,
+		StageStatus:       taskruntime.TaskStageStatusBlocked,
+		StashSceneIDsJSON: `["77"]`,
+	}
+	bus.Publish(&taskruntime.TaskEvent{
+		Type:           taskruntime.TaskEventUpdated,
+		TaskID:         task.ID,
+		Task:           task,
+		DashboardStats: taskruntime.TaskStats{Total: 1, Attention: 1},
+	})
+	select {
+	case event := <-channel:
+		const want = "http://stash.local:9999/scenes/77"
+		if event.Task == nil || event.Task.StashSceneURL == nil || *event.Task.StashSceneURL != want {
+			t.Fatalf("expected task stashSceneUrl %q, got %#v", want, event.Task)
+		}
+		if event.Summary == nil || event.Summary.StashSceneURL == nil || *event.Summary.StashSceneURL != want {
+			t.Fatalf("expected summary stashSceneUrl %q, got %#v", want, event.Summary)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("resolver did not forward event")
+	}
+}

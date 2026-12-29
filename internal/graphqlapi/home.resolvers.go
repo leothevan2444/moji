@@ -31,14 +31,15 @@ func (r *queryResolver) HomeOverview(ctx context.Context) (*model.HomeOverview, 
 		return nil, err
 	}
 	result.Total, result.Attention, result.Active, result.Waiting, result.CompletedLast24Hours = snapshot.Total, snapshot.Attention, snapshot.Active, snapshot.Waiting, snapshot.CompletedLast24Hours
+	stashURL := r.stashBaseURL()
 	for _, task := range snapshot.AttentionTasks {
-		result.AttentionTasks = append(result.AttentionTasks, taskToModel(task))
+		result.AttentionTasks = append(result.AttentionTasks, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	for _, task := range snapshot.ActiveTasks {
-		result.ActiveTasks = append(result.ActiveTasks, taskToModel(task))
+		result.ActiveTasks = append(result.ActiveTasks, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	for _, task := range snapshot.RecentTasks {
-		result.RecentTasks = append(result.RecentTasks, taskToModel(task))
+		result.RecentTasks = append(result.RecentTasks, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	return result, nil
 }

@@ -143,7 +143,7 @@ func (r *mutationResolver) RefreshStashPerformerScenes(ctx context.Context, id s
 	if err != nil {
 		return nil, err
 	}
-	return performerScenePageToModel(page), nil
+	return performerScenePageToModel(page, r.stashBaseURL()), nil
 }
 
 // PerformerSubscriptionStates is the resolver for the performerSubscriptionStates field.
@@ -357,7 +357,7 @@ func (r *queryResolver) StashPerformerScenes(ctx context.Context, id string, inp
 	if err != nil {
 		return nil, err
 	}
-	return performerScenePageToModel(page), nil
+	return performerScenePageToModel(page, r.stashBaseURL()), nil
 }
 
 // SubscribedPerformers is the resolver for the subscribedPerformers field.

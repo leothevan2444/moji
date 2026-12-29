@@ -42,6 +42,7 @@ import {
   performerImageURL,
   performerInitials,
   progressPercent,
+  safeHttpUrl,
   stashPerformerURL,
   taskPrimaryState,
 } from "../../utils";
@@ -616,13 +617,29 @@ export function PerformerDetailView(props: Readonly<PerformerDetailViewProps>) {
                     <div className="v2-media-card__footer">
                       <div>
                         {scene.inLibrary ? (
-                          <span
-                            className="v2-scene-state v2-scene-state--success"
-                            title={t("performerUi.sceneInLibrary")}
-                          >
-                            <span className="v2-scene-state__dot" aria-hidden="true" />
-                            <span>{t("performerUi.inLibrary")}</span>
-                          </span>
+                          (() => {
+                            const safeLibraryUrl = safeHttpUrl(scene.stashSceneUrl);
+                            return safeLibraryUrl ? (
+                              <a
+                                className="v2-scene-state v2-scene-state--interactive v2-scene-state--success"
+                                href={safeLibraryUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={t("v2.tasks.openInStash")}
+                              >
+                                <span className="v2-scene-state__dot" aria-hidden="true" />
+                                <span>{t("performerUi.inLibrary")}</span>
+                              </a>
+                            ) : (
+                              <span
+                                className="v2-scene-state v2-scene-state--success"
+                                title={t("performerUi.sceneInLibrary")}
+                              >
+                                <span className="v2-scene-state__dot" aria-hidden="true" />
+                                <span>{t("performerUi.inLibrary")}</span>
+                              </span>
+                            );
+                          })()
                         ) : scene.mojiTask && taskState && taskLabel ? (
                           <button
                             type="button"

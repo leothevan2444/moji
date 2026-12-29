@@ -29,9 +29,10 @@ func (r *mutationResolver) SyncTaskProgress(ctx context.Context) ([]*model.Task,
 	if err := errors.Join(syncErr, ingestErr); err != nil {
 		return nil, err
 	}
+	stashURL := r.stashBaseURL()
 	out := make([]*model.Task, 0, len(tasks))
 	for _, task := range tasks {
-		out = append(out, taskToModel(task))
+		out = append(out, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	return out, nil
 }
@@ -47,7 +48,7 @@ func (r *mutationResolver) TriggerTaskStashScan(ctx context.Context, id string) 
 
 	task, err := r.TaskRuntime.TriggerTaskStashScan(ctx, id, r.Stash)
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -65,9 +66,10 @@ func (r *mutationResolver) TriggerStashScans(ctx context.Context) ([]*model.Task
 	if err != nil {
 		return nil, err
 	}
+	stashURL := r.stashBaseURL()
 	out := make([]*model.Task, 0, len(tasks))
 	for _, task := range tasks {
-		out = append(out, taskToModel(task))
+		out = append(out, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	return out, nil
 }
@@ -79,7 +81,7 @@ func (r *mutationResolver) RetryTask(ctx context.Context, id string) (*model.Tas
 	}
 	task, err := r.TaskRuntime.RetryTask(ctx, id, r.Stash)
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -96,7 +98,7 @@ func (r *mutationResolver) SelectTaskReportCandidate(ctx context.Context, id str
 	if err != nil {
 		return nil, err
 	}
-	return taskToModel(task), nil
+	return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), nil
 }
 
 // RestartTaskSourcing is the resolver for the restartTaskSourcing field.
@@ -109,7 +111,7 @@ func (r *mutationResolver) RestartTaskSourcing(ctx context.Context, id string) (
 	}
 	task, err := runtime.RestartTaskSourcing(ctx, id, r.Stash)
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -158,7 +160,7 @@ func (r *mutationResolver) ResolveBlockedSourcingTask(ctx context.Context, id st
 	}
 	task, err := r.TaskRuntime.ResolveBlockedSourcingTask(ctx, id, req)
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -173,7 +175,7 @@ func (r *mutationResolver) ResolveTaskFiles(ctx context.Context, id string, vide
 	}
 	task, err := runtime.ResolveTaskFiles(ctx, id, videoIndices)
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -199,7 +201,7 @@ func (r *mutationResolver) DeleteTask(ctx context.Context, id string, deleteStas
 		task, err = r.TaskRuntime.DeleteTask(ctx, id)
 	}
 	if task != nil {
-		return taskToModel(task), err
+		return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), err
 	}
 	return nil, err
 }
@@ -213,7 +215,7 @@ func (r *mutationResolver) RetryTasks(ctx context.Context, ids []string) (*model
 	if err != nil {
 		return nil, err
 	}
-	return taskBatchPayloadToModel(payload), nil
+	return taskBatchPayloadToModel(payload, r.stashBaseURL()), nil
 }
 
 // ProcessTaskIngest is the resolver for the processTaskIngest field.
@@ -228,7 +230,7 @@ func (r *mutationResolver) ProcessTaskIngest(ctx context.Context, ids []string) 
 	if err != nil {
 		return nil, err
 	}
-	return taskBatchPayloadToModel(payload), nil
+	return taskBatchPayloadToModel(payload, r.stashBaseURL()), nil
 }
 
 // DeleteTasks is the resolver for the deleteTasks field.
@@ -253,7 +255,7 @@ func (r *mutationResolver) DeleteTasks(ctx context.Context, ids []string, delete
 	if err != nil {
 		return nil, err
 	}
-	return taskBatchPayloadToModel(payload), nil
+	return taskBatchPayloadToModel(payload, r.stashBaseURL()), nil
 }
 
 // Task is the resolver for the task field.
@@ -266,7 +268,7 @@ func (r *queryResolver) Task(ctx context.Context, id string) (*model.Task, error
 	if err != nil {
 		return nil, err
 	}
-	return taskToModel(task), nil
+	return populateTaskStashSceneURL(taskToModel(task), r.stashBaseURL()), nil
 }
 
 // TaskStashScenes is the resolver for the taskStashScenes field.
@@ -284,9 +286,10 @@ func (r *queryResolver) Tasks(ctx context.Context) ([]*model.Task, error) {
 	if err != nil {
 		return nil, err
 	}
+	stashURL := r.stashBaseURL()
 	out := make([]*model.Task, 0, len(tasks))
 	for _, task := range tasks {
-		out = append(out, taskToModel(task))
+		out = append(out, populateTaskStashSceneURL(taskToModel(task), stashURL))
 	}
 	return out, nil
 }

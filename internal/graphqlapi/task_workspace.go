@@ -3,9 +3,72 @@ package graphqlapi
 import (
 	"context"
 	"fmt"
+
 	"github.com/leothevan2444/moji/internal/graphqlapi/model"
+	"github.com/leothevan2444/moji/internal/subscription"
 	"github.com/leothevan2444/moji/internal/taskruntime"
 )
+
+type performerLinkBatchResolver interface {
+	ResolvePerformerLinksBatch(context.Context, [][]string) [][]subscription.PerformerLink
+}
+
+func plainPerformerLinks(names []string) []*model.PerformerLink {
+	out := make([]*model.PerformerLink, 0, len(names))
+	for _, name := range names {
+		if name != "" {
+			out = append(out, &model.PerformerLink{Name: name})
+		}
+	}
+	return out
+}
+
+func (r *Resolver) stashBaseURL() string {
+	if r.SettingsEditor != nil {
+		if snap := r.SettingsEditor.Snapshot(); snap != nil {
+			return snap.Stash.URL
+		}
+	}
+	if r.RuntimeSettings != nil {
+		return r.RuntimeSettings.Stash.URL
+	}
+	return ""
+}
+
+func (r *queryResolver) enrichTaskDetail(ctx context.Context, item *model.Task) *model.Task {
+	if item == nil {
+		return nil
+	}
+	populateTaskStashSceneURL(item, r.stashBaseURL())
+	if resolver, ok := r.PerformerSubscription.(performerLinkBatchResolver); ok && item.Film != nil && len(item.Film.Performers) > 0 {
+		resolved := resolver.ResolvePerformerLinksBatch(ctx, [][]string{item.Film.Performers})
+		if len(resolved) == 1 {
+			item.PerformerLinks = performerLinksToModel(resolved[0])
+		}
+	}
+	return item
+}
+
+func (r *queryResolver) enrichTaskSummaries(ctx context.Context, items []*model.TaskSummary) []*model.TaskSummary {
+	if len(items) == 0 {
+		return items
+	}
+	stashURL := r.stashBaseURL()
+	nameLists := make([][]string, len(items))
+	for i, item := range items {
+		populateTaskSummaryStashSceneURL(item, stashURL)
+		nameLists[i] = item.PerformerNames
+	}
+	if resolver, ok := r.PerformerSubscription.(performerLinkBatchResolver); ok {
+		resolved := resolver.ResolvePerformerLinksBatch(ctx, nameLists)
+		for i := range items {
+			if i < len(resolved) {
+				items[i].PerformerLinks = performerLinksToModel(resolved[i])
+			}
+		}
+	}
+	return items
+}
 
 func taskVersion(t *taskruntime.Task) string {
 	return fmt.Sprintf("%020d:%020d", t.Revision, t.UpdatedAt.UnixNano())

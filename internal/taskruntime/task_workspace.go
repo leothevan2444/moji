@@ -464,7 +464,7 @@ func (s *Service) TaskStats(ctx context.Context) (TaskStats, error) {
 
 func readHomeTaskSnapshot(ctx context.Context, store TaskStore) (HomeTaskSnapshot, error) {
 	result := HomeTaskSnapshot{}
-	stats, err := readTaskPage(ctx, store, TaskPageInput{PageSize: 3, Status: "ATTENTION", Sort: "OLDEST"})
+	stats, err := readTaskPage(ctx, store, TaskPageInput{PageSize: 50, Status: "ATTENTION", Sort: "OLDEST"})
 	if err != nil {
 		return result, err
 	}

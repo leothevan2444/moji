@@ -1328,6 +1328,7 @@ type ComplexityRoot struct {
 		StashBoxEndpoint    func(childComplexity int) int
 		StashBoxSceneID     func(childComplexity int) int
 		StashIds            func(childComplexity int) int
+		StashSceneURL       func(childComplexity int) int
 		StudioName          func(childComplexity int) int
 		TagCount            func(childComplexity int) int
 		Tags                func(childComplexity int) int
@@ -8970,6 +8971,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.StashPerformerScene.StashIds(childComplexity), true
 
+	case "StashPerformerScene.stashSceneUrl":
+		if e.complexity.StashPerformerScene.StashSceneURL == nil {
+			break
+		}
+
+		return e.complexity.StashPerformerScene.StashSceneURL(childComplexity), true
+
 	case "StashPerformerScene.studioName":
 		if e.complexity.StashPerformerScene.StudioName == nil {
 			break
@@ -14171,6 +14179,7 @@ type StashPerformerScene {
   imageUrl: String
   url: String
   inLibrary: Boolean!
+  stashSceneUrl: String
   matchedStashSceneId: ID
   hasStashSource: Boolean!
   hasStashBoxSource: Boolean!
@@ -65383,6 +65392,47 @@ func (ec *executionContext) fieldContext_StashPerformerScene_inLibrary(_ context
 	return fc, nil
 }
 
+func (ec *executionContext) _StashPerformerScene_stashSceneUrl(ctx context.Context, field graphql.CollectedField, obj *model.StashPerformerScene) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_StashPerformerScene_stashSceneUrl(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.StashSceneURL, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		return graphql.Null
+	}
+	res := resTmp.(*string)
+	fc.Result = res
+	return ec.marshalOString2ᚖstring(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_StashPerformerScene_stashSceneUrl(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "StashPerformerScene",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _StashPerformerScene_matchedStashSceneId(ctx context.Context, field graphql.CollectedField, obj *model.StashPerformerScene) (ret graphql.Marshaler) {
 	fc, err := ec.fieldContext_StashPerformerScene_matchedStashSceneId(ctx, field)
 	if err != nil {
@@ -65892,6 +65942,8 @@ func (ec *executionContext) fieldContext_StashPerformerSceneConnection_items(_ c
 				return ec.fieldContext_StashPerformerScene_url(ctx, field)
 			case "inLibrary":
 				return ec.fieldContext_StashPerformerScene_inLibrary(ctx, field)
+			case "stashSceneUrl":
+				return ec.fieldContext_StashPerformerScene_stashSceneUrl(ctx, field)
 			case "matchedStashSceneId":
 				return ec.fieldContext_StashPerformerScene_matchedStashSceneId(ctx, field)
 			case "hasStashSource":
@@ -100985,6 +101037,8 @@ func (ec *executionContext) _StashPerformerScene(ctx context.Context, sel ast.Se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "stashSceneUrl":
+			out.Values[i] = ec._StashPerformerScene_stashSceneUrl(ctx, field, obj)
 		case "matchedStashSceneId":
 			out.Values[i] = ec._StashPerformerScene_matchedStashSceneId(ctx, field, obj)
 		case "hasStashSource":

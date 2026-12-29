@@ -259,14 +259,17 @@ function simplifyMessage(message: string) {
   return message.replace(/^downloader:\s*/i, "").replace(/^stashsync:\s*/i, "").trim();
 }
 
-export function taskFailureSummary(task: DashboardTask): TaskFailureSummary {
-  if (task.stageErrorCode === "TORRENT_MANAGEMENT_TAG_MISSING") return {title: tr("downloader.managementTagMissing"), detail: tr("downloader.managementTagMissingHint"), tone:"tone-danger"};
-  if (task.stageErrorCode === "TORRENT_MISSING") return {title: qbittorrentStateLabel("missing"), detail: tr("downloader.missingHint"), tone: "tone-danger"};
-  if (task.stageErrorCode === "TORRENT_ERROR") return {title: qbittorrentStateLabel(normalizeStatus(task.qbittorrentState) === "missingfiles" ? "missingFiles" : "error"), detail: tr("downloader.torrentErrorHint"), tone: "tone-danger"};
-  if (task.stageErrorCode === "TASK_RESTART_CLEANUP_PENDING") return { title: tr("taskRestart.cleanup"), detail: tr("taskRestart.cleanupDetail"), tone: "tone-danger" };
+export function taskFailureSummary(
+  task: DashboardTask,
+  translate: (key: string, options?: Record<string, unknown>) => string = tr,
+): TaskFailureSummary {
+  if (task.stageErrorCode === "TORRENT_MANAGEMENT_TAG_MISSING") return {title: translate("downloader.managementTagMissing"), detail: translate("downloader.managementTagMissingHint"), tone:"tone-danger"};
+  if (task.stageErrorCode === "TORRENT_MISSING") return {title: qbittorrentStateLabel("missing", translate), detail: translate("downloader.missingHint"), tone: "tone-danger"};
+  if (task.stageErrorCode === "TORRENT_ERROR") return {title: qbittorrentStateLabel(normalizeStatus(task.qbittorrentState) === "missingfiles" ? "missingFiles" : "error", translate), detail: translate("downloader.torrentErrorHint"), tone: "tone-danger"};
+  if (task.stageErrorCode === "TASK_RESTART_CLEANUP_PENDING") return { title: translate("taskRestart.cleanup"), detail: translate("taskRestart.cleanupDetail"), tone: "tone-danger" };
   const sourcingInfrastructure: Record<string, string> = { LIBRARY_CHECK_FAILED: "libraryCheck", SOURCING_STATE_UNAVAILABLE: "sourcingState" };
   const infrastructure = sourcingInfrastructure[task.stageErrorCode || ""];
-  if (infrastructure) return { title: tr(`sourcingErrors.${infrastructure}`), detail: tr(`sourcingErrors.${infrastructure}Detail`), tone: "tone-danger" };
+  if (infrastructure) return { title: translate(`sourcingErrors.${infrastructure}`), detail: translate(`sourcingErrors.${infrastructure}Detail`), tone: "tone-danger" };
   const sourcingFailures: Record<string, string> = {
     CANDIDATE_CODE_MISMATCH: "candidateMismatch",
     CANDIDATE_IDENTITY_UNVERIFIED: "candidateUnverified",
@@ -274,10 +277,25 @@ export function taskFailureSummary(task: DashboardTask): TaskFailureSummary {
   };
   const sourcingFailure = sourcingFailures[task.stageErrorCode || ""];
   if (sourcingFailure) {
-    return { title: tr(`taskModel.failure.${sourcingFailure}`), detail: tr(`taskModel.failure.${sourcingFailure}Detail`), tone: "tone-warn" };
+    return { title: translate(`taskModel.failure.${sourcingFailure}`), detail: translate(`taskModel.failure.${sourcingFailure}Detail`), tone: "tone-warn" };
   }
-  if (task.stageErrorCode === "FILE_SELECTION_REQUIRED") return { title: tr("mediaFiles.blocked"), detail: tr("mediaFiles.blockedDetail"), tone: "tone-warn" };
-  if (["MEDIA_PREPARATION_FAILED", "FILE_SELECTION_FAILED"].includes(task.stageErrorCode || "")) return { title: tr("mediaFiles.prepareFailed"), detail: tr("mediaFiles.prepareFailedDetail"), tone: "tone-danger" };
+  if (task.stageErrorCode === "FILE_SELECTION_REQUIRED") return { title: translate("mediaFiles.blocked"), detail: translate("mediaFiles.blockedDetail"), tone: "tone-warn" };
+  if (["MEDIA_PREPARATION_FAILED", "FILE_SELECTION_FAILED"].includes(task.stageErrorCode || "")) return { title: translate("mediaFiles.prepareFailed"), detail: translate("mediaFiles.prepareFailedDetail"), tone: "tone-danger" };
+  if (task.stageErrorCode === "NO_CANDIDATE" || task.stageErrorCode === "NO_DOWNLOADABLE_CANDIDATE") {
+    return { title: translate("taskModel.failure.noCandidate"), detail: translate("taskModel.failure.noCandidateDetail"), tone: "tone-warn" };
+  }
+  if (task.stageErrorCode === "DUPLICATE_TORRENT") {
+    return { title: translate("taskModel.failure.duplicateTorrent"), detail: translate("taskModel.failure.duplicateTorrentDetail"), tone: "tone-warn" };
+  }
+  if (task.stageErrorCode === "DUPLICATE_CODE") {
+    return { title: translate("taskModel.failure.duplicateCode"), detail: translate("taskModel.failure.duplicateCodeDetail"), tone: "tone-warn" };
+  }
+  if (task.stageErrorCode === "DUPLICATE_LIBRARY_CODE") {
+    return { title: translate("performerUi.inLibrary"), detail: translate("errors.backend.DUPLICATE_LIBRARY_CODE"), tone: "tone-warn" };
+  }
+  if (task.stageErrorCode === "TASK_CODE_REQUIRED") {
+    return { title: translate("taskModel.failure.codeMissing"), detail: translate("taskModel.failure.codeMissingDetail"), tone: "tone-warn" };
+  }
   const transferError = simplifyMessage(task.transferError || "");
   const stashError = simplifyMessage(task.stashScanError || "");
   const taskError = simplifyMessage(task.stageErrorMessage || "");
@@ -296,177 +314,200 @@ export function taskFailureSummary(task: DashboardTask): TaskFailureSummary {
   };
   const ingestError = ingestErrors[task.stageErrorCode || ""];
   if (ingestError) {
-    return { title: tr(`workbench.issues.${task.stageErrorCode}`), detail: tr(`taskModel.ingest.${ingestError}`), tone: "tone-danger" };
+    return { title: translate(`workbench.issues.${task.stageErrorCode}`), detail: translate(`taskModel.ingest.${ingestError}`), tone: "tone-danger" };
   }
   if (["STASH_GENERATE_FAILED", "STASH_IDENTIFY_FAILED", "STASH_INGEST_INCOMPLETE"].includes(task.stageErrorCode || "")) {
     const fields = task.stageErrorMessage?.match(/; missing fields: ([a-z_, ]+)$/)?.[1].split(", ");
     const known = ["media_file", "title", "code", "date", "studio", "performers"];
     const detail = task.stageErrorCode === "STASH_INGEST_INCOMPLETE" && fields?.length && fields.every(field => known.includes(field))
-      ? tr("taskModel.ingest.missingFields", { fields: fields.map(field => tr(`taskModel.ingest.fields.${field}`)).join(tr("taskModel.ingest.fieldSeparator")) })
-      : tr(task.stageErrorCode === "STASH_INGEST_INCOMPLETE" ? "taskModel.ingest.incomplete" : "taskModel.ingest.failed");
-    return { title: tr(`workbench.issues.${task.stageErrorCode}`), detail, tone: "tone-danger" };
+      ? translate("taskModel.ingest.missingFields", { fields: fields.map(field => translate(`taskModel.ingest.fields.${field}`)).join(translate("taskModel.ingest.fieldSeparator")) })
+      : translate(task.stageErrorCode === "STASH_INGEST_INCOMPLETE" ? "taskModel.ingest.incomplete" : "taskModel.ingest.failed");
+    return { title: translate(`workbench.issues.${task.stageErrorCode}`), detail, tone: "tone-danger" };
   }
 
-  const transferFailure = describeTransferFailure(transferError);
+  const transferFailure = describeTransferFailure(transferError, translate);
   if (transferFailure) return transferFailure;
+  if (task.stageErrorCode === "TRANSFER_PLAN_FAILED" || task.stageErrorCode === "TRANSFER_FAILED") {
+    return { title: translate("taskModel.failure.transfer"), detail: taskError || translate("taskModel.failure.transfer"), tone: "tone-danger" };
+  }
 
-  const scanFailure = describeScanFailure(stashError);
+  const scanFailure = describeScanFailure(stashError, translate);
   if (scanFailure) return scanFailure;
+  if (task.stageErrorCode === "SCAN_TRIGGER_FAILED") {
+    return { title: translate("taskModel.failure.scan"), detail: taskError || translate("taskModel.failure.scan"), tone: "tone-danger" };
+  }
 
-  const taskFailure = describeTaskFailure(taskError);
+  if (task.stageErrorCode === "TORRENT_SUBMIT_FAILED") {
+    const submitSpecific = describeTaskFailure(taskError, translate);
+    if (submitSpecific && submitSpecific.title !== translate("taskModel.failure.generic")) {
+      return submitSpecific;
+    }
+    return { title: translate("taskModel.failure.submit"), detail: taskError || translate("taskModel.failure.submit"), tone: "tone-danger" };
+  }
+
+  const taskFailure = describeTaskFailure(taskError, translate);
   if (taskFailure) return taskFailure;
 
   if (stageStatusValue(task) === "blocked") {
     return {
-      title: tr("taskModel.failure.blocked"),
-      detail: task.stageErrorMessage || tr("taskModel.failure.blockedDetail"),
+      title: translate("taskModel.failure.blocked"),
+      detail: task.stageErrorMessage || translate("taskModel.failure.blockedDetail"),
       tone: "tone-danger"
     };
   }
 
   if (task.stashScanJobId || task.stashScanStartedAt) {
     return {
-      title: tr("taskModel.failure.scanPending"),
-      detail: task.stashScanHint || tr("taskModel.failure.scanPendingDetail"),
+      title: translate("taskModel.failure.scanPending"),
+      detail: task.stashScanHint || translate("taskModel.failure.scanPendingDetail"),
       tone: "tone-warn"
     };
   }
 
   if (qbtState) {
     return {
-      title: tr("taskModel.failure.downloading"),
-      detail: qbittorrentStateLabel(task.qbittorrentState),
+      title: translate("taskModel.failure.downloading"),
+      detail: qbittorrentStateLabel(task.qbittorrentState, translate),
       tone: "tone-info"
     };
   }
 
   return {
-    title: tr("taskModel.failure.healthy"),
-    detail: tr("taskModel.failure.healthyDetail"),
+    title: translate("taskModel.failure.healthy"),
+    detail: translate("taskModel.failure.healthyDetail"),
     tone: "tone-neutral"
   };
 }
 
-function describeTransferFailure(transferError: string): TaskFailureSummary | null {
+function describeTransferFailure(
+  transferError: string,
+  translate: (key: string, options?: Record<string, unknown>) => string = tr,
+): TaskFailureSummary | null {
   if (!transferError) return null;
   if (transferError.includes("resolve qB relative path failed")) {
     return {
-      title: tr("taskModel.failure.qbPath"),
+      title: translate("taskModel.failure.qbPath"),
       detail: transferError,
       tone: "tone-danger"
     };
   }
   if (transferError.includes("build Moji transfer source path failed")) {
     return {
-      title: tr("taskModel.failure.sourcePath"),
+      title: translate("taskModel.failure.sourcePath"),
       detail: transferError,
       tone: "tone-danger"
     };
   }
   if (transferError.includes("build Moji transfer target path failed")) {
     return {
-      title: tr("taskModel.failure.targetPath"),
+      title: translate("taskModel.failure.targetPath"),
       detail: transferError,
       tone: "tone-danger"
     };
   }
   return {
-    title: tr("taskModel.failure.transfer"),
+    title: translate("taskModel.failure.transfer"),
     detail: transferError,
     tone: "tone-danger"
   };
 }
 
-function describeScanFailure(stashError: string): TaskFailureSummary | null {
+function describeScanFailure(
+  stashError: string,
+  translate: (key: string, options?: Record<string, unknown>) => string = tr,
+): TaskFailureSummary | null {
   if (!stashError) return null;
   if (stashError.includes("build Stash scan path failed")) {
     return {
-      title: tr("taskModel.failure.scanPath"),
+      title: translate("taskModel.failure.scanPath"),
       detail: stashError,
       tone: "tone-danger"
     };
   }
   if (stashError.includes("at least one scan path is required")) {
     return {
-      title: tr("taskModel.failure.missingScanPath"),
-      detail: tr("taskModel.failure.missingScanPathDetail"),
+      title: translate("taskModel.failure.missingScanPath"),
+      detail: translate("taskModel.failure.missingScanPathDetail"),
       tone: "tone-danger"
     };
   }
   if (stashError.includes("not configured")) {
     return {
-      title: tr("taskModel.failure.stashMissing"),
-      detail: tr("taskModel.failure.stashMissingDetail"),
+      title: translate("taskModel.failure.stashMissing"),
+      detail: translate("taskModel.failure.stashMissingDetail"),
       tone: "tone-danger"
     };
   }
   return {
-    title: tr("taskModel.failure.scan"),
+    title: translate("taskModel.failure.scan"),
     detail: stashError,
     tone: "tone-danger"
   };
 }
 
-function describeTaskFailure(taskError: string): TaskFailureSummary | null {
+function describeTaskFailure(
+  taskError: string,
+  translate: (key: string, options?: Record<string, unknown>) => string = tr,
+): TaskFailureSummary | null {
   if (!taskError) return null;
   if (taskError.includes("no downloadable torrent candidate found")) {
     return {
-      title: tr("taskModel.failure.noCandidate"),
-      detail: tr("taskModel.failure.noCandidateDetail"),
+      title: translate("taskModel.failure.noCandidate"),
+      detail: translate("taskModel.failure.noCandidateDetail"),
       tone: "tone-warn"
     };
   }
   if (taskError.includes("tracker is not configured")) {
     return {
-      title: tr("taskModel.failure.trackerMissing"),
-      detail: tr("taskModel.failure.trackerMissingDetail"),
+      title: translate("taskModel.failure.trackerMissing"),
+      detail: translate("taskModel.failure.trackerMissingDetail"),
       tone: "tone-danger"
     };
   }
   if (taskError.includes("torrent url is required")) {
     return {
-      title: tr("taskModel.failure.torrentMissing"),
-      detail: tr("taskModel.failure.torrentMissingDetail"),
+      title: translate("taskModel.failure.torrentMissing"),
+      detail: translate("taskModel.failure.torrentMissingDetail"),
       tone: "tone-warn"
     };
   }
   if (taskError.includes("duplicate torrent task")) {
     return {
-      title: tr("taskModel.failure.duplicateTorrent"),
-      detail: tr("taskModel.failure.duplicateTorrentDetail"),
+      title: translate("taskModel.failure.duplicateTorrent"),
+      detail: translate("taskModel.failure.duplicateTorrentDetail"),
       tone: "tone-warn"
     };
   }
   if (taskError.includes("duplicate code task")) {
     return {
-      title: tr("taskModel.failure.duplicateCode"),
-      detail: tr("taskModel.failure.duplicateCodeDetail"),
+      title: translate("taskModel.failure.duplicateCode"),
+      detail: translate("taskModel.failure.duplicateCodeDetail"),
       tone: "tone-warn"
     };
   }
   if (taskError.includes("task code is required")) {
     return {
-      title: tr("taskModel.failure.codeMissing"),
-      detail: tr("taskModel.failure.codeMissingDetail"),
+      title: translate("taskModel.failure.codeMissing"),
+      detail: translate("taskModel.failure.codeMissingDetail"),
       tone: "tone-warn"
     };
   }
   if (taskError.includes("qBittorrent client is required") || taskError.includes("qBittorrent client is not configured")) {
     return {
-      title: tr("taskModel.failure.downloaderMissing"),
-      detail: tr("taskModel.failure.downloaderMissingDetail"),
+      title: translate("taskModel.failure.downloaderMissing"),
+      detail: translate("taskModel.failure.downloaderMissingDetail"),
       tone: "tone-danger"
     };
   }
   if (taskError.includes("add torrent")) {
     return {
-      title: tr("taskModel.failure.submit"),
+      title: translate("taskModel.failure.submit"),
       detail: taskError,
       tone: "tone-danger"
     };
   }
   return {
-    title: tr("taskModel.failure.generic"),
+    title: translate("taskModel.failure.generic"),
     detail: taskError,
     tone: "tone-danger"
   };

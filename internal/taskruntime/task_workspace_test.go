@@ -84,7 +84,7 @@ func TestTaskPageUsesHeadersAndLiveObservations(t *testing.T) {
 		t.Fatal("unbounded page accepted")
 	}
 	home, err := readHomeTaskSnapshot(ctx, store)
-	if err != nil || len(home.AttentionTasks) != 3 || len(home.ActiveTasks) != 5 || home.CompletedLast24Hours != 1 {
+	if err != nil || len(home.AttentionTasks) != 4 || len(home.ActiveTasks) != 5 || home.CompletedLast24Hours != 1 {
 		t.Fatalf("home must use bounded headers: %+v %v", home, err)
 	}
 }

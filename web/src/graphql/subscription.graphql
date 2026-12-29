@@ -146,6 +146,7 @@ query StashPerformerScenes($id: ID!, $input: StashPerformerScenesInput!) {
       imageUrl
       url
       inLibrary
+      stashSceneUrl
       matchedStashSceneId
       hasStashSource
       hasStashBoxSource
