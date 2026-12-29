@@ -283,18 +283,18 @@ func ValidateArtifact(result Artifact) (Artifact, error) {
 		if result.infoHash == "" {
 			parsed, err := torrentmeta.Parse(result.TorrentBytes)
 			if err != nil {
-				return Artifact{}, ErrReference
+				return Artifact{}, NewReferenceInvalidError("invalid_artifact")
 			}
 			result.infoHash = parsed.InfoHash
 		}
 	} else if len(result.TorrentBytes) == 0 && result.Magnet != "" {
 		magnet, err := torrentmeta.ParseMagnet(result.Magnet)
 		if err != nil {
-			return Artifact{}, ErrReference
+			return Artifact{}, NewReferenceInvalidError("invalid_artifact")
 		}
 		result.Magnet, result.infoHash = magnet.URI, magnet.InfoHash
 	} else {
-		return Artifact{}, ErrReference
+		return Artifact{}, NewReferenceInvalidError("invalid_artifact")
 	}
 	return result, nil
 }

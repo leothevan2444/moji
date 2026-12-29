@@ -3,14 +3,22 @@ package taskruntime
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/leothevan2444/moji/internal/indexer"
+	"github.com/leothevan2444/moji/internal/indexerdefs"
 	"github.com/leothevan2444/moji/internal/logging"
 	"github.com/leothevan2444/moji/internal/resourceselection"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
+)
+
+var (
+	ErrReportCandidateInvalid = errors.New("selection report candidate reference is invalid")
+	ErrReportCandidateExpired = errors.New("selection report candidate has expired")
 )
 
 type reportReplacement struct {
@@ -74,7 +82,22 @@ func (s *Service) SelectTaskReportCandidate(ctx context.Context, id, reportID, c
 	}
 	ref, err := store.reportRef(ctx, id, reportID, candidateID)
 	if err != nil {
-		return nil, err
+		switch {
+		case errors.Is(err, indexer.ErrExpired):
+			logging.Warnf(
+				"taskruntime: report candidate unavailable task=%s report=%s candidate=%s code=%s reason=report_ref_expired",
+				id, reportID, candidateID, indexer.ErrorCode(err),
+			)
+			return nil, fmt.Errorf("%w: %w", ErrReportCandidateExpired, err)
+		case errors.Is(err, indexer.ErrReference):
+			logging.Warnf(
+				"taskruntime: report candidate unavailable task=%s report=%s candidate=%s code=%s reason=%s",
+				id, reportID, candidateID, indexer.ErrorCode(err), reportFetchFailureReason(err),
+			)
+			return nil, fmt.Errorf("%w: %w", ErrReportCandidateInvalid, err)
+		default:
+			return nil, err
+		}
 	}
 	fetcher, ok := s.resourceAccess.(interface {
 		FetchReportResource(context.Context, indexer.ResourceRef) (indexer.Artifact, string, error)
@@ -85,7 +108,11 @@ func (s *Service) SelectTaskReportCandidate(ctx context.Context, id, reportID, c
 	fetchCtx := indexer.WithDiagnosticContext(ctx, indexer.DiagnosticContext{Trigger: "SELECTED", TaskID: id, Code: t.Code})
 	artifact, name, err := fetcher.FetchReportResource(fetchCtx, ref)
 	if err != nil {
-		return nil, candidateError(TaskStageErrorTorrentMetadata, "unable to acquire report resource")
+		logging.Warnf(
+			"taskruntime: acquire report resource failed task=%s report=%s candidate=%s instance=%s code=%s reason=%s",
+			id, reportID, candidateID, ref.InstanceID, indexer.ErrorCode(err), reportFetchFailureReason(err),
+		)
+		return nil, classifyReportFetchError(err)
 	}
 	row := indexer.SelectionFromRelease(indexer.Release{Resource: ref, Title: ref.Locator.Title, InstanceName: name, InfoHash: ref.Locator.InfoHash})
 	c := candidateFromSearchResult(row)
@@ -167,6 +194,102 @@ func (s *Service) SelectTaskReportCandidate(ctx context.Context, id, reportID, c
 	next := s.resetForSourcing(t)
 	next.SelectionReportJSON = t.SelectionReportJSON
 	return s.commitReportChoice(ctx, next, target)
+}
+
+func reportFetchFailureReason(err error) string {
+	if reason := indexer.ReferenceInvalidReason(err); reason != "" {
+		return reason
+	}
+	switch {
+	case errors.Is(err, indexer.ErrReference):
+		return "reference_invalid"
+	case errors.Is(err, indexer.ErrExpired):
+		return "expired"
+	case errors.Is(err, indexer.ErrCatalogNotLoaded):
+		return "catalog_not_loaded"
+	case errors.Is(err, indexer.ErrNotConfigured):
+		return "not_configured"
+	case errors.Is(err, indexer.ErrInvalidScope):
+		return "invalid_scope"
+	case errors.Is(err, indexer.ErrInvalidQuery):
+		return "invalid_query"
+	case errors.Is(err, indexer.ErrInvalidSettings):
+		return "invalid_settings"
+	case errors.Is(err, indexer.ErrUnsupported):
+		return "unsupported"
+	case errors.Is(err, indexer.ErrIncomplete):
+		return "incomplete"
+	case errors.Is(err, indexerdefs.ErrNotInstalled),
+		errors.Is(err, indexerdefs.ErrUnavailable),
+		errors.Is(err, indexerdefs.ErrInvalidBundle),
+		errors.Is(err, indexerdefs.ErrIncompatible):
+		return "definition_unavailable"
+	case errors.Is(err, indexer.ErrAuthentication):
+		return "authentication_failed"
+	case errors.Is(err, indexer.ErrChallenge):
+		return "challenge_required"
+	case errors.Is(err, indexer.ErrCoolingDown):
+		return "cooling_down"
+	case errors.Is(err, indexer.ErrBusy):
+		return "busy"
+	case errors.Is(err, indexer.ErrTransport):
+		return "transport_failed"
+	case errors.Is(err, indexer.ErrUnsafeURL):
+		return "unsafe_url"
+	case errors.Is(err, indexer.ErrResponseBudget):
+		return "response_budget_exceeded"
+	case errors.Is(err, indexer.ErrSolver):
+		return "solver_failed"
+	case errors.Is(err, indexer.ErrStateUnavailable):
+		return "state_unavailable"
+	case errors.Is(err, indexer.ErrTimeout), errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, indexer.ErrCancelled), errors.Is(err, context.Canceled):
+		return "cancelled"
+	default:
+		return "fetch_failed"
+	}
+}
+
+func classifyReportFetchError(err error) error {
+	if indexer.ReferenceInvalidReason(err) == "invalid_artifact" {
+		return candidateError(TaskStageErrorTorrentMetadata, "unable to acquire report resource")
+	}
+	switch {
+	case errors.Is(err, indexer.ErrReference):
+		return fmt.Errorf("%w: %w", ErrReportCandidateInvalid, err)
+	case errors.Is(err, indexer.ErrExpired):
+		return fmt.Errorf("%w: %w", ErrReportCandidateExpired, err)
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("%w: %w", indexer.ErrTimeout, err)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("%w: %w", indexer.ErrCancelled, err)
+	case errors.Is(err, indexer.ErrCatalogNotLoaded),
+		errors.Is(err, indexer.ErrNotConfigured),
+		errors.Is(err, indexer.ErrInvalidScope),
+		errors.Is(err, indexer.ErrInvalidQuery),
+		errors.Is(err, indexer.ErrInvalidSettings),
+		errors.Is(err, indexer.ErrUnsupported),
+		errors.Is(err, indexer.ErrIncomplete),
+		errors.Is(err, indexerdefs.ErrNotInstalled),
+		errors.Is(err, indexerdefs.ErrUnavailable),
+		errors.Is(err, indexerdefs.ErrInvalidBundle),
+		errors.Is(err, indexerdefs.ErrIncompatible),
+		errors.Is(err, indexer.ErrAuthentication),
+		errors.Is(err, indexer.ErrChallenge),
+		errors.Is(err, indexer.ErrCoolingDown),
+		errors.Is(err, indexer.ErrBusy),
+		errors.Is(err, indexer.ErrTransport),
+		errors.Is(err, indexer.ErrUnsafeURL),
+		errors.Is(err, indexer.ErrResponseBudget),
+		errors.Is(err, indexer.ErrSolver),
+		errors.Is(err, indexer.ErrStateUnavailable),
+		errors.Is(err, indexer.ErrTimeout),
+		errors.Is(err, indexer.ErrCancelled):
+		return err
+	default:
+		return candidateError(TaskStageErrorTorrentMetadata, "unable to acquire report resource")
+	}
 }
 
 func (s *Service) commitReportChoice(ctx context.Context, next *Task, target *reportReplacement) (*Task, error) {

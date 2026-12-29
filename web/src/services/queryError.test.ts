@@ -26,4 +26,27 @@ describe("describeQueryError", () => {
     });
     expect(result).toBe("A batch can contain at most 100 performer scenes.");
   });
+
+  it("localizes report candidate invalidation and expiration errors in en and zh-CN", async () => {
+    const enInvalid = describeQueryError({
+      graphQLErrors: [{ message: "request failed", extensions: { code: "REPORT_CANDIDATE_INVALID", params: {} } }]
+    });
+    const enExpired = describeQueryError({
+      graphQLErrors: [{ message: "request failed", extensions: { code: "REPORT_CANDIDATE_EXPIRED", params: {} } }]
+    });
+    expect(enInvalid).toContain("Restart sourcing");
+    expect(enExpired).toContain("expired");
+
+    await i18n.changeLanguage("zh-CN");
+    const zhInvalid = describeQueryError({
+      graphQLErrors: [{ message: "request failed", extensions: { code: "REPORT_CANDIDATE_INVALID", params: {} } }]
+    });
+    const zhExpired = describeQueryError({
+      graphQLErrors: [{ message: "request failed", extensions: { code: "REPORT_CANDIDATE_EXPIRED", params: {} } }]
+    });
+    expect(zhInvalid).toBe(i18n.t("errorExtra.REPORT_CANDIDATE_INVALID"));
+    expect(zhExpired).toBe(i18n.t("errorExtra.REPORT_CANDIDATE_EXPIRED"));
+    expect(zhInvalid).not.toBe(enInvalid);
+    expect(zhExpired).not.toBe(enExpired);
+  });
 });

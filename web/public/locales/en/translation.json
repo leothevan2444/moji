@@ -1674,6 +1674,8 @@
     "CANDIDATE_CODE_MISMATCH": "The resource code differs from this task. Choose a resource for the matching movie.",
     "CANDIDATE_IDENTITY_UNVERIFIED": "The resource names or video files do not establish the task code. Provide a verifiable resource.",
     "TORRENT_METADATA_FAILED": "The torrent could not be read or validated. Check the file or torrent link.",
+    "REPORT_CANDIDATE_INVALID": "The indexer configuration, site status, or rules changed since this report was created. Restart sourcing or select a source manually.",
+    "REPORT_CANDIDATE_EXPIRED": "This selection report candidate has expired. Restart sourcing or select a source manually.",
     "INVALID_TORRENT_INPUT": "Provide exactly one magnet or torrent URL, or a non-empty torrent file up to 8 MiB.",
     "SOURCING_TASK_UNAVAILABLE": "The task has left resource waiting or blocked sourcing. Refresh its status.",
     "TASK_RESTART_UNAVAILABLE": "This task is processing media or has completed and cannot restart torrent selection.",

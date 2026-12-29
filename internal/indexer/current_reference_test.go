@@ -133,7 +133,7 @@ func TestReportChoiceUsesSavedMagnetAndCurrentDefinition(t *testing.T) {
 		t.Fatal("missing on-demand fetch", err)
 	}
 	plan.Digest = strings.Repeat("e", 64)
-	if _, _, err = service.FetchReportResource(context.Background(), ref); !errors.Is(err, ErrReference) || adapter.fetches != 1 {
+	if _, _, err = service.FetchReportResource(context.Background(), ref); !errors.Is(err, ErrReference) || ReferenceInvalidReason(err) != "definition_digest_mismatch" || adapter.fetches != 1 {
 		t.Fatal("changed definition was reused", err)
 	}
 }

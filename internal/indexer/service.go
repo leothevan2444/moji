@@ -516,7 +516,7 @@ func (s *Service) fetchObserved(ctx context.Context, instance InstanceSnapshot, 
 		return Artifact{}, err
 	}
 	if len(artifact.TorrentBytes) == 0 && artifact.Magnet == "" || len(artifact.TorrentBytes) > 0 && artifact.Magnet != "" || len(artifact.TorrentBytes) > 8<<20 {
-		return Artifact{}, ErrReference
+		return Artifact{}, NewReferenceInvalidError("invalid_artifact")
 	}
 	artifact, err = ValidateArtifact(artifact)
 	if err != nil {

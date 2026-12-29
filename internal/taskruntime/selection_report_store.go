@@ -3,8 +3,10 @@ package taskruntime
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -148,8 +150,14 @@ func (s *RelationalTaskStore) reportRef(ctx context.Context, taskID, reportID, i
  WHERE d.id=(SELECT max(id) FROM diagnostics WHERE task_id=? AND component=?)
  AND json_extract(d.message,'$.report.id')=? AND c.candidate_id=?`, taskID, selectionReportComponent, reportID, id)
 	var ref indexer.ResourceRef
-	if err != nil || json.Unmarshal([]byte(raw), &ref) != nil || ref.ID != id {
-		return ref, indexer.ErrExpired
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ref, indexer.ErrExpired
+		}
+		return ref, err
+	}
+	if json.Unmarshal([]byte(raw), &ref) != nil || ref.ID != id {
+		return ref, indexer.NewReferenceInvalidError("corrupt_report_reference")
 	}
 	return ref, nil
 }

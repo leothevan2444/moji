@@ -28,6 +28,8 @@ var (
 	ErrAuthentication   = errors.New("INDEXER_AUTHENTICATION_FAILED")
 	ErrSolver           = errors.New("INDEXER_SOLVER_FAILED")
 	ErrChallenge        = errors.New("INDEXER_CHALLENGE_REQUIRED")
+	ErrTimeout          = errors.New("INDEXER_TIMEOUT")
+	ErrCancelled        = errors.New("INDEXER_CANCELLED")
 )
 
 type CoolingDownError struct{ Until time.Time }
@@ -35,11 +37,34 @@ type CoolingDownError struct{ Until time.Time }
 func (e *CoolingDownError) Error() string        { return ErrCoolingDown.Error() }
 func (e *CoolingDownError) Is(target error) bool { return target == ErrCoolingDown }
 
+// ReferenceInvalidError attaches a static, secret-free diagnostic reason to ErrReference.
+type ReferenceInvalidError struct{ Reason string }
+
+func (e *ReferenceInvalidError) Error() string {
+	if e.Reason == "" {
+		return ErrReference.Error()
+	}
+	return ErrReference.Error() + ": " + e.Reason
+}
+func (e *ReferenceInvalidError) Unwrap() error { return ErrReference }
+
+func NewReferenceInvalidError(reason string) error {
+	return &ReferenceInvalidError{Reason: reason}
+}
+
+func ReferenceInvalidReason(err error) string {
+	var invalid *ReferenceInvalidError
+	if errors.As(err, &invalid) {
+		return invalid.Reason
+	}
+	return ""
+}
+
 func ErrorCode(err error) string {
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, ErrTimeout) || errors.Is(err, context.DeadlineExceeded) {
 		return "INDEXER_TIMEOUT"
 	}
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, ErrCancelled) || errors.Is(err, context.Canceled) {
 		return "INDEXER_CANCELLED"
 	}
 	for _, known := range []error{ErrCatalogNotLoaded, ErrNotConfigured, ErrInvalidScope, ErrInvalidQuery, ErrInvalidSettings, ErrUnsupported, ErrReference, ErrExpired, ErrIncomplete, ErrBusy, ErrCoolingDown, ErrStateUnavailable, ErrTransport, ErrUnsafeURL, ErrResponseBudget, ErrAuthentication, ErrChallenge, ErrSolver} {

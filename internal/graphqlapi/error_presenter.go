@@ -137,7 +137,13 @@ func classifyError(err error) string {
 			return known.Error()
 		}
 	}
-	for _, known := range []error{torrentsearch.ErrTaskScope, torrentsearch.ErrExpired, torrentsearch.ErrBusy, torrentsearch.ErrInvalid, torrentsearch.ErrNotRunning, config.ErrConfigRevision, indexerdefs.ErrNotInstalled, indexerdefs.ErrBusy, indexerdefs.ErrConflict, indexerdefs.ErrInvalidBundle, indexerdefs.ErrIncompatible, indexerdefs.ErrUnavailable, indexerdefs.ErrNotRunning, indexerdefs.ErrNoPrevious, indexerdefs.ErrBudget, indexerdefs.ErrSource, indexerdefs.ErrJobTerminal, indexerdefs.ErrCancelling, indexer.ErrCatalogNotLoaded, indexer.ErrNotConfigured, indexer.ErrInvalidScope, indexer.ErrInvalidQuery, indexer.ErrInvalidSettings, indexer.ErrUnsupported, indexer.ErrReference, indexer.ErrExpired, indexer.ErrIncomplete, indexer.ErrBusy, indexer.ErrCoolingDown, indexer.ErrTransport, indexer.ErrUnsafeURL, indexer.ErrResponseBudget, indexer.ErrAuthentication, indexer.ErrChallenge} {
+	switch {
+	case errors.Is(err, taskruntime.ErrReportCandidateInvalid):
+		return "REPORT_CANDIDATE_INVALID"
+	case errors.Is(err, taskruntime.ErrReportCandidateExpired):
+		return "REPORT_CANDIDATE_EXPIRED"
+	}
+	for _, known := range []error{torrentsearch.ErrTaskScope, torrentsearch.ErrExpired, torrentsearch.ErrBusy, torrentsearch.ErrInvalid, torrentsearch.ErrNotRunning, config.ErrConfigRevision, indexerdefs.ErrNotInstalled, indexerdefs.ErrBusy, indexerdefs.ErrConflict, indexerdefs.ErrInvalidBundle, indexerdefs.ErrIncompatible, indexerdefs.ErrUnavailable, indexerdefs.ErrNotRunning, indexerdefs.ErrNoPrevious, indexerdefs.ErrBudget, indexerdefs.ErrSource, indexerdefs.ErrJobTerminal, indexerdefs.ErrCancelling, indexer.ErrCatalogNotLoaded, indexer.ErrNotConfigured, indexer.ErrInvalidScope, indexer.ErrInvalidQuery, indexer.ErrInvalidSettings, indexer.ErrUnsupported, indexer.ErrReference, indexer.ErrExpired, indexer.ErrIncomplete, indexer.ErrBusy, indexer.ErrCoolingDown, indexer.ErrStateUnavailable, indexer.ErrTransport, indexer.ErrUnsafeURL, indexer.ErrResponseBudget, indexer.ErrAuthentication, indexer.ErrSolver, indexer.ErrChallenge, indexer.ErrTimeout, indexer.ErrCancelled} {
 		if errors.Is(err, known) {
 			return known.Error()
 		}

@@ -83,16 +83,22 @@ func (p *runtimeIndexerRegistry) ReferenceSnapshot(ctx context.Context, id strin
 		return indexer.InstanceSnapshot{}, err
 	}
 	cfg, _ := p.configuration.snapshot()
-	if source, ok := cfg.Indexers.Builtin.Instances[id]; ok && source.Enabled {
+	if source, ok := cfg.Indexers.Builtin.Instances[id]; ok {
+		if !source.Enabled {
+			return indexer.InstanceSnapshot{}, indexer.NewReferenceInvalidError("instance_disabled")
+		}
 		return indexeradmin.BuiltinSnapshot(cfg, id, source), nil
 	}
-	if !cfg.Indexers.Jackett.Enabled || !strings.HasPrefix(id, "jackett/") || len(id) <= len("jackett/") || len(id) > 256 {
-		return indexer.InstanceSnapshot{}, indexer.ErrReference
+	if !strings.HasPrefix(id, "jackett/") || len(id) <= len("jackett/") || len(id) > 256 {
+		return indexer.InstanceSnapshot{}, indexer.NewReferenceInvalidError("instance_unavailable")
+	}
+	if !cfg.Indexers.Jackett.Enabled {
+		return indexer.InstanceSnapshot{}, indexer.NewReferenceInvalidError("instance_disabled")
 	}
 	remoteID := strings.TrimPrefix(id, "jackett/")
 	for _, excluded := range cfg.Indexers.Jackett.ExcludedIndexers {
 		if excluded == id || excluded == remoteID {
-			return indexer.InstanceSnapshot{}, indexer.ErrReference
+			return indexer.InstanceSnapshot{}, indexer.NewReferenceInvalidError("instance_disabled")
 		}
 	}
 	connection := jackettConnectionSnapshot(cfg)

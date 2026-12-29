@@ -256,20 +256,26 @@ func (r *Resources) Maintain(ctx context.Context, report func(error)) {
 // It intentionally does not rebind it to today's account or active definition.
 func (r ResourceRecord) Validate() error {
 	ref, instance := r.Ref, r.Instance
-	if r.Version != 1 || ref.Version != 1 || ref.ID == "" || len(ref.ID) > 128 || ref.InstanceID == "" || ref.InstanceID != instance.ID || ref.Kind != instance.Kind || ref.ConfigRevision == "" || ref.ConfigRevision != instance.ConfigRevision {
-		return ErrReference
+	if r.Version != 1 || ref.Version != 1 || ref.ID == "" || len(ref.ID) > 128 || ref.InstanceID == "" {
+		return NewReferenceInvalidError("invalid_record")
+	}
+	if ref.InstanceID != instance.ID || ref.Kind != instance.Kind {
+		return NewReferenceInvalidError("instance_mismatch")
+	}
+	if ref.ConfigRevision == "" || ref.ConfigRevision != instance.ConfigRevision {
+		return NewReferenceInvalidError("config_revision_mismatch")
 	}
 	switch ref.Kind {
 	case Builtin:
 		if !indexerdefs.ValidRevision(ref.BundleRevision) || ref.BundleRevision != instance.BundleRevision || ref.DefinitionID == "" || ref.DefinitionID != instance.DefinitionID || len(ref.DefinitionDigest) != 64 {
-			return ErrReference
+			return NewReferenceInvalidError("definition_mismatch")
 		}
 	case Jackett:
 		if ref.BundleRevision != "" {
-			return ErrReference
+			return NewReferenceInvalidError("invalid_record")
 		}
 	default:
-		return ErrReference
+		return NewReferenceInvalidError("invalid_record")
 	}
 	return nil
 }

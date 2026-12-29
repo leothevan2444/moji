@@ -44,11 +44,17 @@ func (s *Service) currentInstance(ctx context.Context, id string) (InstanceSnaps
 		if err != nil {
 			return current, err
 		}
-		instances, err := orderedInstances(registry, []string{id})
-		if err != nil || len(instances) != 1 {
-			return current, ErrReference
+		found := false
+		for _, item := range registry.Instances {
+			if item.ID == id {
+				current = item
+				found = true
+				break
+			}
 		}
-		current = instances[0]
+		if !found {
+			return current, NewReferenceInvalidError("instance_unavailable")
+		}
 	}
 
 	return current, nil
@@ -61,6 +67,9 @@ func (s *Service) FetchReportResource(ctx context.Context, ref ResourceRef) (Art
 	if err != nil {
 		return Artifact{}, "", err
 	}
+	if !current.Enabled {
+		return Artifact{}, "", NewReferenceInvalidError("instance_disabled")
+	}
 	if ref.Kind == Builtin {
 		if s.bundles == nil {
 			return Artifact{}, "", ErrNotConfigured
@@ -71,8 +80,11 @@ func (s *Service) FetchReportResource(ctx context.Context, ref ResourceRef) (Art
 		}
 		defer lease.Release()
 		plan := lease.Bundle.Plans[current.DefinitionID]
-		if plan == nil || plan.Digest != ref.DefinitionDigest {
-			return Artifact{}, "", ErrReference
+		if plan == nil {
+			return Artifact{}, "", NewReferenceInvalidError("definition_unavailable")
+		}
+		if plan.Digest != ref.DefinitionDigest {
+			return Artifact{}, "", NewReferenceInvalidError("definition_digest_mismatch")
 		}
 		current.BundleRevision = lease.Bundle.Manifest.Revision
 		ref.BundleRevision = current.BundleRevision
@@ -80,9 +92,6 @@ func (s *Service) FetchReportResource(ctx context.Context, ref ResourceRef) (Art
 	record := ResourceRecord{Version: 1, Instance: current, Ref: ref}
 	if err = record.Validate(); err != nil {
 		return Artifact{}, "", err
-	}
-	if !current.Enabled {
-		return Artifact{}, "", ErrReference
 	}
 	if ref.Locator.MagnetURI != "" {
 		return Artifact{Magnet: ref.Locator.MagnetURI}, current.Name, nil

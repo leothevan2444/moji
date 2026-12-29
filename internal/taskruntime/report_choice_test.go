@@ -10,6 +10,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	"github.com/leothevan2444/moji/internal/indexer"
+	"github.com/leothevan2444/moji/internal/indexerdefs"
 	"github.com/leothevan2444/moji/internal/resourceselection"
 	"github.com/leothevan2444/moji/pkg/qbittorrent"
 )
@@ -129,5 +130,169 @@ func TestReportChoiceSurvivesExpiryAndInterruptedCleanup(t *testing.T) {
 	}
 	if err = m.Runtime.Reader.Get(&count, "SELECT count(*) FROM selection_report_candidates"); err != nil || count != 0 {
 		t.Fatal("orphaned candidates", count, err)
+	}
+}
+
+func TestClassifyReportFetchErrorPreservesIndexerErrors(t *testing.T) {
+	cases := []struct {
+		name       string
+		err        error
+		wantTarget error
+		wantCode   string
+		wantReason string
+	}{
+		{
+			name:       "config revision mismatch",
+			err:        indexer.NewReferenceInvalidError("config_revision_mismatch"),
+			wantTarget: ErrReportCandidateInvalid,
+			wantReason: "config_revision_mismatch",
+		},
+		{
+			name:       "invalid artifact falls back to torrent metadata error",
+			err:        indexer.NewReferenceInvalidError("invalid_artifact"),
+			wantCode:   TaskStageErrorTorrentMetadata,
+			wantReason: "invalid_artifact",
+		},
+		{
+			name:       "expired candidate",
+			err:        indexer.ErrExpired,
+			wantTarget: ErrReportCandidateExpired,
+			wantReason: "expired",
+		},
+		{
+			name:       "catalog not loaded",
+			err:        indexer.ErrCatalogNotLoaded,
+			wantTarget: indexer.ErrCatalogNotLoaded,
+			wantReason: "catalog_not_loaded",
+		},
+		{
+			name:       "not configured",
+			err:        indexer.ErrNotConfigured,
+			wantTarget: indexer.ErrNotConfigured,
+			wantReason: "not_configured",
+		},
+		{
+			name:       "invalid scope",
+			err:        indexer.ErrInvalidScope,
+			wantTarget: indexer.ErrInvalidScope,
+			wantReason: "invalid_scope",
+		},
+		{
+			name:       "invalid query",
+			err:        indexer.ErrInvalidQuery,
+			wantTarget: indexer.ErrInvalidQuery,
+			wantReason: "invalid_query",
+		},
+		{
+			name:       "invalid settings",
+			err:        indexer.ErrInvalidSettings,
+			wantTarget: indexer.ErrInvalidSettings,
+			wantReason: "invalid_settings",
+		},
+		{
+			name:       "unsupported",
+			err:        indexer.ErrUnsupported,
+			wantTarget: indexer.ErrUnsupported,
+			wantReason: "unsupported",
+		},
+		{
+			name:       "incomplete",
+			err:        indexer.ErrIncomplete,
+			wantTarget: indexer.ErrIncomplete,
+			wantReason: "incomplete",
+		},
+		{
+			name:       "definition unavailable",
+			err:        indexerdefs.ErrUnavailable,
+			wantTarget: indexerdefs.ErrUnavailable,
+			wantReason: "definition_unavailable",
+		},
+		{
+			name:       "authentication failed",
+			err:        indexer.ErrAuthentication,
+			wantTarget: indexer.ErrAuthentication,
+			wantReason: "authentication_failed",
+		},
+		{
+			name:       "challenge required",
+			err:        indexer.ErrChallenge,
+			wantTarget: indexer.ErrChallenge,
+			wantReason: "challenge_required",
+		},
+		{
+			name:       "cooling down",
+			err:        indexer.ErrCoolingDown,
+			wantTarget: indexer.ErrCoolingDown,
+			wantReason: "cooling_down",
+		},
+		{
+			name:       "busy",
+			err:        indexer.ErrBusy,
+			wantTarget: indexer.ErrBusy,
+			wantReason: "busy",
+		},
+		{
+			name:       "transport failed",
+			err:        indexer.ErrTransport,
+			wantTarget: indexer.ErrTransport,
+			wantReason: "transport_failed",
+		},
+		{
+			name:       "unsafe url",
+			err:        indexer.ErrUnsafeURL,
+			wantTarget: indexer.ErrUnsafeURL,
+			wantReason: "unsafe_url",
+		},
+		{
+			name:       "response budget exceeded",
+			err:        indexer.ErrResponseBudget,
+			wantTarget: indexer.ErrResponseBudget,
+			wantReason: "response_budget_exceeded",
+		},
+		{
+			name:       "solver failed",
+			err:        indexer.ErrSolver,
+			wantTarget: indexer.ErrSolver,
+			wantReason: "solver_failed",
+		},
+		{
+			name:       "state unavailable",
+			err:        indexer.ErrStateUnavailable,
+			wantTarget: indexer.ErrStateUnavailable,
+			wantReason: "state_unavailable",
+		},
+		{
+			name:       "deadline exceeded",
+			err:        context.DeadlineExceeded,
+			wantTarget: indexer.ErrTimeout,
+			wantReason: "timeout",
+		},
+		{
+			name:       "cancelled",
+			err:        context.Canceled,
+			wantTarget: indexer.ErrCancelled,
+			wantReason: "cancelled",
+		},
+		{
+			name:       "unknown fetch error maps to metadata failure",
+			err:        errors.New("unexpected parse failure"),
+			wantCode:   TaskStageErrorTorrentMetadata,
+			wantReason: "fetch_failed",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := reportFetchFailureReason(tc.err); got != tc.wantReason {
+				t.Fatalf("reportFetchFailureReason(%v) = %q, want %q", tc.err, got, tc.wantReason)
+			}
+			classified := classifyReportFetchError(tc.err)
+			if tc.wantTarget != nil && !errors.Is(classified, tc.wantTarget) {
+				t.Fatalf("classifyReportFetchError(%v) = %v, want %v", tc.err, classified, tc.wantTarget)
+			}
+			if tc.wantCode != "" && SourcingValidationErrorCode(classified) != tc.wantCode {
+				t.Fatalf("classifyReportFetchError(%v) code = %q, want %q", tc.err, SourcingValidationErrorCode(classified), tc.wantCode)
+			}
+		})
 	}
 }
